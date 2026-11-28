@@ -39,10 +39,11 @@ export const PRODUCT_CARD_SELECT = (currencyParam: string) => `
   coalesce(sold.qty, 0)::int as sold_count,
   (p.status in ('ACTIVE','OUT_OF_STOCK') and s.status = 'ACTIVE' and coalesce(st.available, 0) <= 0
     and ${productHasPreorderSql('p')}) as preorder_available,
-  (p.status in ('ACTIVE','OUT_OF_STOCK') and exists (
-    select 1 from (${activeAffiliateProgramSql('p.seller_id')}) affiliate
+  (case when p.status in ('ACTIVE','OUT_OF_STOCK') then (
+    select affiliate.rate from (${activeAffiliateProgramSql('p.seller_id')}) affiliate
      where affiliate.product_ids is null or affiliate.product_ids ? p.id::text
-  )) as affiliate_commission_enabled,
+     limit 1
+  ) end) as affiliate_rate,
   ${FLASH_ENDS_SQL('p')} as flash_ends_at`;
 
 export const PRODUCT_CARD_JOINS = (currencyParam: string) => `
@@ -91,7 +92,9 @@ export function mapProductCard(r: any) {
     stock: r.stock,
     preorderAvailable: r.preorder_available === true,
     soldCount: r.sold_count,
-    affiliateCommissionEnabled: r.affiliate_commission_enabled === true,
+    affiliateCommissionEnabled: r.affiliate_rate != null,
+    /** Store's configured affiliate commission (percent), shown on the card badge. */
+    affiliateRatePercent: r.affiliate_rate != null ? Number((Number(r.affiliate_rate) * 100).toFixed(2)) : null,
     flashEndsAt: r.flash_ends_at ?? null,
     createdAt: r.created_at,
   };

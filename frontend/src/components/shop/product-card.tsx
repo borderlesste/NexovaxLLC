@@ -26,6 +26,8 @@ export interface ProductCardData {
   stock?: number;
   preorderAvailable?: boolean;
   affiliateCommissionEnabled?: boolean;
+  /** Store's affiliate commission in percent (from its affiliate program). */
+  affiliateRatePercent?: number | null;
   /** End of the store's running flash deal (countdown on the card). */
   flashEndsAt?: string | null;
   seller: { id: string; name: string; slug: string; verified?: boolean };
@@ -138,7 +140,7 @@ export function ProductCard({ p, showAddToCart, isFavorite, hideSeller }: { p: P
         {p.compareAtPrice && Number(p.compareAtPrice) > Number(p.price) && <span className="whitespace-nowrap text-xs text-muted line-through">{money(p.compareAtPrice)}</span>}
       </div>
       {canEarnCommission && (
-        <Badge tone="green" className="mt-1.5 self-start whitespace-normal">{t('Gana comisión al compartir')}</Badge>
+        <Badge tone="green" className="mt-1.5 self-start whitespace-normal">{p.affiliateRatePercent ? t('Gana {r}% de comisión al compartir', { r: p.affiliateRatePercent.toLocaleString(getIntlLocale()) }) : t('Gana comisión al compartir')}</Badge>
       )}
       {showAddToCart && (
         // mt-auto keeps the button on the card's bottom edge so buttons line up across a row.
