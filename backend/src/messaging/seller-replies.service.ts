@@ -177,7 +177,10 @@ export class SellerRepliesService {
    * always answer), at most once per conversation per interval. Returns the text sent, or null.
    * Never throws: an automatic reply must not break the buyer's message.
    */
-  async maybeAutoReply(conversationId: string): Promise<{ senderId: string; body: string } | null> {
+  async maybeAutoReply(
+    conversationId: string,
+    canSend?: (x: { ownerId: string; sellerId: string; customerId: string }) => Promise<boolean>,
+  ): Promise<{ senderId: string; body: string } | null> {
     try {
       if (!(await this.ready())) return null;
       const c = await this.db.one(
@@ -190,6 +193,8 @@ export class SellerRepliesService {
       );
       if (!c || c.status !== 'OPEN' || !['PRODUCT_INQUIRY', 'ORDER'].includes(c.conversation_type) || !c.owner_user_id || c.owner_user_id === c.requester_user_id) return null;
       if (!shouldAutoReply({ enabled: c.enabled, mode: c.mode, message: c.message ?? '', hours: c.hours ?? [], timezone: c.timezone || 'UTC' })) return null;
+      // Same rules as a typed message: no automatic reply from a restricted account or into a blocked chat.
+      if (canSend && !(await canSend({ ownerId: c.owner_user_id, sellerId: c.seller_id, customerId: c.requester_user_id }))) return null;
       const sc = await this.settings.get('security.controls');
       const sent = await this.db.tx(async (tx) => {
         // One automatic reply even when the buyer sends several messages at once.

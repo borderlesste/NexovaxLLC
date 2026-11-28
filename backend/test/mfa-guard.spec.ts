@@ -1,6 +1,6 @@
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() }));
 import { MfaGuard } from '../src/auth/mfa.guard';
-import { REQUIRE_MFA, ROLES } from '../src/auth/auth';
+import { REQUIRE_MFA, ROLES, isStaff } from '../src/auth/auth';
 
 // Two-step verification on team routes and store money routes (2026-11-28).
 describe('MfaGuard', () => {
@@ -30,5 +30,17 @@ describe('MfaGuard', () => {
 
   it('leaves anonymous and public requests to the auth guard', async () => {
     await expect(guard({ [ROLES]: ['ADMIN'] }).canActivate(ctx(undefined))).resolves.toBe(true);
+  });
+
+  it('withholds team powers on other routes until the second factor is verified', async () => {
+    const u: any = admin('aal1');
+    await expect(guard({}).canActivate(ctx(u))).resolves.toBe(true);
+    expect(isStaff(u, 'MODERATOR')).toBe(false);
+    const v: any = admin('aal2');
+    await guard({}).canActivate(ctx(v));
+    expect(isStaff(v, 'MODERATOR')).toBe(true);
+    const w: any = admin('aal1');
+    await guard({}, { 'features.mfa_staff_required': false }).canActivate(ctx(w));
+    expect(isStaff(w)).toBe(true);
   });
 });

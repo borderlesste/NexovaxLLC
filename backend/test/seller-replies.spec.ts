@@ -74,6 +74,8 @@ describe('SellerRepliesService', () => {
     await expect(svc({ conv: null }).s.maybeAutoReply('c1')).resolves.toBeNull();
     await expect(svc({ conv: { status: 'CLOSED', conversation_type: 'PRODUCT_INQUIRY', owner_user_id: 'o', requester_user_id: 'b', enabled: true, mode: 'ALWAYS', message: 'x' } }).s.maybeAutoReply('c1')).resolves.toBeNull();
     await expect(svc({ ready: false }).s.maybeAutoReply('c1')).resolves.toBeNull();
+    // A restricted store owner or a blocked chat gets no automatic reply either.
+    await expect(svc().s.maybeAutoReply('c1', async () => false)).resolves.toBeNull();
     await expect(svc({ ready: false }).s.list('s')).rejects.toMatchObject({ code: 'SELLER_REPLIES_UNAVAILABLE' });
   });
 

@@ -25,11 +25,16 @@ export class MfaGuard implements CanActivate {
     if (!user || user.aal === 'aal2') return true;
     const targets = [ctx.getHandler(), ctx.getClass()];
     const roles = this.reflector.getAllAndOverride<RoleCode[]>(ROLES, targets);
-    const staffRoute = !!roles?.length && user.roles.some((r) => STAFF.includes(r));
+    const isTeam = user.roles.some((r) => STAFF.includes(r));
+    const staffRoute = !!roles?.length && isTeam;
     const moneyRoute = this.reflector.getAllAndOverride<boolean>(REQUIRE_MFA, targets) === true;
+    const staffRequired = isTeam && (await this.settings.get('features.mfa_staff_required')) !== false;
+    // Team powers used outside @Roles routes (private files, other people's chats, staff views of
+    // returns or support) go through isStaff(): without the second factor they are not granted.
+    if (staffRequired) user.staffMfaPending = true;
     if (!staffRoute && !moneyRoute) return true;
     const required =
-      (staffRoute && (await this.settings.get('features.mfa_staff_required')) !== false) ||
+      (staffRoute && staffRequired) ||
       (moneyRoute && (await this.settings.get('features.mfa_seller_payouts_required')) !== false);
     if (!required) return true;
     throw new AppError(

@@ -101,10 +101,13 @@ export class ChatModerationService {
 
   async report(user: RequestUser, conversationId: string, messageId: string, reason: ReportReason, details?: string) {
     await this.requireReady();
-    const { c } = await this.conversationFor(user, conversationId);
+    const { c, side } = await this.conversationFor(user, conversationId);
     const m = await this.db.one(`select id, sender_user_id, status from public.conversation_messages where id = $1 and conversation_id = $2`, [messageId, c.id]);
     if (!m || m.status !== 'SENT') throw notFound('Mensaje');
-    if (m.sender_user_id === user.id) throw badRequest('REPORT_OWN_MESSAGE', 'No puedes reportar tus propios mensajes.');
+    // Only the other side's messages: a store member can't report a teammate (or the store's auto reply).
+    const fromCustomer = m.sender_user_id === c.requester_user_id;
+    if (m.sender_user_id === user.id || (side === 'SELLER') !== fromCustomer)
+      throw badRequest('REPORT_OWN_MESSAGE', 'No puedes reportar tus propios mensajes.');
     const sc = await this.controls();
     const today = await this.db.one<{ n: number }>(
       `select count(*)::int as n from public.nx_message_reports where reporter_user_id = $1 and created_at > now() - interval '1 day'`,
@@ -121,7 +124,14 @@ export class ChatModerationService {
         tx,
       );
       if (!ins) return false;
-      const open = await this.db.one<{ n: number }>(`select count(distinct reporter_user_id)::int as n from public.nx_message_reports where message_id = $1 and status = 'OPEN'`, [messageId], tx);
+      // Everyone on the store's side counts as one reporter: a store with several team members must not
+      // be able to hide a buyer's message (a complaint, evidence of a problem) without a moderator.
+      const open = await this.db.one<{ n: number }>(
+        `select count(distinct case when r.reporter_user_id = $2 then r.reporter_user_id::text else 'store' end)::int as n
+           from public.nx_message_reports r where r.message_id = $1 and r.status = 'OPEN'`,
+        [messageId, c.requester_user_id],
+        tx,
+      );
       if ((open?.n ?? 0) < sc.chatReportsToAutoHide) return false;
       // A moderator who already decided to keep the message visible has the last word.
       const r = await this.db.one(

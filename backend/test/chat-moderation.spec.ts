@@ -19,7 +19,7 @@ describe('chat moderation', () => {
       if (sql.includes('from public.conversation_messages where id = $1')) return { id: 'm1', sender_user_id: 'owner' };
       if (sql.includes("created_at > now() - interval '1 day'")) return { n: o.reportsToday ?? 0 };
       if (sql.includes('insert into public.nx_message_reports')) return o.inserted === false ? null : { id: 'rep' };
-      if (sql.includes('count(distinct reporter_user_id)')) return { n: o.openReporters ?? 1 };
+      if (sql.includes('count(distinct case when r.reporter_user_id')) return { n: o.openReporters ?? 1 };
       if (sql.includes('insert into public.nx_message_moderation')) return { message_id: 'm1' };
       if (sql.includes('insert into public.nx_messaging_restrictions')) return { ends_at: '2026-12-05T00:00:00Z' };
       return null;
@@ -59,6 +59,14 @@ describe('chat moderation', () => {
     await expect(svc().s.report(buyer, 'c1', 'm1', 'FRAUD', 'pide pagar fuera')).resolves.toEqual({ reported: true, hidden: false });
     await expect(svc({ message: { id: 'm1', sender_user_id: 'buyer', status: 'SENT' } }).s.report(buyer, 'c1', 'm1', 'SPAM')).rejects.toMatchObject({ code: 'REPORT_OWN_MESSAGE' });
     await expect(svc().s.report(moderator, 'c1', 'm1', 'SPAM')).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('a store member can only report the buyer, and the whole store counts as one reporter', async () => {
+    // Message sent by a teammate (not the buyer): refused.
+    await expect(svc({ message: { id: 'm1', sender_user_id: 'teammate', status: 'SENT' } }).s.report(seller, 'c1', 'm1', 'SPAM')).rejects.toMatchObject({ code: 'REPORT_OWN_MESSAGE' });
+    const { s, db } = svc({ message: { id: 'm1', sender_user_id: 'buyer', status: 'SENT' } });
+    await expect(s.report(seller, 'c1', 'm1', 'SPAM')).resolves.toEqual({ reported: true, hidden: false });
+    expect(db.one).toHaveBeenCalledWith(expect.stringContaining("else 'store' end"), ['m1', 'buyer'], {});
   });
 
   it('limits reports per day and hides a message after enough distinct reports (from settings)', async () => {

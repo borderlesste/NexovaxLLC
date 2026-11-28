@@ -31,7 +31,10 @@ export class MessagingService {
   /** After a buyer's message: the store's automatic reply (if it is closed) and its bell notice. */
   private afterBuyerMessage(conversationId: string) {
     void this.replies
-      .maybeAutoReply(conversationId)
+      .maybeAutoReply(conversationId, async ({ ownerId, sellerId, customerId }) => {
+        const [r, b] = await Promise.all([this.moderation.restriction(ownerId), this.moderation.blocks(sellerId, customerId)]);
+        return !r && !b.byCustomer && !b.bySeller;
+      })
       .then((r) => (r ? this.notifyMessage(conversationId, r.senderId, r.body) : undefined))
       .catch(() => undefined);
   }

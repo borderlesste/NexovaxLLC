@@ -24,6 +24,11 @@ export interface RequestUser {
   sessionId?: string;
   /** Supabase assurance level of this session: aal2 = the second factor (authenticator code) was verified. */
   aal?: 'aal1' | 'aal2';
+  /**
+   * Set by MfaGuard when the team requires two-step verification and this session has not passed it:
+   * the account keeps its roles (so the panel can explain what is missing) but isStaff() refuses.
+   */
+  staffMfaPending?: boolean;
 }
 
 /** Parts of the seller panel a team member can be given (permission codes seller.area.<area lower>). */
@@ -59,7 +64,7 @@ export function invalidateUserCache(userId: string) {
 }
 
 export function isStaff(u: RequestUser | undefined, ...roles: RoleCode[]) {
-  if (!u) return false;
+  if (!u || u.staffMfaPending) return false;
   if (u.roles.includes('SUPER_ADMIN') || u.roles.includes('ADMIN')) return true;
   return roles.some((r) => u.roles.includes(r));
 }
