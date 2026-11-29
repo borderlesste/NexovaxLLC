@@ -10,6 +10,7 @@ import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useAddToCart } from './hooks';
 import { t, getIntlLocale } from '@/lib/i18n';
+import { usePublicConfig } from '@/lib/config';
 import { AvailabilityLine } from './availability';
 import { FlashCountdown } from './flash-countdown';
 
@@ -42,7 +43,19 @@ export const CARD_SIZES = '(min-width: 1280px) 15vw, (min-width: 1024px) 24vw, (
  * Catalog image. Our own media (/api/media/<id>) gets a srcSet of resized copies so the browser downloads
  * only the size it shows; `sizes` says how wide it is displayed. `priority` is for the first, visible image.
  */
-export function ProductImage({ src, alt, className, sizes, priority }: { src?: string | null; alt: string; className?: string; sizes?: string; priority?: boolean }) {
+export type ImageFit = 'CONTAIN' | 'COVER';
+
+/** Admin → Configuración → General → Catálogo: how product photos sit in product cards. Default: whole photo. */
+export function useCardImageFit(): ImageFit {
+  return usePublicConfig()?.cardImageFit === 'COVER' ? 'COVER' : 'CONTAIN';
+}
+
+/**
+ * Product photo. Without `fit`, `className` decides (thumbnails: object-contain).
+ * With `fit`, `className` sizes a frame: CONTAIN shows the whole photo, never cropped or stretched,
+ * over a blurred copy of itself so the frame never looks empty; COVER fills the frame (may crop).
+ */
+export function ProductImage({ src, alt, className, sizes, priority, fit }: { src?: string | null; alt: string; className?: string; sizes?: string; priority?: boolean; fit?: ImageFit }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   // Fixed-size thumbnails (size-10 … size-28) need only that many pixels; anything else is a card.
   const fixed = /(?:^|\s)size-(\d+)(?:\s|$)/.exec(className ?? '');
@@ -54,18 +67,24 @@ export function ProductImage({ src, alt, className, sizes, priority }: { src?: s
       </div>
     );
   const own = /^\/api\/media\/[0-9a-f-]{36}$/i.test(src);
+  // Same URL and srcset for the backdrop, so the browser downloads the photo only once.
+  const attrs = {
+    src: own ? `${src}?w=640` : src,
+    srcSet: own ? MEDIA_WIDTHS.map((w) => `${src}?w=${w} ${w}w`).join(', ') : undefined,
+    sizes: own ? sizes : undefined,
+    loading: priority ? ('eager' as const) : ('lazy' as const),
+    decoding: 'async' as const,
+  };
+  const main = (cls: string) => (
+    <img {...attrs} alt={alt} fetchPriority={priority ? 'high' : undefined} onError={() => setFailedSrc(src)} className={cls} />
+  );
+  if (!fit) return main(cn('object-contain', className));
+  if (fit === 'COVER') return <div className={cn('overflow-hidden', className)}>{main('size-full object-cover')}</div>;
   return (
-    <img
-      src={own ? `${src}?w=640` : src}
-      srcSet={own ? MEDIA_WIDTHS.map((w) => `${src}?w=${w} ${w}w`).join(', ') : undefined}
-      sizes={own ? sizes : undefined}
-      alt={alt}
-      loading={priority ? 'eager' : 'lazy'}
-      fetchPriority={priority ? 'high' : undefined}
-      decoding="async"
-      onError={() => setFailedSrc(src)}
-      className={cn('object-contain', className)}
-    />
+    <div className={cn('relative overflow-hidden bg-surface', className)}>
+      <img {...attrs} alt="" aria-hidden="true" className="absolute inset-0 size-full scale-110 object-cover opacity-50 blur-xl" />
+      {main('relative size-full object-contain')}
+    </div>
   );
 }
 
@@ -102,6 +121,7 @@ export function ProductCard({ p, showAddToCart, isFavorite, hideSeller }: { p: P
       setAdding(false);
     }
   };
+  const fit = useCardImageFit();
   const out = p.stock !== undefined && p.stock <= 0;
   const upcoming = out && p.preorderAvailable;
   return (
@@ -115,7 +135,7 @@ export function ProductCard({ p, showAddToCart, isFavorite, hideSeller }: { p: P
       </button>
       <Link href={`/producto/${p.slug}`} className="block">
         <div className="relative aspect-[5/4] overflow-hidden rounded-xl bg-surface">
-          <ProductImage src={p.imageUrl} alt={p.title} className="size-full object-cover transition duration-300 group-hover:scale-105" />
+          <ProductImage src={p.imageUrl} alt={p.title} fit={fit} className="size-full transition duration-300 group-hover:scale-105" />
           {p.discountPercent ? <span className="absolute left-2 top-2 rounded-md bg-brand-600 px-2 py-0.5 text-xs font-bold text-white">-{p.discountPercent}%</span> : null}
           {p.flashEndsAt && !out && <FlashCountdown endsAt={p.flashEndsAt} compact className="absolute bottom-2 left-2" />}
           {out && <span className={cn('absolute bottom-2 left-2 rounded-md px-2 py-0.5 text-xs font-semibold', upcoming ? 'bg-amber-100 text-amber-900' : 'bg-ink/80 text-white')}>

@@ -61,6 +61,8 @@ export class CatalogController {
       turnstileSiteKey: config.turnstileSiteKey && config.turnstileSecretKey ? config.turnstileSiteKey : null,
       sellerRegistration: s['features.seller_registration'],
       productModeration: s['features.mandatory_moderation'] === true,
+      // Product cards: CONTAIN (whole photo, no crop) or COVER (fills the card, may crop).
+      cardImageFit: s['catalog.listing'].imageFit,
       maintenance: !!s['features.maintenance_mode'],
       social: s['social.links'] ?? [],
       company: s['company.info'],

@@ -7,7 +7,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
-import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX } from '../settings/settings.service';
+import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX, CATALOG_IMAGE_FITS } from '../settings/settings.service';
 import { normalizeReceiptTaxId, RECEIPT_TAX_ID_ELIGIBLE_TYPES } from '../orders/receipt-tax-id';
 import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import { OnboardingInput, SellerService } from '../seller/seller.service';
@@ -1018,7 +1018,9 @@ export class AdminService {
       const n = (cl as any)?.pageSize;
       if (!Number.isInteger(n) || n < CATALOG_PAGE_SIZE_MIN || n > CATALOG_PAGE_SIZE_MAX)
         throw badRequest('PAGE_SIZE_INVALID', `Los productos por página deben ser un número entero entre ${CATALOG_PAGE_SIZE_MIN} y ${CATALOG_PAGE_SIZE_MAX}.`);
-      s['catalog.listing'] = { pageSize: n };
+      const fit = (cl as any)?.imageFit ?? 'CONTAIN';
+      if (!(CATALOG_IMAGE_FITS as readonly string[]).includes(fit)) throw badRequest('SETTING_INVALID', 'Ajuste de fotos inválido.');
+      s['catalog.listing'] = { pageSize: n, imageFit: fit };
     }
     const sc = s['security.controls'];
     if (sc != null) {

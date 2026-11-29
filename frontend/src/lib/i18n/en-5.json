@@ -928,5 +928,9 @@
   "Preparación máxima (días)": "Maximum handling (days)",
   "Tránsito mínimo (días)": "Minimum transit (days)",
   "Tránsito máximo (días)": "Maximum transit (days)",
-  "Gana {r}% de comisión al compartir": "Earn {r}% commission by sharing"
+  "Gana {r}% de comisión al compartir": "Earn {r}% commission by sharing",
+  "Fotos de los productos": "Product photos",
+  "Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos) y a la galería del producto. Las fotos nunca se deforman.": "Applies to product cards (home, catalog, search, related, favorites) and the product gallery. Photos are never distorted.",
+  "Foto completa, sin recortes (recomendado)": "Whole photo, no cropping (recommended)",
+  "Llenar la tarjeta (puede recortar los bordes)": "Fill the card (may crop the edges)"
 }

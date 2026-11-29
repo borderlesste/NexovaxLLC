@@ -18,6 +18,7 @@ const HOME_GRID = `grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6
 
 async function Hero({ preview }: { preview: any[] }) {
   const t = await getT();
+  const fit = (await serverGet<{ cardImageFit?: 'CONTAIN' | 'COVER' }>('/config/public', 60))?.cardImageFit === 'COVER' ? 'COVER' : 'CONTAIN';
   return (
     <section className="relative overflow-hidden bg-gradient-to-br from-white via-brand-50 to-brand-100">
       <div className="absolute -right-24 -top-32 size-[420px] rounded-full bg-brand-200/50 blur-3xl" />
@@ -48,7 +49,7 @@ async function Hero({ preview }: { preview: any[] }) {
             <div className="grid grid-cols-4 gap-2">
               {(preview.length ? preview : Array.from({ length: 4 })).slice(0, 4).map((p: any, i) => (
                 <div key={i} className="rounded-lg bg-surface p-1.5">
-                  <ProductImage src={p?.imageUrl} alt={p?.title ?? ''} sizes="80px" className="aspect-square w-full rounded-md object-cover" />
+                  <ProductImage src={p?.imageUrl} alt={p?.title ?? ''} sizes="80px" fit={fit} className="aspect-square w-full rounded-md" />
                   <div className="mt-1 h-1.5 w-3/4 rounded bg-brand-100" />
                 </div>
               ))}

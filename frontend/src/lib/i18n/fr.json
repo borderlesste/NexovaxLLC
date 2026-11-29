@@ -3586,5 +3586,9 @@
   "Preparación máxima (días)": "Préparation maximale (jours)",
   "Tránsito mínimo (días)": "Transit minimal (jours)",
   "Tránsito máximo (días)": "Transit maximal (jours)",
-  "Gana {r}% de comisión al compartir": "Gagnez {r} % de commission en partageant"
+  "Gana {r}% de comisión al compartir": "Gagnez {r} % de commission en partageant",
+  "Fotos de los productos": "Photos des produits",
+  "Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos) y a la galería del producto. Las fotos nunca se deforman.": "S'applique aux fiches produit (accueil, catalogue, recherche, produits associés, favoris) et à la galerie du produit. Les photos ne sont jamais déformées.",
+  "Foto completa, sin recortes (recomendado)": "Photo entière, sans recadrage (recommandé)",
+  "Llenar la tarjeta (puede recortar los bordes)": "Remplir la fiche (peut rogner les bords)"
 }

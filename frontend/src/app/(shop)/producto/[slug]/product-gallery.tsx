@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Heart, Maximize2 } from 'lucide-react';
 import { useToggleFavorite } from '@/components/shop/hooks';
-import { ProductImage } from '@/components/shop/product-card';
+import { ProductImage, useCardImageFit } from '@/components/shop/product-card';
 import { ShareButton } from '@/components/shop/share-button';
 import { Dialog } from '@/components/ui/misc';
 import { t } from '@/lib/i18n';
@@ -19,6 +19,7 @@ export function ProductGallery({ product, variantId, colorVariants }: {
   const { images, title } = product;
   const [manualUrl, setManualUrl] = useState<string | null>(null);
   const [zoom, setZoom] = useState(false);
+  const fit = useCardImageFit();
   const fav = useToggleFavorite();
 
   // A photo linked to the same color also applies to sizes without their own photo.
@@ -45,7 +46,7 @@ export function ProductGallery({ product, variantId, colorVariants }: {
   return (
     <section aria-label={t('Fotos del producto')} className="min-w-0">
       <div className="card relative overflow-hidden bg-surface">
-        <ProductImage src={current?.url} alt={current?.alt || title} sizes="(min-width: 1400px) 680px, (min-width: 1024px) 50vw, 100vw" priority className="aspect-[5/4] w-full object-cover" />
+        <ProductImage src={current?.url} alt={current?.alt || title} sizes="(min-width: 1400px) 680px, (min-width: 1024px) 50vw, 100vw" priority fit={fit} className="aspect-[5/4] w-full" />
         <div className="absolute right-3 top-3 flex gap-2">
           <button type="button" onClick={() => fav.toggle(product.id)} aria-pressed={!!product.isFavorite} aria-label={t('Favorito')} className="grid size-10 place-items-center rounded-full bg-white shadow">
             <Heart className={cn('size-5', product.isFavorite && 'fill-brand-600 text-brand-600')} />
@@ -64,7 +65,7 @@ export function ProductGallery({ product, variantId, colorVariants }: {
         <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
           {images.map((im, i) => (
             <button type="button" key={im.url} onClick={() => setManualUrl(im.url)} aria-label={position(i)} aria-pressed={i === index} className={cn('size-14 shrink-0 overflow-hidden rounded-lg border-2 sm:size-16', i === index ? 'border-brand-600' : 'border-line')}>
-              <ProductImage src={im.url} alt="" sizes="64px" className="size-full object-cover" />
+              <ProductImage src={im.url} alt="" sizes="64px" fit={fit} className="size-full" />
             </button>
           ))}
         </div>

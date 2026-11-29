@@ -15,6 +15,8 @@ export interface PublicConfig {
   /** Countries the marketplace delivers to; empty = all. */
   deliveryCountries?: string[];
   sellerRegistration: boolean;
+  /** Product cards: CONTAIN (whole photo, never cropped) or COVER (fills the card, may crop). */
+  cardImageFit?: 'CONTAIN' | 'COVER';
   /** Maintenance mode: only administrators can use the site. */
   maintenance?: boolean;
   stripePublishableKey?: string | null;

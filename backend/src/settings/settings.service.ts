@@ -143,7 +143,15 @@ export interface CompanyInfo {
 export interface CatalogListingSettings {
   /** Products per page in /catalogo, category pages and search results (CATALOG_PAGE_SIZE_MIN..MAX). */
   pageSize: number;
+  /**
+   * How product photos sit in product cards (catalog, home, search, related, favorites):
+   * CONTAIN shows the whole photo, never cropped or stretched, over a blurred copy of itself;
+   * COVER fills the card and may crop the edges.
+   */
+  imageFit: CatalogImageFit;
 }
+export const CATALOG_IMAGE_FITS = ['CONTAIN', 'COVER'] as const;
+export type CatalogImageFit = (typeof CATALOG_IMAGE_FITS)[number];
 /** Bounds of catalog.listing.pageSize; the max is also the API cap for ?pageSize on /products. */
 export const CATALOG_PAGE_SIZE_MIN = 4;
 export const CATALOG_PAGE_SIZE_MAX = 60;
@@ -242,7 +250,7 @@ const DEFAULTS: PlatformSettings = {
   },
   'company.info': { legalName: '', jurisdiction: '', address: '', registrationNumber: '', taxId: '', legalRepresentative: '', phone: '', supportHours: '', footerText: '' },
   'home.layout': defaultHomeLayout(),
-  'catalog.listing': { pageSize: 12 },
+  'catalog.listing': { pageSize: 12, imageFit: 'CONTAIN' },
   'receipts.seller_tax_id': DEFAULT_RECEIPT_TAX_ID,
   'security.controls': DEFAULT_SECURITY_CONTROLS,
 };
@@ -277,6 +285,7 @@ export class SettingsService {
     out['company.info'] = { ...DEFAULTS['company.info'], ...(out['company.info'] ?? {}) };
     out['home.layout'] = normalizeHomeLayout(out['home.layout']);
     out['catalog.listing'] = { ...DEFAULTS['catalog.listing'], ...(out['catalog.listing'] ?? {}) };
+    if (!(CATALOG_IMAGE_FITS as readonly string[]).includes(out['catalog.listing'].imageFit)) out['catalog.listing'].imageFit = DEFAULTS['catalog.listing'].imageFit;
     out['receipts.seller_tax_id'] = normalizeReceiptTaxId(out['receipts.seller_tax_id']);
     out['security.controls'] = normalizeSecurityControls(out['security.controls']);
     if (!client) {

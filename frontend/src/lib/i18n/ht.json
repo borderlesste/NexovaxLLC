@@ -3586,5 +3586,9 @@
   "Preparación máxima (días)": "Preparasyon maksimòm (jou)",
   "Tránsito mínimo (días)": "Transpò minimòm (jou)",
   "Tránsito máximo (días)": "Transpò maksimòm (jou)",
-  "Gana {r}% de comisión al compartir": "Touche {r}% komisyon lè w pataje"
+  "Gana {r}% de comisión al compartir": "Touche {r}% komisyon lè w pataje",
+  "Fotos de los productos": "Foto pwodwi yo",
+  "Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos) y a la galería del producto. Las fotos nunca se deforman.": "Sa aplike sou kat pwodwi yo (akèy, katalòg, rechèch, pwodwi ki gen rapò, favori) ak nan galri pwodwi a. Foto yo pa janm defòme.",
+  "Foto completa, sin recortes (recomendado)": "Foto konplè, san koupe (rekòmande)",
+  "Llenar la tarjeta (puede recortar los bordes)": "Ranpli kat la (ka koupe bò yo)"
 }
