@@ -202,11 +202,50 @@ export class ShippingService {
     return this.shippo.enabled;
   }
 
+  /** Converts a stored weight to kg. Legacy rows may be in g, oz or lb (any case); a missing unit is kg. */
+  static toKg(value: unknown, unit?: string | null) {
+    const KG_PER: Record<string, number> = { kg: 1, g: 0.001, oz: 0.028349523125, lb: 0.45359237 };
+    const u = String(unit ?? 'kg').trim().toLowerCase().replace(/^lbs$/, 'lb').replace(/^(gr|grams?)$/, 'g').replace(/^(ounces?)$/, 'oz');
+    return Number(value) * (KG_PER[u] ?? 1);
+  }
+
+  /**
+   * Shippo customs lines for the units inside ONE parcel. Shippo reads net_weight and value_amount as the
+   * line TOTAL (quantity x unit), so both are multiplied by the units of that line in this parcel.
+   * Money is summed in cents to avoid float drift.
+   */
+  static customsLines(fromCountry: string, items: any[]) {
+    const alnum = (v: unknown, max: number) => String(v ?? '').normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, max);
+    let declaredCents = 0;
+    const lines = items
+      .filter((i) => Number(i.qty) > 0)
+      .map((i) => {
+        const qty = Math.trunc(Number(i.qty));
+        const unitKg = i.weight_value ? ShippingService.toKg(i.weight_value, i.weight_unit) : 0.5;
+        const lineCents = Math.round(Number(i.unit_price ?? 0) * 100) * qty;
+        declaredCents += lineCents;
+        const hs = String(i.hs_code ?? '').replace(/\D/g, '');
+        return {
+          description: String(i.title).slice(0, 100),
+          quantity: qty,
+          net_weight: Math.max(unitKg * qty, 0.001).toFixed(3),
+          mass_unit: 'kg' as const,
+          value_amount: (lineCents / 100).toFixed(2),
+          value_currency: i.currency_code,
+          origin_country: /^[A-Z]{2}$/.test(i.country_of_origin_code ?? '') ? i.country_of_origin_code : fromCountry,
+          sku_code: alnum(i.sku, 30) || undefined,
+          manufacturer_code: alnum(i.brand, 20) || alnum(i.seller_slug, 20) || undefined,
+          ...(hs.length >= 6 ? { tariff_number: hs.slice(0, 10) } : {}),
+        };
+      });
+    return { lines, declared: declaredCents / 100 };
+  }
+
   static parcelFor(items: { weight_value?: any; weight_unit?: string; length_value?: any; width_value?: any; height_value?: any; dimension_unit?: string; qty: number }[]): Parcel {
     let weight = 0;
     let length = 0, width = 0, height = 0;
     for (const a of items) {
-      const w = a.weight_value ? Number(a.weight_value) * (a.weight_unit === 'g' ? 0.001 : a.weight_unit === 'lb' ? 0.4536 : a.weight_unit === 'oz' ? 0.02835 : 1) : 0.5;
+      const w = a.weight_value ? ShippingService.toKg(a.weight_value, a.weight_unit) : 0.5;
       weight += w * a.qty;
       const f = a.dimension_unit === 'mm' ? 0.1 : a.dimension_unit === 'm' ? 100 : a.dimension_unit === 'in' ? 2.54 : 1;
       length = Math.max(length, a.length_value ? Number(a.length_value) * f : 30);
@@ -244,35 +283,16 @@ export class ShippingService {
 
   /** Shippo customs declaration for the items of a parcel (SKU, brand/manufacturer, HS code, origin, EEI exemption). */
   private async customsFor(fromCountry: string, signer: string, reference: string, items: any[]) {
-    const alnum = (v: unknown, max: number) => String(v ?? '').normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, max);
+    const { lines, declared } = ShippingService.customsLines(fromCountry, items);
+    if (!lines.length) throw conflict('CUSTOMS_NO_ITEMS', 'El paquete no tiene artículos para la declaración de aduana.');
     // US exports: exemption code below the USD 2,500 filing threshold (above it an AES ITN is required).
-    const declared = items.reduce((acc, i) => acc + Number(i.unit_price ?? 0) * i.qty, 0);
     let eelPfc: string | null = null;
     if (fromCountry === 'US') {
       if (declared > 2500)
         throw new AppError('CUSTOMS_ITN_REQUIRED', 'Los envíos internacionales de más de US$ 2.500 desde EE. UU. requieren un número ITN de exportación (AES). Registra este envío con guía manual.', HttpStatus.CONFLICT);
       eelPfc = 'NOEEI_30_37_a';
     }
-    return this.shippo.customsDeclaration({
-      signer,
-      reference,
-      eelPfc,
-      items: items.map((i) => {
-        const hs = String(i.hs_code ?? '').replace(/\D/g, '');
-        return {
-          description: String(i.title).slice(0, 100),
-          quantity: i.qty,
-          net_weight: (i.weight_value ? Number(i.weight_value) * (i.weight_unit === 'g' ? 0.001 : i.weight_unit === 'lb' ? 0.4536 : 1) : 0.5).toFixed(3),
-          mass_unit: 'kg' as const,
-          value_amount: Number(i.unit_price ?? 0).toFixed(2),
-          value_currency: i.currency_code,
-          origin_country: /^[A-Z]{2}$/.test(i.country_of_origin_code ?? '') ? i.country_of_origin_code : fromCountry,
-          sku_code: alnum(i.sku, 30) || undefined,
-          manufacturer_code: alnum(i.brand, 20) || alnum(i.seller_slug, 20) || undefined,
-          ...(hs.length >= 6 ? { tariff_number: hs.slice(0, 10) } : {}),
-        };
-      }),
-    });
+    return this.shippo.customsDeclaration({ signer, reference, eelPfc, items: lines });
   }
 
   /**
@@ -456,7 +476,7 @@ export class ShippingService {
     const pkg = await this.db.one(`select * from public.shipment_packages where shipment_id = $1 order by package_sequence limit 1`, [shipmentId]);
     if (!from || !to || !pkg) throw conflict('SHIPMENT_INCOMPLETE', 'Faltan datos del envío (direcciones o paquete).');
     const parcel: Parcel = {
-      weightKg: (pkg.weight_unit === 'kg' ? Number(pkg.weight_value) : Number(pkg.weight_value) * 0.4536).toFixed(3),
+      weightKg: ShippingService.toKg(pkg.weight_value, pkg.weight_unit).toFixed(3),
       length: Number(pkg.length_value).toFixed(1),
       width: Number(pkg.width_value).toFixed(1),
       height: Number(pkg.height_value).toFixed(1),
@@ -481,8 +501,8 @@ export class ShippingService {
            left join public.products p on p.id = oi.product_id
            left join public.brands b on b.id = p.brand_id
            left join public.sellers s on s.id = oi.seller_id
-          where spi.shipment_id = $1`,
-        [shipmentId],
+          where spi.shipment_id = $1 and spi.shipment_package_id = $2 and spi.quantity > 0`,
+        [shipmentId, pkg.id],
       );
       customsId = await this.customsFor(from.country_code, from.recipient_name || 'Seller', `NX-${s.public_number}`, items);
     }
