@@ -7,7 +7,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
-import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX, CATALOG_IMAGE_FITS } from '../settings/settings.service';
+import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX, CATALOG_IMAGE_FITS, CATALOG_IMAGE_PX_MIN, CATALOG_IMAGE_PX_MAX } from '../settings/settings.service';
 import { normalizeReceiptTaxId, RECEIPT_TAX_ID_ELIGIBLE_TYPES } from '../orders/receipt-tax-id';
 import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import { OnboardingInput, SellerService } from '../seller/seller.service';
@@ -1020,7 +1020,14 @@ export class AdminService {
         throw badRequest('PAGE_SIZE_INVALID', `Los productos por página deben ser un número entero entre ${CATALOG_PAGE_SIZE_MIN} y ${CATALOG_PAGE_SIZE_MAX}.`);
       const fit = (cl as any)?.imageFit ?? 'CONTAIN';
       if (!(CATALOG_IMAGE_FITS as readonly string[]).includes(fit)) throw badRequest('SETTING_INVALID', 'Ajuste de fotos inválido.');
-      s['catalog.listing'] = { pageSize: n, imageFit: fit };
+      const current = (await this.settings.get('catalog.listing')).imageGuide;
+      const g = { ...current, ...((cl as any)?.imageGuide ?? {}) };
+      const px = (v: unknown) => Number.isInteger(v) && (v as number) >= CATALOG_IMAGE_PX_MIN && (v as number) <= CATALOG_IMAGE_PX_MAX;
+      if (![g.recommendedWidth, g.recommendedHeight, g.minWidth, g.minHeight].every(px))
+        throw badRequest('IMAGE_GUIDE_INVALID', `Los tamaños de foto deben ser números enteros entre ${CATALOG_IMAGE_PX_MIN} y ${CATALOG_IMAGE_PX_MAX} píxeles.`);
+      if (g.minWidth > g.recommendedWidth || g.minHeight > g.recommendedHeight)
+        throw badRequest('IMAGE_GUIDE_INVALID', 'El tamaño mínimo de foto no puede superar el tamaño recomendado.');
+      s['catalog.listing'] = { pageSize: n, imageFit: fit, imageGuide: { recommendedWidth: g.recommendedWidth, recommendedHeight: g.recommendedHeight, minWidth: g.minWidth, minHeight: g.minHeight } };
     }
     const sc = s['security.controls'];
     if (sc != null) {

@@ -3596,5 +3596,16 @@
   "La foto llena toda la tarjeta y sus bordes pueden recortarse. Deja el producto centrado y con margen alrededor.": "Foto a ranpli tout kat la epi bò li yo ka koupe. Kenbe pwodwi a nan mitan ak yon ti espas otou li.",
   "La foto se muestra completa, sin recortes ni deformación. El espacio libre se rellena con un fondo difuminado de la misma foto.": "Foto a parèt konplè, san koupe ni defòme. Espas ki rete a ranpli ak yon fon flou menm foto a.",
   "Se usa la imagen marcada como principal (estrella).": "Se imaj ki make kòm prensipal la (zetwal) yo itilize.",
-  "Sube una imagen para ver cómo queda.": "Telechaje yon imaj pou w wè kijan li parèt."
+  "Sube una imagen para ver cómo queda.": "Telechaje yon imaj pou w wè kijan li parèt.",
+  "“{name}” es pequeña ({w} × {h} px) y puede verse borrosa. Usa al menos {mw} × {mh} px; lo ideal es {rw} × {rh} px.": "“{name}” piti ({w} × {h} px) epi li ka parèt flou. Sèvi ak omwen {mw} × {mh} px; pi bon an se {rw} × {rh} px.",
+  "“{name}” mide {w} × {h} px. Para que llene mejor la tarjeta, usa la proporción {r} (por ejemplo {rw} × {rh} px).": "“{name}” mezire {w} × {h} px. Pou li ranpli kat la pi byen, sèvi ak pwopòsyon {r} (pa egzanp {rw} × {rh} px).",
+  "{w} × {h} px. Mínimo recomendado: {mw} × {mh} px.": "{w} × {h} px. Minimòm rekòmande: {mw} × {mh} px.",
+  "Baja resolución": "Ba rezolisyon",
+  "Tamaño recomendado: {rw} × {rh} px (proporción {r}, ancho × alto). Mínimo: {mw} × {mh} px; por debajo, la foto puede verse borrosa.": "Gwosè rekòmande: {rw} × {rh} px (pwopòsyon {r}, lajè × wotè). Minimòm: {mw} × {mh} px; pi piti pase sa, foto a ka parèt flou.",
+  "Ancho recomendado de las fotos": "Lajè rekòmande foto yo",
+  "Alto recomendado de las fotos": "Wotè rekòmande foto yo",
+  "Ancho mínimo de las fotos": "Lajè minimòm foto yo",
+  "Alto mínimo de las fotos": "Wotè minimòm foto yo",
+  "Píxeles. Ancho y alto recomendados definen la proporción que se sugiere a los vendedores.": "Piksèl. Lajè ak wotè rekòmande yo fikse pwopòsyon yo sijere bay vandè yo.",
+  "Píxeles. Por debajo, el editor avisa al vendedor de que la foto puede verse borrosa.": "Piksèl. Pi piti pase sa, editè a avèti vandè a ke foto a ka parèt flou."
 }

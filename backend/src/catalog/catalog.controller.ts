@@ -63,6 +63,8 @@ export class CatalogController {
       productModeration: s['features.mandatory_moderation'] === true,
       // Product cards: CONTAIN (whole photo, no crop) or COVER (fills the card, may crop).
       cardImageFit: s['catalog.listing'].imageFit,
+      // Seller product editor: recommended photo size/proportion and the low-resolution threshold.
+      imageGuide: s['catalog.listing'].imageGuide,
       maintenance: !!s['features.maintenance_mode'],
       social: s['social.links'] ?? [],
       company: s['company.info'],

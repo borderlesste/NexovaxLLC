@@ -3596,5 +3596,16 @@
   "La foto llena toda la tarjeta y sus bordes pueden recortarse. Deja el producto centrado y con margen alrededor.": "La photo remplit toute la fiche et ses bords peuvent être rognés. Gardez le produit centré avec une marge autour.",
   "La foto se muestra completa, sin recortes ni deformación. El espacio libre se rellena con un fondo difuminado de la misma foto.": "La photo s'affiche en entier, sans recadrage ni déformation. L'espace libre est rempli d'un fond flou de la même photo.",
   "Se usa la imagen marcada como principal (estrella).": "L'image marquée comme principale (étoile) est utilisée.",
-  "Sube una imagen para ver cómo queda.": "Importez une image pour voir le rendu."
+  "Sube una imagen para ver cómo queda.": "Importez une image pour voir le rendu.",
+  "“{name}” es pequeña ({w} × {h} px) y puede verse borrosa. Usa al menos {mw} × {mh} px; lo ideal es {rw} × {rh} px.": "« {name} » est petite ({w} × {h} px) et peut paraître floue. Utilisez au moins {mw} × {mh} px ; l'idéal est {rw} × {rh} px.",
+  "“{name}” mide {w} × {h} px. Para que llene mejor la tarjeta, usa la proporción {r} (por ejemplo {rw} × {rh} px).": "« {name} » mesure {w} × {h} px. Pour mieux remplir la fiche, utilisez la proportion {r} (par exemple {rw} × {rh} px).",
+  "{w} × {h} px. Mínimo recomendado: {mw} × {mh} px.": "{w} × {h} px. Minimum recommandé : {mw} × {mh} px.",
+  "Baja resolución": "Basse résolution",
+  "Tamaño recomendado: {rw} × {rh} px (proporción {r}, ancho × alto). Mínimo: {mw} × {mh} px; por debajo, la foto puede verse borrosa.": "Taille recommandée : {rw} × {rh} px (proportion {r}, largeur × hauteur). Minimum : {mw} × {mh} px ; en dessous, la photo peut paraître floue.",
+  "Ancho recomendado de las fotos": "Largeur recommandée des photos",
+  "Alto recomendado de las fotos": "Hauteur recommandée des photos",
+  "Ancho mínimo de las fotos": "Largeur minimale des photos",
+  "Alto mínimo de las fotos": "Hauteur minimale des photos",
+  "Píxeles. Ancho y alto recomendados definen la proporción que se sugiere a los vendedores.": "Pixels. La largeur et la hauteur recommandées définissent la proportion suggérée aux vendeurs.",
+  "Píxeles. Por debajo, el editor avisa al vendedor de que la foto puede verse borrosa.": "Pixels. En dessous, l'éditeur avertit le vendeur que la photo peut paraître floue."
 }

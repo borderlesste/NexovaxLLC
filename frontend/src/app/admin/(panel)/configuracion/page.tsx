@@ -230,6 +230,18 @@ export default function SettingsPage() {
                       <option value="COVER">{t('Llenar la tarjeta (puede recortar los bordes)')}</option>
                     </Select>
                   </Field>
+                  <Field label={t('Ancho recomendado de las fotos')} hint={t('Píxeles. Ancho y alto recomendados definen la proporción que se sugiere a los vendedores.')}>
+                    <Input inputMode="numeric" suffix="px" value={String(s['catalog.listing']?.imageGuide?.recommendedWidth ?? '')} onChange={(e) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageGuide: { ...(s['catalog.listing']?.imageGuide ?? {}), recommendedWidth: Number(e.target.value.replace(/[^\d]/g, '')) || '' } })} />
+                  </Field>
+                  <Field label={t('Alto recomendado de las fotos')} hint={t('Píxeles. Ancho y alto recomendados definen la proporción que se sugiere a los vendedores.')}>
+                    <Input inputMode="numeric" suffix="px" value={String(s['catalog.listing']?.imageGuide?.recommendedHeight ?? '')} onChange={(e) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageGuide: { ...(s['catalog.listing']?.imageGuide ?? {}), recommendedHeight: Number(e.target.value.replace(/[^\d]/g, '')) || '' } })} />
+                  </Field>
+                  <Field label={t('Ancho mínimo de las fotos')} hint={t('Píxeles. Por debajo, el editor avisa al vendedor de que la foto puede verse borrosa.')}>
+                    <Input inputMode="numeric" suffix="px" value={String(s['catalog.listing']?.imageGuide?.minWidth ?? '')} onChange={(e) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageGuide: { ...(s['catalog.listing']?.imageGuide ?? {}), minWidth: Number(e.target.value.replace(/[^\d]/g, '')) || '' } })} />
+                  </Field>
+                  <Field label={t('Alto mínimo de las fotos')} hint={t('Píxeles. Por debajo, el editor avisa al vendedor de que la foto puede verse borrosa.')}>
+                    <Input inputMode="numeric" suffix="px" value={String(s['catalog.listing']?.imageGuide?.minHeight ?? '')} onChange={(e) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageGuide: { ...(s['catalog.listing']?.imageGuide ?? {}), minHeight: Number(e.target.value.replace(/[^\d]/g, '')) || '' } })} />
+                  </Field>
                 </div>
               </Card>
               <Card>

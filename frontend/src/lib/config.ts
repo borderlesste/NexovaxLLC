@@ -17,6 +17,8 @@ export interface PublicConfig {
   sellerRegistration: boolean;
   /** Product cards: CONTAIN (whole photo, never cropped) or COVER (fills the card, may crop). */
   cardImageFit?: 'CONTAIN' | 'COVER';
+  /** Seller photo guide: recommended size (and so proportion) and the low-resolution threshold, in pixels. */
+  imageGuide?: { recommendedWidth: number; recommendedHeight: number; minWidth: number; minHeight: number };
   /** Maintenance mode: only administrators can use the site. */
   maintenance?: boolean;
   stripePublishableKey?: string | null;

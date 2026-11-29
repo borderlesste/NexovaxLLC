@@ -18,6 +18,7 @@ import { productMetadataLabels } from '@/lib/product-metadata';
 import { SellerProductPreorders } from '@/components/seller/product-preorders';
 import { MediaVariantSelect } from '@/components/seller/media-variant-select';
 import { ProductCard, useCardImageFit } from '@/components/shop/product-card';
+import { fileImageSize, isLowRes, isOffRatio, ratioLabel, useImageGuide } from '@/lib/image-guide';
 import { ShippingDimensions } from '@/components/seller/shipping-dimensions';
 import { DestinationsCard, type DestinationDraft } from '@/components/seller/destinations-card';
 import { emptyFreeShipping, FreeShippingCard, freeShippingBody, freeShippingError, type FreeShippingDraft } from '@/components/seller/free-shipping-card';
@@ -161,12 +162,27 @@ export function ProductEditor({ productId }: { productId?: string }) {
     }
   };
 
+  const guide = useImageGuide();
+  /** Natural size of each uploaded photo, read when its thumbnail loads (low-resolution badge). */
+  const [mediaSize, setMediaSize] = useState<Record<string, { w: number; h: number }>>({});
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     if (!productId) return toast.info(t('Guarda el borrador primero para poder subir imágenes.'));
     const form = new FormData();
     Array.from(files).forEach((file) => form.append('files', file));
     setUploading(true);
+    if (guide) {
+      // Warn, never block: a small or oddly shaped photo still uploads.
+      for (const file of Array.from(files)) {
+        const size = await fileImageSize(file);
+        if (!size) continue;
+        const vars = { name: file.name, w: size.w, h: size.h, rw: guide.recommendedWidth, rh: guide.recommendedHeight, mw: guide.minWidth, mh: guide.minHeight, r: ratioLabel(guide.recommendedWidth, guide.recommendedHeight) };
+        if (isLowRes(guide, size.w, size.h))
+          toast.warning(t('“{name}” es pequeña ({w} × {h} px) y puede verse borrosa. Usa al menos {mw} × {mh} px; lo ideal es {rw} × {rh} px.', vars), { duration: 9000 });
+        else if (isOffRatio(guide, size.w, size.h))
+          toast.info(t('“{name}” mide {w} × {h} px. Para que llene mejor la tarjeta, usa la proporción {r} (por ejemplo {rw} × {rh} px).', vars), { duration: 9000 });
+      }
+    }
     try {
       const r = await upload(`/seller/products/${productId}/media`, form);
       qc.setQueryData(['seller-product', productId], r);
@@ -363,7 +379,12 @@ export function ProductEditor({ productId }: { productId?: string }) {
                 {media.map((m: any) => (
                   <div key={m.id} className={cn('group relative overflow-hidden rounded-xl border-2 bg-surface', m.isPrimary ? 'border-brand-600' : 'border-line')}>
                     <div className="relative">
-                      <img src={m.url} alt="" className="aspect-square w-full object-contain" />
+                      <img src={m.url} alt="" className="aspect-square w-full object-contain"
+                        onLoad={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; setMediaSize((x) => (x[m.id]?.w === w && x[m.id]?.h === h ? x : { ...x, [m.id]: { w, h } })); }} />
+                      {guide && mediaSize[m.id] && isLowRes(guide, mediaSize[m.id].w, mediaSize[m.id].h) && (
+                        <span title={t('{w} × {h} px. Mínimo recomendado: {mw} × {mh} px.', { w: mediaSize[m.id].w, h: mediaSize[m.id].h, mw: guide.minWidth, mh: guide.minHeight })}
+                          className="absolute left-1 top-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">{t('Baja resolución')}</span>
+                      )}
                       <div className="absolute inset-x-0 bottom-0 flex justify-between bg-white/90 p-1 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
                         <button onClick={() => mediaAction(m.id, 'primary')} title={t('Principal')} aria-label={t('Principal')}><Star className={cn('size-4', m.isPrimary && 'fill-amber-400 text-amber-400')} /></button>
                         <button onClick={() => mediaAction(m.id, 'delete')} title={t('Eliminar')} aria-label={t('Eliminar')}><Trash2 className="size-4 text-red-600" /></button>
@@ -373,6 +394,11 @@ export function ProductEditor({ productId }: { productId?: string }) {
                   </div>
                 ))}
               </div>
+              {guide && (
+                <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-xs text-muted">
+                  {t('Tamaño recomendado: {rw} × {rh} px (proporción {r}, ancho × alto). Mínimo: {mw} × {mh} px; por debajo, la foto puede verse borrosa.', { rw: guide.recommendedWidth, rh: guide.recommendedHeight, r: ratioLabel(guide.recommendedWidth, guide.recommendedHeight), mw: guide.minWidth, mh: guide.minHeight })}
+                </p>
+              )}
             </div>
           </Card>
 
