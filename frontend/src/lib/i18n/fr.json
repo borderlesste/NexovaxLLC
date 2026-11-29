@@ -3590,5 +3590,11 @@
   "Fotos de los productos": "Photos des produits",
   "Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos) y a la galería del producto. Las fotos nunca se deforman.": "S'applique aux fiches produit (accueil, catalogue, recherche, produits associés, favoris) et à la galerie du produit. Les photos ne sont jamais déformées.",
   "Foto completa, sin recortes (recomendado)": "Photo entière, sans recadrage (recommandé)",
-  "Llenar la tarjeta (puede recortar los bordes)": "Remplir la fiche (peut rogner les bords)"
+  "Llenar la tarjeta (puede recortar los bordes)": "Remplir la fiche (peut rogner les bords)",
+  "Vista previa en el catálogo": "Aperçu dans le catalogue",
+  "Así verán los compradores tu producto en las tarjetas del catálogo.": "Voici comment les acheteurs verront votre produit dans les fiches du catalogue.",
+  "La foto llena toda la tarjeta y sus bordes pueden recortarse. Deja el producto centrado y con margen alrededor.": "La photo remplit toute la fiche et ses bords peuvent être rognés. Gardez le produit centré avec une marge autour.",
+  "La foto se muestra completa, sin recortes ni deformación. El espacio libre se rellena con un fondo difuminado de la misma foto.": "La photo s'affiche en entier, sans recadrage ni déformation. L'espace libre est rempli d'un fond flou de la même photo.",
+  "Se usa la imagen marcada como principal (estrella).": "L'image marquée comme principale (étoile) est utilisée.",
+  "Sube una imagen para ver cómo queda.": "Importez une image pour voir le rendu."
 }

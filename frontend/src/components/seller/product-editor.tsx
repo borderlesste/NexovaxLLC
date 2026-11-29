@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Check, FileText, Globe, ImageIcon, Info, Layers, Link2, Plus, Save, SlidersHorizontal, Star, Tag, Trash2, Truck, UploadCloud, Wand2, X,
+  Check, Eye, FileText, Globe, ImageIcon, Info, Layers, Link2, Plus, Save, SlidersHorizontal, Star, Tag, Trash2, Truck, UploadCloud, Wand2, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { del, errorMessage, get, post, put, upload } from '@/lib/api';
@@ -17,6 +17,7 @@ import { getLocale, t } from '@/lib/i18n';
 import { productMetadataLabels } from '@/lib/product-metadata';
 import { SellerProductPreorders } from '@/components/seller/product-preorders';
 import { MediaVariantSelect } from '@/components/seller/media-variant-select';
+import { ProductCard, useCardImageFit } from '@/components/shop/product-card';
 import { ShippingDimensions } from '@/components/seller/shipping-dimensions';
 import { DestinationsCard, type DestinationDraft } from '@/components/seller/destinations-card';
 import { emptyFreeShipping, FreeShippingCard, freeShippingBody, freeShippingError, type FreeShippingDraft } from '@/components/seller/free-shipping-card';
@@ -188,6 +189,12 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
   const activeCount = variants.filter((v) => v.active).length;
   const media = (existing.data ?? product)?.media ?? [];
+  const cardFit = useCardImageFit();
+  // Card preview: what buyers see in the catalog (main photo, title, lowest active price).
+  const previewVariant = variants.filter((v) => v.active && Number(v.price) > 0).sort((a, b) => Number(a.price) - Number(b.price))[0];
+  const previewPrice = previewVariant ? Number(previewVariant.price) : null;
+  const previewCompare = previewVariant && Number(previewVariant.compareAtPrice) > Number(previewVariant.price) ? Number(previewVariant.compareAtPrice) : null;
+  const previewImage = (media.find((m: any) => m.isPrimary) ?? media[0])?.url ?? null;
   const single = !options.some((o) => o.name.trim() && o.values.length);
 
   if (productId && !loaded) return <div className="grid min-h-[50vh] place-items-center text-muted">{t('Cargando producto…')}</div>;
@@ -366,6 +373,28 @@ export function ProductEditor({ productId }: { productId?: string }) {
                   </div>
                 ))}
               </div>
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader icon={<Eye />} title={t('Vista previa en el catálogo')} subtitle={t('Así verán los compradores tu producto en las tarjetas del catálogo.')} />
+            <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start">
+              {/* inert: a picture of the card; its links and buttons must not act on the real product. */}
+              <div inert className="pointer-events-none w-full max-w-[220px] shrink-0 select-none">
+                <ProductCard hideSeller p={{
+                  id: productId ?? 'preview', slug: '', title: f.title.trim() || t('Nombre del producto'),
+                  price: previewPrice != null ? String(previewPrice) : null,
+                  compareAtPrice: previewCompare != null ? String(previewCompare) : null,
+                  discountPercent: previewCompare && previewPrice ? Math.round((1 - previewPrice / previewCompare) * 100) : null,
+                  imageUrl: previewImage, rating: 0, reviewCount: 0, seller: { id: '', name: '', slug: '' },
+                }} />
+              </div>
+              <p className="text-xs text-muted">
+                {cardFit === 'COVER'
+                  ? t('La foto llena toda la tarjeta y sus bordes pueden recortarse. Deja el producto centrado y con margen alrededor.')
+                  : t('La foto se muestra completa, sin recortes ni deformación. El espacio libre se rellena con un fondo difuminado de la misma foto.')}
+                {' '}{media.length ? t('Se usa la imagen marcada como principal (estrella).') : t('Sube una imagen para ver cómo queda.')}
+              </p>
             </div>
           </Card>
 

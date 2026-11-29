@@ -3590,5 +3590,11 @@
   "Fotos de los productos": "Foto pwodwi yo",
   "Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos) y a la galería del producto. Las fotos nunca se deforman.": "Sa aplike sou kat pwodwi yo (akèy, katalòg, rechèch, pwodwi ki gen rapò, favori) ak nan galri pwodwi a. Foto yo pa janm defòme.",
   "Foto completa, sin recortes (recomendado)": "Foto konplè, san koupe (rekòmande)",
-  "Llenar la tarjeta (puede recortar los bordes)": "Ranpli kat la (ka koupe bò yo)"
+  "Llenar la tarjeta (puede recortar los bordes)": "Ranpli kat la (ka koupe bò yo)",
+  "Vista previa en el catálogo": "Apèsi nan katalòg la",
+  "Así verán los compradores tu producto en las tarjetas del catálogo.": "Men kijan achtè yo ap wè pwodwi ou nan kat katalòg la.",
+  "La foto llena toda la tarjeta y sus bordes pueden recortarse. Deja el producto centrado y con margen alrededor.": "Foto a ranpli tout kat la epi bò li yo ka koupe. Kenbe pwodwi a nan mitan ak yon ti espas otou li.",
+  "La foto se muestra completa, sin recortes ni deformación. El espacio libre se rellena con un fondo difuminado de la misma foto.": "Foto a parèt konplè, san koupe ni defòme. Espas ki rete a ranpli ak yon fon flou menm foto a.",
+  "Se usa la imagen marcada como principal (estrella).": "Se imaj ki make kòm prensipal la (zetwal) yo itilize.",
+  "Sube una imagen para ver cómo queda.": "Telechaje yon imaj pou w wè kijan li parèt."
 }
