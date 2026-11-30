@@ -1,5 +1,5 @@
 import { cached } from '../common/single-flight';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { taxonomyOptionLabel } from '../common/i18n-catalog';
 import { attributeLabel } from '../common/attributes';
 import { DbService } from '../db/db.service';
@@ -81,8 +81,29 @@ const nameMatch = (col: string) =>
   `(public.nx_search_norm(${col}) like '%' || public.nx_search_norm($1) || '%'
     or (length($1) >= 4 and extensions.word_similarity(public.nx_search_norm($1), public.nx_search_norm(${col})) >= 0.5))`;
 
+/** Listing queries the home page runs at once: a small database answers 3 quickly rather than 12 slowly. */
+const HOME_QUERY_CONCURRENCY = 3;
+
+/** Runs at most `max` of the given jobs at a time; the rest wait their turn. */
+function limiter(max: number) {
+  let running = 0;
+  const queue: (() => void)[] = [];
+  return async <T>(job: () => Promise<T>): Promise<T> => {
+    if (running >= max) await new Promise<void>((go) => queue.push(go));
+    running++;
+    try {
+      return await job();
+    } finally {
+      running--;
+      queue.shift()?.();
+    }
+  };
+}
+
 @Injectable()
 export class CatalogService {
+  private readonly logger = new Logger(CatalogService.name);
+
   constructor(
     private readonly db: DbService,
     private readonly settings: SettingsService,
@@ -537,20 +558,22 @@ export class CatalogService {
    * revalidates the page every 30 s too), so the many listings here run at most twice a minute.
    */
   async home() {
-    return cached('catalog:home', 30_000, () => this.buildHome());
+    return cached('catalog:home', 30_000, () => this.buildHome(), { staleOnError: true });
   }
 
   private async buildHome() {
+    // Queued, not all at once: a burst of a dozen listings on a busy database could exceed its statement timeout.
+    const run = limiter(HOME_QUERY_CONCURRENCY);
     const [layout, featuredOn, categories, popular] = await Promise.all([
       this.settings.get('home.layout'),
       this.settings.get('features.featured_products').then((v) => !!v),
       this.categories(),
-      this.listProducts({ sort: 'relevance', pageSize: 12 }),
+      run(() => this.listProducts({ sort: 'relevance', pageSize: 12 })),
     ]);
     const on = layout.sections.filter((s) => s.enabled);
     // Sections that may skip products shown above them: fetch more, so they still fill up.
     const extra = (limit: number) => (layout.avoidRepeats ? Math.min(60, limit * 2) : limit);
-    const list = (q: ProductQuery) => this.listProducts(q).then((r) => r.items);
+    const list = (q: ProductQuery) => run(() => this.listProducts(q)).then((r) => r.items);
     const fetchers: Partial<Record<HomeSectionKey, (s: HomeSection) => Promise<unknown>>> = {
       flash_deals: (s) => list({ flash: true, sort: 'flash_ending', pageSize: extra(s.limit) }),
       best_sellers: (s) => list({ soldDays: s.days || 30, sort: 'relevance', pageSize: extra(s.limit) }),
@@ -586,7 +609,17 @@ export class CatalogService {
       },
       top_stores: (s) => this.topStores(s.limit, s.minRating ?? 0),
     };
-    const loaded = await Promise.all(on.map((s) => (fetchers[s.key] ? fetchers[s.key]!(s) : Promise.resolve(null))));
+    // One section failing (e.g. a slow query) leaves that section empty instead of failing the whole home page.
+    const loaded = await Promise.all(
+      on.map((s) =>
+        fetchers[s.key]
+          ? fetchers[s.key]!(s).catch((e) => {
+              this.logger.warn(`home section ${s.key} failed: ${e instanceof Error ? e.message : e}`);
+              return [];
+            })
+          : Promise.resolve(null),
+      ),
+    );
 
     // Same product in two rows looks repetitive: skip it below, unless the section would be left too short.
     const shown = new Set<string>();

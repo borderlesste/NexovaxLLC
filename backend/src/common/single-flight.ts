@@ -5,7 +5,7 @@
 const entries = new Map<string, { at: number; value?: unknown; pending?: Promise<unknown> }>();
 const MAX_ENTRIES = 500;
 
-export async function cached<T>(key: string, ttlMs: number, build: () => Promise<T>): Promise<T> {
+export async function cached<T>(key: string, ttlMs: number, build: () => Promise<T>, opts?: { staleOnError?: boolean }): Promise<T> {
   const now = Date.now();
   const e = entries.get(key);
   if (e && e.value !== undefined && now - e.at < ttlMs) return e.value as T;
@@ -21,6 +21,8 @@ export async function cached<T>(key: string, ttlMs: number, build: () => Promise
         if (cur.value !== undefined) entries.set(key, { at: cur.at, value: cur.value });
         else entries.delete(key);
       }
+      // staleOnError: a failed refresh keeps serving the last good value (still expired, so the next call retries).
+      if (opts?.staleOnError && e?.value !== undefined) return e.value as T;
       throw err;
     },
   );
