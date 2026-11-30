@@ -68,15 +68,6 @@ export const guestCart = {
     else lines.push({ variantId, quantity: Math.min(999, quantity) });
     write(lines);
   },
-  /** "Comprar ahora": raise the line to `quantity` if it holds less; never add on top. */
-  atLeast(variantId: string, quantity: number) {
-    const lines = [...read()];
-    const i = lines.findIndex((l) => l.variantId === variantId);
-    if (i < 0) lines.push({ variantId, quantity: Math.min(999, quantity) });
-    else if (lines[i].quantity < quantity) lines[i] = { variantId, quantity: Math.min(999, quantity) };
-    else return;
-    write(lines);
-  },
   set(variantId: string, quantity: number) {
     write(read().map((l) => (l.variantId === variantId ? { variantId, quantity: Math.min(999, Math.max(1, quantity)) } : l)));
   },
