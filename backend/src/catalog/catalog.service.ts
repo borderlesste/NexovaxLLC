@@ -83,6 +83,9 @@ const nameMatch = (col: string) =>
 
 /** Listing queries the home page runs at once: a small database answers 3 quickly rather than 12 slowly. */
 const HOME_QUERY_CONCURRENCY = 3;
+/** How long the home page is cached; shorter when a section had to fall back to old data. */
+const HOME_TTL_MS = 30_000;
+const HOME_DEGRADED_TTL_MS = 5_000;
 
 /** Runs at most `max` of the given jobs at a time; the rest wait their turn. */
 function limiter(max: number) {
@@ -103,6 +106,8 @@ function limiter(max: number) {
 @Injectable()
 export class CatalogService {
   private readonly logger = new Logger(CatalogService.name);
+  /** Each home section's last successful data, served again when its query fails (see buildHome). */
+  private lastGoodHomeSections = new Map<string, unknown>();
 
   constructor(
     private readonly db: DbService,
@@ -558,10 +563,15 @@ export class CatalogService {
    * revalidates the page every 30 s too), so the many listings here run at most twice a minute.
    */
   async home() {
-    return cached('catalog:home', 30_000, () => this.buildHome(), { staleOnError: true });
+    let degraded = false;
+    return cached('catalog:home', HOME_TTL_MS, () => this.buildHome(() => (degraded = true)), {
+      staleOnError: true,
+      // A page patched with old sections is replaced soon, once the database has had a moment to recover.
+      ttlFor: () => (degraded ? HOME_DEGRADED_TTL_MS : undefined),
+    });
   }
 
-  private async buildHome() {
+  private async buildHome(onDegraded: () => void = () => {}) {
     // Queued, not all at once: a burst of a dozen listings on a busy database could exceed its statement timeout.
     const run = limiter(HOME_QUERY_CONCURRENCY);
     const [layout, featuredOn, categories, popular] = await Promise.all([
@@ -607,19 +617,32 @@ export class CatalogService {
         );
         return ranges.filter((r) => r.items.length);
       },
-      top_stores: (s) => this.topStores(s.limit, s.minRating ?? 0),
+      top_stores: (s) => run(() => this.topStores(s.limit, s.minRating ?? 0)),
     };
-    // One section failing (e.g. a slow query) leaves that section empty instead of failing the whole home page.
+    // One section failing (e.g. a slow query) doesn't fail the whole home page: it shows what it showed last time
+    // (or nothing, if it never loaded). Keyed by the section's settings, so an admin change never reuses the old shape.
+    const lastGood = new Map<string, unknown>();
     const loaded = await Promise.all(
-      on.map((s) =>
-        fetchers[s.key]
-          ? fetchers[s.key]!(s).catch((e) => {
-              this.logger.warn(`home section ${s.key} failed: ${e instanceof Error ? e.message : e}`);
-              return [];
-            })
-          : Promise.resolve(null),
-      ),
+      on.map((s) => {
+        const fetch = fetchers[s.key];
+        if (!fetch) return Promise.resolve(null);
+        const id = `${layout.avoidRepeats}|${featuredOn}|${JSON.stringify(s)}`;
+        return fetch(s).then(
+          (v) => (lastGood.set(id, v), v),
+          (e) => {
+            onDegraded();
+            const prev = this.lastGoodHomeSections.get(id);
+            if (prev !== undefined) lastGood.set(id, prev);
+            this.logger.warn(
+              `home section ${s.key} failed, ${prev !== undefined ? 'serving last good' : 'left empty'}: ${e instanceof Error ? e.message : e}`,
+            );
+            return prev ?? [];
+          },
+        );
+      }),
     );
+    // Only the current sections are kept, so this never grows past one home page's worth.
+    this.lastGoodHomeSections = lastGood;
 
     // Same product in two rows looks repetitive: skip it below, unless the section would be left too short.
     const shown = new Set<string>();
