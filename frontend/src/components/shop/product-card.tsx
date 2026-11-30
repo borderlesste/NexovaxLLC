@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Heart, ImageOff, ShoppingCart, Star, Store } from 'lucide-react';
+import { Heart, ImageOff, ShoppingCart, Star } from 'lucide-react';
 import { useState } from 'react';
 import { money, cn } from '@/lib/utils';
 import { useToggleFavorite } from './hooks';
@@ -45,15 +45,15 @@ export const CARD_SIZES = '(min-width: 1280px) 15vw, (min-width: 1024px) 24vw, (
  */
 export type ImageFit = 'CONTAIN' | 'COVER';
 
-/** Admin → Configuración → General → Catálogo: how product photos sit in product cards. Default: whole photo. */
+/** Admin → Configuración → General → Catálogo: how product photos sit in product cards. Default: fill the card. */
 export function useCardImageFit(): ImageFit {
-  return usePublicConfig()?.cardImageFit === 'COVER' ? 'COVER' : 'CONTAIN';
+  return usePublicConfig()?.cardImageFit === 'CONTAIN' ? 'CONTAIN' : 'COVER';
 }
 
 /**
  * Product photo. Without `fit`, `className` decides (thumbnails: object-contain).
- * With `fit`, `className` sizes a frame: CONTAIN shows the whole photo, never cropped or stretched,
- * over a blurred copy of itself so the frame never looks empty; COVER fills the frame (may crop).
+ * With `fit`, `className` sizes a frame: COVER fills it (centered, may trim the edges, never stretched);
+ * CONTAIN shows the whole photo on a plain white background (margins when the proportion differs).
  */
 export function ProductImage({ src, alt, className, sizes, priority, fit }: { src?: string | null; alt: string; className?: string; sizes?: string; priority?: boolean; fit?: ImageFit }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -67,23 +67,23 @@ export function ProductImage({ src, alt, className, sizes, priority, fit }: { sr
       </div>
     );
   const own = /^\/api\/media\/[0-9a-f-]{36}$/i.test(src);
-  // Same URL and srcset for the backdrop, so the browser downloads the photo only once.
-  const attrs = {
-    src: own ? `${src}?w=640` : src,
-    srcSet: own ? MEDIA_WIDTHS.map((w) => `${src}?w=${w} ${w}w`).join(', ') : undefined,
-    sizes: own ? sizes : undefined,
-    loading: priority ? ('eager' as const) : ('lazy' as const),
-    decoding: 'async' as const,
-  };
   const main = (cls: string) => (
-    <img {...attrs} alt={alt} fetchPriority={priority ? 'high' : undefined} onError={() => setFailedSrc(src)} className={cls} />
+    <img
+      src={own ? `${src}?w=640` : src}
+      srcSet={own ? MEDIA_WIDTHS.map((w) => `${src}?w=${w} ${w}w`).join(', ') : undefined}
+      sizes={own ? sizes : undefined}
+      alt={alt}
+      loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined}
+      decoding="async"
+      onError={() => setFailedSrc(src)}
+      className={cls}
+    />
   );
   if (!fit) return main(cn('object-contain', className));
-  if (fit === 'COVER') return <div className={cn('overflow-hidden', className)}>{main('size-full object-cover')}</div>;
   return (
-    <div className={cn('relative overflow-hidden bg-surface', className)}>
-      <img {...attrs} alt="" aria-hidden="true" className="absolute inset-0 size-full scale-110 object-cover opacity-50 blur-xl" />
-      {main('relative size-full object-contain')}
+    <div className={cn('overflow-hidden', fit === 'CONTAIN' && 'bg-white', className)}>
+      {main(cn('size-full object-center', fit === 'COVER' ? 'object-cover' : 'object-contain'))}
     </div>
   );
 }
@@ -101,7 +101,7 @@ export function Stars({ value, count, countLabel, size = 'sm' }: { value: number
   );
 }
 
-export function ProductCard({ p, showAddToCart, isFavorite, hideSeller }: { p: ProductCardData; showAddToCart?: boolean; isFavorite?: boolean; /** Leave out the store name (e.g. home page; the product page shows the seller). */ hideSeller?: boolean }) {
+export function ProductCard({ p, showAddToCart, isFavorite }: { p: ProductCardData; showAddToCart?: boolean; isFavorite?: boolean }) {
   const { me } = useAuth();
   const canEarnCommission = p.affiliateCommissionEnabled === true && !me?.sellers.some((seller) => seller.id === p.seller.id);
   const fav = useToggleFavorite();
@@ -144,16 +144,7 @@ export function ProductCard({ p, showAddToCart, isFavorite, hideSeller }: { p: P
         </div>
         <h3 className="mt-2 line-clamp-2 min-h-10 text-sm font-bold leading-5 text-ink">{p.title}</h3>
       </Link>
-      {hideSeller ? (
-        p.reviewCount > 0 && <div className="mt-1"><Stars value={p.rating} count={p.reviewCount} /></div>
-      ) : (
-        <div className="mt-1 flex items-center justify-between gap-2">
-          <Link href={`/tienda/${p.seller.slug}`} className="flex min-w-0 items-center gap-1 text-xs text-muted hover:text-brand-700">
-            <Store className="size-3.5 shrink-0" /> <span className="truncate">{p.seller.name}</span>
-          </Link>
-          {p.reviewCount > 0 && <span className="shrink-0"><Stars value={p.rating} count={p.reviewCount} /></span>}
-        </div>
-      )}
+      {p.reviewCount > 0 && <div className="mt-1"><Stars value={p.rating} count={p.reviewCount} /></div>}
       <AvailabilityLine productId={p.id} className="mt-1" />
       <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
         <span className="whitespace-nowrap text-lg font-extrabold">{p.price ? money(p.price) : '—'}</span>
@@ -178,11 +169,11 @@ export function ProductCard({ p, showAddToCart, isFavorite, hideSeller }: { p: P
   );
 }
 
-export function ProductGrid({ items, showAddToCart, hideSeller, cols = 'lg:grid-cols-6', gap = 'gap-3 md:gap-4' }: { items: ProductCardData[]; showAddToCart?: boolean; hideSeller?: boolean; cols?: string; gap?: string }) {
+export function ProductGrid({ items, showAddToCart, cols = 'lg:grid-cols-6', gap = 'gap-2 sm:gap-3 md:gap-4' }: { items: ProductCardData[]; showAddToCart?: boolean; cols?: string; gap?: string }) {
   return (
     <div className={cn('grid grid-cols-2 sm:grid-cols-3', gap, cols)}>
       {items.map((p) => (
-        <ProductCard key={p.id} p={p} showAddToCart={showAddToCart} hideSeller={hideSeller} />
+        <ProductCard key={p.id} p={p} showAddToCart={showAddToCart} />
       ))}
     </div>
   );

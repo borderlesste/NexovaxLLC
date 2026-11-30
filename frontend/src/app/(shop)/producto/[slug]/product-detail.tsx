@@ -310,7 +310,7 @@ export function ProductDetail({ initial }: { initial: any }) {
                   <Link href={`/catalogo/categorias/${p.category.slug}`} className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700">{t('Ver más')}{' '}<ArrowRight className="size-4" /></Link>
                 </div>
                 {p.related.length ? (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3 lg:grid-cols-3 xl:grid-cols-4">
                     {p.related.slice(0, 4).map((r: any) => <ProductCard key={r.id} p={r} />)}
                   </div>
                 ) : <Empty title={t('Sin productos relacionados')} />}

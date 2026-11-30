@@ -1018,7 +1018,7 @@ export class AdminService {
       const n = (cl as any)?.pageSize;
       if (!Number.isInteger(n) || n < CATALOG_PAGE_SIZE_MIN || n > CATALOG_PAGE_SIZE_MAX)
         throw badRequest('PAGE_SIZE_INVALID', `Los productos por página deben ser un número entero entre ${CATALOG_PAGE_SIZE_MIN} y ${CATALOG_PAGE_SIZE_MAX}.`);
-      const fit = (cl as any)?.imageFit ?? 'CONTAIN';
+      const fit = (cl as any)?.imageFit ?? 'COVER';
       if (!(CATALOG_IMAGE_FITS as readonly string[]).includes(fit)) throw badRequest('SETTING_INVALID', 'Ajuste de fotos inválido.');
       const saved = await this.settings.get('catalog.listing');
       const g = { ...saved.imageGuide, ...((cl as any)?.imageGuide ?? {}) };

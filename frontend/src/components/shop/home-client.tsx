@@ -40,7 +40,7 @@ export function RecentlyViewed({ title, limit, gap, className }: { title?: strin
           </button>
         }
       />
-      <ProductGrid items={items} showAddToCart hideSeller gap={gap} />
+      <ProductGrid items={items} showAddToCart gap={gap} />
     </section>
   );
 }
@@ -67,7 +67,7 @@ export function PriceRanges({ title, ranges, gap, className }: { title?: string;
           </button>
         ))}
       </div>
-      <ProductGrid items={cur.items} showAddToCart hideSeller gap={gap} />
+      <ProductGrid items={cur.items} showAddToCart gap={gap} />
     </section>
   );
 }

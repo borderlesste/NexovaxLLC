@@ -3613,5 +3613,9 @@
   "Lado máximo de las fotos": "Bò maksimòm foto yo",
   "Píxeles. El lado más largo se reduce a este tamaño; no puede ser menor que el tamaño recomendado.": "Piksèl. Bò ki pi long lan redui a gwosè sa a; li pa ka pi piti pase gwosè rekòmande a.",
   "Calidad de compresión": "Kalite konpresyon",
-  "Entre 50 y 100. Con 85 la diferencia no se nota y el archivo pesa mucho menos.": "Ant 50 ak 100. Ak 85 diferans lan pa parèt epi fichye a pi lejè anpil."
+  "Entre 50 y 100. Con 85 la diferencia no se nota y el archivo pesa mucho menos.": "Ant 50 ak 100. Ak 85 diferans lan pa parèt epi fichye a pi lejè anpil.",
+  "Llenar la tarjeta (recomendado)": "Ranpli kat la (rekòmande)",
+  "Foto completa con márgenes blancos": "Foto konplè ak maj blan",
+  "La foto se muestra completa, sin recortes ni deformación, sobre fondo blanco. Si su proporción no coincide con la tarjeta, quedan márgenes.": "Foto a parèt konplè sou fon blan, san koupe ni defòme. Si pwopòsyon li pa menm ak kat la, gen maj ki rete.",
+  "La foto llena toda la tarjeta, centrada y sin deformarse; si su proporción es distinta, se recortan un poco los bordes. Deja el producto centrado y con margen alrededor.": "Foto a ranpli tout kat la, nan mitan epi san defòme; si pwopòsyon li diferan, bò yo koupe yon ti kras. Kenbe pwodwi a nan mitan ak yon ti espas otou li."
 }

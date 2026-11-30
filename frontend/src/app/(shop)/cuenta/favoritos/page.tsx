@@ -46,7 +46,7 @@ export default function FavoritesPage() {
       {!q.data?.length ? (
         <div className="card mt-6"><Empty icon={<Heart />} title={t('Aún no tienes favoritos')} description={t('Toca el corazón en cualquier producto para guardarlo aquí.')} action={<Button asChild><Link href="/catalogo">{t('Explorar productos')}</Link></Button>} /></div>
       ) : (
-        <div className="mt-6 grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">{q.data.map((p: any) => <ProductCard key={p.id} p={p} isFavorite showAddToCart />)}</div>
+        <div className="mt-6 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4">{q.data.map((p: any) => <ProductCard key={p.id} p={p} isFavorite showAddToCart />)}</div>
       )}
     </div>
   );

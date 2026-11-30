@@ -145,8 +145,8 @@ export interface CatalogListingSettings {
   pageSize: number;
   /**
    * How product photos sit in product cards (catalog, home, search, related, favorites):
-   * CONTAIN shows the whole photo, never cropped or stretched, over a blurred copy of itself;
-   * COVER fills the card and may crop the edges.
+   * COVER (default) fills the card, centered, trimming the edges if the proportion differs; CONTAIN shows
+   * the whole photo on white. Never stretched either way.
    */
   imageFit: CatalogImageFit;
   /**
@@ -263,7 +263,7 @@ const DEFAULTS: PlatformSettings = {
   },
   'company.info': { legalName: '', jurisdiction: '', address: '', registrationNumber: '', taxId: '', legalRepresentative: '', phone: '', supportHours: '', footerText: '' },
   'home.layout': defaultHomeLayout(),
-  'catalog.listing': { pageSize: 12, imageFit: 'CONTAIN', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 } },
+  'catalog.listing': { pageSize: 12, imageFit: 'COVER', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 } },
   'receipts.seller_tax_id': DEFAULT_RECEIPT_TAX_ID,
   'security.controls': DEFAULT_SECURITY_CONTROLS,
 };

@@ -18,7 +18,7 @@ const HOME_GRID = `grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6
 
 async function Hero({ preview }: { preview: any[] }) {
   const t = await getT();
-  const fit = (await serverGet<{ cardImageFit?: 'CONTAIN' | 'COVER' }>('/config/public', 60))?.cardImageFit === 'COVER' ? 'COVER' : 'CONTAIN';
+  const fit = (await serverGet<{ cardImageFit?: 'CONTAIN' | 'COVER' }>('/config/public', 60))?.cardImageFit === 'CONTAIN' ? 'CONTAIN' : 'COVER';
   return (
     <section className="relative overflow-hidden bg-gradient-to-br from-white via-brand-50 to-brand-100">
       <div className="absolute -right-24 -top-32 size-[420px] rounded-full bg-brand-200/50 blur-3xl" />
@@ -112,7 +112,7 @@ export default async function HomePage() {
     s.items?.length ? (
       <section key={s.key} className={SECTION} data-home-section={s.key}>
         <SectionHeading title={titleOf(s)} subtitle={opts.subtitle} href={opts.href} linkLabel={opts.link} extra={opts.extra} />
-        <ProductGrid items={s.items} showAddToCart hideSeller gap={HOME_GAP} />
+        <ProductGrid items={s.items} showAddToCart gap={HOME_GAP} />
       </section>
     ) : null;
 
@@ -138,7 +138,7 @@ export default async function HomePage() {
         ) : null;
       case 'recommended': {
         const custom = { es: s.title, en: s.titleEn, fr: s.titleFr, ht: s.titleHt }[locale]?.trim();
-        return <Recommendations key={s.key} context="home" limit={s.limit ?? 12} title={custom || undefined} className={SECTION} reserveSpace showAddToCart hideSeller gridClassName={HOME_GRID} />;
+        return <Recommendations key={s.key} context="home" limit={s.limit ?? 12} title={custom || undefined} className={SECTION} reserveSpace showAddToCart gridClassName={HOME_GRID} />;
       }
       case 'flash_deals':
         return productRow(s, { subtitle: t('Rebajas de las tiendas por tiempo limitado: el precio vuelve a la normalidad al terminar la cuenta'), href: '/catalogo?flash=true', link: t('Ver todo') });
@@ -160,7 +160,7 @@ export default async function HomePage() {
             {s.rows.map((r: any) => (
               <section key={r.category.id} className={SECTION}>
                 <SectionHeading title={titleOf(s, { category: t(r.category.name) })} href={`/catalogo/categorias/${r.category.slug}`} linkLabel={t('Ver todo')} />
-                <ProductGrid items={r.items} showAddToCart hideSeller gap={HOME_GAP} />
+                <ProductGrid items={r.items} showAddToCart gap={HOME_GAP} />
               </section>
             ))}
           </div>

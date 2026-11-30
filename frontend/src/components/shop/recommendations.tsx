@@ -19,12 +19,12 @@ const TITLES: Record<string, [string, string]> = {
  * Recommendation strip. Personalized only with analytics consent; otherwise popular /
  * similar products. Renders nothing when there is nothing to show.
  */
-export function Recommendations({ context, productId, limit = 8, className, gridClassName, fallback, reserveSpace, showAddToCart, hideSeller, title: customTitle }: {
+export function Recommendations({ context, productId, limit = 8, className, gridClassName, fallback, reserveSpace, showAddToCart, title: customTitle }: {
   context: 'home' | 'product' | 'cart'; productId?: string; limit?: number; className?: string; gridClassName?: string; fallback?: React.ReactNode;
   /** Replaces the title chosen by the API (home page title set by the admin). */
   title?: string;
   /** Card options, passed to every ProductCard. */
-  showAddToCart?: boolean; hideSeller?: boolean;
+  showAddToCart?: boolean;
   /** Show placeholders while loading (for sections above other content, e.g. the home page). */
   reserveSpace?: boolean;
 }) {
@@ -42,7 +42,7 @@ export function Recommendations({ context, productId, limit = 8, className, grid
     },
     staleTime: 60_000,
   });
-  const grid = gridClassName ?? 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6';
+  const grid = gridClassName ?? 'grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 md:gap-4 lg:grid-cols-4 xl:grid-cols-6';
   // While loading, hold the space the section will take so the content below doesn't jump (layout shift).
   if (q.isLoading && reserveSpace)
     return (
@@ -64,7 +64,7 @@ export function Recommendations({ context, productId, limit = 8, className, grid
         <p className="text-sm text-muted">{t(subtitle)}</p>
       </div>
       <div className={grid}>
-        {q.data.items.map((p: any) => <ProductCard key={p.id} p={p} showAddToCart={showAddToCart} hideSeller={hideSeller} />)}
+        {q.data.items.map((p: any) => <ProductCard key={p.id} p={p} showAddToCart={showAddToCart} />)}
       </div>
     </section>
   );

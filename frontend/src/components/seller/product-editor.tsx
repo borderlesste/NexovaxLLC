@@ -411,7 +411,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
             <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start">
               {/* inert: a picture of the card; its links and buttons must not act on the real product. */}
               <div inert className="pointer-events-none w-full max-w-[220px] shrink-0 select-none">
-                <ProductCard hideSeller p={{
+                <ProductCard p={{
                   id: productId ?? 'preview', slug: '', title: f.title.trim() || t('Nombre del producto'),
                   price: previewPrice != null ? String(previewPrice) : null,
                   compareAtPrice: previewCompare != null ? String(previewCompare) : null,
@@ -421,8 +421,8 @@ export function ProductEditor({ productId }: { productId?: string }) {
               </div>
               <p className="text-xs text-muted">
                 {cardFit === 'COVER'
-                  ? t('La foto llena toda la tarjeta y sus bordes pueden recortarse. Deja el producto centrado y con margen alrededor.')
-                  : t('La foto se muestra completa, sin recortes ni deformación. El espacio libre se rellena con un fondo difuminado de la misma foto.')}
+                  ? t('La foto llena toda la tarjeta, centrada y sin deformarse; si su proporción es distinta, se recortan un poco los bordes. Deja el producto centrado y con margen alrededor.')
+                  : t('La foto se muestra completa, sin recortes ni deformación, sobre fondo blanco. Si su proporción no coincide con la tarjeta, quedan márgenes.')}
                 {' '}{media.length ? t('Se usa la imagen marcada como principal (estrella).') : t('Sube una imagen para ver cómo queda.')}
               </p>
             </div>

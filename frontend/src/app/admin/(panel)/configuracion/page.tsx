@@ -225,9 +225,9 @@ export default function SettingsPage() {
                     <Input inputMode="numeric" value={String(s['catalog.listing']?.pageSize ?? '')} onChange={(e) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), pageSize: Number(e.target.value.replace(/[^\d]/g, '')) || '' })} />
                   </Field>
                   <Field label={t('Fotos de los productos')} hint={t('Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos) y a la galería del producto. Las fotos nunca se deforman.')}>
-                    <Select value={s['catalog.listing']?.imageFit ?? 'CONTAIN'} onChange={(e) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageFit: e.target.value })}>
-                      <option value="CONTAIN">{t('Foto completa, sin recortes (recomendado)')}</option>
-                      <option value="COVER">{t('Llenar la tarjeta (puede recortar los bordes)')}</option>
+                    <Select value={s['catalog.listing']?.imageFit ?? 'COVER'} onChange={(e) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageFit: e.target.value })}>
+                      <option value="COVER">{t('Llenar la tarjeta (recomendado)')}</option>
+                      <option value="CONTAIN">{t('Foto completa con márgenes blancos')}</option>
                     </Select>
                   </Field>
                   <Field label={t('Ancho recomendado de las fotos')} hint={t('Píxeles. Ancho y alto recomendados definen la proporción que se sugiere a los vendedores.')}>

@@ -3613,5 +3613,9 @@
   "Lado máximo de las fotos": "Côté maximal des photos",
   "Píxeles. El lado más largo se reduce a este tamaño; no puede ser menor que el tamaño recomendado.": "Pixels. Le côté le plus long est réduit à cette taille ; elle ne peut pas être inférieure à la taille recommandée.",
   "Calidad de compresión": "Qualité de compression",
-  "Entre 50 y 100. Con 85 la diferencia no se nota y el archivo pesa mucho menos.": "Entre 50 et 100. À 85, la différence ne se voit pas et le fichier est beaucoup plus léger."
+  "Entre 50 y 100. Con 85 la diferencia no se nota y el archivo pesa mucho menos.": "Entre 50 et 100. À 85, la différence ne se voit pas et le fichier est beaucoup plus léger.",
+  "Llenar la tarjeta (recomendado)": "Remplir la fiche (recommandé)",
+  "Foto completa con márgenes blancos": "Photo entière avec marges blanches",
+  "La foto se muestra completa, sin recortes ni deformación, sobre fondo blanco. Si su proporción no coincide con la tarjeta, quedan márgenes.": "La photo s'affiche en entier sur fond blanc, sans recadrage ni déformation. Si sa proportion diffère de la fiche, des marges apparaissent.",
+  "La foto llena toda la tarjeta, centrada y sin deformarse; si su proporción es distinta, se recortan un poco los bordes. Deja el producto centrado y con margen alrededor.": "La photo remplit toute la fiche, centrée et sans déformation ; si sa proportion diffère, les bords sont légèrement rognés. Gardez le produit centré avec une marge autour."
 }
