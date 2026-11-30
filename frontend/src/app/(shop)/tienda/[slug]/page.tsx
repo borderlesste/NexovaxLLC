@@ -7,7 +7,7 @@ import { StoreView } from './store-view';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const s = await serverGet<any>(`/stores/${slug}`, 60);
+  const s = await serverGet<any>(`/stores/${encodeURIComponent(slug)}`, 60);
   const t = await getT();
   if (!s) return { title: t('Tienda'), robots: { index: false, follow: true } };
   return pageMetadata({
@@ -22,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function StorePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const s = await serverGet<any>(`/stores/${slug}`, 0);
+  const s = await serverGet<any>(`/stores/${encodeURIComponent(slug)}`, 0);
   if (!s) notFound();
   return <StoreView initial={s} />;
 }

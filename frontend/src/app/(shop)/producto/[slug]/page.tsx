@@ -7,7 +7,7 @@ import { ProductDetail } from './product-detail';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const p = await serverGet<any>(`/products/${slug}`, 60);
+  const p = await serverGet<any>(`/products/${encodeURIComponent(slug)}`, 60);
   const t = await getT();
   if (!p) return { title: t('Producto no encontrado'), robots: { index: false, follow: true } };
   return pageMetadata({
@@ -59,8 +59,8 @@ function productJsonLd(p: any, base: string, api: Record<string, any> | null) {
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const [p, ld, seo] = await Promise.all([
-    serverGet<any>(`/products/${slug}`, 0),
-    serverGet<Record<string, any>>(`/products/${slug}/structured-data`, 300),
+    serverGet<any>(`/products/${encodeURIComponent(slug)}`, 0),
+    serverGet<Record<string, any>>(`/products/${encodeURIComponent(slug)}/structured-data`, 300),
     getSeo(),
   ]);
   if (!p) notFound();
