@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: smoke (1 VU, 30 s) · load (10 VUs, 4.5 min) · stress (up to 60 VUs) · spike (50 VUs at once)
+        description: smoke (1 VU, 30 s) · load (10 VUs, 4.5 min) · stress (up to 60 VUs) · spike (50 VUs at once) · capacity (50 → 100 → 200 VUs, ~8 min)
         type: choice
-        options: [smoke, load, stress, spike]
+        options: [smoke, load, stress, spike, capacity]
         default: smoke
       api_url:
         # A fixed list: the proxy secret must never be sent to an arbitrary host.
