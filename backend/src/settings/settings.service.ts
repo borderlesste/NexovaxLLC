@@ -155,6 +155,11 @@ export interface CatalogListingSettings {
    * Pixels, CATALOG_IMAGE_PX_MIN..MAX; the minimum cannot exceed the recommended size.
    */
   imageGuide: { recommendedWidth: number; recommendedHeight: number; minWidth: number; minHeight: number };
+  /**
+   * Before upload, the seller's browser converts product photos to WebP and scales them down so the
+   * longest side is at most maxSide px (never up). quality is 50..100. Off = photos go up as they are.
+   */
+  imageCompression: { enabled: boolean; maxSide: number; quality: number };
 }
 export const CATALOG_IMAGE_PX_MIN = 100;
 export const CATALOG_IMAGE_PX_MAX = 6000;
@@ -258,7 +263,7 @@ const DEFAULTS: PlatformSettings = {
   },
   'company.info': { legalName: '', jurisdiction: '', address: '', registrationNumber: '', taxId: '', legalRepresentative: '', phone: '', supportHours: '', footerText: '' },
   'home.layout': defaultHomeLayout(),
-  'catalog.listing': { pageSize: 12, imageFit: 'CONTAIN', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 } },
+  'catalog.listing': { pageSize: 12, imageFit: 'CONTAIN', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 } },
   'receipts.seller_tax_id': DEFAULT_RECEIPT_TAX_ID,
   'security.controls': DEFAULT_SECURITY_CONTROLS,
 };
@@ -295,6 +300,7 @@ export class SettingsService {
     out['catalog.listing'] = { ...DEFAULTS['catalog.listing'], ...(out['catalog.listing'] ?? {}) };
     if (!(CATALOG_IMAGE_FITS as readonly string[]).includes(out['catalog.listing'].imageFit)) out['catalog.listing'].imageFit = DEFAULTS['catalog.listing'].imageFit;
     out['catalog.listing'].imageGuide = { ...DEFAULTS['catalog.listing'].imageGuide, ...(out['catalog.listing'].imageGuide ?? {}) };
+    out['catalog.listing'].imageCompression = { ...DEFAULTS['catalog.listing'].imageCompression, ...(out['catalog.listing'].imageCompression ?? {}) };
     out['receipts.seller_tax_id'] = normalizeReceiptTaxId(out['receipts.seller_tax_id']);
     out['security.controls'] = normalizeSecurityControls(out['security.controls']);
     if (!client) {

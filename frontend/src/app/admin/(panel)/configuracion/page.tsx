@@ -242,6 +242,16 @@ export default function SettingsPage() {
                   <Field label={t('Alto mínimo de las fotos')} hint={t('Píxeles. Por debajo, el editor avisa al vendedor de que la foto puede verse borrosa.')}>
                     <Input inputMode="numeric" suffix="px" value={String(s['catalog.listing']?.imageGuide?.minHeight ?? '')} onChange={(e) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageGuide: { ...(s['catalog.listing']?.imageGuide ?? {}), minHeight: Number(e.target.value.replace(/[^\d]/g, '')) || '' } })} />
                   </Field>
+                  <div className="flex items-start gap-3 rounded-xl border border-line p-4 sm:col-span-2">
+                    <span className="flex-1"><b className="block text-sm">{t('Optimizar fotos al subirlas')}</b><span className="text-xs text-muted">{t('El navegador del vendedor convierte las fotos a WebP y reduce las muy grandes antes de subirlas. Las subidas son más rápidas y no superan el límite de 8 MB. Nunca se agrandan ni se deforman.')}</span></span>
+                    <Switch checked={s['catalog.listing']?.imageCompression?.enabled !== false} onCheckedChange={(v) => ((patch: any) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageCompression: { ...(s['catalog.listing']?.imageCompression ?? {}), ...patch } }))({ enabled: v })} />
+                  </div>
+                  <Field label={t('Lado máximo de las fotos')} hint={t('Píxeles. El lado más largo se reduce a este tamaño; no puede ser menor que el tamaño recomendado.')}>
+                    <Input inputMode="numeric" suffix="px" value={String(s['catalog.listing']?.imageCompression?.maxSide ?? '')} onChange={(e) => ((patch: any) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageCompression: { ...(s['catalog.listing']?.imageCompression ?? {}), ...patch } }))({ maxSide: Number(e.target.value.replace(/[^\d]/g, '')) || '' })} />
+                  </Field>
+                  <Field label={t('Calidad de compresión')} hint={t('Entre 50 y 100. Con 85 la diferencia no se nota y el archivo pesa mucho menos.')}>
+                    <Input inputMode="numeric" suffix="%" value={String(s['catalog.listing']?.imageCompression?.quality ?? '')} onChange={(e) => ((patch: any) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageCompression: { ...(s['catalog.listing']?.imageCompression ?? {}), ...patch } }))({ quality: Number(e.target.value.replace(/[^\d]/g, '')) || '' })} />
+                  </Field>
                 </div>
               </Card>
               <Card>

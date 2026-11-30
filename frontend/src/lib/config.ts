@@ -19,6 +19,8 @@ export interface PublicConfig {
   cardImageFit?: 'CONTAIN' | 'COVER';
   /** Seller photo guide: recommended size (and so proportion) and the low-resolution threshold, in pixels. */
   imageGuide?: { recommendedWidth: number; recommendedHeight: number; minWidth: number; minHeight: number };
+  /** Seller photos are converted to WebP and scaled down in the browser before upload. */
+  imageCompression?: { enabled: boolean; maxSide: number; quality: number };
   /** Maintenance mode: only administrators can use the site. */
   maintenance?: boolean;
   stripePublishableKey?: string | null;

@@ -65,6 +65,8 @@ export class CatalogController {
       cardImageFit: s['catalog.listing'].imageFit,
       // Seller product editor: recommended photo size/proportion and the low-resolution threshold.
       imageGuide: s['catalog.listing'].imageGuide,
+      // Seller product editor: WebP conversion and downscaling in the browser before upload.
+      imageCompression: s['catalog.listing'].imageCompression,
       maintenance: !!s['features.maintenance_mode'],
       social: s['social.links'] ?? [],
       company: s['company.info'],

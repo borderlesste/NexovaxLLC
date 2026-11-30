@@ -1020,14 +1020,24 @@ export class AdminService {
         throw badRequest('PAGE_SIZE_INVALID', `Los productos por página deben ser un número entero entre ${CATALOG_PAGE_SIZE_MIN} y ${CATALOG_PAGE_SIZE_MAX}.`);
       const fit = (cl as any)?.imageFit ?? 'CONTAIN';
       if (!(CATALOG_IMAGE_FITS as readonly string[]).includes(fit)) throw badRequest('SETTING_INVALID', 'Ajuste de fotos inválido.');
-      const current = (await this.settings.get('catalog.listing')).imageGuide;
-      const g = { ...current, ...((cl as any)?.imageGuide ?? {}) };
+      const saved = await this.settings.get('catalog.listing');
+      const g = { ...saved.imageGuide, ...((cl as any)?.imageGuide ?? {}) };
       const px = (v: unknown) => Number.isInteger(v) && (v as number) >= CATALOG_IMAGE_PX_MIN && (v as number) <= CATALOG_IMAGE_PX_MAX;
       if (![g.recommendedWidth, g.recommendedHeight, g.minWidth, g.minHeight].every(px))
         throw badRequest('IMAGE_GUIDE_INVALID', `Los tamaños de foto deben ser números enteros entre ${CATALOG_IMAGE_PX_MIN} y ${CATALOG_IMAGE_PX_MAX} píxeles.`);
       if (g.minWidth > g.recommendedWidth || g.minHeight > g.recommendedHeight)
         throw badRequest('IMAGE_GUIDE_INVALID', 'El tamaño mínimo de foto no puede superar el tamaño recomendado.');
-      s['catalog.listing'] = { pageSize: n, imageFit: fit, imageGuide: { recommendedWidth: g.recommendedWidth, recommendedHeight: g.recommendedHeight, minWidth: g.minWidth, minHeight: g.minHeight } };
+      const ic = { ...saved.imageCompression, ...((cl as any)?.imageCompression ?? {}) };
+      if (typeof ic.enabled !== 'boolean' || !px(ic.maxSide) || !Number.isInteger(ic.quality) || ic.quality < 50 || ic.quality > 100)
+        throw badRequest('IMAGE_COMPRESSION_INVALID', `Compresión de fotos: lado máximo entre ${CATALOG_IMAGE_PX_MIN} y ${CATALOG_IMAGE_PX_MAX} px y calidad entre 50 y 100.`);
+      if (ic.maxSide < Math.max(g.recommendedWidth, g.recommendedHeight))
+        throw badRequest('IMAGE_COMPRESSION_INVALID', 'El lado máximo de compresión no puede ser menor que el tamaño recomendado de las fotos.');
+      s['catalog.listing'] = {
+        pageSize: n,
+        imageFit: fit,
+        imageGuide: { recommendedWidth: g.recommendedWidth, recommendedHeight: g.recommendedHeight, minWidth: g.minWidth, minHeight: g.minHeight },
+        imageCompression: { enabled: ic.enabled, maxSide: ic.maxSide, quality: ic.quality },
+      };
     }
     const sc = s['security.controls'];
     if (sc != null) {

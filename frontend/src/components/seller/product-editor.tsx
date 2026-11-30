@@ -18,7 +18,7 @@ import { productMetadataLabels } from '@/lib/product-metadata';
 import { SellerProductPreorders } from '@/components/seller/product-preorders';
 import { MediaVariantSelect } from '@/components/seller/media-variant-select';
 import { ProductCard, useCardImageFit } from '@/components/shop/product-card';
-import { fileImageSize, isLowRes, isOffRatio, ratioLabel, useImageGuide } from '@/lib/image-guide';
+import { compressImage, fileImageSize, isLowRes, isOffRatio, ratioLabel, useImageCompression, useImageGuide } from '@/lib/image-guide';
 import { ShippingDimensions } from '@/components/seller/shipping-dimensions';
 import { DestinationsCard, type DestinationDraft } from '@/components/seller/destinations-card';
 import { emptyFreeShipping, FreeShippingCard, freeShippingBody, freeShippingError, type FreeShippingDraft } from '@/components/seller/free-shipping-card';
@@ -163,13 +163,12 @@ export function ProductEditor({ productId }: { productId?: string }) {
   };
 
   const guide = useImageGuide();
+  const compression = useImageCompression();
   /** Natural size of each uploaded photo, read when its thumbnail loads (low-resolution badge). */
   const [mediaSize, setMediaSize] = useState<Record<string, { w: number; h: number }>>({});
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     if (!productId) return toast.info(t('Guarda el borrador primero para poder subir imágenes.'));
-    const form = new FormData();
-    Array.from(files).forEach((file) => form.append('files', file));
     setUploading(true);
     if (guide) {
       // Warn, never block: a small or oddly shaped photo still uploads.
@@ -184,6 +183,10 @@ export function ProductEditor({ productId }: { productId?: string }) {
       }
     }
     try {
+      // Smaller WebP files upload faster and stay under the 8 MB limit; the original is kept if that fails.
+      const ready = compression ? await Promise.all(Array.from(files).map((file) => compressImage(file, compression))) : Array.from(files);
+      const form = new FormData();
+      ready.forEach((file) => form.append('files', file));
       const r = await upload(`/seller/products/${productId}/media`, form);
       qc.setQueryData(['seller-product', productId], r);
       toast.success(t('Imágenes subidas.'));

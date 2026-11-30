@@ -3607,5 +3607,11 @@
   "Ancho mínimo de las fotos": "Lajè minimòm foto yo",
   "Alto mínimo de las fotos": "Wotè minimòm foto yo",
   "Píxeles. Ancho y alto recomendados definen la proporción que se sugiere a los vendedores.": "Piksèl. Lajè ak wotè rekòmande yo fikse pwopòsyon yo sijere bay vandè yo.",
-  "Píxeles. Por debajo, el editor avisa al vendedor de que la foto puede verse borrosa.": "Piksèl. Pi piti pase sa, editè a avèti vandè a ke foto a ka parèt flou."
+  "Píxeles. Por debajo, el editor avisa al vendedor de que la foto puede verse borrosa.": "Piksèl. Pi piti pase sa, editè a avèti vandè a ke foto a ka parèt flou.",
+  "Optimizar fotos al subirlas": "Optimize foto yo lè w ap telechaje yo",
+  "El navegador del vendedor convierte las fotos a WebP y reduce las muy grandes antes de subirlas. Las subidas son más rápidas y no superan el límite de 8 MB. Nunca se agrandan ni se deforman.": "Navigatè vandè a konvèti foto yo an WebP epi li redui sa ki twò gwo anvan li voye yo. Telechajman yo pi rapid epi yo pa depase limit 8 MB la. Foto yo pa janm agrandi ni defòme.",
+  "Lado máximo de las fotos": "Bò maksimòm foto yo",
+  "Píxeles. El lado más largo se reduce a este tamaño; no puede ser menor que el tamaño recomendado.": "Piksèl. Bò ki pi long lan redui a gwosè sa a; li pa ka pi piti pase gwosè rekòmande a.",
+  "Calidad de compresión": "Kalite konpresyon",
+  "Entre 50 y 100. Con 85 la diferencia no se nota y el archivo pesa mucho menos.": "Ant 50 ak 100. Ak 85 diferans lan pa parèt epi fichye a pi lejè anpil."
 }

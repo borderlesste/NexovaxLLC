@@ -949,5 +949,11 @@
   "Ancho mínimo de las fotos": "Minimum photo width",
   "Alto mínimo de las fotos": "Minimum photo height",
   "Píxeles. Ancho y alto recomendados definen la proporción que se sugiere a los vendedores.": "Pixels. The recommended width and height set the proportion suggested to sellers.",
-  "Píxeles. Por debajo, el editor avisa al vendedor de que la foto puede verse borrosa.": "Pixels. Below this, the editor warns the seller that the photo may look blurry."
+  "Píxeles. Por debajo, el editor avisa al vendedor de que la foto puede verse borrosa.": "Pixels. Below this, the editor warns the seller that the photo may look blurry.",
+  "Optimizar fotos al subirlas": "Optimize photos on upload",
+  "El navegador del vendedor convierte las fotos a WebP y reduce las muy grandes antes de subirlas. Las subidas son más rápidas y no superan el límite de 8 MB. Nunca se agrandan ni se deforman.": "The seller's browser converts photos to WebP and scales down very large ones before uploading. Uploads are faster and stay under the 8 MB limit. Photos are never enlarged or distorted.",
+  "Lado máximo de las fotos": "Maximum photo side",
+  "Píxeles. El lado más largo se reduce a este tamaño; no puede ser menor que el tamaño recomendado.": "Pixels. The longest side is reduced to this size; it cannot be smaller than the recommended size.",
+  "Calidad de compresión": "Compression quality",
+  "Entre 50 y 100. Con 85 la diferencia no se nota y el archivo pesa mucho menos.": "Between 50 and 100. At 85 the difference is not noticeable and the file is much lighter."
 }
