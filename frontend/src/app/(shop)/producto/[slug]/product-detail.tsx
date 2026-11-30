@@ -93,7 +93,8 @@ export function ProductDetail({ initial }: { initial: any }) {
 
   const addToCart = async (buyNow = false) => {
     if (!variant) return toast.error(t('Selecciona una combinación disponible.'));
-    const r = await cart.add(variant.id, qty);
+    // "Comprar ahora" does not add on top of what is already in the cart; it goes to checkout with it.
+    const r = await cart.add(variant.id, qty, { buyNow });
     if (r) ga.addToCart(p.currency, { ...gaItem(), quantity: qty });
     if (r && buyNow) router.push('/checkout');
   };

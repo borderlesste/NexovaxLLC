@@ -179,7 +179,7 @@ export class CartService {
     return { ...rest, cancellable: status === 'REQUIRES_ACTION' || status === 'REQUIRES_PAYMENT_METHOD' };
   }
 
-  async addItem(userId: string, variantId: string, quantity: number, mode: 'add' | 'set' = 'add') {
+  async addItem(userId: string, variantId: string, quantity: number, mode: CartLineMode = 'add') {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999)
       throw badRequest('INVALID_QUANTITY', 'Cantidad inválida.');
     await this.payments.releaseAbandoned(userId);
@@ -191,14 +191,16 @@ export class CartService {
   }
 
   /** Adds to (or sets) one line of the account cart inside the caller's transaction, checking the stock. */
-  private async upsertLine(c: PoolClient, userId: string, cartId: string, variantId: string, quantity: number, mode: 'add' | 'set') {
+  private async upsertLine(c: PoolClient, userId: string, cartId: string, variantId: string, quantity: number, mode: CartLineMode) {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) throw badRequest('INVALID_QUANTITY', 'Cantidad inválida.');
     const existing = await this.db.one(
       `select quantity::int as quantity from public.cart_items where cart_id = $1 and variant_id = $2 and status = 'ACTIVE'`,
       [cartId, variantId],
       c,
     );
-    const target = mode === 'add' ? (existing?.quantity ?? 0) + quantity : quantity;
+    const have = existing?.quantity ?? 0;
+    const target = mode === 'add' ? have + quantity : mode === 'atLeast' ? Math.max(have, quantity) : quantity;
+    if (mode === 'atLeast' && target === have) return; // already in the cart in that amount: nothing to change
     const stock = await this.db.one(
       `select coalesce(sum(available_to_sell),0)::int as s, count(*)::int as n from public.inventory_items where variant_id = $1 and status = 'ACTIVE'`,
       [variantId],
@@ -249,6 +251,8 @@ export class CartService {
   }
 }
 
+/** add: on top of the line; set: exactly; atLeast: raise to the amount, never add on top ("Comprar ahora"). */
+export type CartLineMode = 'add' | 'set' | 'atLeast';
 export const MAX_GUEST_LINES = 50;
 
 /** Cart lines with product, price, stock and image; `source` yields id, quantity, variant_id, product_id, seller_id, created_at. */

@@ -22,25 +22,31 @@ export function useAddToCart() {
   const qc = useQueryClient();
   const { session } = useAuth();
   const m = useMutation({
-    mutationFn: (v: { variantId: string; quantity: number }) => post('/cart/items', v),
-    onSuccess: (cart) => {
+    mutationFn: (v: { variantId: string; quantity: number; buyNow?: boolean }) => post('/cart/items', v),
+    onSuccess: (cart, v) => {
       qc.setQueryData(['cart'], cart);
       qc.invalidateQueries({ queryKey: ['me'] });
-      toast.success(t('Producto agregado al carrito.'));
+      if (!v.buyNow) toast.success(t('Producto agregado al carrito.'));
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
   return {
     ...m,
-    add: (variantId: string, quantity = 1) => {
+    /**
+     * Adds `quantity` on top of what the cart holds. With `buyNow` ("Comprar ahora") it only makes sure the
+     * cart holds at least `quantity`: a product already in the cart is not added again before checkout.
+     */
+    add: (variantId: string, quantity = 1, opts?: { buyNow?: boolean }) => {
+      const buyNow = !!opts?.buyNow;
       // Without an account the product goes to the browser's guest cart; paying asks to sign in.
       if (!session) {
-        guestCart.add(variantId, quantity);
+        if (buyNow) guestCart.atLeast(variantId, quantity);
+        else guestCart.add(variantId, quantity);
         qc.invalidateQueries({ queryKey: ['guest-cart'] });
-        toast.success(t('Producto agregado al carrito.'));
+        if (!buyNow) toast.success(t('Producto agregado al carrito.'));
         return Promise.resolve({ guest: true });
       }
-      return m.mutateAsync({ variantId, quantity }).catch(() => null);
+      return m.mutateAsync({ variantId, quantity, ...(buyNow ? { buyNow: true } : {}) }).catch(() => null);
     },
   };
 }

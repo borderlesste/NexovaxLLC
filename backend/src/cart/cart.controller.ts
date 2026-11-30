@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, Headers, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsInt, IsOptional, IsUUID, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsInt, IsOptional, IsUUID, Max, Min, ValidateNested } from 'class-validator';
 import { Throttle } from '@nestjs/throttler';
 import { ToNumber } from '../common/validators';
 import { Type } from 'class-transformer';
@@ -13,6 +13,14 @@ import { DbService } from '../db/db.service';
 export class AddCartItemDto {
   @IsUUID() variantId: string;
   @ToNumber() @IsInt({ message: 'La cantidad debe ser un número entero.' }) @Min(1) @Max(999) quantity: number;
+}
+
+export class AddToCartDto extends AddCartItemDto {
+  /**
+   * "Comprar ahora": make sure the cart holds at least `quantity` of this variant, without adding on top of
+   * what is already there (a second click, or the product was already in the cart, never doubles it).
+   */
+  @IsOptional() @IsBoolean() buyNow?: boolean;
 }
 
 export class GuestCartDto {
@@ -59,8 +67,8 @@ export class CartController {
   }
 
   @Post('items')
-  async add(@CurrentUser() user: RequestUser, @Body() dto: AddCartItemDto, @Headers('x-nx-consent') consent?: string) {
-    const cart = await this.cart.addItem(user.id, dto.variantId, dto.quantity, 'add');
+  async add(@CurrentUser() user: RequestUser, @Body() dto: AddToCartDto, @Headers('x-nx-consent') consent?: string) {
+    const cart = await this.cart.addItem(user.id, dto.variantId, dto.quantity, dto.buyNow ? 'atLeast' : 'add');
     const v = await this.db.one<{ product_id: string }>(`select product_id from public.product_variants where id = $1`, [dto.variantId]);
     if (v) {
       void this.analytics.recordServer('ADD_TO_CART', v.product_id, user.id, consent === 'analytics');
