@@ -26,7 +26,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, Empty, Segmented } from '@/components/ui/misc';
 import { Textarea } from '@/components/ui/input';
 import { ProductCard, Stars } from '@/components/shop/product-card';
-import { useAddToCart, useRequireAuth } from '@/components/shop/hooks';
+import { useAddToCart, useBuyNow, useRequireAuth } from '@/components/shop/hooks';
 import { post, errorMessage } from '@/lib/api';
 import { toast } from 'sonner';
 import { ProductGallery } from './product-gallery';
@@ -60,6 +60,7 @@ export function ProductDetail({ initial }: { initial: any }) {
     return p.variants.find((v: any) => p.options.every((o: any) => v.optionValues?.[o.id] === selected[o.id]));
   }, [p, selected]);
   const cart = useAddToCart();
+  const buyNow = useBuyNow();
   const requireAuth = useRequireAuth();
   const reviews = useQuery({ queryKey: ['reviews', p.slug], queryFn: () => get(`/products/${p.slug}/reviews`), enabled: tab === 'reviews' });
   const [askOpen, setAskOpen] = useState(false);
@@ -91,12 +92,19 @@ export function ProductDetail({ initial }: { initial: any }) {
   // GA4 view_item, once per product page (only with analytics consent).
   useEffect(() => ga.viewItem(p.currency, gaItem()), [p.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const addToCart = async (buyNow = false) => {
+  const addToCart = async () => {
     if (!variant) return toast.error(t('Selecciona una combinación disponible.'));
     // "Comprar ahora" does not add on top of what is already in the cart; it goes to checkout with it.
     const r = await cart.add(variant.id, qty, { buyNow });
     if (r) ga.addToCart(p.currency, { ...gaItem(), quantity: qty });
-    if (r && buyNow) router.push('/checkout');
+  };
+  /** Goes to the checkout without stacking units on top of the ones already in the cart. */
+  const buyNowClick = async () => {
+    if (!variant) return toast.error(t('Selecciona una combinación disponible.'));
+    const added = await buyNow.buy(variant.id, qty);
+    if (added === null) return;
+    if (added > 0) ga.addToCart(p.currency, { ...gaItem(), quantity: added });
+    router.push('/checkout');
   };
 
   const ask = async () => {
@@ -206,8 +214,8 @@ export function ProductDetail({ initial }: { initial: any }) {
                 {preorder.remaining <= 0 && <StockAlertButton productId={p.id} variantId={p.variants.length > 1 ? variant.id : null} slug={p.slug} />}
               </div>
             ) : <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Button size="lg" onClick={() => addToCart(false)} loading={cart.isPending} disabled={!variant || stock <= 0}><ShoppingCart /> {t('Agregar al carrito')}</Button>
-              <Button size="lg" variant="outline" onClick={() => addToCart(true)} disabled={!variant || stock <= 0}><Zap /> {t('Comprar ahora')}</Button>
+              <Button size="lg" onClick={addToCart} loading={cart.isPending} disabled={!variant || stock <= 0 || buyNow.isPending}><ShoppingCart /> {t('Agregar al carrito')}</Button>
+              <Button size="lg" variant="outline" onClick={buyNowClick} loading={buyNow.isPending} disabled={!variant || stock <= 0 || cart.isPending}><Zap /> {t('Comprar ahora')}</Button>
               {variant && stock <= 0 && <StockAlertButton productId={p.id} variantId={p.variants?.length > 1 ? variant.id : null} slug={p.slug} />}
             </div>}
           </div>
