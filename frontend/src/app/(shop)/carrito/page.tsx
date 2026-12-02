@@ -16,9 +16,11 @@ import { Recommendations } from '@/components/shop/recommendations';
 import { t } from '@/lib/i18n';
 
 /** Why a line can't be bought as it is, in the visitor's language (the API's `issue` text is Spanish only). */
-function lineIssue(i: { purchasable?: boolean; quantity: number; stock: number }) {
-  if (!i.purchasable) return t('Este producto ya no está disponible.');
-  if (i.quantity > i.stock) return t('Solo quedan {n} unidades.', { n: i.stock });
+/** Warning for a cart line, from the API's `issueCode` (derived here too, for an API that predates it). */
+function lineIssue(i: { issueCode?: 'UNAVAILABLE' | 'LOW_STOCK' | null; purchasable?: boolean; quantity: number; stock: number }) {
+  const code = i.issueCode !== undefined ? i.issueCode : !i.purchasable ? 'UNAVAILABLE' : i.quantity > i.stock ? 'LOW_STOCK' : null;
+  if (code === 'UNAVAILABLE') return t('Este producto ya no está disponible.');
+  if (code === 'LOW_STOCK') return t('Solo quedan {n} unidades.', { n: i.stock });
   return null;
 }
 

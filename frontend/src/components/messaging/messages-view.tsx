@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Ban, Bot, ChevronRight, Flag, MessageSquare, MessageSquareText, Settings2, Package, RotateCcw, Search, Send, ShieldAlert, ShoppingCart, Star, Store, Truck, Users, Zap, CheckCheck, Check } from 'lucide-react';
+import { AlertCircle, Ban, Bot, ChevronRight, Flag, MessageSquare, MessageSquareText, Settings2, Package, RotateCcw, Search, Send, ShieldAlert, ShoppingCart, Star, Store, Truck, Users, CheckCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { del, errorMessage, get, post, upload } from '@/lib/api';
 import { AttachmentList, FilePicker, formWith } from '@/components/attachments/attachments';
@@ -60,7 +60,8 @@ export function MessagesView({ as = 'customer', compact = false }: { as?: 'custo
   }, [conv.data?.messages?.length]);
   useEffect(() => {
     if (conv.data) qc.invalidateQueries({ queryKey: ['me'] });
-  }, [conv.data?.id, qc]);
+    // Once per opened conversation (unread badge), not on every refetch of the same one.
+  }, [conv.data?.id, qc]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (id: string) => router.push(`?c=${id}`, { scroll: false });
   const c = conv.data;
   const isSeller = as === 'seller';

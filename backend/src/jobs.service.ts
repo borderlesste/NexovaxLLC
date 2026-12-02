@@ -12,6 +12,7 @@ import { RecommendationsService } from './analytics/recommendations.service';
 import { PoliciesService } from './account/policies.service';
 import { StripeTaxService } from './tax/stripe-tax.service';
 import { IdentityVerificationService } from './seller/identity-verification.service';
+import { DataRetentionService } from './account/data-retention.service';
 
 /**
  * Scheduled maintenance (in-process worker for the MVP):
@@ -37,6 +38,7 @@ export class JobsService {
     private readonly policies: PoliciesService,
     private readonly stripeTax: StripeTaxService,
     private readonly identity: IdentityVerificationService,
+    private readonly retention: DataRetentionService,
   ) {}
 
   /**
@@ -158,6 +160,16 @@ export class JobsService {
     return this.run('purgeIdentityDocuments', 120, async () => {
       const n = await this.identity.purgeExpired();
       return n ? `Identity documents purged for ${n} request(s)` : null;
+    });
+  }
+
+  /** Personal data past its retention period: e-mail log, webhook payloads, read notifications. */
+  @Cron(CronExpression.EVERY_DAY_AT_4AM)
+  dataRetention() {
+    return this.run('dataRetention', 120, async () => {
+      const r = await this.retention.apply();
+      const total = r.emailDeliveries + r.webhookPayloads + r.notifications;
+      return total ? `Data retention: ${r.emailDeliveries} e-mail log rows, ${r.webhookPayloads} webhook payloads, ${r.notifications} notifications` : null;
     });
   }
 

@@ -34,6 +34,19 @@ export class AccountExportService {
     }
   }
 
+  /** Each copy handed out is recorded in the audit log (who and when; row counts, never the data itself). */
+  private async audit(userId: string, counts: Record<string, number | string>) {
+    try {
+      await this.db.exec(
+        `select public.record_audit_event('USER', $1::uuid, null::uuid, 'API', 'PRIVACY.DATA_EXPORT.GENERATED', 'user', $1::uuid, null::text, null::uuid, null::uuid,
+                null::text, null::text, null::text, null::jsonb, null::jsonb, $2::jsonb, '[]'::jsonb, null::bytea, null::bytea)`,
+        [userId, JSON.stringify({ counts })],
+      );
+    } catch (e: any) {
+      this.logger.warn(`data export audit: ${e?.message ?? e}`);
+    }
+  }
+
   async export(userId: string) {
     const s = (name: string, sql: string) => this.section(name, sql, userId);
     const [account, profile, addresses, orders, reviews, favorites, following, policies, support, messages, notifications, deletion] = await Promise.all([
@@ -58,6 +71,8 @@ export class AccountExportService {
                             from public.notifications n where n.user_id = $1 order by n.created_at desc limit $2`),
       s('deletion', `select to_jsonb(d) as row from public.nx_account_deletion_requests d where d.user_id = $1 order by d.requested_at desc limit $2`),
     ]);
+    const sections = { addresses, orders, reviews, favorites, following, policies, support, messages, notifications, deletion };
+    await this.audit(userId, Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, Array.isArray(v) ? v.length : 'unavailable'])));
     return {
       format: 'nexovax-data-export',
       version: 1,

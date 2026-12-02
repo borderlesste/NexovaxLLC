@@ -145,29 +145,33 @@ export class CouponsService {
     const errors: { code: string; message: string; unknown?: boolean }[] = [];
     const seen = new Set<string>();
     // Amounts are stored in the marketplace currency of the moment they were saved: never applied in another one.
-    let currency: string | null = null;
+    const typed = [...new Set(codes.map((x) => x.trim().toUpperCase()).filter(Boolean))];
+    if (!typed.length) return { results, errors };
+    const currency = await this.settings.currency(c);
+    // Every typed code in one query (not one per code).
+    const rows = await this.db.many(
+      `select pc.id, pc.code::text as code, pc.status, pc.starts_at, pc.ends_at, pc.max_redemptions, pc.max_redemptions_per_customer,
+              g.id as group_id, g.scope_seller_id as seller_id, g.status as group_status, v.id as version_id, v.conditions,
+              d.benefit_type, d.percentage_rate::text as rate, d.fixed_amount::text as fixed_amount, d.maximum_discount_amount::text as max_discount,
+              d.fixed_currency_code as fixed_currency, d.maximum_discount_currency_code as max_discount_currency,
+              d.funding_source_code,
+              (select count(*)::int from public.promotion_code_reservations x where x.promotion_code_id = pc.id and (x.status = 'CONSUMED' or (x.status = 'RESERVED' and x.expires_at > now()))) as used,
+              (select count(*)::int from public.promotion_code_reservations x where x.promotion_code_id = pc.id and x.customer_id = $2 and (x.status = 'CONSUMED' or (x.status = 'RESERVED' and x.expires_at > now()))) as used_by_me
+         from public.promotion_codes pc
+         join public.business_rule_groups g on g.id = pc.rule_group_id and g.rule_type_code = 'PROMOTION' and g.scope_type_code = 'SELLER'
+         left join lateral (select * from public.business_rule_versions x where x.rule_group_id = g.id and x.status = 'ACTIVE'
+                              and x.effective_from <= now() and (x.effective_to is null or x.effective_to > now()) order by x.version_number desc limit 1) v on true
+         left join public.promotion_rule_definitions d on d.rule_version_id = v.id
+        where pc.code = any($1::citext[])`,
+      [typed, customerId],
+      c,
+    );
+    const byCode = new Map(rows.map((x: any) => [String(x.code).toUpperCase(), x]));
     for (const raw of codes) {
       const code = raw.trim().toUpperCase();
       if (!code || seen.has(code)) continue;
       seen.add(code);
-      currency ??= await this.settings.currency(c);
-      const r = await this.db.one(
-        `select pc.id, pc.code::text as code, pc.status, pc.starts_at, pc.ends_at, pc.max_redemptions, pc.max_redemptions_per_customer,
-                g.id as group_id, g.scope_seller_id as seller_id, g.status as group_status, v.id as version_id, v.conditions,
-                d.benefit_type, d.percentage_rate::text as rate, d.fixed_amount::text as fixed_amount, d.maximum_discount_amount::text as max_discount,
-                d.fixed_currency_code as fixed_currency, d.maximum_discount_currency_code as max_discount_currency,
-                d.funding_source_code,
-                (select count(*)::int from public.promotion_code_reservations x where x.promotion_code_id = pc.id and (x.status = 'CONSUMED' or (x.status = 'RESERVED' and x.expires_at > now()))) as used,
-                (select count(*)::int from public.promotion_code_reservations x where x.promotion_code_id = pc.id and x.customer_id = $2 and (x.status = 'CONSUMED' or (x.status = 'RESERVED' and x.expires_at > now()))) as used_by_me
-           from public.promotion_codes pc
-           join public.business_rule_groups g on g.id = pc.rule_group_id and g.rule_type_code = 'PROMOTION' and g.scope_type_code = 'SELLER'
-           left join lateral (select * from public.business_rule_versions x where x.rule_group_id = g.id and x.status = 'ACTIVE'
-                                and x.effective_from <= now() and (x.effective_to is null or x.effective_to > now()) order by x.version_number desc limit 1) v on true
-           left join public.promotion_rule_definitions d on d.rule_version_id = v.id
-          where pc.code = $1::citext`,
-        [code, customerId],
-        c,
-      );
+      const r = byCode.get(code);
       const fail = (message: string) => errors.push({ code, message });
       if (!r || r.status === 'REVOKED' || r.group_status === 'ARCHIVED' || !r.version_id) { errors.push({ code, message: 'El cupón no existe.', unknown: true }); continue; }
       if (r.status !== 'ACTIVE' || r.group_status !== 'ACTIVE') { fail('El cupón no está activo.'); continue; }

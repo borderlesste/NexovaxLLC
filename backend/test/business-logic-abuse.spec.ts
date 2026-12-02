@@ -17,11 +17,15 @@ describe('coupon abuse guards', () => {
       one: jest.fn(async (sql: string) => {
         if (sql.includes('nx_offer_recipients')) return opts.invited ? { '?column?': 1 } : null;
         if (sql.includes('nx_coupon_failed_attempts')) return { n: opts.failures ?? 0 };
-        if (sql.includes('from public.promotion_codes pc')) return opts.row === undefined ? couponRow() : opts.row;
         return null;
       }),
       exec: jest.fn(async () => 1),
-      many: jest.fn(async () => []),
+      // The typed codes are read in one query.
+      many: jest.fn(async (sql: string) => {
+        if (!sql.includes('from public.promotion_codes pc')) return [];
+        const row = opts.row === undefined ? couponRow() : opts.row;
+        return row ? [row] : [];
+      }),
     };
     const settings = { get: jest.fn(async () => normalizeSecurityControls({})), currency: jest.fn(async () => 'USD') };
     return { s: new CouponsService(db as any, settings as any), db };

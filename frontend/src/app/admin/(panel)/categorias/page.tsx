@@ -28,7 +28,7 @@ export default function CategoriesAdminPage() {
   const [dlg, setDlg] = useState<any>(null);
   const [attrsFor, setAttrsFor] = useState<{ id: string; name: string } | null>(null);
   const q = useQuery({ queryKey: ['admin-categories', search, status], queryFn: () => get(`/admin/categories?search=${encodeURIComponent(search)}&status=${status}`) });
-  const all = q.data ?? [];
+  const all = useMemo(() => q.data ?? [], [q.data]);
   const roots = useMemo(() => all.filter((c: any) => !c.parentId), [all]);
   const byParent = useMemo(() => { const m = new Map<string, any[]>(); for (const c of all) if (c.parentId) m.set(c.parentId, [...(m.get(c.parentId) ?? []), c]); return m; }, [all]);
   const list = search ? all : roots;

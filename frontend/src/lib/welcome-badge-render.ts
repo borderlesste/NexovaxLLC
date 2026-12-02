@@ -5,7 +5,6 @@ export const WELCOME_BADGE_PHOTO = { left: 362, top: 186, diameter: 476 } as con
 
 // Match the public brand tokens in app/globals.css for this downloadable artwork.
 const NAVY = '#0b2450';
-const BLUE = '#0a6cf5';
 const ORANGE = '#f5901a';
 const WHITE = '#ffffff';
 const LIGHT_BLUE = '#d9e8ff';

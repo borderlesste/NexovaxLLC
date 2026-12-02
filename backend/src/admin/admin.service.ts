@@ -1,4 +1,5 @@
 import { invalidateCached } from '../common/single-flight';
+import { MARKETPLACE_CURRENCIES } from '../common/currencies';
 import { invalidSecurityControl, normalizeSecurityControls } from '../common/security-controls';
 import { defaultHomeLayout } from '../catalog/home-layout';
 import { Injectable, Logger } from '@nestjs/common';
@@ -16,7 +17,6 @@ import { normalizeCountry, REAL_COUNTRY } from '../common/geo';
 import { ORDER_PREFIX } from '../common/refs';
 import { config } from '../config';
 
-export const SUPPORTED_CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'MXN', 'DOP', 'COP', 'CLP', 'PEN', 'ARS', 'BRL'];
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { clampPage } from '../common/paging';
 import { fromMinor, toMinor } from '../common/money';
@@ -904,7 +904,7 @@ export class AdminService {
 
   async recordTaxRemittance(admin: RequestUser, dto: { amount: number; reference: string; periodFrom?: string; periodTo?: string; notes?: string; currency?: string }) {
     const currency = dto.currency || (await this.settings.currency());
-    if (!SUPPORTED_CURRENCIES.includes(currency)) throw badRequest('CURRENCY_INVALID', 'Moneda no soportada.');
+    if (!MARKETPLACE_CURRENCIES.includes(currency) && currency !== (await this.settings.currency())) throw badRequest('CURRENCY_INVALID', 'Moneda no soportada.');
     const amount = toMinor(dto.amount);
     if (amount <= 0n) throw badRequest('AMOUNT_INVALID', 'El monto debe ser mayor que cero.');
     if (!dto.reference?.trim()) throw badRequest('REFERENCE_REQUIRED', 'Indica la referencia del pago al fisco.');
@@ -952,7 +952,7 @@ export class AdminService {
         where g.rule_type_code = 'PAYOUT_POLICY' and ppd.currency_code = $1 order by v.effective_from desc limit 1`,
       [settings['marketplace.currency']],
     );
-    const [taxRates, currencies] = await Promise.all([this.tax.list(), this.db.many(`select code, name, decimal_places from public.currencies where code = any($1) order by code`, [SUPPORTED_CURRENCIES])]);
+    const [taxRates, currencies] = await Promise.all([this.tax.list(), this.db.many(`select code, name, decimal_places from public.currencies where code = any($1) order by code`, [MARKETPLACE_CURRENCIES])]);
     const roles = await this.db.many(
       `select r.code, r.name, r.description, (select count(*) from public.user_roles ur where ur.role_id = r.id and ur.revoked_at is null)::int as users,
               (select count(*) from public.role_permissions rp where rp.role_id = r.id and rp.revoked_at is null)::int as permissions
@@ -1001,7 +1001,8 @@ export class AdminService {
 
   private async validateSettings(s: Partial<PlatformSettings>) {
     const cur = s['marketplace.currency'];
-    if (cur != null && !SUPPORTED_CURRENCIES.includes(cur)) throw badRequest('CURRENCY_INVALID', 'Moneda no soportada.');
+    // The current currency stays valid even if it left the list (it can't be chosen again once changed).
+    if (cur != null && !MARKETPLACE_CURRENCIES.includes(cur) && cur !== (await this.settings.currency())) throw badRequest('CURRENCY_INVALID', 'Moneda no soportada.');
     const loc = s['marketplace.locale'];
     if (loc != null && !['es', 'en', 'fr', 'ht'].includes(loc)) throw badRequest('LOCALE_INVALID', 'Idioma no soportado.');
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);

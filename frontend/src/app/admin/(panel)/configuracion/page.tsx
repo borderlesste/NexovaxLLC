@@ -61,6 +61,9 @@ const SECURITY_FIELDS = [
   ['sellerSavedRepliesMax', 'Chat: respuestas guardadas por tienda', 'Máximo de respuestas guardadas que puede tener cada tienda para contestar más rápido.', 5, 200],
   ['autoReplyIntervalHours', 'Chat: horas entre respuestas automáticas', 'Una misma conversación recibe la respuesta automática de la tienda como máximo una vez en este número de horas.', 1, 72],
   ['supportRatingDays', 'Soporte: días para calificar la atención', 'Días, desde que un reporte se resuelve, en los que el cliente puede calificar la atención recibida.', 1, 90],
+  ['emailLogRetentionDays', 'Datos: días que se guarda el registro de correos', 'Pasado este plazo se borra el registro de cada correo enviado (destinatario y asunto). Indícalo también en la política de privacidad.', 90, 1825],
+  ['webhookPayloadRetentionDays', 'Datos: días que se guarda el detalle de los webhooks', 'Pasado este plazo se borra el contenido que enviaron Stripe, PayPal o Shippo (puede incluir nombres y direcciones). El registro del evento se conserva.', 30, 365],
+  ['readNotificationRetentionDays', 'Datos: días que se guardan las notificaciones leídas', 'Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.', 30, 1825],
 ] as const;
 
 function TaxRatesCard({ rates, onChanged }: { rates: any[]; onChanged: () => void }) {
@@ -69,7 +72,7 @@ function TaxRatesCard({ rates, onChanged }: { rates: any[]; onChanged: () => voi
   const [busy, setBusy] = useState<string | null>(null);
   const [draft, setDraft] = useState({ countryCode: '', taxName: '', ratePct: '' });
   const [regionsOf, setRegionsOf] = useState<string | null>(null);
-  useEffect(() => setRows(rates.map(toRow)), [rates]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => setRows(rates.map(toRow)), [rates]);
   const saveRow = async (r: any) => {
     setBusy(r.countryCode);
     try {

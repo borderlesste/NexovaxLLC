@@ -10,7 +10,7 @@ import { soldOrder } from '../common/sales-sql';
 import { productHasPreorderSql } from '../preorders/preorders.sql';
 import { FLASH_ENDS_SQL, mapProductCard, mediaUrl, PRODUCT_CARD_JOINS, PRODUCT_CARD_SELECT } from './catalog.sql';
 import type { HomeSection, HomeSectionKey } from './home-layout';
-import { SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
+import { publicSellerIdentity, SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
 
 export interface ProductQuery {
   q?: string;
@@ -469,8 +469,10 @@ export class CatalogService {
     const s = await this.db.one(
       `select s.id, s.slug, s.status, s.activated_at, s.created_at, ${SELLER_TRUST_SQL('s')},
               coalesce(ssp.display_name, s.slug) as name, ssp.short_description, ssp.description,
-              ssp.support_email, ssp.support_phone, ssp.logo_asset_id, ssp.banner_asset_id
+              ssp.support_email, ssp.support_phone, ssp.logo_asset_id, ssp.banner_asset_id,
+              slp.legal_name, slp.entity_type_code, slp.registration_country_code
          from public.sellers s left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+         left join public.seller_legal_profiles slp on slp.seller_id = s.id
         where s.slug = $1 and s.status = 'ACTIVE'`,
       [slug],
     );
@@ -519,6 +521,8 @@ export class CatalogService {
       logoUrl: s.logo_asset_id ? mediaUrl(s.logo_asset_id) : null,
       bannerUrl: s.banner_asset_id ? mediaUrl(s.banner_asset_id) : null,
       trust: sellerTrust(s),
+      // Who sells: trader (legal name + country) or private seller (country only).
+      seller: publicSellerIdentity(s),
       memberSince: s.activated_at ?? s.created_at,
       stats,
       offers: offers?.n ?? 0,

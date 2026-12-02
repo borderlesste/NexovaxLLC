@@ -103,20 +103,26 @@ export class PoliciesService {
          from public.policies p join public.policy_types pt on pt.code = p.policy_type_code where p.status = 'ACTIVE'
         order by array_position(array['TERMS_OF_SERVICE','PRIVACY_POLICY','SELLER_TERMS','RETURN_POLICY','SHIPPING_POLICY','BUYER_PROTECTION','ABOUT_US'], p.code::text)`,
     );
-    const out = [];
-    for (const p of pols) {
-      const locs = await this.db.many(
-        `select locale, title, content->>'text' as text from public.policy_version_localizations where policy_version_id = $1 order by locale`,
-        [p.current_id],
-      );
-      const versions = await this.db.many(
-        `select v.id, v.version_number, v.status, v.requires_reacceptance, v.effective_at, v.published_at, v.scheduled_at, v.withdrawn_at,
+    // Two queries for every policy at once (not two per policy).
+    const [allLocs, allVersions] = await Promise.all([
+      this.db.many(
+        `select policy_version_id, locale, title, content->>'text' as text from public.policy_version_localizations
+          where policy_version_id = any($1::uuid[]) order by locale`,
+        [pols.map((p: any) => p.current_id).filter(Boolean)],
+      ),
+      this.db.many(
+        `select v.policy_id, v.id, v.version_number, v.status, v.requires_reacceptance, v.effective_at, v.published_at, v.scheduled_at, v.withdrawn_at,
                 coalesce(up.display_name, u.email::text) as published_by,
                 (select count(*)::int from public.policy_acceptances a where a.policy_version_id = v.id) as acceptances
            from public.policy_versions v left join public.users u on u.id = v.published_by_user_id left join public.user_profiles up on up.user_id = u.id
-          where v.policy_id = $1 order by v.version_number desc`,
-        [p.id],
-      );
+          where v.policy_id = any($1::uuid[]) order by v.version_number desc`,
+        [pols.map((p: any) => p.id)],
+      ),
+    ]);
+    const out = [];
+    for (const p of pols) {
+      const locs = allLocs.filter((l: any) => l.policy_version_id === p.current_id);
+      const versions = allVersions.filter((v: any) => v.policy_id === p.id);
       out.push({
         code: p.code, slug: p.slug, name: p.type_name, audience: p.audience, acceptanceMode: p.acceptance_mode, defaultLocale: p.default_locale,
         localizations: Object.fromEntries(locs.map((l: any) => [l.locale, { title: l.title, text: l.text }])),

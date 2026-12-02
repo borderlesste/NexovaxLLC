@@ -15,11 +15,20 @@ export function currencySymbol(currency?: string) {
   return SYMBOLS[cur] ?? cur;
 }
 
+/**
+ * Currencies charged without decimals (same list as the API, from Stripe's docs). Not the browser's
+ * Intl data on purpose: it shows COP without cents, while processors charge COP in cents.
+ */
+export const ZERO_DECIMAL_CURRENCIES = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF']);
+
+/** Decimals an amount in this currency is shown and charged with. */
+export const currencyDigits = (currency: string) => (ZERO_DECIMAL_CURRENCIES.has(currency.toUpperCase()) ? 0 : 2);
+
 /** Locale-aware currency formatting; amounts arrive as exact decimal strings from the API. */
 export function money(v: string | number | null | undefined, currency?: string) {
   const n = Number(v ?? 0);
   const cur = currency || getCurrency();
-  const digits = cur === 'CLP' ? 0 : 2;
+  const digits = currencyDigits(cur);
   const num = new Intl.NumberFormat(getIntlLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(Math.abs(n));
   const sym = currencySymbol(cur);
   return `${n < 0 ? '-' : ''}${sym}${getLocale() === 'en' && sym.length <= 2 ? '' : '\u00a0'}${num}`;

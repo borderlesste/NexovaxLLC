@@ -114,6 +114,8 @@ const EN: Record<string, string> = {
   "Ya usaste este cupón el máximo de veces permitido.": "You’ve already used this coupon the maximum number of times.",
   "El cupón no es válido.": "The coupon isn’t valid.",
   "El cupón no es válido en la moneda actual del marketplace.": "The coupon isn’t valid in the marketplace’s current currency.",
+  "PayPal no acepta pagos en la moneda de este marketplace.": "PayPal doesn’t take payments in this marketplace’s currency.",
+  "El monto tiene decimales que esta moneda no admite.": "The amount has decimals this currency doesn’t allow.",
   "Solo puedes usar un cupón por tienda.": "You can only use one coupon per store.",
   "El cupón no aplica a los productos de tu carrito.": "The coupon doesn’t apply to the products in your cart.",
   "el cupón ya alcanzó su límite de usos.": "the coupon has reached its usage limit.",

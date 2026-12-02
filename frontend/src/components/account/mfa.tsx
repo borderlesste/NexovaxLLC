@@ -107,7 +107,7 @@ function EnrollStep({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={confirm} className="space-y-3" data-mfa-enroll>
       <p className="text-sm text-muted">{t('1. Escanea este código QR con tu app de autenticación.')}</p>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
+      { }
       <img src={enroll.qr} alt={t('Código QR para la app de autenticación')} className="size-44 rounded-xl border border-line bg-white p-2" />
       <p className="text-xs text-muted">{t('¿No puedes escanearlo? Escribe esta clave en la app:')} <code className="break-all font-mono text-ink">{enroll.secret}</code></p>
       <p className="text-sm text-muted">{t('2. Escribe el código de 6 dígitos que muestra la app.')}</p>

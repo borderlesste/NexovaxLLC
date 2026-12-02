@@ -1,4 +1,5 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { paypalSupports } from '../common/currencies';
 import { PoolClient } from 'pg';
 import { createHash, randomUUID } from 'node:crypto';
 import { DbService } from '../db/db.service';
@@ -430,9 +431,11 @@ export class CheckoutService {
           : config.paymentSandboxEnabled
             ? { code: 'CARD', name: 'Tarjeta de crédito / débito', available: true, provider: SANDBOX_PROVIDER, sandbox: true }
             : { code: 'CARD', name: 'Tarjeta de crédito / débito', available: false, reason: 'Disponible cuando se configure el procesador de tarjetas del marketplace.' },
-        paypal
-          ? { code: 'PAYPAL', name: 'PayPal', available: true, provider: 'PAYPAL', testMode: paypal.environment === 'TEST', clientId: config.paypalClientId }
-          : { code: 'PAYPAL', name: 'PayPal', available: false, reason: 'Disponible cuando se configure la cuenta PayPal del marketplace.' },
+        !paypal
+          ? { code: 'PAYPAL', name: 'PayPal', available: false, reason: 'Disponible cuando se configure la cuenta PayPal del marketplace.' }
+          : !paypalSupports(cart.currency)
+            ? { code: 'PAYPAL', name: 'PayPal', available: false, reason: 'PayPal no acepta pagos en la moneda de este marketplace.' }
+            : { code: 'PAYPAL', name: 'PayPal', available: true, provider: 'PAYPAL', testMode: paypal.environment === 'TEST', clientId: config.paypalClientId },
         { code: 'BANK_TRANSFER', name: 'Transferencia bancaria', available: !!bt?.enabled },
         { code: 'CASH_ON_DELIVERY', name: 'Pago contra entrega', available: false, reason: 'No disponible en esta versión.' },
       ],

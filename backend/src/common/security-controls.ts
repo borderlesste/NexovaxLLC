@@ -35,6 +35,12 @@ export interface SecurityControls {
   autoReplyIntervalHours: number;
   /** Support: days after a report is resolved during which the customer can rate the help. */
   supportRatingDays: number;
+  /** Data retention: days the e-mail log (recipient, subject) is kept. */
+  emailLogRetentionDays: number;
+  /** Data retention: days the raw payload of a processed payment/shipping webhook is kept (the record itself stays). */
+  webhookPayloadRetentionDays: number;
+  /** Data retention: days read or dismissed notifications are kept (unread ones stay). */
+  readNotificationRetentionDays: number;
 }
 
 export const SECURITY_CONTROL_LIMITS: Record<keyof SecurityControls, [min: number, max: number, def: number]> = {
@@ -54,6 +60,9 @@ export const SECURITY_CONTROL_LIMITS: Record<keyof SecurityControls, [min: numbe
   sellerSavedRepliesMax: [5, 200, 50],
   autoReplyIntervalHours: [1, 72, 12],
   supportRatingDays: [1, 90, 14],
+  emailLogRetentionDays: [90, 1825, 365],
+  webhookPayloadRetentionDays: [30, 365, 90],
+  readNotificationRetentionDays: [30, 1825, 365],
 };
 
 export const DEFAULT_SECURITY_CONTROLS: SecurityControls = Object.fromEntries(

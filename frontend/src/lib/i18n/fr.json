@@ -3626,5 +3626,22 @@
 "Obtén una copia de tus datos personales (perfil, direcciones, pedidos, opiniones, mensajes y políticas aceptadas) en un archivo JSON.": "Obtenez une copie de vos données personnelles (profil, adresses, commandes, avis, messages et politiques acceptées) dans un fichier JSON.",
 "Descargamos una copia de tus datos.": "Une copie de vos données a été téléchargée.",
 "Descargar": "Télécharger",
-"EIN, NIF, RFC, RNC…": "EIN, NIF, RFC, RNC…"
+"EIN, NIF, RFC, RNC…": "EIN, NIF, RFC, RNC…",
+"Vendedor profesional": "Vendeur professionnel",
+"Vendedor particular": "Vendeur particulier",
+"Información del vendedor": "Informations sur le vendeur",
+"Nombre legal": "Raison sociale",
+"Tipo de vendedor": "Type de vendeur",
+"Profesional": "Professionnel",
+"Vendedor particular de {country}: vende a título personal, no como empresa.": "Vendeur particulier ({country}) : vend à titre personnel, pas en tant qu’entreprise.",
+"Vendedor particular: vende a título personal, no como empresa.": "Vendeur particulier : vend à titre personnel, pas en tant qu’entreprise.",
+"Algunos derechos del consumidor no se aplican a las compras entre particulares. La política de devoluciones del marketplace se aplica igual.": "Certains droits des consommateurs ne s’appliquent pas aux achats entre particuliers. La politique de retour de la marketplace s’applique quand même.",
+"Datos declarados por el vendedor al registrar su tienda.": "Informations déclarées par le vendeur lors de l’inscription de sa boutique.",
+"PayPal no acepta pagos en la moneda de este marketplace.": "PayPal n’accepte pas les paiements dans la devise de cette marketplace.",
+"Datos: días que se guarda el registro de correos": "Données : jours de conservation du journal des e-mails",
+"Pasado este plazo se borra el registro de cada correo enviado (destinatario y asunto). Indícalo también en la política de privacidad.": "Passé ce délai, l’enregistrement de chaque e-mail envoyé (destinataire et objet) est supprimé. Indiquez-le aussi dans la politique de confidentialité.",
+"Datos: días que se guarda el detalle de los webhooks": "Données : jours de conservation du détail des webhooks",
+"Pasado este plazo se borra el contenido que enviaron Stripe, PayPal o Shippo (puede incluir nombres y direcciones). El registro del evento se conserva.": "Passé ce délai, le contenu envoyé par Stripe, PayPal ou Shippo (qui peut inclure des noms et des adresses) est supprimé. L’enregistrement de l’événement est conservé.",
+"Datos: días que se guardan las notificaciones leídas": "Données : jours de conservation des notifications lues",
+"Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.": "Les notifications lues ou ignorées sont supprimées passé ce délai. Les non lues sont conservées."
 }

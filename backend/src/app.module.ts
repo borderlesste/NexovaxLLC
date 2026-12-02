@@ -7,7 +7,9 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { MaintenanceGuard } from './auth/maintenance.guard';
 import { MfaGuard } from './auth/mfa.guard';
-import { ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerModule, ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
+import { PgThrottlerStorage } from './common/pg-throttler-storage';
+import { config } from './config';
 import { ClientIpThrottlerGuard } from './common/client-ip';
 import { UploadBudgetGuard } from './common/upload-budget';
 import { ScheduleModule } from '@nestjs/schedule';
@@ -87,6 +89,7 @@ import { TeamService } from './seller/team.service';
 import { ShippingSettlementService } from './shipping/shipping-settlement.service';
 import { AccountDeletionService } from './account/account-deletion.service';
 import { AccountDeletionController } from './account/account-deletion.controller';
+import { DataRetentionService } from './account/data-retention.service';
 import { AccountExportService } from './account/account-export.service';
 
 @Module({
@@ -160,6 +163,9 @@ import { AccountExportService } from './account/account-export.service';
     ShippingSettlementService,
     AccountDeletionService,
     AccountExportService,
+    DataRetentionService,
+    // Rate-limit counters: in this instance's memory, or shared in Postgres when RATE_LIMIT_STORE=postgres (several instances).
+    { provide: ThrottlerStorage, inject: [DbService], useFactory: (db: DbService) => (config.rateLimitStore === 'postgres' ? new PgThrottlerStorage(db) : new ThrottlerStorageService()) },
     { provide: APP_GUARD, useClass: ClientIpThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: MfaGuard },

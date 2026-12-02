@@ -3,7 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Box, Calendar, Grid2X2, Headphones, Info, List, MessageSquare, Plus, Settings, Share2, Star, Tag, Truck, Users, Zap, Check } from 'lucide-react';
+import { BadgeCheck, Box, Calendar, Grid2X2, Headphones, Info, MessageSquare, Plus, Settings, Share2, Star, Tag, Truck, Users, Zap, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -16,7 +16,8 @@ import { ProductGrid, Stars } from '@/components/shop/product-card';
 import { ShareDialog } from '@/components/shop/share-button';
 import { useRequireAuth } from '@/components/shop/hooks';
 import { LogoMark } from '@/components/layout/logo';
-import { t, getIntlLocale } from '@/lib/i18n';
+import { t, getIntlLocale, countryName } from '@/lib/i18n';
+import { entityLabel } from '@/lib/entities';
 import { IdentityMark, SellerTrustList } from '@/components/shop/seller-trust';
 
 export function StoreView({ initial }: { initial: any }) {
@@ -168,6 +169,7 @@ export function StoreView({ initial }: { initial: any }) {
                 {store.supportEmail && <div><dt className="text-muted">{t('Correo de atención')}</dt><dd className="font-semibold">{store.supportEmail}</dd></div>}
                 {store.supportPhone && <div><dt className="text-muted">{t('Teléfono')}</dt><dd className="font-semibold">{store.supportPhone}</dd></div>}
               </dl>
+              {store.seller && <SellerIdentity seller={store.seller} />}
             </div>
           ) : tab === 'reviews' ? (
             <div className="p-2">
@@ -231,6 +233,14 @@ export function StoreView({ initial }: { initial: any }) {
             <ul className="mt-3 space-y-2.5 text-sm">
               <li className="flex items-center gap-2"><Calendar className="size-4 text-muted" /> {t('Vendedor desde:')}{' '}{fmtDate(store.memberSince)}</li>
               {shipsFrom && <li className="flex items-center gap-2"><Truck className="size-4 text-muted" /> {t('Envía desde:')}{' '}<b>{shipsFrom}</b></li>}
+              {store.seller && (
+                <li className="flex items-center gap-2">
+                  <BadgeCheck className="size-4 text-muted" />
+                  <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => setTab('about')}>
+                    {store.seller.trader ? t('Vendedor profesional') : t('Vendedor particular')}
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
           <div className="card p-5">
@@ -262,6 +272,31 @@ export function StoreView({ initial }: { initial: any }) {
       <Dialog open={contact} onOpenChange={setContact} title={t('Escribir a {name}', { name: store.name })} footer={<><Button variant="secondary" onClick={() => setContact(false)}>{t('Cancelar')}</Button><Button onClick={send} loading={sending} disabled={msg.trim().length < 3}>{t('Enviar')}</Button></>}>
         <Textarea value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={t('Escribe tu consulta…')} maxLength={1000} />
       </Dialog>
+    </div>
+  );
+}
+
+type PublicSeller = { trader: boolean; legalName: string | null; entityType: string; countryCode: string | null };
+
+/** Who sells: legal name and country of a business, or a notice that the seller is a private individual (EU DSA, consumer law). */
+function SellerIdentity({ seller }: { seller: PublicSeller }) {
+  const country = countryName(seller.countryCode);
+  return (
+    <div className="mt-5 rounded-xl bg-brand-50 p-4 text-sm">
+      <h3 className="font-bold">{t('Información del vendedor')}</h3>
+      {seller.trader ? (
+        <dl className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {seller.legalName && <div><dt className="text-muted">{t('Nombre legal')}</dt><dd className="font-semibold">{seller.legalName}</dd></div>}
+          <div><dt className="text-muted">{t('Tipo de vendedor')}</dt><dd className="font-semibold">{t('Profesional')} · {entityLabel(seller.entityType)}</dd></div>
+          {country && <div><dt className="text-muted">{t('País de registro')}</dt><dd className="font-semibold">{country}</dd></div>}
+        </dl>
+      ) : (
+        <p className="mt-2">
+          {country ? t('Vendedor particular de {country}: vende a título personal, no como empresa.', { country }) : t('Vendedor particular: vende a título personal, no como empresa.')}{' '}
+          {t('Algunos derechos del consumidor no se aplican a las compras entre particulares. La política de devoluciones del marketplace se aplica igual.')}
+        </p>
+      )}
+      <p className="mt-3 text-xs text-muted">{t('Datos declarados por el vendedor al registrar su tienda.')}</p>
     </div>
   );
 }

@@ -965,5 +965,22 @@
 "Obtén una copia de tus datos personales (perfil, direcciones, pedidos, opiniones, mensajes y políticas aceptadas) en un archivo JSON.": "Get a copy of your personal data (profile, addresses, orders, reviews, messages and accepted policies) as a JSON file.",
 "Descargamos una copia de tus datos.": "A copy of your data has been downloaded.",
 "Descargar": "Download",
-"EIN, NIF, RFC, RNC…": "EIN, NIF, RFC, RNC…"
+"EIN, NIF, RFC, RNC…": "EIN, NIF, RFC, RNC…",
+"Vendedor profesional": "Business seller",
+"Vendedor particular": "Private seller",
+"Información del vendedor": "Seller information",
+"Nombre legal": "Legal name",
+"Tipo de vendedor": "Seller type",
+"Profesional": "Business",
+"Vendedor particular de {country}: vende a título personal, no como empresa.": "Private seller from {country}: sells as an individual, not as a business.",
+"Vendedor particular: vende a título personal, no como empresa.": "Private seller: sells as an individual, not as a business.",
+"Algunos derechos del consumidor no se aplican a las compras entre particulares. La política de devoluciones del marketplace se aplica igual.": "Some consumer rights don’t apply to purchases between private individuals. The marketplace’s return policy still applies.",
+"Datos declarados por el vendedor al registrar su tienda.": "Details declared by the seller when registering the store.",
+"PayPal no acepta pagos en la moneda de este marketplace.": "PayPal doesn’t take payments in this marketplace’s currency.",
+"Datos: días que se guarda el registro de correos": "Data: days the e-mail log is kept",
+"Pasado este plazo se borra el registro de cada correo enviado (destinatario y asunto). Indícalo también en la política de privacidad.": "After this period, the record of each e-mail sent (recipient and subject) is deleted. State it in the privacy policy too.",
+"Datos: días que se guarda el detalle de los webhooks": "Data: days webhook details are kept",
+"Pasado este plazo se borra el contenido que enviaron Stripe, PayPal o Shippo (puede incluir nombres y direcciones). El registro del evento se conserva.": "After this period, the content sent by Stripe, PayPal or Shippo (which can include names and addresses) is deleted. The event record is kept.",
+"Datos: días que se guardan las notificaciones leídas": "Data: days read notifications are kept",
+"Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.": "Read or dismissed notifications are deleted after this period. Unread ones are kept."
 }

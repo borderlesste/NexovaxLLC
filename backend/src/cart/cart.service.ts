@@ -309,10 +309,21 @@ function summarize(rows: any[]) {
       stock: r.stock,
       imageUrl: r.image_id ? mediaUrl(r.image_id) : null,
       purchasable,
+      // Machine-readable: clients word the warning in their own language (LOW_STOCK goes with `stock`).
+      issueCode: cartIssueCode(purchasable, r.quantity, r.stock),
+      /** @deprecated Spanish text kept for older clients; use `issueCode`. */
       issue: !purchasable ? 'Este producto ya no está disponible.' : r.quantity > r.stock ? `Solo quedan ${r.stock} unidades.` : null,
     });
   }
   return { groups: [...groups.values()], itemCount: count, subtotal: fromMinor(subtotal) };
+}
+
+export type CartIssueCode = 'UNAVAILABLE' | 'LOW_STOCK';
+
+/** Why a cart line can't be bought as it is: the product is gone, or fewer units are left than requested. */
+export function cartIssueCode(purchasable: boolean, quantity: number, stock: number): CartIssueCode | null {
+  if (!purchasable) return 'UNAVAILABLE';
+  return quantity > stock ? 'LOW_STOCK' : null;
 }
 
 function emptyCart(currency: string) {

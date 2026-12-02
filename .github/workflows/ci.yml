@@ -1,4 +1,4 @@
-# Checks every push to main and every pull request: types, API tests and both builds.
+# Checks every push to main and every pull request: web lint, types, API tests and both builds.
 # Nothing is deployed from here (Vercel and Render deploy on their own).
 name: CI
 
@@ -51,6 +51,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile --filter @rd/frontend...
+      - name: Lint
+        run: pnpm --filter @rd/frontend lint
       - name: Typecheck
         run: pnpm --filter @rd/frontend typecheck
       - name: Build

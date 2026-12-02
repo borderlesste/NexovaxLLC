@@ -18,6 +18,8 @@ const nextConfig: NextConfig = {
     return [{ source: '/api/:path*', destination: `${API}/api/:path*` }];
   },
   images: { unoptimized: true },
+  // Lint runs as its own CI step (pnpm lint); builds on Vercel stay as fast as before.
+  eslint: { ignoreDuringBuilds: true },
   async headers() {
     return [
       {

@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight, Box, Check, CreditCard, ExternalLink, HelpCircle, List, MessageSquare, Minus, Plus, RotateCcw, ShieldCheck,
@@ -55,10 +55,8 @@ export function ProductDetail({ initial }: { initial: any }) {
     ?? p.variants[0];
   const selected = choice ?? firstVariant?.optionValues ?? {};
   const selectOption = (optionId: string, valueId: string) => setChoice({ ...selected, [optionId]: valueId });
-  const variant = useMemo(() => {
-    if (!p.options.length) return p.variants[0];
-    return p.variants.find((v: any) => p.options.every((o: any) => v.optionValues?.[o.id] === selected[o.id]));
-  }, [p, selected]);
+  // A plain lookup: `selected` is a new object on most renders, so memoizing it saved nothing.
+  const variant = !p.options.length ? p.variants[0] : p.variants.find((v: any) => p.options.every((o: any) => v.optionValues?.[o.id] === selected[o.id]));
   const cart = useAddToCart();
   const buyNow = useBuyNow();
   const requireAuth = useRequireAuth();

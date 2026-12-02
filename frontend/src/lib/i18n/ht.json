@@ -3626,5 +3626,22 @@
 "Obtén una copia de tus datos personales (perfil, direcciones, pedidos, opiniones, mensajes y políticas aceptadas) en un archivo JSON.": "Jwenn yon kopi done pèsonèl ou yo (pwofil, adrès, kòmand, opinyon, mesaj ak politik ou aksepte) nan yon fichye JSON.",
 "Descargamos una copia de tus datos.": "Nou telechaje yon kopi done ou yo.",
 "Descargar": "Telechaje",
-"EIN, NIF, RFC, RNC…": "EIN, NIF, RFC, RNC…"
+"EIN, NIF, RFC, RNC…": "EIN, NIF, RFC, RNC…",
+"Vendedor profesional": "Machann pwofesyonèl",
+"Vendedor particular": "Machann patikilye",
+"Información del vendedor": "Enfòmasyon sou machann nan",
+"Nombre legal": "Non legal",
+"Tipo de vendedor": "Kalite machann",
+"Profesional": "Pwofesyonèl",
+"Vendedor particular de {country}: vende a título personal, no como empresa.": "Machann patikilye ki soti {country}: li vann pou tèt li, pa kòm yon biznis.",
+"Vendedor particular: vende a título personal, no como empresa.": "Machann patikilye: li vann pou tèt li, pa kòm yon biznis.",
+"Algunos derechos del consumidor no se aplican a las compras entre particulares. La política de devoluciones del marketplace se aplica igual.": "Gen kèk dwa konsomatè ki pa aplike lè w achte nan men yon patikilye. Règleman retou maketplas la aplike kanmenm.",
+"Datos declarados por el vendedor al registrar su tienda.": "Enfòmasyon machann nan te bay lè li te anrejistre boutik li.",
+"PayPal no acepta pagos en la moneda de este marketplace.": "PayPal pa aksepte peman nan lajan maketplas sa a.",
+"Datos: días que se guarda el registro de correos": "Done: kantite jou yo kenbe jounal imèl yo",
+"Pasado este plazo se borra el registro de cada correo enviado (destinatario y asunto). Indícalo también en la política de privacidad.": "Apre delè sa a, yo efase dosye chak imèl ki te voye (moun ki resevwa l ak sijè a). Mete sa nan règleman konfidansyalite a tou.",
+"Datos: días que se guarda el detalle de los webhooks": "Done: kantite jou yo kenbe detay webhook yo",
+"Pasado este plazo se borra el contenido que enviaron Stripe, PayPal o Shippo (puede incluir nombres y direcciones). El registro del evento se conserva.": "Apre delè sa a, yo efase sa Stripe, PayPal oswa Shippo te voye (li ka gen non ak adrès ladan l). Yo kenbe dosye evènman an.",
+"Datos: días que se guardan las notificaciones leídas": "Done: kantite jou yo kenbe notifikasyon ki li deja",
+"Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.": "Yo efase notifikasyon ki li oswa ki retire apre delè sa a. Yo kenbe sa ki poko li yo."
 }

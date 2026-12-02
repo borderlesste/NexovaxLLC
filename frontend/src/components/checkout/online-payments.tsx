@@ -8,9 +8,9 @@ import { toast } from 'sonner';
 import { errorMessage, post } from '@/lib/api';
 import { getPaypalLocale, getStripeLocale, t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
+import { currencyDigits } from '@/lib/utils';
 
-const ZERO_DECIMAL = new Set(['CLP', 'JPY', 'KRW', 'VND', 'PYG', 'XAF', 'XOF']);
-const minorUnits = (amount: string | number, currency: string) => (ZERO_DECIMAL.has(currency.toUpperCase()) ? Math.round(Number(amount)) : Math.round(Number(amount) * 100));
+const minorUnits = (amount: string | number, currency: string) => Math.round(Number(amount) * 10 ** currencyDigits(currency));
 
 export interface PlacedCheckout {
   checkoutId: string;

@@ -4,6 +4,7 @@
  * Every dynamic value goes through `esc()`.
  */
 import { config } from '../config';
+import { currencyDigits } from '../common/currencies';
 
 export type Locale = 'es' | 'en' | 'fr' | 'ht';
 
@@ -42,7 +43,7 @@ const SYMBOLS: Record<string, string> = { USD: 'US$', EUR: '€', GBP: '£', CAD
 /** Locale-aware currency formatting, e.g. "US$ 1,234.56" (es) / "$1,234.56" (en). */
 export const money = (amount: string | number | null | undefined, currency = 'USD', locale: Locale = 'es') => {
   const n = Number(amount ?? 0);
-  const digits = currency === 'CLP' ? 0 : 2;
+  const digits = currencyDigits(currency);
   const num = new Intl.NumberFormat(intlLocale(locale), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(Math.abs(n));
   const sym = currency === 'USD' && locale === 'en' ? '$' : SYMBOLS[currency] ?? currency;
   return `${n < 0 ? '-' : ''}${sym}${locale === 'en' && sym.length <= 2 ? '' : '\u00a0'}${num}`;

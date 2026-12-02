@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 /** NEXOVAX brand mark (official logo artwork). */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element
+     
     <img
       src="/brand/nexovax-mark.png"
       srcSet="/brand/nexovax-mark.png 1x, /brand/nexovax-mark@2x.png 2x"

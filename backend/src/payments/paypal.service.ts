@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { config } from '../config';
 import { AppError } from '../common/errors';
+import { paypalSupports } from '../common/currencies';
 
 /** PayPal REST (Orders v2) — create, capture and webhook verification. */
 @Injectable()
@@ -54,6 +55,7 @@ export class PaypalService {
   }
 
   createOrder(input: { amount: string; currency: string; paymentId: string; reference: string; description: string }) {
+    if (!paypalSupports(input.currency)) throw new AppError('PAYPAL_CURRENCY_UNSUPPORTED', 'PayPal no acepta pagos en la moneda de este marketplace.', HttpStatus.UNPROCESSABLE_ENTITY);
     return this.call<any>(
       'POST',
       '/v2/checkout/orders',

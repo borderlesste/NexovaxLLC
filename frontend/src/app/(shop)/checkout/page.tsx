@@ -280,7 +280,7 @@ export default function CheckoutPage() {
                         <label key={r.code} className={cn('flex cursor-pointer items-center gap-3 rounded-xl border p-4', sel ? 'border-brand-400 bg-brand-50/60 ring-1 ring-brand-200' : 'border-line')}>
                           <input type="radio" name={`shipping-${g.sellerId}`} checked={sel} onChange={() => setShipping((s) => ({ ...s, [g.sellerId]: r.code }))} className="size-4 accent-brand-600" />
                           {r.carrierLogo ? (
-                            // eslint-disable-next-line @next/next/no-img-element
+                             
                             <img src={r.carrierLogo} alt={r.carrierName} className="h-6 w-10 shrink-0 object-contain" />
                           ) : r.code === 'PICKUP' ? <Store className="size-5 shrink-0" /> : <Truck className="size-5 shrink-0" />}
                           <div className="min-w-0 flex-1 text-sm">

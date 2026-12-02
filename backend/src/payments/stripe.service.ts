@@ -3,12 +3,20 @@ import Stripe from 'stripe';
 import { config } from '../config';
 import { AppError } from '../common/errors';
 import { toMinor } from '../common/money';
+import { ZERO_DECIMAL_CURRENCIES } from '../common/currencies';
 
-/** Zero-decimal currencies for Stripe amounts (https://docs.stripe.com/currencies#zero-decimal). */
-const ZERO_DECIMAL = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF']);
+const ZERO_DECIMAL = ZERO_DECIMAL_CURRENCIES;
 
-export const toStripeAmount = (amount: string, currency: string) =>
-  ZERO_DECIMAL.has(currency.toUpperCase()) ? Number(BigInt(toMinor(amount)) / 100n) : Number(toMinor(amount));
+/**
+ * Amount in Stripe's smallest unit. In a zero-decimal currency a fractional amount can't be charged
+ * exactly, so it is refused instead of silently truncated (the charge must equal the order total).
+ */
+export const toStripeAmount = (amount: string, currency: string) => {
+  const minor = BigInt(toMinor(amount));
+  if (!ZERO_DECIMAL.has(currency.toUpperCase())) return Number(minor);
+  if (minor % 100n !== 0n) throw new AppError('AMOUNT_PRECISION_INVALID', 'El monto tiene decimales que esta moneda no admite.', HttpStatus.UNPROCESSABLE_ENTITY);
+  return Number(minor / 100n);
+};
 export const fromStripeAmount = (amount: number, currency: string) =>
   ZERO_DECIMAL.has(currency.toUpperCase()) ? amount.toFixed(2) : (amount / 100).toFixed(2);
 

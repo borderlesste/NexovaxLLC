@@ -23,6 +23,11 @@ function secret(envName: string, file: string): string | undefined {
 
 export const config = {
   port: Number(process.env.PORT ?? 4000),
+  /**
+   * Where rate-limit counters live. `memory` (default): each API instance counts on its own, fine for one
+   * instance. `postgres`: shared by every instance (table nx_rate_limits); set it before running more than one.
+   */
+  rateLimitStore: (process.env.RATE_LIMIT_STORE === 'postgres' ? 'postgres' : 'memory') as 'memory' | 'postgres',
   corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:3000').split(',').map((s) => s.trim()),
   databaseUrl: secret('DATABASE_URL', 'database_url'),
   supabaseUrl: secret('SUPABASE_URL', 'supabase_url') ?? '',

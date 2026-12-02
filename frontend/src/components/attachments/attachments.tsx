@@ -42,7 +42,7 @@ function PrivateImage({ src, alt, className }: { src: string; alt: string; class
   }, [src]);
   if (failed) return <div className={cn('grid place-items-center bg-surface text-muted', className)}><ImageIcon className="size-5" /></div>;
   if (!url) return <div className={cn('grid place-items-center bg-surface', className)}><Loader2 className="size-4 animate-spin text-muted" /></div>;
-  // eslint-disable-next-line @next/next/no-img-element
+   
   return <img src={url} alt={alt} className={cn('object-cover', className)} />;
 }
 
@@ -139,7 +139,7 @@ export function FilePicker({ files, onChange, max = MAX_FILES, imagesOnly, class
           {files.map((f, i) => (
             <div key={i} className="relative">
               {previews[i] ? (
-                // eslint-disable-next-line @next/next/no-img-element
+                 
                 <img src={previews[i]} alt={f.name} className="size-16 rounded-lg object-cover ring-1 ring-line" />
               ) : (
                 <div className="flex h-16 w-32 items-center gap-1.5 rounded-lg bg-surface px-2 text-[11px] ring-1 ring-line"><FileText className="size-4 shrink-0 text-red-500" /><span className="line-clamp-2 break-all">{f.name}</span></div>

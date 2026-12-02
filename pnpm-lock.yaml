@@ -238,6 +238,9 @@ importers:
         specifier: ^3.25
         version: 3.25.76
     devDependencies:
+      '@eslint/eslintrc':
+        specifier: ^3.3.7
+        version: 3.3.7
       '@tailwindcss/postcss':
         specifier: ^4
         version: 4.3.5

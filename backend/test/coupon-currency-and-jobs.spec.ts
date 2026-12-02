@@ -18,9 +18,9 @@ describe('coupons and the marketplace currency', () => {
 
   function svc(currency: string, coupon = row()) {
     const db = {
-      one: jest.fn(async (sql: string) => (sql.includes('from public.promotion_codes pc') ? coupon : null)),
+      one: jest.fn(async () => null),
       exec: jest.fn(async () => 1),
-      many: jest.fn(async () => []),
+      many: jest.fn(async (sql: string) => (sql.includes('from public.promotion_codes pc') ? [coupon] : [])),
     };
     const settings = { get: jest.fn(async () => normalizeSecurityControls({})), currency: jest.fn(async () => currency) };
     return { s: new CouponsService(db as any, settings as any), settings };
