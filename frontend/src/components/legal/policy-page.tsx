@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { AlertCircle, BadgeCheck, Building2, Clock, FileText, Lock, Mail, MapPin, Phone, RotateCcw, Scale, ShieldCheck, Store, Truck, User } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { Button } from '@/components/ui/button';
+import { intlLocale } from '@/lib/i18n/core';
 import { getServerLocale, getT } from '@/lib/i18n/server';
 import { pageMetadata } from '@/lib/seo';
 import { serverGet } from '@/lib/server-api';
@@ -56,7 +57,7 @@ const SHIPPING_REFUND: Record<string, string> = {
 export async function PolicyPage({ code }: { code: PublicPolicyCode }) {
   const t = await getT();
   const locale = await getServerLocale();
-  const numLocale = ({ es: 'es-US', en: 'en-US', fr: 'fr-FR', ht: 'fr-HT' } as const)[locale];
+  const numLocale = intlLocale(locale);
   const [p, facts, cfg] = await Promise.all([
     load(code),
     code === 'RETURN_POLICY' || code === 'BUYER_PROTECTION' ? serverGet<ReturnFacts>('/returns/policy', 300) : null,
@@ -82,7 +83,7 @@ export async function PolicyPage({ code }: { code: PublicPolicyCode }) {
         [Scale, t('Constituida en'), co.jurisdiction],
         [MapPin, t('Domicilio'), co.address],
         [Building2, t('Número de registro'), co.registrationNumber],
-        [BadgeCheck, t('Identificación fiscal (EIN)'), about ? co.taxId : undefined],
+        [BadgeCheck, t('Identificación fiscal'), about ? co.taxId : undefined],
         [User, t('Representante legal'), about ? co.legalRepresentative : undefined],
         [Mail, t('Correo de soporte'), cfg.supportEmail, 'mail'],
         [Phone, t('Teléfono'), co.phone],

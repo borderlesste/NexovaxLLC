@@ -15,6 +15,13 @@ import { ProductImage } from '@/components/shop/product-card';
 import { Recommendations } from '@/components/shop/recommendations';
 import { t } from '@/lib/i18n';
 
+/** Why a line can't be bought as it is, in the visitor's language (the API's `issue` text is Spanish only). */
+function lineIssue(i: { purchasable?: boolean; quantity: number; stock: number }) {
+  if (!i.purchasable) return t('Este producto ya no está disponible.');
+  if (i.quantity > i.stock) return t('Solo quedan {n} unidades.', { n: i.stock });
+  return null;
+}
+
 export default function CartPage() {
   const { session, loading } = useAuth();
   const qc = useQueryClient();
@@ -52,7 +59,7 @@ export default function CartPage() {
   if (loading) return <PageLoader />;
   if ((guest ? guestQ.isLoading && lines.length > 0 : cart.isLoading)) return <PageLoader />;
   const c = guest ? (lines.length ? guestQ.data : { groups: [], itemCount: 0, subtotal: '0.00' }) : cart.data;
-  const hasIssues = c?.groups.some((g: any) => g.items.some((i: any) => i.issue));
+  const hasIssues = c?.groups.some((g: any) => g.items.some((i: any) => lineIssue(i)));
   const pp = c?.pendingPayment;
   return (
     <div className="mx-auto max-w-[1200px] px-4 py-6 lg:px-8">
@@ -98,7 +105,7 @@ export default function CartPage() {
                       <div className="min-w-0 flex-1">
                         <Link href={`/producto/${i.slug}`} className="line-clamp-2 font-semibold hover:text-brand-700">{i.title}</Link>
                         <p className="mt-0.5 text-sm text-muted">{Object.entries(i.attributes ?? {}).map(([k, v]) => `${k}: ${v}`).join(' · ') || i.sku}</p>
-                        {i.issue && <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-amber-700"><AlertTriangle className="size-3.5" /> {i.issue}</p>}
+                        {lineIssue(i) && <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-amber-700"><AlertTriangle className="size-3.5" /> {lineIssue(i)}</p>}
                         <AvailabilityWarning productId={i.productId} variantId={i.variantId} />
                         <div className="mt-3 flex flex-wrap items-center gap-4">
                           <div className="inline-flex items-center rounded-lg border border-line">

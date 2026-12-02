@@ -1220,6 +1220,8 @@
 "¡Reporte enviado!": "Rapò a voye!",
 "¡Solicitud enviada! Te avisaremos cuando tu tienda sea aprobada.": "Demann lan voye! N ap fè w konnen lè boutik ou apwouve.",
 "¡Solo quedan {a}!": "Sèlman {a} ki rete!",
+"Este producto ya no está disponible.": "Pwodui sa a pa disponib ankò.",
+"Solo quedan {n} unidades.": "Sèlman {n} inite ki rete.",
 "· Cant.": "· Kantite",
 "· Compra verificada": "· Acha verifye",
 "· entregado": "· livre",
@@ -2126,6 +2128,7 @@
 "El cupón no está activo.": "Koupon an pa aktif.",
 "El cupón aún no está vigente.": "Koupon an poko valab.",
 "El cupón venció.": "Koupon an ekspire.",
+"El cupón no es válido en la moneda actual del marketplace.": "Koupon an pa valab nan lajan maketplas la ap itilize kounye a.",
 "El cupón ya alcanzó su límite de usos.": "Koupon an rive nan limit itilizasyon li.",
 "Ya usaste este cupón el máximo de veces permitido.": "Ou deja itilize koupon sa a kantite fwa maksimòm lan.",
 "El cupón no es válido.": "Koupon an pa valab.",
@@ -3617,5 +3620,11 @@
   "Llenar la tarjeta (recomendado)": "Ranpli kat la (rekòmande)",
   "Foto completa con márgenes blancos": "Foto konplè ak maj blan",
   "La foto se muestra completa, sin recortes ni deformación, sobre fondo blanco. Si su proporción no coincide con la tarjeta, quedan márgenes.": "Foto a parèt konplè sou fon blan, san koupe ni defòme. Si pwopòsyon li pa menm ak kat la, gen maj ki rete.",
-  "La foto llena toda la tarjeta, centrada y sin deformarse; si su proporción es distinta, se recortan un poco los bordes. Deja el producto centrado y con margen alrededor.": "Foto a ranpli tout kat la, nan mitan epi san defòme; si pwopòsyon li diferan, bò yo koupe yon ti kras. Kenbe pwodwi a nan mitan ak yon ti espas otou li."
+  "La foto llena toda la tarjeta, centrada y sin deformarse; si su proporción es distinta, se recortan un poco los bordes. Deja el producto centrado y con margen alrededor.": "Foto a ranpli tout kat la, nan mitan epi san defòme; si pwopòsyon li diferan, bò yo koupe yon ti kras. Kenbe pwodwi a nan mitan ak yon ti espas otou li.",
+", y declaro que soy mayor de edad.": ", epi mwen deklare mwen majè.",
+"Descargar mis datos": "Telechaje done mwen yo",
+"Obtén una copia de tus datos personales (perfil, direcciones, pedidos, opiniones, mensajes y políticas aceptadas) en un archivo JSON.": "Jwenn yon kopi done pèsonèl ou yo (pwofil, adrès, kòmand, opinyon, mesaj ak politik ou aksepte) nan yon fichye JSON.",
+"Descargamos una copia de tus datos.": "Nou telechaje yon kopi done ou yo.",
+"Descargar": "Telechaje",
+"EIN, NIF, RFC, RNC…": "EIN, NIF, RFC, RNC…"
 }

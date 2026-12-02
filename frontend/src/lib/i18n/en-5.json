@@ -959,5 +959,11 @@
   "Llenar la tarjeta (recomendado)": "Fill the card (recommended)",
   "Foto completa con márgenes blancos": "Whole photo with white margins",
   "La foto se muestra completa, sin recortes ni deformación, sobre fondo blanco. Si su proporción no coincide con la tarjeta, quedan márgenes.": "The whole photo is shown on a white background, never cropped or distorted. If its proportion differs from the card, margins remain.",
-  "La foto llena toda la tarjeta, centrada y sin deformarse; si su proporción es distinta, se recortan un poco los bordes. Deja el producto centrado y con margen alrededor.": "The photo fills the whole card, centered and never distorted; if its proportion differs, the edges are trimmed slightly. Keep the product centered with some margin around it."
+  "La foto llena toda la tarjeta, centrada y sin deformarse; si su proporción es distinta, se recortan un poco los bordes. Deja el producto centrado y con margen alrededor.": "The photo fills the whole card, centered and never distorted; if its proportion differs, the edges are trimmed slightly. Keep the product centered with some margin around it.",
+", y declaro que soy mayor de edad.": ", and I confirm that I am of legal age.",
+"Descargar mis datos": "Download my data",
+"Obtén una copia de tus datos personales (perfil, direcciones, pedidos, opiniones, mensajes y políticas aceptadas) en un archivo JSON.": "Get a copy of your personal data (profile, addresses, orders, reviews, messages and accepted policies) as a JSON file.",
+"Descargamos una copia de tus datos.": "A copy of your data has been downloaded.",
+"Descargar": "Download",
+"EIN, NIF, RFC, RNC…": "EIN, NIF, RFC, RNC…"
 }

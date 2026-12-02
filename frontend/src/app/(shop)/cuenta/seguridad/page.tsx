@@ -8,6 +8,7 @@ import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { t } from '@/lib/i18n';
+import { DataExportCard } from '@/components/account/data-export';
 import { DeleteAccountCard } from '@/components/account/delete-account';
 import { MfaCard } from '@/components/account/mfa';
 
@@ -60,6 +61,7 @@ export default function SecurityPage() {
         </div>
         <MfaCard />
       </div>
+      <DataExportCard />
       <DeleteAccountCard />
     </div>
   );

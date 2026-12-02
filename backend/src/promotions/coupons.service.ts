@@ -101,9 +101,10 @@ export class CouponsService {
     const cur = await this.own(sellerId, id);
     const p = await this.validate(sellerId, { ...input, code: cur.code, recipientsOnly: input.recipientsOnly ?? cur.raw.conditions?.recipientsOnly === true });
     await this.db.tx(async (c) => {
-      const terms = (r: any) => JSON.stringify([r.benefit_type, Number(r.rate ?? 0), Number(r.fixed_amount ?? 0), Number(r.max_discount ?? 0), r.conditions ?? {}]);
+      // jsonb returns keys in its own order: compare sorted, or every save would publish a new version.
+      const terms = (r: any) => JSON.stringify([r.benefit_type, Number(r.rate ?? 0), Number(r.fixed_amount ?? 0), Number(r.max_discount ?? 0), sortedEntries(r.conditions), r.currency ?? null]);
       const next = { benefit_type: p.type === 'PERCENT' ? 'PERCENTAGE_DISCOUNT' : 'FIXED_DISCOUNT', rate: p.type === 'PERCENT' ? p.value / 100 : null,
-        fixed_amount: p.type === 'FIXED' ? p.value : null, max_discount: p.maxDiscount, conditions: p.conditions };
+        fixed_amount: p.type === 'FIXED' ? p.value : null, max_discount: p.maxDiscount, conditions: p.conditions, currency: moneyBound(p) ? p.currency : null };
       if (terms(cur.raw) !== terms(next)) await this.publish(c, cur.raw.group_id, user.id, p);
       await this.db.exec(
         `update public.promotion_codes set status = $2, starts_at = $3, ends_at = $4, max_redemptions = $5, max_redemptions_per_customer = $6 where id = $1`,
@@ -143,14 +144,18 @@ export class CouponsService {
     const results: CouponResult[] = [];
     const errors: { code: string; message: string; unknown?: boolean }[] = [];
     const seen = new Set<string>();
+    // Amounts are stored in the marketplace currency of the moment they were saved: never applied in another one.
+    let currency: string | null = null;
     for (const raw of codes) {
       const code = raw.trim().toUpperCase();
       if (!code || seen.has(code)) continue;
       seen.add(code);
+      currency ??= await this.settings.currency(c);
       const r = await this.db.one(
         `select pc.id, pc.code::text as code, pc.status, pc.starts_at, pc.ends_at, pc.max_redemptions, pc.max_redemptions_per_customer,
                 g.id as group_id, g.scope_seller_id as seller_id, g.status as group_status, v.id as version_id, v.conditions,
                 d.benefit_type, d.percentage_rate::text as rate, d.fixed_amount::text as fixed_amount, d.maximum_discount_amount::text as max_discount,
+                d.fixed_currency_code as fixed_currency, d.maximum_discount_currency_code as max_discount_currency,
                 d.funding_source_code,
                 (select count(*)::int from public.promotion_code_reservations x where x.promotion_code_id = pc.id and (x.status = 'CONSUMED' or (x.status = 'RESERVED' and x.expires_at > now()))) as used,
                 (select count(*)::int from public.promotion_code_reservations x where x.promotion_code_id = pc.id and x.customer_id = $2 and (x.status = 'CONSUMED' or (x.status = 'RESERVED' and x.expires_at > now()))) as used_by_me
@@ -171,6 +176,7 @@ export class CouponsService {
       if (r.max_redemptions != null && r.used >= Number(r.max_redemptions)) { fail('El cupón ya alcanzó su límite de usos.'); continue; }
       if (r.max_redemptions_per_customer != null && r.used_by_me >= Number(r.max_redemptions_per_customer)) { fail('Ya usaste este cupón el máximo de veces permitido.'); continue; }
       if (r.funding_source_code !== 'SELLER') { fail('El cupón no es válido.'); continue; }
+      if (!couponCurrencyMatches(r, currency)) { fail('El cupón no es válido en la moneda actual del marketplace.'); continue; }
       if (results.some((x) => x.sellerId === r.seller_id)) { fail('Solo puedes usar un cupón por tienda.'); continue; }
       if (r.conditions?.recipientsOnly === true) {
         const invited = await this.db.one(
@@ -239,7 +245,7 @@ export class CouponsService {
   private async own(sellerId: string, id: string) {
     const r = await this.db.one(
       `select pc.id, pc.code::text as code, g.id as group_id, v.conditions, d.benefit_type, d.percentage_rate::text as rate, d.fixed_amount::text as fixed_amount,
-              d.maximum_discount_amount::text as max_discount
+              d.maximum_discount_amount::text as max_discount, coalesce(d.fixed_currency_code, d.maximum_discount_currency_code, v.conditions->>'currency') as currency
          from public.promotion_codes pc join public.business_rule_groups g on g.id = pc.rule_group_id
          left join lateral (select * from public.business_rule_versions x where x.rule_group_id = g.id and x.status = 'ACTIVE' order by x.version_number desc limit 1) v on true
          left join public.promotion_rule_definitions d on d.rule_version_id = v.id
@@ -278,18 +284,22 @@ export class CouponsService {
       const own = await this.db.one(`select count(*)::int as n from public.products where id = any($1::uuid[]) and seller_id = $2 and status <> 'ARCHIVED'`, [productIds, sellerId]);
       if (own!.n !== productIds.length) throw badRequest('COUPON_PRODUCTS_INVALID', 'Algunos productos no pertenecen a tu tienda.');
     }
+    const currency = await this.settings.currency();
     const conditions: Record<string, unknown> = {};
-    if (minSubtotal != null) conditions.minSubtotal = minSubtotal.toFixed(2);
+    if (minSubtotal != null) {
+      conditions.minSubtotal = minSubtotal.toFixed(2);
+      conditions.currency = currency;
+    }
     if (productIds.length) conditions.productIds = productIds;
     if (i.recipientsOnly === true) conditions.recipientsOnly = true;
     return {
       code, type: i.type, value, minSubtotal, maxDiscount, startsAt: startsAt?.toISOString() ?? null, endsAt: endsAt?.toISOString() ?? null,
-      maxRedemptions, perCustomer, conditions, active: i.active !== false,
+      maxRedemptions, perCustomer, conditions, currency, active: i.active !== false,
     };
   }
 
   private async publish(c: PoolClient, groupId: string, actor: string, p: Awaited<ReturnType<CouponsService['validate']>>) {
-    const currency = await this.settings.currency();
+    const currency = p.currency;
     const v = await this.db.one(
       `select (public.create_business_rule_version($1,$2,$3::jsonb,$4,'APPLICATION','Cambio de cupón',null)).id as id`,
       [groupId, actor, JSON.stringify(p.conditions), `Cupón ${p.code}`],
@@ -335,4 +345,23 @@ export class CouponsService {
       createdAt: r.created_at,
     };
   }
+}
+
+/** Whether the coupon has amounts tied to a currency (fixed discount, maximum discount or minimum purchase). */
+const moneyBound = (p: { type: string; maxDiscount: number | null; minSubtotal: number | null }) => p.type === 'FIXED' || p.maxDiscount != null || p.minSubtotal != null;
+
+/** Conditions as sorted [key, value] pairs, so two equal objects compare equal whatever their key order. */
+const sortedEntries = (o: Record<string, unknown> | null | undefined) => Object.entries(o ?? {}).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+
+/**
+ * A coupon's amounts (fixed discount, maximum discount, minimum purchase) are in the marketplace currency of the
+ * day they were saved. After the marketplace currency changes they would be read in the new one (10 USD → 10 EUR),
+ * so the coupon stops applying until the store saves it again in the current currency.
+ */
+export function couponCurrencyMatches(
+  r: { fixed_currency?: string | null; max_discount_currency?: string | null; conditions?: { currency?: unknown } | null },
+  currency: string | null,
+) {
+  if (!currency) return true;
+  return [r.fixed_currency, r.max_discount_currency, r.conditions?.currency].every((x) => x == null || x === '' || x === currency);
 }

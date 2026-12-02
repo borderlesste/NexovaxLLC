@@ -87,6 +87,7 @@ import { TeamService } from './seller/team.service';
 import { ShippingSettlementService } from './shipping/shipping-settlement.service';
 import { AccountDeletionService } from './account/account-deletion.service';
 import { AccountDeletionController } from './account/account-deletion.controller';
+import { AccountExportService } from './account/account-export.service';
 
 @Module({
   imports: [
@@ -158,6 +159,7 @@ import { AccountDeletionController } from './account/account-deletion.controller
     TeamService,
     ShippingSettlementService,
     AccountDeletionService,
+    AccountExportService,
     { provide: APP_GUARD, useClass: ClientIpThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: MfaGuard },

@@ -113,6 +113,7 @@ const EN: Record<string, string> = {
   "El cupón ya alcanzó su límite de usos.": "The coupon has reached its usage limit.",
   "Ya usaste este cupón el máximo de veces permitido.": "You’ve already used this coupon the maximum number of times.",
   "El cupón no es válido.": "The coupon isn’t valid.",
+  "El cupón no es válido en la moneda actual del marketplace.": "The coupon isn’t valid in the marketplace’s current currency.",
   "Solo puedes usar un cupón por tienda.": "You can only use one coupon per store.",
   "El cupón no aplica a los productos de tu carrito.": "The coupon doesn’t apply to the products in your cart.",
   "el cupón ya alcanzó su límite de usos.": "the coupon has reached its usage limit.",

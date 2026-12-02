@@ -1220,6 +1220,8 @@
 "¡Reporte enviado!": "Signalement envoyé !",
 "¡Solicitud enviada! Te avisaremos cuando tu tienda sea aprobada.": "Demande envoyée ! Nous vous préviendrons quand votre boutique sera approuvée.",
 "¡Solo quedan {a}!": "Plus que {a} !",
+"Este producto ya no está disponible.": "Ce produit n’est plus disponible.",
+"Solo quedan {n} unidades.": "Plus que {n} unités disponibles.",
 "· Cant.": "· Qté",
 "· Compra verificada": "· Achat vérifié",
 "· entregado": "· livrés",
@@ -2126,6 +2128,7 @@
 "El cupón no está activo.": "Le coupon n’est pas actif.",
 "El cupón aún no está vigente.": "Le coupon n’est pas encore valable.",
 "El cupón venció.": "Le coupon a expiré.",
+"El cupón no es válido en la moneda actual del marketplace.": "Le coupon n’est pas valable dans la devise actuelle de la marketplace.",
 "El cupón ya alcanzó su límite de usos.": "Le coupon a atteint sa limite d’utilisation.",
 "Ya usaste este cupón el máximo de veces permitido.": "Vous avez déjà utilisé ce coupon le nombre maximal de fois.",
 "El cupón no es válido.": "Le coupon n’est pas valable.",
@@ -3617,5 +3620,11 @@
   "Llenar la tarjeta (recomendado)": "Remplir la fiche (recommandé)",
   "Foto completa con márgenes blancos": "Photo entière avec marges blanches",
   "La foto se muestra completa, sin recortes ni deformación, sobre fondo blanco. Si su proporción no coincide con la tarjeta, quedan márgenes.": "La photo s'affiche en entier sur fond blanc, sans recadrage ni déformation. Si sa proportion diffère de la fiche, des marges apparaissent.",
-  "La foto llena toda la tarjeta, centrada y sin deformarse; si su proporción es distinta, se recortan un poco los bordes. Deja el producto centrado y con margen alrededor.": "La photo remplit toute la fiche, centrée et sans déformation ; si sa proportion diffère, les bords sont légèrement rognés. Gardez le produit centré avec une marge autour."
+  "La foto llena toda la tarjeta, centrada y sin deformarse; si su proporción es distinta, se recortan un poco los bordes. Deja el producto centrado y con margen alrededor.": "La photo remplit toute la fiche, centrée et sans déformation ; si sa proportion diffère, les bords sont légèrement rognés. Gardez le produit centré avec une marge autour.",
+", y declaro que soy mayor de edad.": ", et je déclare être majeur(e).",
+"Descargar mis datos": "Télécharger mes données",
+"Obtén una copia de tus datos personales (perfil, direcciones, pedidos, opiniones, mensajes y políticas aceptadas) en un archivo JSON.": "Obtenez une copie de vos données personnelles (profil, adresses, commandes, avis, messages et politiques acceptées) dans un fichier JSON.",
+"Descargamos una copia de tus datos.": "Une copie de vos données a été téléchargée.",
+"Descargar": "Télécharger",
+"EIN, NIF, RFC, RNC…": "EIN, NIF, RFC, RNC…"
 }

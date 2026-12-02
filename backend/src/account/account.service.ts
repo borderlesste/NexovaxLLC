@@ -66,7 +66,8 @@ export class AccountService {
     );
     if (input.locale && (LOCALES as readonly string[]).includes(input.locale))
       await this.db.exec(`update public.users set locale = $2 where id = $1`, [user.id, input.locale]);
-    await this.policies.acceptAccountPolicies(user.id, { method: 'REGISTRATION', locale: input.locale ?? 'es', ip: client.ip, userAgent: client.userAgent });
+    // The same checkbox declares legal age (sign-up form: "…y declaro que soy mayor de edad").
+    await this.policies.acceptAccountPolicies(user.id, { method: 'REGISTRATION', locale: input.locale ?? 'es', ip: client.ip, userAgent: client.userAgent, evidence: { ageDeclared: true } });
     const confirmed = !!user.email_confirmed_at;
     if (confirmed) this.mail.fire(() => this.mail.welcome(user.id));
     else this.mail.fire(() => this.sendVerification(user.id, user.email!, input.next));

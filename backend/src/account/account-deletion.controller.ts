@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { IsIn, IsOptional } from 'class-validator';
-import { CurrentUser, RequestUser, Roles } from '../auth/auth';
+import { CurrentUser, FreshUser, RequestUser, Roles } from '../auth/auth';
 import { IsCleanMultiline } from '../common/validators';
 import { AccountDeletionService } from './account-deletion.service';
+import { AccountExportService } from './account-export.service';
 
 /** The confirmation word in each UI language (es, en, fr, ht). */
 export const DELETION_CONFIRM_WORDS = ['ELIMINAR', 'DELETE', 'SUPPRIMER', 'SIPRIME'];
@@ -20,7 +21,19 @@ export class DeletionRejectDto {
 @ApiTags('account')
 @Controller()
 export class AccountDeletionController {
-  constructor(private readonly deletion: AccountDeletionService) {}
+  constructor(
+    private readonly deletion: AccountDeletionService,
+    private readonly exporter: AccountExportService,
+  ) {}
+
+  /** «Descargar mis datos»: the account's personal data as JSON (right of access and portability). */
+  @Throttle({ default: { limit: 3, ttl: 60_000 } })
+  @FreshUser()
+  @Get('me/data-export')
+  @Header('Cache-Control', 'no-store')
+  dataExport(@CurrentUser() u: RequestUser) {
+    return this.exporter.export(u.id);
+  }
 
   @Get('me/account-deletion')
   status(@CurrentUser() u: RequestUser) {

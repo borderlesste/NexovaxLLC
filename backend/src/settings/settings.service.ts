@@ -129,7 +129,7 @@ export interface CompanyInfo {
   address: string;
   /** Business registration number (state entity number), when the company wants to show it. */
   registrationNumber: string;
-  /** Tax ID (e.g. EIN), when the company wants to show it. */
+  /** Tax ID of the operating company (EIN, NIF, RFC, RNC…), when it wants to show it. */
   taxId?: string;
   /** Legal representative / managing member. */
   legalRepresentative?: string;

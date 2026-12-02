@@ -16,10 +16,15 @@ import { IdentityVerificationService } from './seller/identity-verification.serv
 /**
  * Scheduled maintenance (in-process worker for the MVP):
  * expires abandoned checkouts/reservations and retries pending fund releases.
+ *
+ * Every job runs through `run`: it is skipped with DISABLE_JOBS=true, never overlaps itself (a slow run
+ * is not joined by the next tick, here or on another API instance) and a failure is logged, not thrown.
  */
 @Injectable()
 export class JobsService {
   private readonly logger = new Logger(JobsService.name);
+  private readonly running = new Set<string>();
+
   constructor(
     private readonly db: DbService,
     private readonly orders: OrdersService,
@@ -35,158 +40,138 @@ export class JobsService {
   ) {}
 
   /**
+   * Runs one job at most once at a time. The in-process set covers this instance; the database claim
+   * covers several instances (it goes stale after `staleMinutes` if a process dies mid-run).
+   */
+  async run(name: string, staleMinutes: number, job: () => Promise<string | null | undefined | void>) {
+    if (process.env.DISABLE_JOBS === 'true' || this.running.has(name)) return;
+    this.running.add(name);
+    const key = `job:${name}`;
+    let claimed = false;
+    try {
+      claimed = await this.db.claim(key, staleMinutes);
+      if (!claimed) return;
+      const summary = await job();
+      if (summary) this.logger.log(summary);
+    } catch (e: any) {
+      this.logger.warn(`${name}: ${e?.message ?? e}`);
+    } finally {
+      if (claimed) await this.db.releaseClaim(key);
+      this.running.delete(name);
+    }
+  }
+
+  /**
    * Stripe Tax fallback. Sales are recorded when the payment succeeds and refunds reversed when they
    * complete; this only retries what failed then (e.g. Stripe unavailable).
    */
   @Cron(CronExpression.EVERY_HOUR)
-  async syncStripeTax() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
+  syncStripeTax() {
+    return this.run('syncStripeTax', 60, async () => {
       const n = await this.stripeTax.sync();
-      if (n) this.logger.log(`Stripe Tax refunds reversed: ${n}`);
-    } catch (e: any) {
-      this.logger.warn(`syncStripeTax: ${e.message}`);
-    }
+      return n ? `Stripe Tax refunds reversed: ${n}` : null;
+    });
   }
 
   /** Shipping settlements that failed at dispatch time (retry). */
   @Cron(CronExpression.EVERY_HOUR)
-  async settleShipping() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
+  settleShipping() {
+    return this.run('settleShipping', 60, async () => {
       const n = await this.shippingSettlement.settlePending();
-      if (n) this.logger.log(`Shipping settlements posted: ${n}`);
-    } catch (e: any) {
-      this.logger.warn(`settleShipping: ${e.message}`);
-    }
+      return n ? `Shipping settlements posted: ${n}` : null;
+    });
   }
 
   /** Automatic payouts chosen by sellers (weekly / biweekly / monthly). */
   @Cron(CronExpression.EVERY_HOUR)
-  async scheduledPayouts() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
+  scheduledPayouts() {
+    return this.run('scheduledPayouts', 60, async () => {
       const n = await this.payoutSchedules.runDue();
-      if (n) this.logger.log(`Scheduled payouts requested: ${n}`);
-    } catch (e: any) {
-      this.logger.warn(`scheduledPayouts: ${e.message}`);
-    }
+      return n ? `Scheduled payouts requested: ${n}` : null;
+    });
   }
 
   /** Legal policies scheduled for a date take effect (every 5 minutes). */
   @Cron(CronExpression.EVERY_5_MINUTES)
-  async scheduledPolicies() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
+  scheduledPolicies() {
+    return this.run('scheduledPolicies', 15, async () => {
       const n = await this.policies.publishDue();
-      if (n) this.logger.log(`Scheduled policies published: ${n}`);
-    } catch (e: any) {
-      this.logger.warn(`scheduled policies: ${e.message}`);
-    }
+      return n ? `Scheduled policies published: ${n}` : null;
+    });
   }
 
   @Cron(CronExpression.EVERY_10_MINUTES)
-  async expireCheckouts() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
+  expireCheckouts() {
+    return this.run('expireCheckouts', 15, async () => {
       const r = await this.db.tx((c) => this.db.one(`select public.expire_checkout_sessions(100) as n`, [], c));
-      if (r?.n) this.logger.log(`Expired checkouts: ${r.n}`);
-    } catch (e: any) {
-      this.logger.warn(`expire_checkout_sessions: ${e.message}`);
-    }
+      return r?.n ? `Expired checkouts: ${r.n}` : null;
+    });
   }
 
   /** Carrier tracking safety net (webhooks are the primary channel). Test keys have no real carrier tracking. */
   @Cron(CronExpression.EVERY_30_MINUTES)
-  async pollTracking() {
-    if (process.env.DISABLE_JOBS === 'true' || !config.shippoApiKey || config.shippoApiKey.startsWith('shippo_test_')) return;
-    try {
+  pollTracking() {
+    if (!config.shippoApiKey || config.shippoApiKey.startsWith('shippo_test_')) return;
+    return this.run('pollTracking', 30, async () => {
       const n = await this.orders.pollTracking();
-      if (n) this.logger.log(`Tracking updated for ${n} shipments`);
-    } catch (e: any) {
-      this.logger.warn(`pollTracking: ${e.message}`);
-    }
+      return n ? `Tracking updated for ${n} shipments` : null;
+    });
   }
 
   /** Product analytics: roll today's and yesterday's events into daily totals. */
   @Cron(CronExpression.EVERY_HOUR)
-  async productAnalytics() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
-      await this.analytics.aggregate(1);
-    } catch (e: any) {
-      this.logger.warn(`productAnalytics: ${e.message}`);
-    }
+  productAnalytics() {
+    return this.run('productAnalytics', 60, () => this.analytics.aggregate(1).then(() => null));
   }
 
   /** Buyer alerts: back in stock and price drops on favorites / cart. */
   @Cron(CronExpression.EVERY_10_MINUTES)
-  async productAlerts() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
+  productAlerts() {
+    return this.run('productAlerts', 15, async () => {
       const r = await this.alerts.scan();
-      if (r.stock || r.price) this.logger.log(`Product alerts: ${r.stock} back in stock, ${r.price} price drops`);
-    } catch (e: any) {
-      this.logger.warn(`productAlerts: ${e.message}`);
-    }
+      return r.stock || r.price ? `Product alerts: ${r.stock} back in stock, ${r.price} price drops` : null;
+    });
   }
 
   /** Recommendation model: co-views, co-purchases and popularity. */
   @Cron(CronExpression.EVERY_6_HOURS)
-  async rebuildRecommendations() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
+  rebuildRecommendations() {
+    return this.run('rebuildRecommendations', 120, async () => {
       await this.analytics.aggregate(1);
       const r = await this.recommendations.rebuild(90);
-      this.logger.log(`Recommendations rebuilt: ${JSON.stringify(r)}`);
-    } catch (e: any) {
-      this.logger.warn(`rebuildRecommendations: ${e.message}`);
-    }
+      return `Recommendations rebuilt: ${JSON.stringify(r)}`;
+    });
   }
 
   /** Raw browsing events are kept 90 days; daily totals stay. */
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
-  async purgeAnalytics() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
+  purgeAnalytics() {
+    return this.run('purgeAnalytics', 120, async () => {
       const n = await this.analytics.purge(90);
-      if (n) this.logger.log(`Analytics events purged: ${n}`);
-    } catch (e: any) {
-      this.logger.warn(`purgeAnalytics: ${e.message}`);
-    }
+      return n ? `Analytics events purged: ${n}` : null;
+    });
   }
 
   /** «Identidad verificada» documents past their retention period (Admin → Configuración → Seguridad). */
   @Cron(CronExpression.EVERY_DAY_AT_4AM)
-  async purgeIdentityDocuments() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
+  purgeIdentityDocuments() {
+    return this.run('purgeIdentityDocuments', 120, async () => {
       const n = await this.identity.purgeExpired();
-      if (n) this.logger.log(`Identity documents purged for ${n} request(s)`);
-    } catch (e: any) {
-      this.logger.warn(`purgeIdentityDocuments: ${e.message}`);
-    }
+      return n ? `Identity documents purged for ${n} request(s)` : null;
+    });
   }
 
   /** Affiliate earnings: notify new ones, release those past delivery + return window. */
   @Cron(CronExpression.EVERY_10_MINUTES)
-  async affiliateEarnings() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
+  affiliateEarnings() {
+    return this.run('affiliateEarnings', 15, async () => {
       const r = await this.affiliates.processDue();
-      if (r.released) this.logger.log(`Affiliate earnings released: ${r.released}`);
-    } catch (e: any) {
-      this.logger.warn(`affiliateEarnings: ${e.message}`);
-    }
+      return r.released ? `Affiliate earnings released: ${r.released}` : null;
+    });
   }
 
   @Cron(CronExpression.EVERY_30_MINUTES)
-  async releaseFunds() {
-    if (process.env.DISABLE_JOBS === 'true') return;
-    try {
-      await this.orders.retryPendingReleases();
-    } catch (e: any) {
-      this.logger.warn(`retryPendingReleases: ${e.message}`);
-    }
+  releaseFunds() {
+    return this.run('releaseFunds', 30, () => this.orders.retryPendingReleases().then(() => null));
   }
 }
