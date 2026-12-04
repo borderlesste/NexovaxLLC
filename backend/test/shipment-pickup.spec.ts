@@ -18,7 +18,7 @@ function fixture(overrides: Record<string, unknown> = {}) {
     tx: jest.fn((run) => run({})),
   };
   const orders = new OrdersService(db as any, null!, null!, null!, null!);
-  const controller = new SellerController(null!, orders, null!, db as any, null!);
+  const controller = new SellerController(null!, orders, null!, db as any, null!, null!);
   return { db, orders, controller, at };
 }
 

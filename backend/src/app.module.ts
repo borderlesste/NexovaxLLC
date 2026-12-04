@@ -1,3 +1,4 @@
+import { ProductTranslationsService } from './catalog/product-translations.service';
 import { ChargebackPolicyController } from './payments/chargeback-policy.controller';
 import { ChargebackPolicyService } from './payments/chargeback-policy.service';
 import { DisputeResponseService } from './payments/dispute-response.service';
@@ -120,6 +121,7 @@ import { AccountExportService } from './account/account-export.service';
     AvailabilityService,
     SupabaseAdminService,
     CatalogService,
+    ProductTranslationsService,
     AccountService,
     CartService,
     CheckoutService,

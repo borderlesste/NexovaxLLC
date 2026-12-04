@@ -7,7 +7,8 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { assertConfig, config } from './config';
 import { LocalizedExceptionFilter } from './common/i18n-errors';
-import { CatalogLocaleInterceptor } from './common/i18n-catalog';
+import { CatalogLocaleInterceptor, ProductTranslationInterceptor } from './common/i18n-catalog';
+import { ProductTranslationsService } from './catalog/product-translations.service';
 import { clientIpMiddleware } from './common/client-ip';
 
 async function bootstrap() {
@@ -33,7 +34,7 @@ async function bootstrap() {
     next();
   });
   app.useGlobalFilters(new LocalizedExceptionFilter(app.get(HttpAdapterHost).httpAdapter));
-  app.useGlobalInterceptors(new CatalogLocaleInterceptor());
+  app.useGlobalInterceptors(new ProductTranslationInterceptor(app.get(ProductTranslationsService)), new CatalogLocaleInterceptor());
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

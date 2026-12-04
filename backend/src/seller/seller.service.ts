@@ -1,3 +1,4 @@
+import { ProductTranslationsService } from '../catalog/product-translations.service';
 import { config } from '../config';
 import { PoliciesService } from '../account/policies.service';
 import { HttpStatus, Injectable } from '@nestjs/common';
@@ -109,6 +110,7 @@ export class SellerService {
     private readonly supa: SupabaseAdminService,
     private readonly mail: MailService,
     private readonly policies: PoliciesService,
+    private readonly translations: ProductTranslationsService,
   ) {}
 
   // ------------------------------------------------------------------ onboarding
@@ -811,6 +813,8 @@ export class SellerService {
       }
       return product.id;
     });
+    // Texts changed → translate them into the other languages in the background.
+    await this.translations.enqueue(id).catch(() => undefined);
     return this.getProduct(sellerId, id);
   }
 

@@ -1,3 +1,4 @@
+import { ProductTranslationsService } from '../catalog/product-translations.service';
 import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
@@ -126,6 +127,7 @@ export class AdminController {
     private readonly admin: AdminService,
     private readonly orders: OrdersService,
     private readonly shipping: ShippingService,
+    private readonly translations: ProductTranslationsService,
   ) {}
 
   /** Diagnostic: throws an unexpected error so the team can confirm it reaches Sentry. Super admins only. */
@@ -383,6 +385,20 @@ export class AdminController {
   @Put('settings')
   updateSettings(@CurrentUser() user: RequestUser, @Body() dto: SettingsDto) {
     return this.admin.updateSettings(user, { ...(dto.settings ?? {}), commissionRate: dto.commissionRate });
+  }
+
+  /** Product translations: queue counts and whether the provider key is set. */
+  @Roles('ADMIN')
+  @Get('product-translations')
+  productTranslations() {
+    return this.translations.status();
+  }
+
+  /** Queues every product that was never translated (or whose translation failed). */
+  @Roles('ADMIN')
+  @Post('product-translations/translate-all')
+  translateAllProducts() {
+    return this.translations.enqueueAll();
   }
 
   @Roles('ADMIN')

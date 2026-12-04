@@ -156,6 +156,12 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'Llegaste al máximo de respuestas guardadas. Borra alguna para crear otra.': ['You reached the maximum number of saved replies. Delete one to create another.', 'Vous avez atteint le maximum de réponses enregistrées. Supprimez-en une pour en créer une autre.', 'Ou rive nan maksimòm repons anrejistre yo. Efase youn pou kreye yon lòt.'],
   'Escribe el mensaje de la respuesta automática.': ['Write the automatic reply message.', 'Rédigez le message de la réponse automatique.', 'Ekri mesaj repons otomatik la.'],
   'Indica al menos un horario de atención o elige «Responder siempre».': ['Set at least one opening time range or choose “Always reply”.', 'Indiquez au moins une plage d’ouverture ou choisissez « Toujours répondre ».', 'Mete omwen yon orè oswa chwazi «Toujou reponn».'],
+  'Configuración de traducción inválida.': ['Invalid translation settings.', 'Paramètres de traduction invalides.', 'Paramèt tradiksyon an pa valab.'],
+  'Proveedor de traducción no soportado.': ['Unsupported translation provider.', 'Fournisseur de traduction non pris en charge.', 'Founisè tradiksyon sa a pa sipòte.'],
+  'El modelo debe ser un identificador como claude-haiku-5-5.': ['The model must be an identifier such as claude-haiku-5-5.', 'Le modèle doit être un identifiant comme claude-haiku-5-5.', 'Modèl la dwe yon idantifyan tankou claude-haiku-5-5.'],
+  'Los productos por ejecución deben ser un número entero entre 1 y 50.': ['Products per run must be a whole number between 1 and 50.', 'Les produits par exécution doivent être un nombre entier entre 1 et 50.', 'Pwodwi pa ekzekisyon yo dwe yon nonb antye ant 1 ak 50.'],
+  'Ese es el idioma original del producto: edítalo en el formulario principal.': ['That is the product’s original language: edit it in the main form.', 'C’est la langue d’origine du produit : modifiez-la dans le formulaire principal.', 'Sa se lang orijinal pwodwi a: modifye l nan fòmilè prensipal la.'],
+  'El título es obligatorio.': ['The title is required.', 'Le titre est obligatoire.', 'Tit la obligatwa.'],
 };
 
 /** Words that appear inside the sentences below. */

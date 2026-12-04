@@ -13,6 +13,7 @@ import { PoliciesService } from './account/policies.service';
 import { StripeTaxService } from './tax/stripe-tax.service';
 import { IdentityVerificationService } from './seller/identity-verification.service';
 import { DataRetentionService } from './account/data-retention.service';
+import { ProductTranslationsService } from './catalog/product-translations.service';
 
 /**
  * Scheduled maintenance (in-process worker for the MVP):
@@ -39,6 +40,7 @@ export class JobsService {
     private readonly stripeTax: StripeTaxService,
     private readonly identity: IdentityVerificationService,
     private readonly retention: DataRetentionService,
+    private readonly translations: ProductTranslationsService,
   ) {}
 
   /**
@@ -73,6 +75,12 @@ export class JobsService {
       const n = await this.stripeTax.sync();
       return n ? `Stripe Tax refunds reversed: ${n}` : null;
     });
+  }
+
+  /** Product texts into the other marketplace languages (Admin → Configuración → General → Traducción de productos). */
+  @Cron(CronExpression.EVERY_MINUTE)
+  translateProducts() {
+    return this.run('translateProducts', 15, () => this.translations.processDue());
   }
 
   /** Shipping settlements that failed at dispatch time (retry). */

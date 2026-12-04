@@ -19,6 +19,7 @@ import { AlertsService } from '../analytics/alerts.service';
 import { DbService } from '../db/db.service';
 import { badRequest } from '../common/errors';
 import { AvailabilityService } from '../geo/availability';
+import { ProductTranslationsService } from '../catalog/product-translations.service';
 
 const PHONE = /^\+?[0-9][0-9 ().-]{5,47}$/;
 const upload = { limits: { fileSize: 8 * 1024 * 1024, files: 8, fields: 10, parts: 20 } };
@@ -137,6 +138,16 @@ export class ProductDto {
   @IsOptional() @IsIn(['SAVE_DRAFT', 'SUBMIT']) action?: 'SAVE_DRAFT' | 'SUBMIT';
 }
 
+/** A seller's correction of one language of a product (title required, the rest optional). */
+export class ProductTranslationDto {
+  @IsCleanText(1, 300) title: string;
+  @IsOptional() @IsCleanText(0, 1000) shortDescription?: string | null;
+  @IsOptional() @IsCleanMultiline(0, 8000) description?: string | null;
+  @IsOptional() @IsCleanMultiline(0, 6000) sizeGuide?: string | null;
+  @IsOptional() @IsCleanText(0, 300) metaTitle?: string | null;
+  @IsOptional() @IsCleanText(0, 1000) metaDescription?: string | null;
+}
+
 export class AdjustDto {
   @IsUUID() variantId: string;
   @IsIn(['SET', 'ADD', 'REMOVE']) mode: 'SET' | 'ADD' | 'REMOVE';
@@ -191,6 +202,7 @@ export class SellerController {
     private readonly alerts: AlertsService,
     private readonly db: DbService,
     private readonly availability: AvailabilityService,
+    private readonly translations: ProductTranslationsService,
   ) {}
 
   private sid(user: RequestUser, header?: string, area?: SellerArea) {
@@ -304,6 +316,23 @@ export class SellerController {
   @Get('products/:id')
   product(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Headers('x-seller-id') h?: string) {
     return this.seller.getProduct(this.sid(user, h, 'PRODUCTS'), id);
+  }
+
+  /** Translations of a product: automatic ones and the seller's corrections, per language. */
+  @Get('products/:id/translations')
+  productTranslations(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Headers('x-seller-id') h?: string) {
+    return this.translations.sellerView(this.sid(user, h, 'PRODUCTS'), id);
+  }
+
+  @Put('products/:id/translations/:locale')
+  saveProductTranslation(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Param('locale') locale: string, @Body() dto: ProductTranslationDto, @Headers('x-seller-id') h?: string) {
+    return this.translations.saveManual(this.sid(user, h, 'PRODUCTS'), user.id, id, locale, dto);
+  }
+
+  /** Back to the automatic translation for that language. */
+  @Delete('products/:id/translations/:locale')
+  resetProductTranslation(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Param('locale') locale: string, @Headers('x-seller-id') h?: string) {
+    return this.translations.resetManual(this.sid(user, h, 'PRODUCTS'), id, locale);
   }
 
   @Post('products')

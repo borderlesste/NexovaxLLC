@@ -1,3 +1,4 @@
+import { invalidProductTranslation, normalizeProductTranslation } from '../catalog/product-translation-settings';
 import { invalidateCached } from '../common/single-flight';
 import { MARKETPLACE_CURRENCIES } from '../common/currencies';
 import { invalidSecurityControl, normalizeSecurityControls } from '../common/security-controls';
@@ -1008,7 +1009,7 @@ export class AdminService {
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'receipts.seller_tax_id', 'security.controls']);
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'receipts.seller_tax_id', 'security.controls']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1039,6 +1040,12 @@ export class AdminService {
         imageGuide: { recommendedWidth: g.recommendedWidth, recommendedHeight: g.recommendedHeight, minWidth: g.minWidth, minHeight: g.minHeight },
         imageCompression: { enabled: ic.enabled, maxSide: ic.maxSide, quality: ic.quality },
       };
+    }
+    const pt = s['catalog.translation'];
+    if (pt != null) {
+      const bad = invalidProductTranslation(pt);
+      if (bad) throw badRequest('TRANSLATION_SETTINGS_INVALID', bad);
+      s['catalog.translation'] = normalizeProductTranslation({ ...(await this.settings.get('catalog.translation')), ...pt });
     }
     const sc = s['security.controls'];
     if (sc != null) {

@@ -1,5 +1,6 @@
 // HTTP acceptance checks for NX-GEO-001 (real controllers, guard and validation; data services mocked).
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() }));
+import { ProductTranslationsService } from '../src/catalog/product-translations.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -40,6 +41,7 @@ describe('NX-GEO-001 over HTTP', () => {
         { provide: AlertsService, useValue: any() },
         { provide: SellerService, useValue: any() },
         { provide: OrdersService, useValue: any() },
+        { provide: ProductTranslationsService, useValue: any() },
         { provide: APP_GUARD, useClass: AuthGuard },
       ],
     }).compile();

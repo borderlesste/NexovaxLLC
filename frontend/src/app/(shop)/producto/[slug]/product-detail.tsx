@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight, Box, Check, CreditCard, ExternalLink, HelpCircle, List, MessageSquare, Minus, Plus, RotateCcw, ShieldCheck,
-  ShoppingCart, Star, Store, Truck, Zap,
+  Languages, ShoppingCart, Star, Store, Truck, Zap,
 } from 'lucide-react';
 import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -44,6 +44,13 @@ export function ProductDetail({ initial }: { initial: any }) {
   const q = useQuery({ queryKey: ['product', initial.slug, !!session], queryFn: () => get(`/products/${initial.slug}`), initialData: initial });
   const p = q.data;
   const [qty, setQty] = useState(1);
+  // Texts translated automatically into the visitor's language can be switched back to the seller's original.
+  const [showOriginal, setShowOriginal] = useState(false);
+  const original = showOriginal ? p.translation?.original : null;
+  const title: string = original?.title ?? p.title;
+  const shortDescription: string | null = original ? original.shortDescription : p.shortDescription;
+  const description: string | null = original ? original.description : p.description;
+  const sizeGuide: string | null = original ? original.sizeGuide ?? p.sizeGuide : p.sizeGuide;
   const [tab, setTab] = useState<'specs' | 'reviews' | 'questions'>('specs');
   const [choice, setChoice] = useState<Record<string, string> | null>(null);
   const preorders = useProductPreorders(p.id, p.variants.some((v: any) => v.stock <= 0));
@@ -135,8 +142,18 @@ export function ProductDetail({ initial }: { initial: any }) {
               )}
               <ShareButton product={p} className="ml-auto" />
             </div>
-            <h1 className="mt-3 break-words text-2xl font-extrabold leading-tight sm:text-3xl">{p.title}</h1>
-            {p.shortDescription && <p className="mt-2 text-muted">{p.shortDescription}</p>}
+            <h1 className="mt-3 break-words text-2xl font-extrabold leading-tight sm:text-3xl">{title}</h1>
+            {shortDescription && <p className="mt-2 text-muted">{shortDescription}</p>}
+            {(p.translation?.showNotice || showOriginal) && (
+              <p className="mt-1 inline-flex flex-wrap items-center gap-1 text-xs text-muted">
+                <Languages className="size-3.5" />
+                {showOriginal ? t('Texto original del vendedor') : t('Traducido automáticamente')}
+                <span aria-hidden>·</span>
+                <button type="button" className="font-semibold text-brand-700 hover:underline" onClick={() => setShowOriginal((v) => !v)}>
+                  {showOriginal ? t('Ver traducción') : t('Ver original')}
+                </button>
+              </p>
+            )}
             <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
               <Stars value={p.rating} count={p.reviewCount} size="md" />
               <span className="h-4 w-px bg-line" />
@@ -185,10 +202,10 @@ export function ProductDetail({ initial }: { initial: any }) {
                 </div>
               );
             })}
-            {p.sizeGuide?.trim() && (
+            {sizeGuide?.trim() && (
               <details className="mt-3 rounded-lg border border-line bg-white px-3 py-2.5">
                 <summary className="cursor-pointer text-sm font-semibold text-brand-700">{labels.sizeGuide}</summary>
-                <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed">{p.sizeGuide}</p>
+                <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed">{sizeGuide}</p>
               </details>
             )}
             {!preorder && <div className="mt-4">
@@ -216,10 +233,10 @@ export function ProductDetail({ initial }: { initial: any }) {
               {variant && stock <= 0 && <StockAlertButton productId={p.id} variantId={p.variants?.length > 1 ? variant.id : null} slug={p.slug} />}
             </div>}
           </div>
-          {p.description && (
+          {description && (
             <section className="card p-4">
               <h2 className="text-lg font-bold">{t('Descripción del producto')}</h2>
-              <p className="mt-2 whitespace-pre-line break-words leading-relaxed text-ink/90">{p.description}</p>
+              <p className="mt-2 whitespace-pre-line break-words leading-relaxed text-ink/90">{description}</p>
             </section>
           )}
           <div className="card p-4">

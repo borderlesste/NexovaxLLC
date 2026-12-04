@@ -21,6 +21,7 @@ import { DeliveryCountryCard } from '@/components/admin/delivery-country-card';
 import { HelpEditor } from '@/components/admin/help-editor';
 import { SeoEditor } from '@/components/admin/seo-editor';
 import { GoogleEditor } from '@/components/admin/google-editor';
+import { ProductTranslationEditor } from '@/components/admin/product-translation-editor';
 import { HomeLayoutEditor } from '@/components/admin/home-layout-editor';
 import { FlashDealsAdmin } from '@/components/admin/flash-deals-admin';
 import { TaxRegionsDialog } from '@/components/admin/tax-regions';
@@ -257,6 +258,7 @@ export default function SettingsPage() {
                   </Field>
                 </div>
               </Card>
+              <ProductTranslationEditor value={s['catalog.translation']} onChange={(v) => set('catalog.translation', v)} />
               <Card>
                 <CardHeader icon={<Receipt />} title={t('Recibos')} subtitle={t('Qué tiendas muestran su identificación fiscal en el recibo del comprador.')} />
                 <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-3">

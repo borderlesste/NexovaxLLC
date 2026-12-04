@@ -44,7 +44,7 @@ function fixture(status = 'DRAFT') {
     }),
   };
   const settings = { currency: () => 'USD', get: () => true };
-  const seller = new SellerService(db as any, settings as any, {} as any, {} as any, {} as any);
+  const seller = new SellerService(db as any, settings as any, {} as any, {} as any, {} as any, { enqueue: async () => undefined } as any);
   jest.spyOn(seller, 'setPrice').mockResolvedValue(undefined);
   jest.spyOn(seller, 'setStock').mockResolvedValue(undefined);
   const catalog = new CatalogService(db as any, settings as any);

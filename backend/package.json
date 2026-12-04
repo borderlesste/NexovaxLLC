@@ -11,6 +11,7 @@
     "seed": "node dist/scripts/seed.js"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.17.0",
     "@nestjs/common": "^11",
     "@nestjs/config": "^4",
     "@nestjs/core": "^11",

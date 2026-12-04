@@ -1,7 +1,7 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { map } from 'rxjs';
+import { map, mergeMap } from 'rxjs';
 import { requestLocale } from './i18n-errors';
 import { isEditableOption, translateVariants } from './variant-options-i18n';
 
@@ -98,5 +98,31 @@ export class CatalogLocaleInterceptor implements NestInterceptor {
     if (l === 'fr' || l === 'ht') return next.handle().pipe(map((body) => (isObj(body) ? translateFrHt(translateVariants(body, l), l) : body)));
     if (l !== 'en') return next.handle().pipe(map((body) => (isObj(body) ? translateVariants(body, 'es') : body)));
     return next.handle().pipe(map((body) => (isObj(body) ? translate(translateVariants(body, 'en')) : body)));
+  }
+}
+
+/**
+ * Seller texts (title, descriptions, size guide, SEO) in the visitor's language, from the product
+ * translations (catalog/product-translations.service.ts). Public reads only: the seller and admin
+ * panels always work on the original text. A missing translation keeps the original.
+ */
+export class ProductTranslationInterceptor implements NestInterceptor {
+  constructor(private readonly translations: { localize(body: any, locale: 'es' | 'en' | 'fr' | 'ht'): Promise<any> }) {}
+
+  intercept(ctx: ExecutionContext, next: CallHandler) {
+    const req = ctx.switchToHttp().getRequest();
+    const path = String(req?.originalUrl ?? req?.url ?? '').split('?')[0];
+    if (req?.method !== 'GET' || /^\/api\/(seller|admin|media|webhooks|health)(\/|$)/.test(path)) return next.handle();
+    const l = requestLocale(req);
+    return next.handle().pipe(
+      mergeMap(async (body) => {
+        if (!body || typeof body !== 'object' || Buffer.isBuffer(body)) return body;
+        try {
+          return await this.translations.localize(body, l);
+        } catch {
+          return body; // never fail a page because of a translation
+        }
+      }),
+    );
   }
 }

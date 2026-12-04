@@ -20,6 +20,7 @@ import { MediaVariantSelect } from '@/components/seller/media-variant-select';
 import { ProductCard, useCardImageFit } from '@/components/shop/product-card';
 import { compressImage, fileImageSize, isLowRes, isOffRatio, ratioLabel, useImageCompression, useImageGuide } from '@/lib/image-guide';
 import { ShippingDimensions } from '@/components/seller/shipping-dimensions';
+import { ProductTranslationsCard } from '@/components/seller/product-translations-card';
 import { DestinationsCard, type DestinationDraft } from '@/components/seller/destinations-card';
 import { emptyFreeShipping, FreeShippingCard, freeShippingBody, freeShippingError, type FreeShippingDraft } from '@/components/seller/free-shipping-card';
 import { isColorOption, presetsFor, quickOptions, sameOption, sameWord, swatchFor } from '@/lib/variant-words';
@@ -151,6 +152,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
         qc.invalidateQueries({ queryKey: ['availability'] });
       }
       qc.invalidateQueries({ queryKey: ['seller-products'] });
+      qc.invalidateQueries({ queryKey: ['seller-product-translations', r.id] });
       qc.setQueryData(['seller-product', r.id], r);
       toast.success(action === 'SUBMIT' ? (r.status === 'ACTIVE' ? t('Producto publicado.') : t('Producto enviado a revisión.')) : t('Borrador guardado.'));
       if (!productId) router.replace(`/vendedor/productos/${r.id}/editar`);
@@ -266,6 +268,10 @@ export function ProductEditor({ productId }: { productId?: string }) {
               </Field>
             </div>
           </Card>
+
+          {productId
+            ? <ProductTranslationsCard productId={productId} />
+            : <p className="rounded-xl border border-dashed border-line px-4 py-3 text-xs text-muted">{t('Al guardar, tu producto se traduce automáticamente a los otros idiomas del marketplace. Podrás revisar y corregir cada idioma aquí.')}</p>}
 
           {attrDefs.data?.length ? (
             <Card>

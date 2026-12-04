@@ -67,6 +67,9 @@ export const config = {
   webUrl: (process.env.WEB_URL ?? 'http://localhost:3000').replace(/\/$/, ''),
   /** Shippo (multi-carrier rates, labels and tracking). Without a key only marketplace flat rates are offered. */
   shippoApiKey: secret('SHIPPO_API_KEY', 'shippo_api_key'),
+  /** Product translations (Admin → Configuración → General → Traducción de productos). */
+  anthropicApiKey: secret('ANTHROPIC_API_KEY', 'anthropic_api_key'),
+  googleTranslateApiKey: secret('GOOGLE_TRANSLATE_API_KEY', 'google_translate_api_key'),
   /** Shared secret expected as `?token=` on the Shippo webhook URL. */
   shippoWebhookToken: process.env.SHIPPO_WEBHOOK_TOKEN || secret('SHIPPO_WEBHOOK_TOKEN', 'shippo_webhook_token'),
   /** Label format bought from Shippo (PDF, PDF_4x6, PNG, ZPLII). */

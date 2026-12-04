@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { DbService, Queryable } from '../db/db.service';
 import { badRequest } from '../common/errors';
 import { defaultHomeLayout, HomeLayout, normalizeHomeLayout } from '../catalog/home-layout';
+import { DEFAULT_PRODUCT_TRANSLATION, normalizeProductTranslation, ProductTranslationSettings } from '../catalog/product-translation-settings';
 import { DEFAULT_RECEIPT_TAX_ID, normalizeReceiptTaxId, ReceiptTaxIdSettings } from '../orders/receipt-tax-id';
 
 export interface ShippingRate {
@@ -203,6 +204,8 @@ export interface PlatformSettings {
   'home.layout': HomeLayout;
   /** Public catalog listings (/catalogo, categories, search): products per page. */
   'catalog.listing': CatalogListingSettings;
+  /** Automatic translation of product texts into the marketplace languages (Admin → Configuración → General). */
+  'catalog.translation': ProductTranslationSettings;
   /** Seller entity types whose tax ID is printed on buyers' receipts (businesses only). */
   'receipts.seller_tax_id': ReceiptTaxIdSettings;
   /** Tunable security controls (payout hold, bank-transfer reservations, recovery e-mails). */
@@ -264,6 +267,7 @@ const DEFAULTS: PlatformSettings = {
   'company.info': { legalName: '', jurisdiction: '', address: '', registrationNumber: '', taxId: '', legalRepresentative: '', phone: '', supportHours: '', footerText: '' },
   'home.layout': defaultHomeLayout(),
   'catalog.listing': { pageSize: 12, imageFit: 'COVER', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 } },
+  'catalog.translation': DEFAULT_PRODUCT_TRANSLATION,
   'receipts.seller_tax_id': DEFAULT_RECEIPT_TAX_ID,
   'security.controls': DEFAULT_SECURITY_CONTROLS,
 };
@@ -301,6 +305,7 @@ export class SettingsService {
     if (!(CATALOG_IMAGE_FITS as readonly string[]).includes(out['catalog.listing'].imageFit)) out['catalog.listing'].imageFit = DEFAULTS['catalog.listing'].imageFit;
     out['catalog.listing'].imageGuide = { ...DEFAULTS['catalog.listing'].imageGuide, ...(out['catalog.listing'].imageGuide ?? {}) };
     out['catalog.listing'].imageCompression = { ...DEFAULTS['catalog.listing'].imageCompression, ...(out['catalog.listing'].imageCompression ?? {}) };
+    out['catalog.translation'] = normalizeProductTranslation(out['catalog.translation']);
     out['receipts.seller_tax_id'] = normalizeReceiptTaxId(out['receipts.seller_tax_id']);
     out['security.controls'] = normalizeSecurityControls(out['security.controls']);
     if (!client) {
