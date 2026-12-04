@@ -50,7 +50,12 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
             <LogoMark className="size-12" />
             <div>
               <p className="text-xl font-black tracking-[0.08em]">{brand}</p>
-              {cfg?.supportEmail && <p className="text-muted">{cfg.supportEmail}</p>}
+              {/* Official platform contact, all from Admin → Configuración (support e-mail, company.info). */}
+              {cfg?.company?.legalName && <p className="text-muted" data-receipt-company>{cfg.company.legalName}</p>}
+              {cfg?.company?.address && <p className="text-muted">{cfg.company.address}</p>}
+              {(cfg?.supportEmail || cfg?.company?.phone) && (
+                <p className="text-muted" data-receipt-contact>{[cfg?.supportEmail, cfg?.company?.phone].filter(Boolean).join(' · ')}</p>
+              )}
             </div>
           </div>
           <div className="sm:text-right">
