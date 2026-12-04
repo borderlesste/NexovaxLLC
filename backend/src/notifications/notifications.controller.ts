@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
+import { requestLocale } from '../common/i18n-errors';
 import { ApiTags } from '@nestjs/swagger';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsUUID, ValidateNested } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -28,12 +29,13 @@ export class NotificationsController {
   constructor(private readonly svc: NotificationsService) {}
 
   @Get()
-  list(@CurrentUser() u: RequestUser, @Query('unread') unread?: string, @Query('category') category?: string, @Query('before') before?: string, @Query('limit') limit?: string) {
+  list(@CurrentUser() u: RequestUser, @Req() req: any, @Query('unread') unread?: string, @Query('category') category?: string, @Query('before') before?: string, @Query('limit') limit?: string) {
     return this.svc.list(u.id, {
       unread: unread === 'true',
       category: CATS.includes(category ?? '') ? category : undefined,
       before: before && !isNaN(Date.parse(before)) ? before : undefined,
       limit: limit ? Number(limit) || 20 : 20,
+      locale: requestLocale(req),
     });
   }
 

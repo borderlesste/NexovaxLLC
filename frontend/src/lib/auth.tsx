@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
-import { ApiError, get, post, postWithCaptcha, setSellerContext } from './api';
+import { ApiError, get, post, postWithCaptcha, put, setSellerContext } from './api';
 import { guestCart } from './guest-cart';
 import { toast } from 'sonner';
 import { can as canRole, type Permission } from './permissions';
@@ -135,10 +135,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [me, qc]);
 
   // Apply the account's saved language once per browser (an explicit choice is kept in the cookie).
+  // A language picked in this browser before signing in is saved to the account instead, so e-mails and
+  // notifications follow the language the person is actually using.
+  const localeSynced = useRef<string | null>(null);
   useEffect(() => {
+    if (!me) return;
     const saved = (me as any)?.locale;
-    if (saved && saved !== getLocale() && !document.cookie.split('; ').some((c) => c.startsWith('nx_locale='))) switchLocale(saved);
-  }, [me]);
+    const chosen = document.cookie.split('; ').some((c) => c.startsWith('nx_locale='));
+    if (!chosen) {
+      if (saved && saved !== getLocale()) switchLocale(saved);
+      return;
+    }
+    const current = getLocale();
+    if (saved !== current && localeSynced.current !== `${me.id}:${current}`) {
+      localeSynced.current = `${me.id}:${current}`;
+      put('/me/locale', { locale: current })
+        .then(() => qc.invalidateQueries({ queryKey: ['me'] }))
+        .catch(() => {
+          /* kept in the cookie; retried on the next load */
+        });
+    }
+  }, [me, qc]);
 
   const signIn = useCallback(async (email: string, password: string, captchaToken?: string | null) => {
     const mail = email.trim().toLowerCase();

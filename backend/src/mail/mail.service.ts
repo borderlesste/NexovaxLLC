@@ -41,8 +41,37 @@ const senderFrom = () => {
 /** Marketplace name from Configuración (raw for subjects/plain text, escaped for HTML bodies). */
 const brand = () => mailRuntime.name.trim() || 'NEXOVAX';
 const brandHtml = () => esc(brand());
-const tr = (l: Locale) => (es: string, en: string, fr?: string, ht?: string) =>
-  l === 'en' ? en : l === 'fr' ? fr ?? en : l === 'ht' ? ht ?? fr ?? en : es;
+/**
+ * Every translated text remembers its other languages (bounded, content-addressed), so the bell notice that
+ * mirrors an e-mail can be shown in whatever language the person picks later, not only the one used to send it.
+ */
+type Variants = Record<Locale, string>;
+const VARIANTS = new Map<string, Variants>();
+const VARIANTS_MAX = 5000;
+const remember = (l: Locale, text: string, v: Variants) => {
+  const k = `${l}\u0000${text}`;
+  if (VARIANTS.has(k)) VARIANTS.delete(k);
+  else if (VARIANTS.size >= VARIANTS_MAX) VARIANTS.delete(VARIANTS.keys().next().value as string);
+  VARIANTS.set(k, v);
+};
+/** The four language versions of a text produced by `tr`, if it was one. */
+export const variantsOf = (l: Locale, text: string | undefined | null): Variants | undefined => (text ? VARIANTS.get(`${l}\u0000${text}`) : undefined);
+const tr = (l: Locale) => (es: string, en: string, fr?: string, ht?: string) => {
+  const v: Variants = { es, en, fr: fr ?? en, ht: ht ?? fr ?? en };
+  remember(l, v[l], v);
+  return v[l];
+};
+
+/** Bell notice of an e-mail in the four languages (title must be a translated text; body falls back per language). */
+const noticeVariants = (m: Rendered) => {
+  const l = m.locale;
+  const n = m.notice;
+  if (!l || !n) return undefined;
+  const title = variantsOf(l, n.title);
+  if (!title) return undefined;
+  const body = variantsOf(l, n.preheader);
+  return Object.fromEntries((['es', 'en', 'fr', 'ht'] as Locale[]).map((x) => [x, { title: title[x], body: body ? body[x] : x === l ? n.preheader : null }]));
+};
 
 /**
  * Transactional e-mail through Resend, in the recipient's language (users.locale).
@@ -74,7 +103,7 @@ export class MailService {
   async send(i: SendInput): Promise<'SENT' | 'FAILED' | 'SUPPRESSED' | 'SKIPPED' | 'DUPLICATE'> {
     // Every business e-mail also shows up in the bell; the e-mail itself respects the user's preferences.
     if (i.userId && i.message.notice)
-      await this.notifications.fromEmail(i.userId, i.template, i.dedupeKey, i.message.notice, { type: i.entityType, id: i.entityId });
+      await this.notifications.fromEmail(i.userId, i.template, i.dedupeKey, { ...i.message.notice, localized: noticeVariants(i.message) }, { type: i.entityType, id: i.entityId });
     if (i.userId && !(await this.notifications.enabled(i.userId, categoryForTemplate(i.template), 'EMAIL').catch(() => true))) return 'SKIPPED';
     // "Notificaciones por email" off: only e-mails people need to use or protect their account still go out.
     if (!mailRuntime.emailsOn && !ESSENTIAL.test(i.template)) return 'SKIPPED';

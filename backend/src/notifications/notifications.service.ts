@@ -33,6 +33,23 @@ const TEMPLATE_CATEGORY: [RegExp, NotificationCategory][] = [
 /** Security mail that never becomes a bell notice (links must stay in the inbox only). */
 const NO_IN_APP = new Set(['EMAIL_VERIFICATION', 'PASSWORD_RECOVERY', 'PAYMENT_INCIDENT_ADMIN']);
 
+const LOCALES = ['es', 'en', 'fr', 'ht'] as const;
+type Lang = (typeof LOCALES)[number];
+type Localized = Record<Lang, { title: string; body: string | null }>;
+const asLocale = (v: unknown): Lang => (LOCALES.includes(v as Lang) ? (v as Lang) : (mailRuntime.locale as Lang));
+const clip = (t: { title: string; body?: string | null }) => ({ title: t.title.slice(0, 200), body: t.body?.trim() ? t.body.trim().slice(0, 600) : null });
+
+/** The notice in all four languages (missing ones fall back ht→fr→en→es); undefined when it has no translations. */
+function fullLocalized(n: NoticeInput): Localized | undefined {
+  const m = n.localized;
+  if (!m || !Object.keys(m).length) return undefined;
+  const es = m.es ?? { title: n.title, body: n.body ?? null };
+  const en = m.en ?? es;
+  const fr = m.fr ?? en;
+  const ht = m.ht ?? fr;
+  return { es: clip(es), en: clip(en), fr: clip(fr), ht: clip(ht) };
+}
+
 export const categoryForTemplate = (template: string): NotificationCategory =>
   TEMPLATE_CATEGORY.find(([re]) => re.test(template))?.[1] ?? 'ACCOUNT';
 
@@ -59,18 +76,21 @@ export class NotificationsService {
     if (!userId) return;
     try {
       if (!(await this.enabled(userId, n.category, 'IN_APP'))) return;
-      if (n.localized) {
+      const i18n = fullLocalized(n);
+      if (i18n) {
         const u = await this.db.one<{ locale: string | null }>(`select locale from public.users where id = $1`, [userId]);
-        const l = (['es', 'en', 'fr', 'ht'].includes(u?.locale ?? '') ? u!.locale : mailRuntime.locale) as 'es' | 'en' | 'fr' | 'ht';
-        const pick = n.localized[l] ?? n.localized.es;
-        if (pick) n = { ...n, title: pick.title, body: pick.body ?? n.body };
+        const pick = i18n[asLocale(u?.locale)];
+        n = { ...n, title: pick.title, body: pick.body ?? n.body };
       }
       const url = n.url ? n.url.replace(/^https?:\/\/[^/]+/, '') || '/' : null;
+      const payload: Record<string, unknown> = {};
+      if (url) payload.url = url;
+      if (i18n) payload.i18n = i18n;
       await this.db.exec(
         `insert into public.notifications (user_id, category_code, event_type, entity_type, entity_id, deduplication_key, title, body, payload, status, visible_at)
          values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,'VISIBLE',now())
          on conflict (user_id, deduplication_key) where deduplication_key is not null do nothing`,
-        [userId, n.category, n.eventType, n.entityType ?? null, n.entityId ?? null, n.dedupeKey ?? null, n.title.slice(0, 200), n.body?.trim() ? n.body.trim().slice(0, 600) : null, JSON.stringify(url ? { url } : {})],
+        [userId, n.category, n.eventType, n.entityType ?? null, n.entityId ?? null, n.dedupeKey ?? null, n.title.slice(0, 200), n.body?.trim() ? n.body.trim().slice(0, 600) : null, JSON.stringify(payload)],
       );
     } catch (e: any) {
       this.logger.warn(`notify ${n.eventType}: ${e?.message}`);
@@ -78,7 +98,7 @@ export class NotificationsService {
   }
 
   /** Bell notice that mirrors a transactional e-mail (same language, title and link). */
-  fromEmail(userId: string | null | undefined, template: string, dedupeKey: string, m: { title?: string; preheader?: string; url?: string }, entity?: { type?: string | null; id?: string | null }) {
+  fromEmail(userId: string | null | undefined, template: string, dedupeKey: string, m: { title?: string; preheader?: string; url?: string; localized?: NoticeInput['localized'] }, entity?: { type?: string | null; id?: string | null }) {
     if (!userId || NO_IN_APP.has(template) || !m.title) return Promise.resolve();
     return this.notify(userId, {
       category: categoryForTemplate(template),
@@ -86,29 +106,40 @@ export class NotificationsService {
       title: m.title,
       body: m.preheader,
       url: m.url,
+      localized: m.localized,
       entityType: entity?.type,
       entityId: entity?.id,
       dedupeKey: `mail:${dedupeKey}`.slice(0, 300),
     });
   }
 
-  /** One unread notice per conversation: new messages refresh it instead of stacking up. */
-  async message(userId: string, conversationId: string, title: string, body: string, url: string) {
+  /** One unread notice per conversation: new messages refresh it instead of stacking up. `title` may carry each language. */
+  async message(userId: string, conversationId: string, title: string | Partial<Record<Lang, string>>, body: string, url: string) {
     try {
       if (!(await this.enabled(userId, 'MESSAGES', 'IN_APP'))) return;
+      const titles = typeof title === 'string' ? undefined : title;
+      const localized = titles ? (Object.fromEntries(Object.entries(titles).map(([l, t]) => [l, { title: t as string, body }])) as NoticeInput['localized']) : undefined;
+      const fallback = typeof title === 'string' ? title : (title.es ?? Object.values(title)[0] ?? '');
+      const i18n = localized ? fullLocalized({ category: 'MESSAGES', eventType: 'MESSAGE_RECEIVED', title: fallback, body, localized }) : undefined;
+      let shown = fallback;
+      if (i18n) {
+        const u = await this.db.one<{ locale: string | null }>(`select locale from public.users where id = $1`, [userId]);
+        shown = i18n[asLocale(u?.locale)].title;
+      }
       const upd = await this.db.one(
-        `update public.notifications set title = $3, body = $4, visible_at = now(), updated_at = now()
+        `update public.notifications set title = $3, body = $4, payload = case when $5::jsonb is null then coalesce(payload, '{}'::jsonb) - 'i18n' else coalesce(payload, '{}'::jsonb) || jsonb_build_object('i18n', $5::jsonb) end,
+                visible_at = now(), updated_at = now()
           where user_id = $1 and entity_type = 'CONVERSATION' and entity_id = $2 and status = 'VISIBLE' returning id`,
-        [userId, conversationId, title.slice(0, 200), body.slice(0, 600)],
+        [userId, conversationId, shown.slice(0, 200), body.slice(0, 600), i18n ? JSON.stringify(i18n) : null],
       );
       if (!upd)
-        await this.notify(userId, { category: 'MESSAGES', eventType: 'MESSAGE_RECEIVED', title, body, url, entityType: 'CONVERSATION', entityId: conversationId });
+        await this.notify(userId, { category: 'MESSAGES', eventType: 'MESSAGE_RECEIVED', title: fallback, body, localized, url, entityType: 'CONVERSATION', entityId: conversationId });
     } catch (e: any) {
       this.logger.warn(`notify message: ${e?.message}`);
     }
   }
 
-  async list(userId: string, q: { unread?: boolean; category?: string; before?: string; limit?: number }) {
+  async list(userId: string, q: { unread?: boolean; category?: string; before?: string; limit?: number; locale?: string }) {
     const limit = Math.min(Math.max(q.limit ?? 20, 1), 50);
     const params: unknown[] = [userId];
     let where = `user_id = $1 and status in ('VISIBLE','READ')`;
@@ -122,11 +153,18 @@ export class NotificationsService {
       where += ` and visible_at < $${params.length}::timestamptz`;
     }
     const rows = await this.db.many(
-      `select id, category_code as category, event_type as "eventType", title, body, payload->>'url' as url, status, visible_at as "createdAt", read_at as "readAt"
+      `select id, category_code as category, event_type as "eventType", title, body, payload->>'url' as url, payload->'i18n' as i18n, status, visible_at as "createdAt", read_at as "readAt"
          from public.notifications where ${where} order by visible_at desc, id desc limit ${limit + 1}`,
       params,
     );
-    return { items: rows.slice(0, limit).map((r: any) => ({ ...r, read: r.status === 'READ' })), hasMore: rows.length > limit, unread: await this.unreadCount(userId) };
+    // Shown in the language the person is using now (notices saved before translations were kept stay as written).
+    const lang = q.locale && LOCALES.includes(q.locale as Lang) ? (q.locale as Lang) : null;
+    const shown = (r: any) => {
+      const { i18n, ...rest } = r;
+      const v = lang && i18n?.[lang];
+      return v?.title ? { ...rest, title: v.title, body: v.body ?? rest.body } : rest;
+    };
+    return { items: rows.slice(0, limit).map((r: any) => ({ ...shown(r), read: r.status === 'READ' })), hasMore: rows.length > limit, unread: await this.unreadCount(userId) };
   }
 
   async unreadCount(userId: string) {

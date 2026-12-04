@@ -114,21 +114,20 @@ export class MessagingService {
       ).catch(() => this.db.many(`select owner_user_id as user_id from public.sellers where id = $1`, [c.seller_id]));
       for (const t of team)
         if (t.user_id !== senderId) {
-          const l = await this.locale(t.user_id);
-          const title = ({ en: `New message from ${c.sender}`, fr: `Nouveau message de ${c.sender}`, ht: `Nouvo mesaj nan men ${c.sender}` } as Record<string, string>)[l] ?? `Nuevo mensaje de ${c.sender}`;
+          const title = { es: `Nuevo mensaje de ${c.sender}`, en: `New message from ${c.sender}`, fr: `Nouveau message de ${c.sender}`, ht: `Nouvo mesaj nan men ${c.sender}` };
           await this.notifications.message(t.user_id, conversationId, title, preview, `${config.webUrl}/vendedor/mensajes?c=${conversationId}`);
         }
     } else {
-      const l = await this.locale(c.requester_user_id);
-      const store = c.store ?? (({ en: 'The store', fr: 'La boutique', ht: 'Boutik la' } as Record<string, string>)[l] ?? 'La tienda');
-      const title = ({ en: `${store} replied to you`, fr: `${store} vous a répondu`, ht: `${store} reponn ou` } as Record<string, string>)[l] ?? `${store} te respondió`;
+      const title = {
+        es: `${c.store ?? 'La tienda'} te respondió`,
+        en: `${c.store ?? 'The store'} replied to you`,
+        fr: `${c.store ?? 'La boutique'} vous a répondu`,
+        ht: `${c.store ?? 'Boutik la'} reponn ou`,
+      };
       await this.notifications.message(c.requester_user_id, conversationId, title, preview, `${config.webUrl}/cuenta/mensajes?c=${conversationId}`);
     }
   }
 
-  private async locale(userId: string) {
-    return (await this.db.one<{ locale: string }>(`select locale from public.users where id = $1`, [userId]))?.locale ?? 'es';
-  }
 
   async list(user: RequestUser, inbox: Inbox, q?: string) {
     const params: unknown[] = [user.id];
