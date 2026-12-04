@@ -273,7 +273,7 @@ export class OrdersService {
         [o.id, sellerFilter],
       ),
       this.db.many(
-        `select sh.id, sh.public_number, sh.seller_order_id, sh.status, sh.shipped_at, sh.delivered_at, sh.actual_carrier_name, sh.actual_service_name,
+        `select sh.id, sh.public_number, sh.seller_order_id, sh.status, sh.shipped_at, sh.delivered_at, sh.picked_up_at, sh.actual_carrier_code, sh.actual_carrier_name, sh.actual_service_name,
                 sh.shipping_provider_code,
                 st.id as tracking_id, st.tracking_number, st.tracking_url, st.carrier_code, st.current_status, st.provider_tracking_id, st.source_code,
                 fa.city as from_city, fa.country_code as from_country, ta.city as to_city, ta.country_code as to_country,
@@ -391,6 +391,10 @@ export class OrdersService {
             })(),
             trackingStatus: s.current_status,
             shippedAt: s.shipped_at,
+            pickedUpAt: s.picked_up_at,
+            // Store pickup: the buyer collects it and confirms delivery, there is no carrier pickup.
+            canConfirmPickup: scope.kind !== 'customer' && !!s.shipped_at && !s.picked_up_at && s.actual_carrier_code !== 'PICKUP'
+              && !['DELIVERED', 'RETURNED', 'LOST', 'CANCELLED'].includes(s.status) && !['DELIVERED', 'RETURNED'].includes(s.current_status),
             deliveredAt: s.delivered_at,
             events: (s.events ?? []).map((e: any) => ({ ...e, label: TRACKING_LABELS[e.status] ?? e.status })),
           })),
@@ -797,6 +801,40 @@ export class OrdersService {
       }
     }
     return n;
+  }
+
+  /**
+   * The store confirms the carrier picked up the package (or it left the store). Records the
+   * time and the user; the shipment status keeps following the carrier's tracking.
+   */
+  async confirmPickup(scope: ShipmentActor, shipmentId: string) {
+    if (scope.kind === 'customer') throw forbidden();
+    const at = await this.db.tx(async (c) => {
+      const s = await this.db.one(
+        `select sh.id, sh.seller_id, sh.status, sh.shipped_at, sh.picked_up_at, sh.actual_carrier_code
+           from public.shipments sh where sh.id = $1 for update`,
+        [shipmentId],
+        c,
+      );
+      if (!s) throw notFound('Envío');
+      if (scope.kind === 'seller' && s.seller_id !== scope.sellerId) throw notFound('Envío');
+      if (s.picked_up_at) return s.picked_up_at;
+      if (!s.shipped_at) throw conflict('SHIPMENT_NOT_DISPATCHED', 'Primero despacha el envío.');
+      if (s.actual_carrier_code === 'PICKUP') throw conflict('PICKUP_IN_STORE', 'En el retiro en tienda, el comprador confirma la entrega.');
+      if (['DELIVERED', 'RETURNED', 'LOST', 'CANCELLED'].includes(s.status)) throw conflict('SHIPMENT_CLOSED', 'Este envío está cerrado.');
+      const r = await this.db.one(
+        `update public.shipments set picked_up_at = now(), picked_up_by_user_id = $2, version = version + 1 where id = $1 returning picked_up_at`,
+        [shipmentId, scope.kind === 'seller' ? scope.userId : null],
+        c,
+      );
+      await this.db.exec(
+        `insert into public.outbox_events (aggregate_type, aggregate_id, event_type, correlation_id) values ('SHIPMENT', $1, 'ShipmentPickedUp', $2)`,
+        [shipmentId, randomUUID()],
+        c,
+      );
+      return r!.picked_up_at;
+    });
+    return { ok: true, pickedUpAt: at };
   }
 
   /** Applies manual progress updates or the buyer's delivery confirmation. */

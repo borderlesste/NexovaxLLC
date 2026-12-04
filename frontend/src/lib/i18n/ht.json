@@ -3643,5 +3643,11 @@
 "Datos: días que se guarda el detalle de los webhooks": "Done: kantite jou yo kenbe detay webhook yo",
 "Pasado este plazo se borra el contenido que enviaron Stripe, PayPal o Shippo (puede incluir nombres y direcciones). El registro del evento se conserva.": "Apre delè sa a, yo efase sa Stripe, PayPal oswa Shippo te voye (li ka gen non ak adrès ladan l). Yo kenbe dosye evènman an.",
 "Datos: días que se guardan las notificaciones leídas": "Done: kantite jou yo kenbe notifikasyon ki li deja",
-"Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.": "Yo efase notifikasyon ki li oswa ki retire apre delè sa a. Yo kenbe sa ki poko li yo."
+"Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.": "Yo efase notifikasyon ki li oswa ki retire apre delè sa a. Yo kenbe sa ki poko li yo.",
+"Confirmar recogida": "Konfime ranmasaj",
+"Recogida confirmada.": "Ranmasaj la konfime.",
+"Recogido el {d}": "Ranmase {d}",
+"Paquete recogido": "Koli a ranmase",
+"El transportista recogió el paquete o salió de la tienda.": "Transpòtè a ranmase koli a oswa li soti nan boutik la.",
+"Confirma que el transportista recogió el paquete o que salió de tu tienda. Se guardará la fecha y hora, y el comprador lo verá en el historial del pedido.": "Konfime transpòtè a ranmase koli a oswa li soti nan boutik ou. N ap anrejistre dat ak lè a, epi achtè a ap wè l nan istorik kòmand lan."
 }

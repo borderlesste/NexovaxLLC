@@ -982,5 +982,11 @@
 "Datos: días que se guarda el detalle de los webhooks": "Data: days webhook details are kept",
 "Pasado este plazo se borra el contenido que enviaron Stripe, PayPal o Shippo (puede incluir nombres y direcciones). El registro del evento se conserva.": "After this period, the content sent by Stripe, PayPal or Shippo (which can include names and addresses) is deleted. The event record is kept.",
 "Datos: días que se guardan las notificaciones leídas": "Data: days read notifications are kept",
-"Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.": "Read or dismissed notifications are deleted after this period. Unread ones are kept."
+"Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.": "Read or dismissed notifications are deleted after this period. Unread ones are kept.",
+"Confirmar recogida": "Mark as picked up",
+"Recogida confirmada.": "Pickup confirmed.",
+"Recogido el {d}": "Picked up on {d}",
+"Paquete recogido": "Package picked up",
+"El transportista recogió el paquete o salió de la tienda.": "The carrier picked up the package or it left the store.",
+"Confirma que el transportista recogió el paquete o que salió de tu tienda. Se guardará la fecha y hora, y el comprador lo verá en el historial del pedido.": "Confirm that the carrier picked up the package or that it left your store. The date and time are saved, and the buyer will see it in the order history."
 }
