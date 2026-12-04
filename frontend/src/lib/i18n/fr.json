@@ -3643,5 +3643,11 @@
 "Datos: días que se guarda el detalle de los webhooks": "Données : jours de conservation du détail des webhooks",
 "Pasado este plazo se borra el contenido que enviaron Stripe, PayPal o Shippo (puede incluir nombres y direcciones). El registro del evento se conserva.": "Passé ce délai, le contenu envoyé par Stripe, PayPal ou Shippo (qui peut inclure des noms et des adresses) est supprimé. L’enregistrement de l’événement est conservé.",
 "Datos: días que se guardan las notificaciones leídas": "Données : jours de conservation des notifications lues",
-"Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.": "Les notifications lues ou ignorées sont supprimées passé ce délai. Les non lues sont conservées."
+"Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.": "Les notifications lues ou ignorées sont supprimées passé ce délai. Les non lues sont conservées.",
+"Confirmar recogida": "Confirmer l’enlèvement",
+"Recogida confirmada.": "Enlèvement confirmé.",
+"Recogido el {d}": "Enlevé le {d}",
+"Paquete recogido": "Colis enlevé",
+"El transportista recogió el paquete o salió de la tienda.": "Le transporteur a enlevé le colis ou il a quitté la boutique.",
+"Confirma que el transportista recogió el paquete o que salió de tu tienda. Se guardará la fecha y hora, y el comprador lo verá en el historial del pedido.": "Confirmez que le transporteur a enlevé le colis ou qu’il a quitté votre boutique. La date et l’heure seront enregistrées et l’acheteur le verra dans l’historique de la commande."
 }

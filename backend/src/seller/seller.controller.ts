@@ -414,6 +414,12 @@ export class SellerController {
   }
 
   @FreshUser()
+  @Post('shipments/:id/picked-up')
+  pickedUp(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Headers('x-seller-id') h?: string) {
+    return this.orders.confirmPickup({ kind: 'seller', userId: user.id, sellerId: this.sid(user, h, 'ORDERS') }, id);
+  }
+
+  @FreshUser()
   @Post('shipments/:id/tracking')
   tracking(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: TrackingDto, @Headers('x-seller-id') h?: string) {
     return this.orders.updateTracking({ kind: 'seller', userId: user.id, sellerId: this.sid(user, h, 'ORDERS') }, id, dto.status, dto.detail, dto.city);

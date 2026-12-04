@@ -226,6 +226,12 @@ export class AdminController {
   }
 
   @Roles('SUPPORT')
+  @Post('shipments/:id/picked-up')
+  pickedUp(@Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.confirmPickup({ kind: 'admin' }, id);
+  }
+
+  @Roles('SUPPORT')
   @Post('shipments/:id/tracking')
   tracking(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AdminTrackingDto) {
     return this.orders.updateTracking({ kind: 'admin' }, id, dto.status, dto.detail);

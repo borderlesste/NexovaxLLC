@@ -32,13 +32,18 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
   const { can } = useAuth();
   const [shipFor, setShipFor] = useState<any>(null);
   const [trackFor, setTrackFor] = useState<any>(null);
+  const [pickupFor, setPickupFor] = useState<any>(null);
   const [reviewFor, setReviewFor] = useState<any>(null);
   const [cancelFor, setCancelFor] = useState<any>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const first = order.sellerOrders[0]?.items[0];
   const allShipments = order.sellerOrders.flatMap((so: any) => so.shipments.map((s: any) => ({ ...s, seller: so.seller })));
   const events = allShipments
-    .flatMap((s: any) => s.events.map((e: any) => ({ ...e, seller: s.seller.name })))
+    .flatMap((s: any) => [
+      ...s.events.map((e: any) => ({ ...e, seller: s.seller.name })),
+      // The store's pickup confirmation, shown next to the carrier events.
+      ...(s.pickedUpAt ? [{ status: 'PICKED_UP', label: 'Paquete recogido', detail: 'El transportista recogió el paquete o salió de la tienda.', at: s.pickedUpAt, seller: s.seller.name }] : []),
+    ])
     .sort((a: any, b: any) => +new Date(b.at) - +new Date(a.at));
   const lastEvent = events[0];
 
@@ -162,6 +167,11 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <Truck className="size-4 text-brand-600" /> <b>{t(s.service || s.carrier || '')}</b> · {t('Guía')} <b>{s.trackingNumber}</b>
                   <StatusBadge status={s.trackingStatus} />
+                  {s.pickedUpAt && (
+                    <span className="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-[11px] font-semibold text-brand-700" data-picked-up>
+                      <PackageCheck className="size-3" /> {t('Recogido el {d}', { d: fmtDateTime(s.pickedUpAt) })}
+                    </span>
+                  )}
                   {s.automaticTracking && <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"><Zap className="size-3" /> {t('Rastreo automático')}</span>}
                   {s.trackingUrl && (
                     <a href={s.trackingUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-brand-700 underline"
@@ -188,6 +198,11 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                     <Button size="sm" variant="outline" loading={busy === `confirm-${s.id}`}
                       onClick={() => act(`confirm-${s.id}`, () => post(`/orders/shipments/${s.id}/confirm-delivery`), t('Entrega confirmada.'))}>
                       <PackageCheck /> {t('Confirmar recepción')}
+                    </Button>
+                  )}
+                  {(role === 'seller' || (role === 'admin' && can('orders.tracking'))) && s.canConfirmPickup && (
+                    <Button size="sm" onClick={() => setPickupFor(s)} data-confirm-pickup>
+                      <PackageCheck /> {t('Confirmar recogida')}
                     </Button>
                   )}
                   {(role === 'seller' || (role === 'admin' && can('orders.tracking'))) && s.shippedAt && !s.automaticTracking && !['DELIVERED', 'RETURNED'].includes(s.trackingStatus) && !['DELIVERED', 'RETURNED'].includes(s.status) && (
@@ -278,6 +293,19 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
 
       {shipFor && <ShipDialog so={shipFor} onClose={() => setShipFor(null)} onDone={() => { setShipFor(null); onChanged(); }} />}
       {cancelFor && <CancelPurchaseDialog role={role} order={order} so={cancelFor} onClose={() => setCancelFor(null)} onDone={() => { setCancelFor(null); onChanged(); qc.invalidateQueries(); }} />}
+      {pickupFor && (
+        <Dialog open onOpenChange={(o) => !o && setPickupFor(null)} size="sm" title={t('Confirmar recogida')}
+          description={t('Guía {a}', { a: pickupFor.trackingNumber })}
+          footer={<>
+            <Button variant="secondary" onClick={() => setPickupFor(null)}>{t('Cancelar')}</Button>
+            <Button loading={busy === `pickup-${pickupFor.id}`}
+              onClick={() => act(`pickup-${pickupFor.id}`, () => post(`/${role === 'admin' ? 'admin' : 'seller'}/shipments/${pickupFor.id}/picked-up`), t('Recogida confirmada.')).then(() => setPickupFor(null))}>
+              {t('Confirmar recogida')}
+            </Button>
+          </>}>
+          <p className="text-sm text-muted">{t('Confirma que el transportista recogió el paquete o que salió de tu tienda. Se guardará la fecha y hora, y el comprador lo verá en el historial del pedido.')}</p>
+        </Dialog>
+      )}
       {trackFor && <TrackingDialog shipment={trackFor} role={role} onClose={() => setTrackFor(null)} onDone={() => { setTrackFor(null); onChanged(); }} />}
       {reviewFor && <ReviewDialog item={reviewFor} onClose={() => setReviewFor(null)} onDone={() => { setReviewFor(null); onChanged(); }} />}
     </div>

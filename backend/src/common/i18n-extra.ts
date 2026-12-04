@@ -95,6 +95,7 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'No se pudo eliminar la cuenta. Revisa el detalle e inténtalo de nuevo.': ['The account couldn’t be deleted. Check the details and try again.', 'Le compte n’a pas pu être supprimé. Vérifiez le détail et réessayez.', 'Nou pa t ka efase kont lan. Gade detay la epi eseye ankò.'],
   'Operación inválida.': ['Invalid operation.', 'Opération non valable.', 'Operasyon an pa valab.'],
   'PayPal rechazó el reembolso.': ['PayPal declined the refund.', 'PayPal a refusé le remboursement.', 'PayPal refize ranbousman an.'],
+  'En el retiro en tienda, el comprador confirma la entrega.': ['For store pickup, the buyer confirms delivery.', 'Pour le retrait en boutique, l’acheteur confirme la livraison.', 'Pou ranmase nan boutik, se achtè a ki konfime livrezon an.'],
   'Primero despacha el envío.': ['Ship the package first.', 'Expédiez d’abord le colis.', 'Voye koli a anvan.'],
   'Primero marca la devolución como recibida.': ['Mark the return as received first.', 'Marquez d’abord le retour comme reçu.', 'Make retou a kòm resevwa anvan.'],
   'Red social no soportada.': ['Unsupported social network.', 'Réseau social non pris en charge.', 'Rezo sosyal sa a pa sipòte.'],
