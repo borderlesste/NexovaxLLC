@@ -12,7 +12,7 @@ import { can as canRole, type Permission } from './permissions';
 
 /** The API did not handle the request (down, asleep or not configured), so nothing was consumed. */
 function apiUnavailable(e: ApiError) {
-  return e.code === 'SERVICE_NOT_CONFIGURED' || (e.status >= 500 && !['AUTH_PROVIDER_ERROR', 'CAPTCHA_UNAVAILABLE'].includes(e.code));
+  return e.code === 'SERVICE_NOT_CONFIGURED' || (e.status >= 500 && !['AUTH_PROVIDER_ERROR', 'AUTH_UNAVAILABLE', 'CAPTCHA_UNAVAILABLE'].includes(e.code));
 }
 
 /** Parts of the seller panel a team member can be given. */

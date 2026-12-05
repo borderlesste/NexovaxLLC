@@ -56,8 +56,9 @@ const searchWords = (param: string) =>
      where w <> '' limit 6) x)`;
 
 /**
- * Every word of the term must appear (accent/case-insensitive) in the product title, description, store, brand or
- * category; words of 4+ letters also match the title with typos (pg_trgm word similarity).
+ * Every word of the term must appear (accent/case-insensitive) in the product title, description, store, brand,
+ * category or a translation of the title/short description (es, en, fr, ht); words of 4+ letters also match the
+ * original or translated title with typos (pg_trgm word similarity).
  * Expects aliases p (products), s (sellers) and ssp (seller_store_profiles).
  */
 export function searchMatch(param: string) {
@@ -67,13 +68,24 @@ export function searchMatch(param: string) {
             or public.nx_search_norm(coalesce(ssp.display_name, s.slug)) like '%' || w || '%'
             or exists (select 1 from public.brands b where b.id = p.brand_id and public.nx_search_norm(b.name) like '%' || w || '%')
             or exists (select 1 from public.categories cc where cc.id = p.category_id and public.nx_search_norm(cc.name) like '%' || w || '%')
-            or (length(w) >= 4 and extensions.word_similarity(w, public.nx_search_norm(p.title)) >= 0.5)))`;
+            or (length(w) >= 4 and extensions.word_similarity(w, public.nx_search_norm(p.title)) >= 0.5)
+            or exists (select 1 from public.nx_product_translations pt where pt.product_id = p.id
+                         and (pt.search_text like '%' || w || '%'
+                              or (length(w) >= 4 and extensions.word_similarity(w, pt.search_title) >= 0.5)))))`;
 }
 
-/** Relevance of a product title for a search term: exact phrase first, then by similarity. */
+/** Relevance of a normalized title for a search term: exact phrase first, then by similarity. */
+const titleScore = (param: string, normTitle: string) =>
+  `((case when ${normTitle} like '%' || public.nx_search_norm(${param}) || '%' then 2 else 0 end)
+     + extensions.word_similarity(public.nx_search_norm(${param}), ${normTitle}))`;
+
+/**
+ * Relevance of a product for a search term: the best of its original title and its translated titles,
+ * so "shoes" ranks a product titled "Zapatos" (translated to "Shoes") as high as one titled "Shoes".
+ */
 export function searchScore(param: string) {
-  return `((case when public.nx_search_norm(p.title) like '%' || public.nx_search_norm(${param}) || '%' then 2 else 0 end)
-           + extensions.word_similarity(public.nx_search_norm(${param}), public.nx_search_norm(p.title)))`;
+  return `greatest(${titleScore(param, 'public.nx_search_norm(p.title)')},
+           coalesce((select max(${titleScore(param, 'pt.search_title')}) from public.nx_product_translations pt where pt.product_id = p.id), 0))`;
 }
 
 /** Accent/case-insensitive, typo-tolerant match of a name column against $1. */

@@ -32,6 +32,16 @@ async function withImageSlot<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** Longest wait for Supabase Auth on a sign-in: past it the visitor gets a clear "try again" instead of a hung form. */
+const SIGN_IN_TIMEOUT_MS = 15_000;
+
+/** forwardClientIp with a time limit (keeps any abort signal the caller passed). */
+function forwardClientIpWithTimeout(input: RequestInfo | URL, init?: RequestInit) {
+  const timeout = AbortSignal.timeout(SIGN_IN_TIMEOUT_MS);
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+  return forwardClientIp(input, { ...init, signal });
+}
+
 function forwardClientIp(input: RequestInfo | URL, init?: RequestInit) {
   const client = currentClientIp();
   if (!client?.trusted) return fetch(input, init);
@@ -86,7 +96,7 @@ export class SupabaseAdminService {
       throw new AppError('SERVICE_NOT_CONFIGURED', 'El inicio de sesión no está configurado.', HttpStatus.SERVICE_UNAVAILABLE);
     const client = createClient(config.supabaseUrl, config.supabasePublishableKey, {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-      global: { fetch: forwardClientIp },
+      global: { fetch: forwardClientIpWithTimeout },
     });
     const { data, error } = await client.auth.signInWithPassword({ email, password, options: captchaToken ? { captchaToken } : undefined });
     if (error || !data.session) {
@@ -100,6 +110,13 @@ export class SupabaseAdminService {
         throw new AppError('CAPTCHA_FAILED', 'No pudimos verificar que eres una persona. Completa la verificación e inténtalo de nuevo.', HttpStatus.BAD_REQUEST);
       if (error?.status === 429 || /rate limit/i.test(msg))
         throw new AppError('TOO_MANY_ATTEMPTS', 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.', HttpStatus.TOO_MANY_REQUESTS);
+      // Supabase Auth down, overloaded or too slow (5xx, network error, our time limit): a passing outage on
+      // their side, not a bug here. Tell the visitor to retry shortly (503) instead of a generic failure.
+      const status = (error as { status?: number } | null)?.status ?? 0;
+      if (status >= 500 || status === 0 || error?.name === 'AuthRetryableFetchError' || /abort|timeout|fetch failed|unavailable/i.test(msg)) {
+        this.logger.warn(`sign-in unavailable (Supabase Auth ${status || 'no response'}): ${code || msg}`);
+        throw new AppError('AUTH_UNAVAILABLE', 'El inicio de sesión no está disponible en este momento. Inténtalo de nuevo en un minuto.', HttpStatus.SERVICE_UNAVAILABLE);
+      }
       this.logger.warn(`sign-in failed: ${code || msg}`);
       throw new AppError('AUTH_PROVIDER_ERROR', 'No se pudo iniciar sesión. Inténtalo de nuevo.', HttpStatus.BAD_GATEWAY);
     }
