@@ -1,12 +1,12 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createClient, isAuthRetryableFetchError, SupabaseClient } from '@supabase/supabase-js';
 import { currentClientIp } from '../common/client-ip';
 import sharp, { Metadata, OutputInfo, Sharp } from 'sharp';
 
 type UploadFile = { buffer: Buffer; mimetype: string; originalname?: string; size: number };
 import { randomUUID } from 'node:crypto';
 import { config } from '../config';
-import { AppError } from '../common/errors';
+import { AppError, UpstreamUnavailableError } from '../common/errors';
 import { DbService, Queryable } from '../db/db.service';
 
 const ALLOWED_IMAGE = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
@@ -39,6 +39,29 @@ function forwardClientIp(input: RequestInfo | URL, init?: RequestInit) {
   headers.set('Sb-Forwarded-For', client.ip);
   return fetch(input, { ...init, headers });
 }
+
+/**
+ * Supabase Auth can briefly answer 5xx or hang during platform hiccups (NEXOVAX-API-7, 2026-12-04:
+ * 503 after ~43 s, then 502 for about a minute). A sign-in attempt therefore gets its own time limit,
+ * transient failures are retried a couple of times, and what still fails is reported as a temporary
+ * outage (503) rather than an application bug.
+ */
+const AUTH_ATTEMPT_TIMEOUT_MS = 10_000;
+const AUTH_RETRY_DELAYS_MS = [400, 1_200];
+const SIGN_IN_UNAVAILABLE = 'El servicio de inicio de sesión no responde en este momento. Inténtalo de nuevo en unos segundos.';
+
+function withTimeout(input: RequestInfo | URL, init?: RequestInit) {
+  const timeout = AbortSignal.timeout(AUTH_ATTEMPT_TIMEOUT_MS);
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+  return forwardClientIp(input, { ...init, signal });
+}
+
+/** 5xx, network failure or our own timeout: the provider did not process the request. */
+function isTransientAuthError(error: unknown) {
+  return isAuthRetryableFetchError(error) || (typeof (error as { status?: unknown })?.status === 'number' && (error as { status: number }).status >= 500);
+}
+
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
 /**
  * Server-only Supabase client using the project secret key.
@@ -86,9 +109,20 @@ export class SupabaseAdminService {
       throw new AppError('SERVICE_NOT_CONFIGURED', 'El inicio de sesión no está configurado.', HttpStatus.SERVICE_UNAVAILABLE);
     const client = createClient(config.supabaseUrl, config.supabasePublishableKey, {
       auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-      global: { fetch: forwardClientIp },
+      global: { fetch: withTimeout },
     });
-    const { data, error } = await client.auth.signInWithPassword({ email, password, options: captchaToken ? { captchaToken } : undefined });
+    let result = await client.auth.signInWithPassword({ email, password, options: captchaToken ? { captchaToken } : undefined });
+    for (const delay of AUTH_RETRY_DELAYS_MS) {
+      if (!isTransientAuthError(result.error)) break;
+      this.logger.warn(`sign-in: auth provider unavailable (${result.error?.status ?? 0} ${result.error?.message ?? ''}), retrying`);
+      await sleep(delay);
+      result = await client.auth.signInWithPassword({ email, password, options: captchaToken ? { captchaToken } : undefined });
+    }
+    const { data, error } = result;
+    if (isTransientAuthError(error)) {
+      this.logger.warn(`sign-in failed: auth provider unavailable (${error?.status ?? 0} ${error?.message ?? ''})`);
+      throw new UpstreamUnavailableError('AUTH_PROVIDER_ERROR', SIGN_IN_UNAVAILABLE);
+    }
     if (error || !data.session) {
       const code = (error as { code?: string } | null)?.code ?? '';
       const msg = error?.message ?? '';
@@ -127,6 +161,7 @@ export class SupabaseAdminService {
       if (/password/i.test(error.message))
         throw new AppError('WEAK_PASSWORD', 'La contraseña no cumple los requisitos de seguridad.', HttpStatus.BAD_REQUEST);
       this.logger.warn(`createUser failed: ${error.message}`);
+      if (isTransientAuthError(error)) throw new UpstreamUnavailableError('AUTH_PROVIDER_ERROR', 'No se pudo crear la cuenta. Inténtalo de nuevo.');
       throw new AppError('AUTH_PROVIDER_ERROR', 'No se pudo crear la cuenta. Inténtalo de nuevo.', HttpStatus.BAD_GATEWAY);
     }
     return data.user!;
@@ -137,6 +172,7 @@ export class SupabaseAdminService {
     const { data, error } = await this.admin.auth.admin.getUserById(userId);
     if (error || !data.user) {
       this.logger.warn(`getUserById failed: ${error?.message ?? 'not found'}`);
+      if (isTransientAuthError(error)) throw new UpstreamUnavailableError('AUTH_PROVIDER_ERROR', 'No se pudo verificar la cuenta. Inténtalo de nuevo.');
       throw new AppError('AUTH_PROVIDER_ERROR', 'No se pudo verificar la cuenta. Inténtalo de nuevo.', HttpStatus.BAD_GATEWAY);
     }
     return (data.user.identities ?? []).some((i) => i.provider === 'email');
@@ -148,6 +184,7 @@ export class SupabaseAdminService {
       throw new AppError('WEAK_PASSWORD', 'La contraseña no cumple los requisitos de seguridad.', HttpStatus.BAD_REQUEST);
     if (error) {
       this.logger.warn(`updateUserPassword failed: ${error.message}`);
+      if (isTransientAuthError(error)) throw new UpstreamUnavailableError('AUTH_PROVIDER_ERROR', 'No se pudo actualizar la contraseña. Inténtalo de nuevo.');
       throw new AppError('AUTH_PROVIDER_ERROR', 'No se pudo actualizar la contraseña. Inténtalo de nuevo.', HttpStatus.BAD_GATEWAY);
     }
   }
