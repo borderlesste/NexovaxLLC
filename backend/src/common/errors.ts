@@ -12,6 +12,17 @@ export class AppError extends HttpException {
   }
 }
 
+/**
+ * An external provider (Supabase Auth, ...) is temporarily down or timing out. Answered as 503 and
+ * reported to Sentry as a grouped warning, not as an application error.
+ */
+export class UpstreamUnavailableError extends AppError {
+  readonly upstreamUnavailable = true;
+  constructor(code: string, message: string) {
+    super(code, message, HttpStatus.SERVICE_UNAVAILABLE);
+  }
+}
+
 /** Feminine nouns passed to notFound, so the Spanish reads «Devolución no encontrada.». */
 const FEMININE = new Set(['Devolución', 'Tarjeta', 'Solicitud', 'Oferta', 'Incidencia', 'Disputa', 'Dirección', 'Dirección de despacho', 'Compra', 'Imagen', 'Tienda', 'Variante', 'Categoría', 'Conversación', 'Restricción', 'Respuesta']);
 export const notFound = (what = 'Recurso') => new AppError('NOT_FOUND', `${what} no ${FEMININE.has(what) ? 'encontrada' : 'encontrado'}.`, HttpStatus.NOT_FOUND);

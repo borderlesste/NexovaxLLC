@@ -170,6 +170,10 @@ export class TrackingDto {
   @IsOptional() @IsPlaceName(2, 80) city?: string;
 }
 
+export class PickupDto {
+  @Matches(/^\s*\d{3}[\s-]?\d{3}\s*$/, { message: 'Indica el código de retiro de 6 dígitos.' }) code: string;
+}
+
 export class PayoutAccountDto {
   @IsIn(SELLER_PAYOUT_METHODS) methodCode: SellerPayoutMethod;
   @IsPersonNameOrBusiness() holderName: string;
@@ -444,8 +448,8 @@ export class SellerController {
 
   @FreshUser()
   @Post('shipments/:id/picked-up')
-  pickedUp(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Headers('x-seller-id') h?: string) {
-    return this.orders.confirmPickup({ kind: 'seller', userId: user.id, sellerId: this.sid(user, h, 'ORDERS') }, id);
+  pickedUp(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PickupDto, @Headers('x-seller-id') h?: string) {
+    return this.orders.confirmPickup({ kind: 'seller', userId: user.id, sellerId: this.sid(user, h, 'ORDERS') }, id, dto.code);
   }
 
   @FreshUser()

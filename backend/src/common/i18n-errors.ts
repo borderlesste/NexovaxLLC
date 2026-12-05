@@ -3,6 +3,7 @@ import { BaseExceptionFilter } from '@nestjs/core';
 import * as Sentry from '@sentry/nestjs';
 import { extraMessage } from './i18n-extra';
 import { FR, HT } from './i18n-fr-ht';
+import { UpstreamUnavailableError } from './errors';
 
 /** English versions of API error messages (keyed by the Spanish source text). */
 const EN: Record<string, string> = {
@@ -280,6 +281,7 @@ const EN: Record<string, string> = {
   "Debes confirmar tu correo antes de iniciar sesión.": "You must confirm your email before signing in.",
   "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.": "Too many attempts. Wait a few minutes and try again.",
   "No se pudo iniciar sesión. Inténtalo de nuevo.": "Couldn’t sign in. Please try again.",
+  "El servicio de inicio de sesión no responde en este momento. Inténtalo de nuevo en unos segundos.": "The sign-in service isn’t responding right now. Please try again in a few seconds.",
   "El inicio de sesión no está configurado.": "Sign-in isn’t configured.",
   "Esta cuenta fue eliminada.": "This account was deleted.",
   "No se pudo crear la cuenta. Inténtalo de nuevo.": "The account couldn’t be created. Please try again.",
@@ -568,7 +570,9 @@ export function requestLocale(req: any): ApiLocale {
 @Catch()
 export class LocalizedExceptionFilter extends BaseExceptionFilter {
   catch(exception: HttpException, host: ArgumentsHost) {
-    if (!(exception instanceof HttpException) || exception.getStatus() >= 500) Sentry.captureException(exception);
+    if (exception instanceof UpstreamUnavailableError)
+      Sentry.captureMessage(`${exception.code}: upstream provider unavailable`, { level: 'warning', fingerprint: ['upstream-unavailable', exception.code] });
+    else if (!(exception instanceof HttpException) || exception.getStatus() >= 500) Sentry.captureException(exception);
     if (!(exception instanceof HttpException)) return super.catch(exception, host);
     const req = host.switchToHttp().getRequest();
     const l = requestLocale(req);

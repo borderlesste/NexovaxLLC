@@ -39,11 +39,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
   const first = order.sellerOrders[0]?.items[0];
   const allShipments = order.sellerOrders.flatMap((so: any) => so.shipments.map((s: any) => ({ ...s, seller: so.seller })));
   const events = allShipments
-    .flatMap((s: any) => [
-      ...s.events.map((e: any) => ({ ...e, seller: s.seller.name })),
-      // The store's pickup confirmation, shown next to the carrier events.
-      ...(s.pickedUpAt ? [{ status: 'PICKED_UP', label: 'Paquete recogido', detail: 'El transportista recogió el paquete o salió de la tienda.', at: s.pickedUpAt, seller: s.seller.name }] : []),
-    ])
+    .flatMap((s: any) => s.events.map((e: any) => ({ ...e, seller: s.seller.name })))
     .sort((a: any, b: any) => +new Date(b.at) - +new Date(a.at));
   const lastEvent = events[0];
 
@@ -167,9 +163,15 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <Truck className="size-4 text-brand-600" /> <b>{t(s.service || s.carrier || '')}</b> · {t('Guía')} <b>{s.trackingNumber}</b>
                   <StatusBadge status={s.trackingStatus} />
-                  {s.pickedUpAt && (
-                    <span className="inline-flex items-center gap-1 rounded bg-brand-50 px-1.5 py-0.5 text-[11px] font-semibold text-brand-700" data-picked-up>
-                      <PackageCheck className="size-3" /> {t('Recogido el {d}', { d: fmtDateTime(s.pickedUpAt) })}
+                  {s.storePickup && s.pickedUpAt && (
+                    <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700" data-picked-up>
+                      <PackageCheck className="size-3" /> {t('Retirado por el comprador el {d}', { d: fmtDateTime(s.pickedUpAt) })}
+                    </span>
+                  )}
+                  {role === 'customer' && s.pickupCode && (
+                    <span className="inline-flex flex-wrap items-center gap-x-2 rounded-lg border border-brand-200 bg-brand-50 px-2 py-1 text-xs" data-pickup-code>
+                      {t('Código de retiro')} <b className="font-mono text-base tracking-[0.2em] text-brand-700">{s.pickupCode}</b>
+                      <span className="text-muted">{t('Muéstralo en la tienda al retirar tu pedido.')}</span>
                     </span>
                   )}
                   {s.automaticTracking && <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"><Zap className="size-3" /> {t('Rastreo automático')}</span>}
@@ -202,7 +204,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                   )}
                   {(role === 'seller' || (role === 'admin' && can('orders.tracking'))) && s.canConfirmPickup && (
                     <Button size="sm" onClick={() => setPickupFor(s)} data-confirm-pickup>
-                      <PackageCheck /> {t('Confirmar recogida')}
+                      <PackageCheck /> {t('Confirmar retiro')}
                     </Button>
                   )}
                   {(role === 'seller' || (role === 'admin' && can('orders.tracking'))) && s.shippedAt && !s.automaticTracking && !['DELIVERED', 'RETURNED'].includes(s.trackingStatus) && !['DELIVERED', 'RETURNED'].includes(s.status) && (
@@ -293,19 +295,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
 
       {shipFor && <ShipDialog so={shipFor} onClose={() => setShipFor(null)} onDone={() => { setShipFor(null); onChanged(); }} />}
       {cancelFor && <CancelPurchaseDialog role={role} order={order} so={cancelFor} onClose={() => setCancelFor(null)} onDone={() => { setCancelFor(null); onChanged(); qc.invalidateQueries(); }} />}
-      {pickupFor && (
-        <Dialog open onOpenChange={(o) => !o && setPickupFor(null)} size="sm" title={t('Confirmar recogida')}
-          description={t('Guía {a}', { a: pickupFor.trackingNumber })}
-          footer={<>
-            <Button variant="secondary" onClick={() => setPickupFor(null)}>{t('Cancelar')}</Button>
-            <Button loading={busy === `pickup-${pickupFor.id}`}
-              onClick={() => act(`pickup-${pickupFor.id}`, () => post(`/${role === 'admin' ? 'admin' : 'seller'}/shipments/${pickupFor.id}/picked-up`), t('Recogida confirmada.')).then(() => setPickupFor(null))}>
-              {t('Confirmar recogida')}
-            </Button>
-          </>}>
-          <p className="text-sm text-muted">{t('Confirma que el transportista recogió el paquete o que salió de tu tienda. Se guardará la fecha y hora, y el comprador lo verá en el historial del pedido.')}</p>
-        </Dialog>
-      )}
+      {pickupFor && <PickupDialog shipment={pickupFor} role={role} onClose={() => setPickupFor(null)} onDone={() => { setPickupFor(null); onChanged(); }} />}
       {trackFor && <TrackingDialog shipment={trackFor} role={role} onClose={() => setTrackFor(null)} onDone={() => { setTrackFor(null); onChanged(); }} />}
       {reviewFor && <ReviewDialog item={reviewFor} onClose={() => setReviewFor(null)} onDone={() => { setReviewFor(null); onChanged(); }} />}
     </div>
@@ -447,6 +437,43 @@ function RouteCard({ order, lastEvent }: { order: any; lastEvent: any }) {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Store pickup: the seller enters the code the buyer shows at the store (staff confirm without it). */
+function PickupDialog({ shipment, role, onClose, onDone }: { shipment: any; role: Role; onClose: () => void; onDone: () => void }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const needsCode = role === 'seller';
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await post(`/${role === 'admin' ? 'admin' : 'seller'}/shipments/${shipment.id}/picked-up`, needsCode ? { code } : {});
+      toast.success(t('Retiro confirmado. El pedido quedó como entregado.'));
+      onDone();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()} size="sm" title={t('Confirmar retiro en tienda')}
+      footer={<><Button variant="secondary" onClick={onClose}>{t('Cancelar')}</Button><Button onClick={submit} loading={busy} disabled={needsCode && code.replace(/\D/g, '').length !== 6}>{t('Confirmar retiro')}</Button></>}>
+      <div className="grid gap-4">
+        <p className="text-sm text-muted">
+          {needsCode
+            ? t('Pide al comprador el código de retiro que aparece en su pedido. Al confirmarlo, el pedido queda como entregado.')
+            : t('Confirma que el comprador retiró el pedido en la tienda. El pedido quedará como entregado.')}
+        </p>
+        {needsCode && (
+          <Field label={t('Código de retiro')} required>
+            <Input inputMode="numeric" autoComplete="off" maxLength={7} value={code} onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ''))}
+              onKeyDown={(e) => { if (e.key === 'Enter' && code.replace(/\D/g, '').length === 6) submit(); }} placeholder="123456" className="font-mono tracking-[0.3em]" />
+          </Field>
+        )}
+      </div>
+    </Dialog>
   );
 }
 

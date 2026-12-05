@@ -983,12 +983,6 @@
 "Pasado este plazo se borra el contenido que enviaron Stripe, PayPal o Shippo (puede incluir nombres y direcciones). El registro del evento se conserva.": "After this period, the content sent by Stripe, PayPal or Shippo (which can include names and addresses) is deleted. The event record is kept.",
 "Datos: días que se guardan las notificaciones leídas": "Data: days read notifications are kept",
 "Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.": "Read or dismissed notifications are deleted after this period. Unread ones are kept.",
-"Confirmar recogida": "Mark as picked up",
-"Recogida confirmada.": "Pickup confirmed.",
-"Recogido el {d}": "Picked up on {d}",
-"Paquete recogido": "Package picked up",
-"El transportista recogió el paquete o salió de la tienda.": "The carrier picked up the package or it left the store.",
-"Confirma que el transportista recogió el paquete o que salió de tu tienda. Se guardará la fecha y hora, y el comprador lo verá en el historial del pedido.": "Confirm that the carrier picked up the package or that it left your store. The date and time are saved, and the buyer will see it in the order history.",
 "Al guardar un producto se traduce en segundo plano a los otros idiomas. Si falta una traducción, el comprador ve el texto original.": "When a product is saved, it is translated in the background into the other languages. If a translation is missing, the buyer sees the original text.",
 "Al guardar, tu producto se traduce automáticamente a los otros idiomas del marketplace. Podrás revisar y corregir cada idioma aquí.": "When you save, your product is automatically translated into the marketplace’s other languages. You can review and correct each language here.",
 "Aviso «Traducido automáticamente»": "“Automatically translated” notice",
@@ -1032,5 +1026,14 @@
 "Volver a la traducción automática": "Back to automatic translation",
 "{n} productos en cola para traducir.": "{n} products queued for translation.",
 "Último error": "Last error",
-"Español": "Spanish"
+"Español": "Spanish",
+"Retirado por el comprador el {d}": "Collected by the buyer on {d}",
+"Código de retiro": "Pickup code",
+"Muéstralo en la tienda al retirar tu pedido.": "Show it at the store when you collect your order.",
+"Confirmar retiro": "Confirm pickup",
+"Retiro confirmado. El pedido quedó como entregado.": "Pickup confirmed. The order is now delivered.",
+"Confirmar retiro en tienda": "Confirm store pickup",
+"Pide al comprador el código de retiro que aparece en su pedido. Al confirmarlo, el pedido queda como entregado.": "Ask the buyer for the pickup code shown in their order. Once confirmed, the order is marked as delivered.",
+"Confirma que el comprador retiró el pedido en la tienda. El pedido quedará como entregado.": "Confirm that the buyer collected the order at the store. The order will be marked as delivered.",
+"El comprador retiró el pedido en la tienda.": "The buyer collected the order at the store."
 }
