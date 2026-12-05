@@ -3644,12 +3644,6 @@
 "Pasado este plazo se borra el contenido que enviaron Stripe, PayPal o Shippo (puede incluir nombres y direcciones). El registro del evento se conserva.": "Passé ce délai, le contenu envoyé par Stripe, PayPal ou Shippo (qui peut inclure des noms et des adresses) est supprimé. L’enregistrement de l’événement est conservé.",
 "Datos: días que se guardan las notificaciones leídas": "Données : jours de conservation des notifications lues",
 "Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.": "Les notifications lues ou ignorées sont supprimées passé ce délai. Les non lues sont conservées.",
-"Confirmar recogida": "Confirmer l’enlèvement",
-"Recogida confirmada.": "Enlèvement confirmé.",
-"Recogido el {d}": "Enlevé le {d}",
-"Paquete recogido": "Colis enlevé",
-"El transportista recogió el paquete o salió de la tienda.": "Le transporteur a enlevé le colis ou il a quitté la boutique.",
-"Confirma que el transportista recogió el paquete o que salió de tu tienda. Se guardará la fecha y hora, y el comprador lo verá en el historial del pedido.": "Confirmez que le transporteur a enlevé le colis ou qu’il a quitté votre boutique. La date et l’heure seront enregistrées et l’acheteur le verra dans l’historique de la commande.",
 "Al guardar un producto se traduce en segundo plano a los otros idiomas. Si falta una traducción, el comprador ve el texto original.": "Lorsqu’un produit est enregistré, il est traduit en arrière-plan dans les autres langues. S’il manque une traduction, l’acheteur voit le texte d’origine.",
 "Al guardar, tu producto se traduce automáticamente a los otros idiomas del marketplace. Podrás revisar y corregir cada idioma aquí.": "À l’enregistrement, votre produit est traduit automatiquement dans les autres langues du marketplace. Vous pourrez vérifier et corriger chaque langue ici.",
 "Aviso «Traducido automáticamente»": "Mention « Traduit automatiquement »",
@@ -3692,5 +3686,14 @@
 "Ver traducción": "Voir la traduction",
 "Volver a la traducción automática": "Revenir à la traduction automatique",
 "{n} productos en cola para traducir.": "{n} produits en file pour la traduction.",
-"Último error": "Dernière erreur"
+"Último error": "Dernière erreur",
+"Retirado por el comprador el {d}": "Retiré par l’acheteur le {d}",
+"Código de retiro": "Code de retrait",
+"Muéstralo en la tienda al retirar tu pedido.": "Montrez-le en boutique au moment de retirer votre commande.",
+"Confirmar retiro": "Confirmer le retrait",
+"Retiro confirmado. El pedido quedó como entregado.": "Retrait confirmé. La commande est maintenant livrée.",
+"Confirmar retiro en tienda": "Confirmer le retrait en boutique",
+"Pide al comprador el código de retiro que aparece en su pedido. Al confirmarlo, el pedido queda como entregado.": "Demandez à l’acheteur le code de retrait affiché dans sa commande. Une fois confirmé, la commande est marquée comme livrée.",
+"Confirma que el comprador retiró el pedido en la tienda. El pedido quedará como entregado.": "Confirmez que l’acheteur a retiré la commande en boutique. La commande sera marquée comme livrée.",
+"El comprador retiró el pedido en la tienda.": "L’acheteur a retiré la commande en boutique."
 }
