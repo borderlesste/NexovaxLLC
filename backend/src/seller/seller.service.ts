@@ -893,11 +893,18 @@ export class SellerService {
     const assetIds: string[] = [];
     for (const f of files) assetIds.push(await this.supa.uploadSellerImage(sellerId, user.id, f, `products/${productId}`, 'PUBLIC'));
     await this.db.tx(async (c) => {
+      // Decided inside the locked transaction, so two first uploads at once can't both become the cover.
+      await this.db.exec(`select 1 from public.products where id = $1 for update`, [productId], c);
+      const cur = await this.db.one(
+        `select count(*)::int as n, bool_or(is_primary) as has_primary from public.product_media where product_id = $1`,
+        [productId],
+        c,
+      );
       for (const [i, assetId] of assetIds.entries())
         await this.db.exec(
           `insert into public.product_media (product_id, seller_id, asset_id, media_role, sort_order, is_primary, alt_text)
            values ($1,$2,$3,'GALLERY',$4,$5,null)`,
-          [productId, sellerId, assetId, count!.n + i, count!.n + i === 0],
+          [productId, sellerId, assetId, cur!.n + i, !cur!.has_primary && i === 0],
           c,
         );
       await this.mediaChanged(c, productId, user.id);
@@ -947,7 +954,12 @@ export class SellerService {
     await this.db.tx(async (c) => {
       const m = await this.db.one(`select id from public.product_media where id = $1 and product_id = $2 and seller_id = $3`, [mediaId, productId, sellerId], c);
       if (!m) throw notFound('Imagen');
-      await this.db.exec(`update public.product_media set is_primary = (id = $2) where product_id = $1`, [productId, mediaId], c);
+      // One statement flipping both rows can hit uq_product_media_primary_product mid-update (the new
+      // cover becomes primary before the old one is cleared). Lock the product so concurrent clicks run
+      // one after another, clear the old cover first, then set the new one.
+      await this.db.exec(`select 1 from public.products where id = $1 for update`, [productId], c);
+      await this.db.exec(`update public.product_media set is_primary = false where product_id = $1 and is_primary and id <> $2`, [productId, mediaId], c);
+      await this.db.exec(`update public.product_media set is_primary = true where id = $1 and not is_primary`, [mediaId], c);
       await this.mediaChanged(c, productId, actor);
     });
     return this.getProduct(sellerId, productId);
