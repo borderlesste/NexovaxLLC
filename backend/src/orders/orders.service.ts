@@ -21,7 +21,10 @@ import { realOrder } from '../common/live-orders';
 
 export type OrderScope = { kind: 'customer'; userId: string } | { kind: 'seller'; sellerId: string } | { kind: 'admin' };
 
-type ShipmentActor = Exclude<OrderScope, { kind: 'seller' }> | { kind: 'seller'; sellerId: string; userId: string };
+type ShipmentActor =
+  | Exclude<OrderScope, { kind: 'seller' | 'admin' }>
+  | { kind: 'admin'; userId?: string }
+  | { kind: 'seller'; sellerId: string; userId: string };
 
 export { CARRIERS };
 
@@ -821,8 +824,12 @@ export class OrdersService {
     const r = await this.db.tx(async (c) => {
       const s = await this.db.one(
         `select sh.id, sh.seller_id, sh.order_id, sh.status, sh.shipped_at, sh.picked_up_at, sh.actual_carrier_code, sh.pickup_code,
-                sh.pickup_code_attempts, st.id as tracking_id, st.current_status
+                sh.pickup_code_attempts, st.id as tracking_id, st.current_status,
+                (exists (select 1 from public.sellers own where own.id = sh.seller_id and own.owner_user_id = o.customer_id)
+                 or exists (select 1 from public.seller_members m where m.seller_id = sh.seller_id and m.user_id = o.customer_id and m.status = 'ACTIVE'))
+                  as customer_controls_seller
            from public.shipments sh join public.shipment_trackings st on st.shipment_id = sh.id
+           join public.orders o on o.id = sh.order_id
           where sh.id = $1 order by st.created_at desc limit 1 for update of sh, st`,
         [shipmentId],
         c,
@@ -834,6 +841,9 @@ export class OrdersService {
       if (['RETURNED', 'LOST', 'CANCELLED'].includes(s.status) || s.current_status === 'RETURNED') throw conflict('SHIPMENT_CLOSED', 'Este envío está cerrado.');
       if (!s.shipped_at) throw conflict('SHIPMENT_NOT_DISPATCHED', 'Primero despacha el envío.');
       if (scope.kind === 'seller') {
+        // An order the store placed on itself: whoever reads the buyer's code also runs the store,
+        // so the code proves nothing (same rule as the buyer's own delivery confirmation). Staff only.
+        if (s.customer_controls_seller) throw conflict('PICKUP_SELF_ORDER', 'Este pedido lo hizo alguien de tu tienda: solo soporte puede confirmar el retiro.');
         if (s.pickup_code_attempts >= PICKUP_CODE_MAX_ATTEMPTS)
           throw conflict('PICKUP_CODE_LOCKED', 'Demasiados intentos con un código incorrecto. El comprador puede confirmar la recepción desde su pedido o contactar a soporte.');
         if (!entered || entered !== s.pickup_code) {
@@ -841,8 +851,10 @@ export class OrdersService {
           return { wrong: true };
         }
       }
-      const actorId = scope.kind === 'seller' ? scope.userId : null;
-      await this.trackingEvent(c, s.tracking_id, 'DELIVERED', 'El comprador retiró el pedido en la tienda.', null, actorId ? { sellerUserId: actorId } : undefined);
+      // Who confirmed: the store member, or the staff user (recorded for the audit trail).
+      const actorId = scope.kind === 'seller' || scope.kind === 'admin' ? scope.userId ?? null : null;
+      const actor = scope.kind === 'seller' ? { sellerUserId: scope.userId } : actorId ? { staffUserId: actorId } : undefined;
+      await this.trackingEvent(c, s.tracking_id, 'DELIVERED', 'El comprador retiró el pedido en la tienda.', null, actor);
       const u = await this.db.one(
         `update public.shipments set picked_up_at = now(), picked_up_by_user_id = $2 where id = $1 returning picked_up_at`,
         [s.id, actorId],
@@ -922,12 +934,12 @@ export class OrdersService {
     status: string,
     detail: string,
     city?: string | null,
-    actor?: { sellerUserId?: string; customerUserId?: string },
+    actor?: { sellerUserId?: string; customerUserId?: string; staffUserId?: string },
   ) {
     await this.db.exec(
       `select public.apply_tracking_event($1,$2,$3,now(),$4,null,$5,$6,null,null,null,null,null,$7::jsonb)`,
       [trackingId, `manual:${trackingId}:${status}:${Date.now()}`, status, status.toLowerCase(), detail, city ?? null,
-       JSON.stringify({ source: actor?.customerUserId ? 'customer' : 'manual', ...actor })],
+       JSON.stringify({ source: actor?.customerUserId ? 'customer' : actor?.staffUserId ? 'staff' : 'manual', ...actor })],
       c,
     );
   }

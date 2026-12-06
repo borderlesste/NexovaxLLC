@@ -57,6 +57,23 @@ describe('store pickup confirmation', () => {
     expect(db.exec.mock.calls.some(([sql]) => String(sql).includes('apply_tracking_event'))).toBe(true);
   });
 
+  it('records the staff user who confirmed', async () => {
+    const { orders, db } = fixture();
+    await orders.confirmPickup({ kind: 'admin', userId: 'staff-1' }, 'shipment');
+    const ev = db.exec.mock.calls.find(([sql]) => String(sql).includes('apply_tracking_event'));
+    expect(JSON.parse(ev?.[1][6])).toMatchObject({ source: 'staff', staffUserId: 'staff-1' });
+    const upd = db.one.mock.calls.find(([sql]) => String(sql).includes('set picked_up_at'));
+    expect(upd?.[1]).toEqual(['shipment', 'staff-1']);
+  });
+
+  it('does not let a store confirm an order it placed on itself, even with the code', async () => {
+    const { orders, db } = fixture({ customer_controls_seller: true });
+    await expect(orders.confirmPickup(seller, 'shipment', '482193')).rejects.toMatchObject({ code: 'PICKUP_SELF_ORDER' });
+    expect(db.exec.mock.calls.some(([sql]) => String(sql).includes('apply_tracking_event'))).toBe(false);
+    expect(db.exec.mock.calls.some(([sql]) => String(sql).includes('pickup_code_attempts + 1'))).toBe(false);
+    await expect(orders.confirmPickup({ kind: 'admin', userId: 'staff-1' }, 'shipment')).resolves.toMatchObject({ ok: true });
+  });
+
   it('is idempotent once collected', async () => {
     const prev = new Date('2026-12-01T00:00:00Z');
     const { orders, mail, sqls } = fixture({ picked_up_at: prev, status: 'DELIVERED' });

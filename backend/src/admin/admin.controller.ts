@@ -229,8 +229,8 @@ export class AdminController {
 
   @Roles('SUPPORT')
   @Post('shipments/:id/picked-up')
-  pickedUp(@Param('id', ParseUUIDPipe) id: string) {
-    return this.orders.confirmPickup({ kind: 'admin' }, id);
+  pickedUp(@CurrentUser() u: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.confirmPickup({ kind: 'admin', userId: u.id }, id);
   }
 
   @Roles('SUPPORT')
