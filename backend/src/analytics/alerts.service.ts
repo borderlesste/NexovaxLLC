@@ -30,6 +30,73 @@ export class AlertsService {
     private readonly settings: SettingsService,
   ) {}
 
+  // ------------------------------------------------------------------ store owners / followers
+  /**
+   * Daily notice to each active store with variants at or below their «Stock mínimo» (Vendedor → Inventario).
+   * One per store and day; the store's STORE notification preferences apply. Admin switch: features.low_stock_notices.
+   */
+  async lowStockNotices() {
+    if (!(await this.settings.get('features.low_stock_notices'))) return 0;
+    const rows = await this.db.many<{ seller_id: string; total: number; items: { title: string; variant: string | null; available: number }[] }>(
+      `with low as (
+         select v.seller_id, p.title, v.title as variant, coalesce(ii.available_to_sell, 0)::int as available
+           from public.inventory_items ii
+           join public.product_variants v on v.id = ii.variant_id and v.status = 'ACTIVE'
+           join public.products p on p.id = v.product_id and p.status in ('ACTIVE', 'OUT_OF_STOCK')
+           join public.sellers s on s.id = v.seller_id and s.status = 'ACTIVE' and s.owner_user_id is not null
+          where ii.status = 'ACTIVE' and coalesce(ii.available_to_sell, 0) <= coalesce(ii.low_stock_threshold, 5))
+       select l.seller_id, count(*)::int as total,
+              (select json_agg(x) from (select title, variant, available from low l2 where l2.seller_id = l.seller_id order by available, title limit 5) x) as items
+         from low l group by l.seller_id`,
+    );
+    const day = new Date().toISOString().slice(0, 10);
+    let sent = 0;
+    for (const r of rows) {
+      await this.mail
+        .sellerLowStock(r.seller_id, r.items ?? [], r.total, `low-stock:${r.seller_id}:${day}`)
+        .then(() => sent++)
+        .catch((e) => this.logger.warn(`low stock ${r.seller_id}: ${e.message}`));
+    }
+    return sent;
+  }
+
+  /**
+   * Followers hear when a store publishes a product for the first time: at most one notice per store,
+   * follower and day (it names the first new product and counts the rest). Buyers' PRODUCT_ALERTS
+   * preferences apply. Admin switch: features.follower_new_product_notices.
+   */
+  async followerNewProductNotices() {
+    if (!(await this.settings.get('features.follower_new_product_notices'))) return 0;
+    const stores = await this.db.many<{ seller_id: string; store: string; store_slug: string; owner_user_id: string | null; product_slug: string; product_title: string; count: number }>(
+      `select s.id as seller_id, coalesce(ssp.display_name, s.slug) as store, s.slug as store_slug, s.owner_user_id,
+              (array_agg(p.slug order by p.published_at))[1] as product_slug, (array_agg(p.title order by p.published_at))[1] as product_title,
+              count(*)::int as count
+         from public.products p join public.sellers s on s.id = p.seller_id and s.status = 'ACTIVE'
+         left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+        where p.status = 'ACTIVE' and p.published_at > now() - interval '2 hours'
+        group by s.id, ssp.display_name`,
+    );
+    const day = new Date().toISOString().slice(0, 10);
+    let sent = 0;
+    for (const st of stores) {
+      const followers = await this.db.many<{ user_id: string }>(
+        `select f.user_id from public.seller_followers f join public.users u on u.id = f.user_id and u.status = 'ACTIVE'
+          where f.seller_id = $1 and f.user_id is distinct from $2::uuid
+            and not exists (select 1 from public.seller_members m where m.seller_id = $1 and m.user_id = f.user_id and m.status = 'ACTIVE')
+            and not exists (select 1 from public.email_deliveries d where d.dedupe_key = 'followed-store:' || $1 || ':' || f.user_id || ':' || $3)`,
+        [st.seller_id, st.owner_user_id, day],
+      );
+      for (const f of followers) {
+        await this.mail
+          .followedStoreNewProduct(f.user_id, { sellerId: st.seller_id, store: st.store, storeSlug: st.store_slug, productSlug: st.product_slug, productTitle: st.product_title, count: st.count },
+            `followed-store:${st.seller_id}:${f.user_id}:${day}`)
+          .then(() => sent++)
+          .catch((e) => this.logger.warn(`followed store ${st.seller_id}: ${e.message}`));
+      }
+    }
+    return sent;
+  }
+
   // ------------------------------------------------------------------ buyer
   async list(userId: string, productId?: string) {
     const rows = await this.db.many(

@@ -3856,5 +3856,9 @@
 "Suspender cierra sus sesiones, impide iniciar sesión y bloquea compras, ventas y el panel. Su tienda, si tiene una, se suspende aparte en Vendedores.": "La suspension ferme ses sessions, empêche la connexion et bloque les achats, les ventes et le panneau. Sa boutique, s’il en a une, se suspend à part dans Vendeurs.",
 "¿Salir del equipo de {a}? Perderás el acceso a su panel hasta que el propietario te invite de nuevo.": "Quitter l’équipe de {a} ? Vous perdrez l’accès à son panneau jusqu’à ce que le propriétaire vous invite à nouveau.",
 "Saliste del equipo de la tienda.": "Vous avez quitté l’équipe de la boutique.",
-"Salir del equipo de esta tienda": "Quitter l’équipe de cette boutique"
+"Salir del equipo de esta tienda": "Quitter l’équipe de cette boutique",
+"Aviso diario de stock bajo": "Alerte quotidienne de stock faible",
+"Cada mañana, el dueño de cada tienda recibe en la campana y por correo las variantes que llegaron a su stock mínimo.": "Chaque matin, le propriétaire de chaque boutique reçoit dans la cloche et par e-mail les variantes arrivées à leur stock minimum.",
+"Avisos a seguidores de tiendas": "Avis aux abonnés des boutiques",
+"Quien sigue una tienda recibe un aviso cuando publica un producto nuevo (como máximo uno por tienda y día).": "Les abonnés d’une boutique reçoivent un avis quand elle publie un nouveau produit (au plus un par boutique et par jour)."
 }

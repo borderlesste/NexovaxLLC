@@ -860,6 +860,52 @@ export class MailService {
     });
   }
 
+  /** Daily: the store's variants at or below their «Stock mínimo» (Vendedor → Inventario). */
+  async sellerLowStock(sellerId: string, items: { title: string; variant: string | null; available: number }[], total: number, dedupeKey: string) {
+    const s = await this.sellerContact(sellerId);
+    if (!s || !items.length) return;
+    const t = tr(s.locale);
+    const list = items.map((x) => `«${x.variant ? `${x.title} (${x.variant})` : x.title}»: ${x.available}`).join(', ');
+    const more = total - items.length;
+    const title = t('Productos con stock bajo', 'Products running low', 'Produits en stock faible', 'Pwodwi ki prèske fini');
+    const line = t(
+      `${total} variante(s) de ${s.store} están en su stock mínimo o por debajo: ${list}${more > 0 ? ` y ${more} más` : ''}. Repón el inventario para no perder ventas.`,
+      `${total} variant(s) of ${s.store} are at or below their minimum stock: ${list}${more > 0 ? ` and ${more} more` : ''}. Restock to keep selling.`,
+      `${total} variante(s) de ${s.store} sont à leur stock minimum ou en dessous : ${list}${more > 0 ? ` et ${more} de plus` : ''}. Réapprovisionnez pour ne pas perdre de ventes.`,
+      `${total} varyant nan ${s.store} rive nan stòk minimòm yo oswa pi ba: ${list}${more > 0 ? ` ak ${more} lòt` : ''}. Mete plis stòk pou w pa pèdi vant.`,
+    );
+    await this.send({
+      template: 'PRODUCT_LOW_STOCK',
+      dedupeKey, to: s.email, userId: s.ownerUserId, entityType: 'SELLER', entityId: sellerId,
+      message: layout({ locale: s.locale, subject: title, preheader: line, title,
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: t('Ver inventario', 'View inventory', 'Voir l’inventaire', 'Wè envantè a'), url: `${webUrl()}/vendedor/inventario` }, text: line }),
+    });
+  }
+
+  /** A store the buyer follows published something new (one notice per store and day). */
+  async followedStoreNewProduct(userId: string, n: { sellerId: string; store: string; storeSlug: string; productSlug: string; productTitle: string; count: number }, dedupeKey: string) {
+    const u = await this.userContact(userId);
+    if (!u) return;
+    const t = tr(u.locale);
+    const more = n.count - 1;
+    const title = t(`Novedad en ${n.store}`, `New at ${n.store}`, `Nouveauté chez ${n.store}`, `Nouvo bagay nan ${n.store}`);
+    const line = t(
+      `${n.store}, una tienda que sigues, publicó «${n.productTitle}»${more > 0 ? ` y ${more} producto(s) más` : ''}.`,
+      `${n.store}, a store you follow, listed “${n.productTitle}”${more > 0 ? ` and ${more} more product(s)` : ''}.`,
+      `${n.store}, une boutique que vous suivez, a publié « ${n.productTitle} »${more > 0 ? ` et ${more} autre(s) produit(s)` : ''}.`,
+      `${n.store}, yon boutik ou swiv, pibliye «${n.productTitle}»${more > 0 ? ` ak ${more} lòt pwodwi` : ''}.`,
+    );
+    const url = more > 0 ? `${webUrl()}/tienda/${n.storeSlug}` : `${webUrl()}/producto/${n.productSlug}`;
+    await this.send({
+      template: 'PRODUCT_ALERT_FOLLOWED_STORE',
+      dedupeKey, to: u.email, userId, entityType: 'SELLER', entityId: n.sellerId,
+      message: layout({ locale: u.locale, subject: title, preheader: line, title,
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: more > 0 ? t('Ver tienda', 'View store', 'Voir la boutique', 'Wè boutik la') : t('Ver producto', 'View product', 'Voir le produit', 'Wè pwodwi a'), url }, text: line }),
+    });
+  }
+
   /** Weekly: the most searched terms in the store's categories (aggregated; never who searched). */
   async sellerSearchInsights(userId: string, sellerId: string, terms: { term: string; searches: number }[], dedupeKey: string) {
     const u = await this.userContact(userId);

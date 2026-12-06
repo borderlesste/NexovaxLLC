@@ -1197,5 +1197,9 @@
 "Suspender cierra sus sesiones, impide iniciar sesión y bloquea compras, ventas y el panel. Su tienda, si tiene una, se suspende aparte en Vendedores.": "Suspending ends their sessions, prevents sign-in and blocks purchases, selling and the panel. Their store, if any, is suspended separately in Sellers.",
 "¿Salir del equipo de {a}? Perderás el acceso a su panel hasta que el propietario te invite de nuevo.": "Leave the {a} team? You’ll lose access to its panel until the owner invites you again.",
 "Saliste del equipo de la tienda.": "You left the store’s team.",
-"Salir del equipo de esta tienda": "Leave this store’s team"
+"Salir del equipo de esta tienda": "Leave this store’s team",
+"Aviso diario de stock bajo": "Daily low-stock notice",
+"Cada mañana, el dueño de cada tienda recibe en la campana y por correo las variantes que llegaron a su stock mínimo.": "Every morning, each store owner gets, in the bell and by e-mail, the variants that reached their minimum stock.",
+"Avisos a seguidores de tiendas": "Notices to store followers",
+"Quien sigue una tienda recibe un aviso cuando publica un producto nuevo (como máximo uno por tienda y día).": "People who follow a store get a notice when it lists a new product (at most one per store and day)."
 }

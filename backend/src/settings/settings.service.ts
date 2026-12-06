@@ -194,6 +194,10 @@ export interface PlatformSettings {
   'features.mfa_staff_required': boolean;
   /** Store owners must verify an authenticator code to manage payout accounts and withdrawals. */
   'features.mfa_seller_payouts_required': boolean;
+  /** Daily notice (bell + e-mail) to each store owner listing variants at or below their «Stock mínimo». */
+  'features.low_stock_notices': boolean;
+  /** Followers of a store get a notice (bell + e-mail, at most one per store and day) when it publishes a new product. */
+  'features.follower_new_product_notices': boolean;
   'help.faq': HelpFaq[];
   'help.sellers': { sections: HelpSection[] };
   'help.commissions': HelpCommissions;
@@ -236,6 +240,8 @@ const DEFAULTS: PlatformSettings = {
   'features.browser_language': true,
   'features.mfa_staff_required': true,
   'features.mfa_seller_payouts_required': true,
+  'features.low_stock_notices': true,
+  'features.follower_new_product_notices': true,
   'help.faq': [
     { q: '¿Cómo compro en NEXOVAX?', a: 'Agrega productos al carrito desde cualquier tienda, ve a "Finalizar compra", elige tu dirección, el método de envío de cada tienda y paga con el método que prefieras.' },
     { q: '¿Qué métodos de pago aceptan?', a: 'En el checkout verás los métodos activos: tarjeta de crédito o débito, transferencia bancaria y PayPal cuando está habilitado. Con transferencia reservamos tu inventario por un tiempo limitado mientras validamos el pago.' },

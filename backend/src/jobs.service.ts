@@ -153,6 +153,24 @@ export class JobsService {
     });
   }
 
+  /** Daily (9 AM US Eastern): store owners hear which variants are at or below their «Stock mínimo». */
+  @Cron('0 13 * * *')
+  lowStockNotices() {
+    return this.run('lowStockNotices', 600, async () => {
+      const n = await this.alerts.lowStockNotices();
+      return n ? `Low-stock notices sent to ${n} store(s)` : null;
+    });
+  }
+
+  /** Followers of a store hear about its newly published products (at most once per store and day). */
+  @Cron('0 */15 * * * *')
+  followerNewProductNotices() {
+    return this.run('followerNewProductNotices', 30, async () => {
+      const n = await this.alerts.followerNewProductNotices();
+      return n ? `New-product notices sent to ${n} follower(s)` : null;
+    });
+  }
+
   /** Recommendation model: co-views, co-purchases and popularity. */
   @Cron(CronExpression.EVERY_6_HOURS)
   rebuildRecommendations() {
