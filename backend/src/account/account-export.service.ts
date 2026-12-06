@@ -43,6 +43,9 @@ const LIMIT = 5000;
 const STAFF_LINK = '^/admin(/|\\?|$)';
 const STORE_LINK = '^/vendedor(/|\\?|$)';
 
+/** Phone as E.164 when it was written internationally ("+1 809…" → "+1809…"); local numbers as typed. Covers rows saved before E.164. */
+const E164 = (col: string) => `case when ${col} ~ '^\\s*\\+' then '+' || regexp_replace(${col}, '\\D', '', 'g') else ${col} end`;
+
 /**
  * «Descargar mis datos»: a copy of the personal data the account holds, in a portable format (JSON).
  * Right of access and portability (GDPR art. 15 and 20, CCPA right to know, Ley 172-13 in DR…).
@@ -91,8 +94,11 @@ export class AccountExportService {
       s('paymentMethods', `select jsonb_build_object('provider', pm.provider_code, 'type', pm.method_type, 'brand', pm.display_brand, 'last4', pm.display_last4,
                                   'expiryMonth', pm.expiry_month, 'expiryYear', pm.expiry_year, 'default', pm.is_default, 'status', pm.status, 'addedAt', pm.created_at) as row
                              from public.customer_payment_method_references pm where pm.customer_id = $1 order by pm.created_at limit $2`),
-      s('notificationPreferences', `select jsonb_build_object('category', np.category_code, 'channel', np.channel_code, 'enabled', np.enabled, 'updatedAt', np.updated_at) as row
-                                      from public.notification_preferences np where np.user_id = $1 order by np.category_code, np.channel_code limit $2`),
+      // Effective choice per category: a category never changed is on (same default as Cuenta → Notificaciones).
+      s('notificationPreferences', `select jsonb_build_object('category', c.code, 'name', c.name, 'configurable', c.user_configurable,
+                                          'inApp', (not c.user_configurable) or coalesce((select p.enabled from public.notification_preferences p where p.user_id = $1 and p.category_code = c.code and p.channel_code = 'IN_APP'), true),
+                                          'email', (not c.user_configurable) or coalesce((select p.enabled from public.notification_preferences p where p.user_id = $1 and p.category_code = c.code and p.channel_code = 'EMAIL'), true)) as row
+                                      from public.notification_categories c where c.is_active order by c.code limit $2`),
       s('orders', `select jsonb_build_object(
                      'number', 'NX-' || o.public_number, 'placedAt', o.placed_at, 'paidAt', o.paid_at, 'completedAt', o.completed_at,
                      'cancelledAt', o.cancelled_at, 'closedAt', o.closed_at, 'currency', o.currency_code,
@@ -103,7 +109,7 @@ export class AccountExportService {
                                   from public.order_financial_snapshots f where f.order_id = o.id),
                      'addresses', coalesce((select jsonb_agg(jsonb_build_object('type', a.address_type, 'recipientName', a.recipient_name, 'companyName', a.company_name,
                                                   'line1', a.line1, 'line2', a.line2, 'city', a.city, 'region', a.region, 'postalCode', a.postal_code,
-                                                  'countryCode', a.country_code, 'phone', a.phone, 'taxIdLast4', a.tax_identifier_last4) order by a.address_type)
+                                                  'countryCode', a.country_code, 'phone', ${E164('a.phone')}, 'taxIdLast4', a.tax_identifier_last4) order by a.address_type)
                                               from public.order_address_snapshots a where a.order_id = o.id), '[]'::jsonb),
                      'items', coalesce((select jsonb_agg(jsonb_build_object('product', sn.product_title, 'variant', sn.variant_title, 'sku', sn.sku,
                                               'store', coalesce(sp.display_name, se.slug), 'quantity', oi.quantity, 'unitPrice', fi.unit_price,
@@ -123,12 +129,14 @@ export class AccountExportService {
       s('following', `select jsonb_build_object('storeId', sf.seller_id, 'store', coalesce(ssp.display_name, s.slug), 'followedAt', sf.created_at) as row
                         from public.seller_followers sf left join public.sellers s on s.id = sf.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = sf.seller_id
                        where sf.user_id = $1 order by sf.created_at desc limit $2`),
-      s('policies', `select to_jsonb(a) || jsonb_build_object('policy', p.code, 'policyVersion', v.version_number) as row
+      s('policies', `select jsonb_build_object('policy', p.code, 'policyVersion', v.version_number, 'locale', a.locale, 'scope', a.acceptance_scope,
+                              'method', a.acceptance_method, 'store', case when a.seller_id is not null then coalesce(sp.display_name, se.slug) end, 'acceptedAt', a.accepted_at) as row
                        from public.policy_acceptances a join public.policy_versions v on v.id = a.policy_version_id join public.policies p on p.id = v.policy_id
-                      where a.user_id = $1 order by v.version_number limit $2`),
+                       left join public.sellers se on se.id = a.seller_id left join public.seller_store_profiles sp on sp.seller_id = a.seller_id
+                      where a.user_id = $1 order by a.accepted_at, p.code limit $2`),
       s('support', `select to_jsonb(t) || jsonb_build_object('number', 'NX-REP-' || t.public_number,
                              'rating', (select jsonb_build_object('score', r.score, 'comment', r.comment, 'ratedAt', r.created_at)
-                                          from public.support_ticket_ratings r where r.ticket_id = t.id and r.rated_by_user_id = $1 order by r.created_at desc limit 1)) as row
+                                          from public.nx_support_ticket_ratings r where r.ticket_id = t.id and r.user_id = $1 order by r.created_at desc limit 1)) as row
                       from public.support_tickets t where t.requester_user_id = $1 order by t.created_at desc limit $2`),
       // Whole conversations, both sides. The other side is named by its role (store, customer, support), never by name or e-mail.
       s('conversations', `select jsonb_build_object('number', c.public_number, 'type', c.conversation_type, 'subject', c.subject, 'status', c.status,
@@ -155,7 +163,7 @@ export class AccountExportService {
                           'role', case when s.owner_user_id = $1 then 'OWNER' else 'MEMBER' end,
                           'status', s.status, 'verificationStatus', s.verification_status, 'identityVerifiedAt', s.identity_verified_at, 'createdAt', s.created_at,
                           'profile', case when s.owner_user_id = $1 then jsonb_build_object('shortDescription', sp.short_description, 'description', sp.description,
-                                       'supportEmail', sp.support_email, 'supportPhone', sp.support_phone, 'locale', sp.locale, 'timezone', sp.timezone) end,
+                                       'supportEmail', sp.support_email, 'supportPhone', ${E164('sp.support_phone')}, 'locale', sp.locale, 'timezone', sp.timezone) end,
                           'payoutMethods', case when s.owner_user_id = $1 then coalesce((select jsonb_agg(jsonb_build_object('provider', pa.provider_code, 'method', pa.method_code,
                                               'label', pa.display_label, 'last4', pa.display_last4, 'country', pa.country_code, 'status', pa.status,
                                               'verificationStatus', pa.verification_status, 'verifiedAt', pa.verified_at, 'addedAt', pa.created_at) order by pa.created_at)

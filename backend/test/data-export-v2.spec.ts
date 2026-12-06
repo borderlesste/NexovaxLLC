@@ -35,6 +35,15 @@ describe('data export v2 (review of 2026-12-06)', () => {
     expect(out).toHaveProperty('stores');
     expect(out).toHaveProperty('paymentMethods');
     expect(out).not.toHaveProperty('messages');
+    // Ratings live in nx_support_ticket_ratings (the API role can't read the older support_ticket_ratings).
+    expect(sqls.find((s) => s.includes('public.support_tickets t'))).toContain('public.nx_support_ticket_ratings');
+    // Policies: what was accepted and when, no internal ids.
+    const policies = sqls.find((s) => s.includes('public.policy_acceptances'))!;
+    expect(policies).not.toContain('to_jsonb(a)');
+    // Preferences: one row per category with the effective choice, also when never changed.
+    expect(sqls.find((s) => s.includes('public.notification_preferences'))).toContain('from public.notification_categories c');
+    // Phones saved before E.164 come out in E.164.
+    expect(sqls.find((s) => s.includes('public.order_address_snapshots'))).toContain("regexp_replace(a.phone, '\\D', '', 'g')");
   });
 });
 
