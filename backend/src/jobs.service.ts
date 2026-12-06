@@ -173,6 +173,15 @@ export class JobsService {
   }
 
   /** «Identidad verificada» documents past their retention period (Admin → Configuración → Seguridad). */
+  /** Search analytics: Monday notice to stores with the week's most searched terms in their categories. */
+  @Cron('0 13 * * 1')
+  sellerSearchInsights() {
+    return this.run('sellerSearchInsights', 600, async () => {
+      const n = await this.searchAnalytics.weeklySellerNotices();
+      return n ? `Search insights sent to ${n} store(s)` : null;
+    });
+  }
+
   /** Search analytics: delete searches older than the retention set in Admin → Búsquedas. */
   @Cron(CronExpression.EVERY_DAY_AT_3AM)
   purgeSearches() {

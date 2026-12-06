@@ -13,12 +13,19 @@ export interface SearchAnalyticsSettings {
   trendingMinSearches: number;
   /** Rows shown in each list of the report. */
   reportLimit: number;
+  /** Stores see what buyers search in their categories (Vendedor → Estadísticas). */
+  sellersEnabled: boolean;
+  /** A term is shown to stores only once it was searched at least this many times (never single searches). */
+  sellerMinSearches: number;
+  /** Weekly notice (bell + e-mail) to each store with the most searched terms in its categories. */
+  sellerWeeklyNotice: boolean;
 }
 
 export const SEARCH_ANALYTICS_LIMITS = {
   retentionDays: [7, 730],
   trendingMinSearches: [1, 1000],
   reportLimit: [10, 200],
+  sellerMinSearches: [2, 100],
   ignoredTerms: 300,
   ignoredTermLength: 60,
 } as const;
@@ -29,6 +36,9 @@ export const DEFAULT_SEARCH_ANALYTICS: SearchAnalyticsSettings = {
   ignoredTerms: [],
   trendingMinSearches: 3,
   reportLimit: 50,
+  sellersEnabled: true,
+  sellerMinSearches: 3,
+  sellerWeeklyNotice: true,
 };
 
 /** Search key: lower case, no accents, single spaces, at most 100 characters (same as the stored term). */
@@ -59,6 +69,9 @@ export function normalizeSearchAnalytics(v: any): SearchAnalyticsSettings {
     ignoredTerms: [...new Set<string>(terms.map(normalizeSearchTerm).filter((x: string) => x.length > 0 && x.length <= L.ignoredTermLength))].slice(0, L.ignoredTerms),
     trendingMinSearches: clampInt(v?.trendingMinSearches, L.trendingMinSearches, d.trendingMinSearches),
     reportLimit: clampInt(v?.reportLimit, L.reportLimit, d.reportLimit),
+    sellersEnabled: typeof v?.sellersEnabled === 'boolean' ? v.sellersEnabled : d.sellersEnabled,
+    sellerMinSearches: clampInt(v?.sellerMinSearches, L.sellerMinSearches, d.sellerMinSearches),
+    sellerWeeklyNotice: typeof v?.sellerWeeklyNotice === 'boolean' ? v.sellerWeeklyNotice : d.sellerWeeklyNotice,
   };
 }
 
@@ -66,10 +79,11 @@ export function normalizeSearchAnalytics(v: any): SearchAnalyticsSettings {
 export function invalidSearchAnalytics(v: any): string | null {
   const L = SEARCH_ANALYTICS_LIMITS;
   if (!v || typeof v !== 'object' || Array.isArray(v)) return 'Configuración de búsquedas inválida.';
-  if (v.enabled != null && typeof v.enabled !== 'boolean') return 'Configuración de búsquedas inválida.';
+  for (const k of ['enabled', 'sellersEnabled', 'sellerWeeklyNotice']) if (v[k] != null && typeof v[k] !== 'boolean') return 'Configuración de búsquedas inválida.';
   const int = (x: unknown, [min, max]: readonly [number, number]) => x == null || (Number.isInteger(x) && (x as number) >= min && (x as number) <= max);
   if (!int(v.retentionDays, L.retentionDays)) return `Los días que se conservan las búsquedas deben estar entre ${L.retentionDays[0]} y ${L.retentionDays[1]}.`;
   if (!int(v.trendingMinSearches, L.trendingMinSearches)) return `El mínimo de búsquedas para «En alza» debe estar entre ${L.trendingMinSearches[0]} y ${L.trendingMinSearches[1]}.`;
+  if (!int(v.sellerMinSearches, L.sellerMinSearches)) return `El mínimo de búsquedas para mostrar un término a las tiendas debe estar entre ${L.sellerMinSearches[0]} y ${L.sellerMinSearches[1]}.`;
   if (!int(v.reportLimit, L.reportLimit)) return `Las filas por lista deben estar entre ${L.reportLimit[0]} y ${L.reportLimit[1]}.`;
   if (v.ignoredTerms != null) {
     if (!Array.isArray(v.ignoredTerms) || v.ignoredTerms.length > L.ignoredTerms) return `Puedes ignorar hasta ${L.ignoredTerms} palabras.`;

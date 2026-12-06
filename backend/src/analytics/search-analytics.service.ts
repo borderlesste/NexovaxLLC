@@ -3,6 +3,7 @@ import { DbService } from '../db/db.service';
 import { SettingsService } from '../settings/settings.service';
 import { currentClientIp } from '../common/client-ip';
 import { isIgnoredTerm, normalizeSearchTerm } from '../common/search-analytics-settings';
+import { MailService } from '../mail/mail.service';
 
 export const SEARCH_SOURCES = ['HOME', 'CATALOG', 'HEADER', 'SHORTCUT', 'SUGGEST'] as const;
 export type SearchSource = (typeof SEARCH_SOURCES)[number];
@@ -11,6 +12,10 @@ const BOT_UA = /bot|crawl|spider|slurp|facebookexternalhit|preview|headless|ligh
 /** A search counts as clicked / bought only within these windows. */
 const CLICK_WINDOW_HOURS = 24;
 const PURCHASE_WINDOW_DAYS = 7;
+/** Ignored words also hide searches saved before they were added ($IGN = the parameter with the list). */
+const notIgnoredSql = (ign: string) => `not exists (select 1 from unnest(${ign}::text[]) w where q.term = w or position(' ' || w || ' ' in ' ' || q.term || ' ') > 0)`;
+/** Categories where the store has active products. */
+const sellerCategoriesSql = (seller: string) => `(select distinct category_id from public.products where seller_id = ${seller} and status = 'ACTIVE' and category_id is not null)`;
 
 /**
  * What people search for in the marketplace (Admin → Búsquedas). Stores the normalized term, its
@@ -25,6 +30,7 @@ export class SearchAnalyticsService {
   constructor(
     private readonly db: DbService,
     private readonly settings: SettingsService,
+    private readonly mail: MailService,
   ) {}
 
   async record(input: { term: string; results: number; source: SearchSource }, ctx: { locale: string | null; country: string | null; userAgent?: string }) {
@@ -98,6 +104,88 @@ export class SearchAnalyticsService {
     return r?.n ?? 0;
   }
 
+  // ------------------------------------------------------------------ store report
+  /**
+   * What buyers search for, seen by a store (Vendedor → Estadísticas). Only terms searched at least
+   * sellerMinSearches times appear, so a store never sees a single person's search.
+   * · own: searches that led to opening one of the store's products (with clicks and purchases).
+   * · category: terms whose opened product is in a category where the store sells (any store), and
+   *   how many of those ended in the store's own products.
+   * · opportunities: marketplace-wide terms whose latest search found nothing.
+   */
+  async sellerInsights(sellerId: string, days: number) {
+    const cfg = await this.settings.get('search.analytics');
+    if (!cfg.sellersEnabled) return { enabled: false, days, minSearches: cfg.sellerMinSearches, own: [], category: [], opportunities: [] };
+    const limit = cfg.reportLimit;
+    const span = `q.occurred_at > now() - make_interval(days => $2::int)`;
+    const args = [sellerId, days, cfg.ignoredTerms, cfg.sellerMinSearches];
+    const [own, category, opportunities] = await Promise.all([
+      this.db.many(
+        `select q.term, count(*)::int as clicks, count(*) filter (where q.purchased_at is not null)::int as purchased
+           from public.nx_search_queries q join public.products p on p.id = q.clicked_product_id
+          where p.seller_id = $1 and ${span} and ${notIgnoredSql('$3')}
+          group by q.term having count(*) >= $4 order by clicks desc, q.term limit ${limit}`,
+        args,
+      ),
+      this.db.many(
+        `select q.term, count(*)::int as searches, count(*) filter (where p.seller_id = $1)::int as yours,
+                (array_agg(c.name order by q.occurred_at desc))[1] as category
+           from public.nx_search_queries q join public.products p on p.id = q.clicked_product_id
+           left join public.categories c on c.id = p.category_id
+          where p.category_id in ${sellerCategoriesSql('$1')} and ${span} and ${notIgnoredSql('$3')}
+          group by q.term having count(*) >= $4 order by searches desc, q.term limit ${limit}`,
+        args,
+      ),
+      this.db.many(
+        `select term, searches from (
+           select q.term, count(*)::int as searches, (array_agg(q.results order by q.occurred_at desc))[1] as last_results
+             from public.nx_search_queries q where ${span} and ${notIgnoredSql('$3')} and $1::uuid is not null
+            group by q.term) t
+          where last_results = 0 and searches >= $4 order by searches desc, term limit ${limit}`,
+        args,
+      ),
+    ]);
+    return { enabled: true, days, minSearches: cfg.sellerMinSearches, own, category, opportunities };
+  }
+
+  /**
+   * Weekly notice to each active store with products: the most searched terms of the last 7 days in its
+   * categories (bell + e-mail, store notification preferences apply). One per store and ISO week.
+   */
+  async weeklySellerNotices() {
+    const cfg = await this.settings.get('search.analytics');
+    if (!cfg.sellersEnabled || !cfg.sellerWeeklyNotice) return 0;
+    const rows = await this.db.many<{ seller_id: string; owner_user_id: string; terms: { term: string; searches: number }[] }>(
+      `with stores as (
+         select s.id as seller_id, s.owner_user_id from public.sellers s
+          where s.status = 'ACTIVE' and s.owner_user_id is not null
+            and exists (select 1 from public.products p where p.seller_id = s.id and p.status = 'ACTIVE')),
+       hits as (
+         select st.seller_id, q.term, count(*)::int as searches
+           from stores st
+           join public.products p on p.category_id in ${sellerCategoriesSql('st.seller_id')}
+           join public.nx_search_queries q on q.clicked_product_id = p.id
+          where q.occurred_at > now() - interval '7 days' and ${notIgnoredSql('$1')}
+          group by st.seller_id, q.term having count(*) >= $2)
+       select st.seller_id, st.owner_user_id,
+              (select json_agg(json_build_object('term', h.term, 'searches', h.searches) order by h.searches desc, h.term)
+                 from (select * from hits h where h.seller_id = st.seller_id order by h.searches desc, h.term limit 3) h) as terms
+         from stores st
+        where exists (select 1 from hits h where h.seller_id = st.seller_id)`,
+      [cfg.ignoredTerms, cfg.sellerMinSearches],
+    );
+    const week = isoWeek(new Date());
+    let sent = 0;
+    for (const r of rows) {
+      if (!r.terms?.length) continue;
+      await this.mail
+        .sellerSearchInsights(r.owner_user_id, r.seller_id, r.terms, `search-insights:${r.seller_id}:${week}`)
+        .then(() => sent++)
+        .catch((e) => this.logger.warn(`search insights ${r.seller_id}: ${e.message}`));
+    }
+    return sent;
+  }
+
   // ------------------------------------------------------------------ admin report
   /** Report for the last `hours` hours compared with the same span just before it. */
   async report(hours: number) {
@@ -166,6 +254,14 @@ export class SearchAnalyticsService {
     ]);
     return { hours, enabled: cfg.enabled, retentionDays: cfg.retentionDays, trendingMinSearches: cfg.trendingMinSearches, totals, top, zero, trending, series, countries };
   }
+}
+
+function isoWeek(d: Date) {
+  const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const start = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  return `${t.getUTCFullYear()}-W${String(Math.ceil(((t.getTime() - start.getTime()) / 86400000 + 1) / 7)).padStart(2, '0')}`;
 }
 
 /** Same term from the same IP counts once per 30 minutes; at most 120 searches per IP and hour. */

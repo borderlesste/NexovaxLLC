@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Empty, PageLoader, Pills } from '@/components/ui/misc';
 import { Bars } from '@/components/charts/charts';
 import { OfferCampaigns, OfferDialog } from '@/components/seller/offer-dialog';
+import { SearchInsights } from '@/components/seller/search-insights';
 
 const day = (d: string) => new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString(getIntlLocale(), { day: '2-digit', month: 'short' });
 const ACTION: Record<string, (p: any) => { label: string; href: string; icon: any }> = {
@@ -95,6 +96,7 @@ export default function SellerStatsPage() {
           </div>
         ) : <Empty icon={<Eye />} title={t('Aún no hay datos')} description={t('Las estadísticas aparecen cuando tus productos reciben visitas.')} />}
       </Card>
+      <SearchInsights days={days} />
       <OfferCampaigns />
       {offerFor && <OfferDialog product={{ id: offerFor.id, title: offerFor.title }} onClose={() => setOfferFor(null)} />}
     </>

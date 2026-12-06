@@ -188,6 +188,7 @@ const W: Record<string, [string, string, string]> = {
 
 /** Sentences with embedded values. Order matters: the first match wins. */
 export const PATTERNS: [RegExp, string, string, string][] = [
+  [/^El mínimo de búsquedas para mostrar un término a las tiendas debe estar entre (\d+) y (\d+)\.$/, 'The minimum searches before stores see a term must be between $1 and $2.', 'Le minimum de recherches avant qu’un terme soit montré aux boutiques doit être compris entre $1 et $2.', 'Minimòm rechèch anvan boutik yo wè yon tèm dwe ant $1 ak $2.'],
   [/^Los días que se conservan las búsquedas deben estar entre (\d+) y (\d+)\.$/, 'The days searches are kept must be between $1 and $2.', 'Les jours de conservation des recherches doivent être compris entre $1 et $2.', 'Kantite jou rechèch yo rete dwe ant $1 ak $2.'],
   [/^El mínimo de búsquedas para «En alza» debe estar entre (\d+) y (\d+)\.$/, 'The minimum searches for “Rising” must be between $1 and $2.', 'Le minimum de recherches pour « En hausse » doit être compris entre $1 et $2.', 'Minimòm rechèch pou «K ap monte» dwe ant $1 ak $2.'],
   [/^Las filas por lista deben estar entre (\d+) y (\d+)\.$/, 'Rows per list must be between $1 and $2.', 'Les lignes par liste doivent être comprises entre $1 et $2.', 'Liy pou chak lis dwe ant $1 ak $2.'],

@@ -18,7 +18,8 @@ describe('search analytics settings', () => {
 
   it('clamps and cleans saved values', () => {
     const v = normalizeSearchAnalytics({ enabled: false, retentionDays: 5000, ignoredTerms: ['Ñoño', 'ñoño', ''], reportLimit: 'x' });
-    expect(v).toEqual({ enabled: false, retentionDays: 730, ignoredTerms: ['nono'], trendingMinSearches: 3, reportLimit: 50 });
+    expect(v).toEqual({ enabled: false, retentionDays: 730, ignoredTerms: ['nono'], trendingMinSearches: 3, reportLimit: 50, sellersEnabled: true, sellerMinSearches: 3, sellerWeeklyNotice: true });
+    expect(normalizeSearchAnalytics({ sellerMinSearches: 1 }).sellerMinSearches).toBe(2);
   });
 
   it('rejects out-of-range values with a message', () => {
@@ -26,5 +27,7 @@ describe('search analytics settings', () => {
     expect(invalidSearchAnalytics({ retentionDays: 3 })).toMatch(/entre 7 y 730/);
     expect(invalidSearchAnalytics({ ignoredTerms: ['x'.repeat(61)] })).toMatch(/60 caracteres/);
     expect(invalidSearchAnalytics([])).not.toBeNull();
+    expect(invalidSearchAnalytics({ sellerMinSearches: 1 })).toMatch(/entre 2 y 100/);
+    expect(invalidSearchAnalytics({ sellersEnabled: 'yes' })).not.toBeNull();
   });
 });

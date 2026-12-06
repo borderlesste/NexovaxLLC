@@ -860,6 +860,28 @@ export class MailService {
     });
   }
 
+  /** Weekly: the most searched terms in the store's categories (aggregated; never who searched). */
+  async sellerSearchInsights(userId: string, sellerId: string, terms: { term: string; searches: number }[], dedupeKey: string) {
+    const u = await this.userContact(userId);
+    if (!u || !terms.length) return;
+    const t = tr(u.locale);
+    const list = terms.map((x) => `«${x.term}» (${x.searches})`).join(', ');
+    const title = t('Lo que buscan en tu categoría', 'What buyers search for in your category', 'Ce que l’on recherche dans votre catégorie', 'Sa moun ap chèche nan kategori ou');
+    const line = t(
+      `Esta semana los compradores buscaron ${list} en las categorías donde vendes. Publica o destaca productos que respondan a esas búsquedas.`,
+      `This week buyers searched for ${list} in the categories you sell in. List or promote products that match those searches.`,
+      `Cette semaine, les acheteurs ont recherché ${list} dans les catégories où vous vendez. Publiez ou mettez en avant des produits qui répondent à ces recherches.`,
+      `Semèn sa a achtè yo chèche ${list} nan kategori kote w ap vann yo. Pibliye oswa mete an avan pwodwi ki reponn rechèch sa yo.`,
+    );
+    await this.send({
+      template: 'PRODUCT_SEARCH_INSIGHTS',
+      dedupeKey, to: u.email, userId, entityType: 'SELLER', entityId: sellerId,
+      message: layout({ locale: u.locale, subject: title, preheader: line, title,
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: t('Ver estadísticas', 'View statistics', 'Voir les statistiques', 'Wè estatistik yo'), url: `${webUrl()}/vendedor/estadisticas` }, text: line }),
+    });
+  }
+
   /** The store hears about every free preorder reservation (the buyer's identity is not shared). */
   async preorderReserved(reservationId: string, dedupeKey: string) {
     const r = await this.db.one(

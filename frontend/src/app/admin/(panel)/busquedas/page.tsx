@@ -87,6 +87,23 @@ function SearchSettings() {
         <Field label="Filas por lista" hint="Entre 10 y 200.">
           <Input inputMode="numeric" value={String(v.reportLimit ?? '')} onChange={num('reportLimit')} />
         </Field>
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-line p-4 md:col-span-2">
+          <div>
+            <p className="font-semibold">{t('Mostrar las búsquedas a las tiendas')}</p>
+            <p className="text-sm text-muted">{t('En Vendedor → Estadísticas cada tienda ve las búsquedas que llevaron a sus productos, lo más buscado en sus categorías y las búsquedas sin resultados. Solo cifras totales.')}</p>
+          </div>
+          <Switch checked={v.sellersEnabled !== false} onCheckedChange={(x) => setV({ ...v, sellersEnabled: x })} />
+        </div>
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-line p-4 md:col-span-2">
+          <div>
+            <p className="font-semibold">{t('Aviso semanal a las tiendas')}</p>
+            <p className="text-sm text-muted">{t('Cada lunes, en la campana y por correo, cada tienda recibe los términos más buscados de la semana en sus categorías. Las tiendas pueden desactivarlo en sus preferencias de notificaciones.')}</p>
+          </div>
+          <Switch checked={v.sellerWeeklyNotice !== false} onCheckedChange={(x) => setV({ ...v, sellerWeeklyNotice: x })} />
+        </div>
+        <Field label="Mínimo de búsquedas para mostrar un término a las tiendas" hint="Entre 2 y 100. Así ninguna tienda ve búsquedas sueltas.">
+          <Input inputMode="numeric" value={String(v.sellerMinSearches ?? '')} onChange={num('sellerMinSearches')} />
+        </Field>
         <Field label="Palabras ignoradas" hint="Una por línea. Las búsquedas que las contienen no se guardan ni se muestran (por ejemplo pruebas internas o palabras ofensivas)." className="md:col-span-2">
           <Textarea rows={4} value={words} onChange={(e) => setWords(e.target.value)} />
         </Field>

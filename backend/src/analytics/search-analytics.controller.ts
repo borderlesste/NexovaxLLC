@@ -3,7 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsString, IsUUID, Length, Max, Min } from 'class-validator';
-import { Public, Roles } from '../auth/auth';
+import { CurrentUser, Public, RequestUser, Roles, requireSeller } from '../auth/auth';
 import { requestLocale } from '../common/i18n-errors';
 import { fromTrustedProxy } from '../common/client-ip';
 import { IP_COUNTRY_HEADER } from '../geo/delivery-context';
@@ -53,6 +53,14 @@ export class SearchAnalyticsController {
   @Post('search/log/purchase')
   purchase(@Body() dto: SearchPurchaseDto) {
     return this.searches.purchase(dto.searchIds, dto.orderId);
+  }
+
+  /** Store view: what buyers search in its categories (aggregated, minimum searches per term). */
+  @Header('Cache-Control', 'private, no-store')
+  @Get('seller/search-insights')
+  sellerInsights(@CurrentUser() u: RequestUser, @Query('days') days?: string, @Headers('x-seller-id') h?: string) {
+    const d = [7, 30, 90].includes(Number(days)) ? Number(days) : 30;
+    return this.searches.sellerInsights(requireSeller(u, h, 'STATS').id, d);
   }
 
   @Roles('ADMIN')
