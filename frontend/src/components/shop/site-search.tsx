@@ -153,24 +153,25 @@ export function usePageSearchScrolledAway() {
   const [away, setAway] = useState(false);
   useEffect(() => {
     setAway(false);
-    let io: IntersectionObserver | undefined;
-    let tries = 0;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const attach = () => {
+    // A scroll listener, not an IntersectionObserver: a jump past the box (restored scroll, a long fling) never
+    // makes it intersect, so an observer would miss it. Checked once per frame at most.
+    let frame = 0;
+    const check = () => {
+      frame = 0;
       const box = document.querySelector<HTMLElement>('input[data-site-search]');
-      if (!box) {
-        // Client pages render their box a moment later.
-        if (tries++ < 20) timer = setTimeout(attach, 150);
-        return;
-      }
-      // Header height (72 px) as top margin: "out of view" means hidden behind or above the sticky header.
-      io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting && e.boundingClientRect.top < 72), { rootMargin: '-72px 0px 0px 0px' });
-      io.observe(box);
+      // Header height (72 px): "away" means hidden behind or above the sticky header.
+      setAway(!!box && box.getBoundingClientRect().bottom < 72);
     };
-    attach();
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll);
+    check();
     return () => {
-      io?.disconnect();
-      if (timer) clearTimeout(timer);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (frame) cancelAnimationFrame(frame);
     };
   }, [pathname]);
   return away;

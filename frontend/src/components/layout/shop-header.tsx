@@ -123,7 +123,7 @@ export function ShopHeader() {
   const pathname = usePathname();
   const [mobile, setMobile] = useState(false);
   useEffect(() => setMobile(false), [pathname]);
-  /** The page's search box scrolled away: a compact copy shows in the header (in its row on desktop, below it on mobile). */
+  /** The page's search box scrolled away: a compact copy shows in a row below the header. */
   const searchAway = usePageSearchScrolledAway();
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
@@ -145,7 +145,6 @@ export function ShopHeader() {
         <DeliveryCountrySelector className="ml-auto hidden shrink-0 2xl:flex" />
         <DeliveryCountrySelector codeOnly className="ml-auto hidden shrink-0 md:flex 2xl:hidden" />
         <SearchShortcut />
-        {searchAway && <SiteSearch pageBox={false} className="hidden w-full max-w-md md:ml-2 md:block" />}
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1 md:ml-2">
           <CurrencySwitch className="hidden sm:flex" />
           <LanguageSwitcher className="hidden sm:flex" />
@@ -177,9 +176,14 @@ export function ShopHeader() {
           {me && <div className="sm:ml-1"><UserMenu /></div>}
         </div>
       </div>
+      {/* Its own row under the main one, at every width: inside the main row it squeezed the menu and the
+          buttons, which are longer in some languages (fr, en, ht). Absolute, so the page below doesn't move
+          (moving it would bring the page's box back into view and make the row blink). */}
       {searchAway && !mobile && (
-        <div className="border-t border-line px-3 py-2 md:hidden">
-          <SiteSearch pageBox={false} />
+        <div className="absolute inset-x-0 top-full border-b border-t border-line bg-white/95 shadow-sm backdrop-blur">
+          <div className="mx-auto max-w-[1400px] px-3 py-2 sm:px-4 lg:px-8">
+            <SiteSearch pageBox={false} className="mx-auto max-w-3xl" />
+          </div>
         </div>
       )}
       {mobile && (
