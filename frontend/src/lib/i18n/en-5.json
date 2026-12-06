@@ -1102,5 +1102,8 @@
 "Código no válido: elige la moneda en la lista.": "Invalid code: choose the currency from the list.",
 "Elige la moneda, un margen opcional sobre la tasa de mercado (0 a 15 %) y los países que la ven (se sugieren solos; códigos de 2 letras separados por comas).": "Choose the currency, an optional margin over the market rate (0 to 15 %) and the countries that see it (suggested automatically; 2-letter codes separated by commas).",
   "Usar mi ubicación actual ({c})": "Use my current location ({c})",
-  "Detectar mi ubicación automáticamente": "Detect my location automatically"
+  "Detectar mi ubicación automáticamente": "Detect my location automatically",
+"¿Qué estás buscando?": "What are you looking for?",
+"Buscador": "Search box",
+"Caja de búsqueda grande con sugerencias de productos, tiendas y categorías. Ctrl + K la enfoca.": "Large search box with product, store and category suggestions. Ctrl + K focuses it."
 }

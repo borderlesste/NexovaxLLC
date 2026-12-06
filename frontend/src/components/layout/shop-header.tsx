@@ -1,11 +1,11 @@
 'use client';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import {
-  Bell, ChevronDown, Heart, LayoutDashboard, LogOut, Menu, MessageSquare, Package, RotateCcw, Search, Settings, Shield, ShoppingCart, Store, User, X,
+  Bell, ChevronDown, Heart, LayoutDashboard, LogOut, Menu, MessageSquare, Package, RotateCcw, Settings, Shield, ShoppingCart, Store, User, X,
 } from 'lucide-react';
 import { Logo } from './logo';
 import { LanguageSwitcher } from './language-switcher';
@@ -16,6 +16,7 @@ import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/misc';
 import { CategoryIcon } from '@/components/shop/category-icon';
+import { SearchShortcut } from '@/components/shop/site-search';
 import { useAuth } from '@/lib/auth';
 import { useGuestCart } from '@/lib/guest-cart';
 import { roleList } from '@/lib/permissions';
@@ -29,83 +30,6 @@ const NAV = [
   { href: '/vendedores', label: 'Vendedores' },
   { href: '/ayuda', label: 'Ayuda' },
 ];
-
-function SearchBox({ className }: { className?: string }) {
-  const router = useRouter();
-  const [q, setQ] = useState('');
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
-  const sugg = useQuery({
-    queryKey: ['suggest', q],
-    queryFn: () => get(`/search/suggest?q=${encodeURIComponent(q)}`),
-    enabled: q.trim().length >= 2,
-    staleTime: 30_000,
-  });
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        ref.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
-  }, []);
-  const go = (term: string) => {
-    setOpen(false);
-    router.push(`/catalogo?q=${encodeURIComponent(term.trim())}`);
-  };
-  const s = sugg.data;
-  const hasSugg = s && (s.products.length || s.stores.length || s.categories.length);
-  return (
-    <div className={cn('relative', className)}>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (q.trim()) go(q);
-        }}
-      >
-        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
-        <input
-          ref={ref}
-          value={q}
-          onChange={(e) => {
-            setQ(e.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
-          placeholder={t('Buscar productos, marcas o tiendas...')}
-          aria-label={t('Buscar')}
-          className="h-10 w-full rounded-lg border border-line bg-white pl-9 pr-16 text-sm placeholder:text-muted/80 focus:border-brand-400 focus:outline-none focus:ring-2 focus:ring-brand-100"
-        />
-        <kbd className="pointer-events-none absolute right-2 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-surface px-1.5 py-0.5 text-[10px] font-medium text-muted md:block">{t('Ctrl + K')}</kbd>
-      </form>
-      {open && q.trim().length >= 2 && hasSugg ? (
-        <div className="absolute left-0 right-0 top-12 z-40 overflow-hidden rounded-xl border border-line bg-white shadow-xl">
-          {s.products.map((p: any) => (
-            <Link key={p.slug} href={`/producto/${p.slug}`} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-brand-50">
-              <Package className="size-4 text-muted" /> {p.title}
-            </Link>
-          ))}
-          {s.stores.map((st: any) => (
-            <Link key={st.slug} href={`/tienda/${st.slug}`} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-brand-50">
-              <Store className="size-4 text-muted" /> {st.name}
-            </Link>
-          ))}
-          {s.categories.map((c: any) => (
-            <Link key={c.slug} href={`/catalogo/categorias/${c.slug}`} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-brand-50">
-              <CategoryIcon slug={c.slug} className="size-4 text-muted" /> {c.name}
-            </Link>
-          ))}
-          <button onMouseDown={() => go(q)} className="w-full border-t border-line px-4 py-2 text-left text-sm font-semibold text-brand-700 hover:bg-brand-50">
-            {t('Ver todos los resultados para “')}{q}”
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 function CategoriesMenu() {
   const cats = useQuery({ queryKey: ['categories'], queryFn: () => get('/categories'), staleTime: 300_000 });
@@ -218,7 +142,7 @@ export function ShopHeader() {
         </nav>
         <DeliveryCountrySelector className="ml-auto hidden shrink-0 2xl:flex" />
         <DeliveryCountrySelector codeOnly className="ml-auto hidden shrink-0 md:flex 2xl:hidden" />
-        <SearchBox className="hidden w-full max-w-md md:ml-2 md:block" />
+        <SearchShortcut />
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1 md:ml-2">
           <CurrencySwitch className="hidden sm:flex" />
           <LanguageSwitcher className="hidden sm:flex" />
@@ -251,8 +175,7 @@ export function ShopHeader() {
         </div>
       </div>
       {mobile && (
-        <div className="border-t border-line bg-white px-4 pb-4 lg:hidden">
-          <SearchBox className="my-3 md:hidden" />
+        <div className="border-t border-line bg-white px-4 py-3 lg:hidden">
           <nav className="grid gap-1">
             <div className="flex items-center justify-between rounded-lg px-3 py-1 text-sm font-semibold sm:hidden">
               <span>Idioma / Language</span>

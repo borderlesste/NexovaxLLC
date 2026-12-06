@@ -690,6 +690,8 @@ export class CatalogService {
       // Kept for the hero preview and for older web builds.
       featured: pick('featured'),
       featuredEnabled: featuredOn && on.some((s) => s.key === 'featured'),
+      // Tells the web this build knows the search section (older builds get it added in place of the categories).
+      searchSection: on.some((s) => s.key === 'search'),
       popular: popular.items,
       newest: pick('new_arrivals'),
       deals: pick('deals'),

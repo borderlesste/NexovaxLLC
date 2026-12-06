@@ -29,6 +29,7 @@ export interface HomeLayout { avoidRepeats: boolean; sections: HomeSection[] }
 
 /** Name, default title and what each section shows (the API keeps the same keys in home-layout.ts). */
 const META: Record<string, { name: string; desc: string; limit?: [string, number, number] }> = {
+  search: { name: 'Buscador', desc: 'Caja de búsqueda grande con sugerencias de productos, tiendas y categorías. Ctrl + K la enfoca.' },
   categories: { name: 'Explora por categorías', desc: 'Accesos a las categorías principales.', limit: ['Categorías mostradas', 3, 19] },
   recommended: { name: 'Recomendado para ti', desc: 'Según lo que vio y guardó el visitante (con su consentimiento); si no, lo más popular.', limit: ['Productos', 4, 24] },
   flash_deals: { name: 'Ofertas relámpago', desc: 'Rebajas que cada tienda crea con su descuento, inicio y fin, con cuenta regresiva real. Aquí fijas las reglas; abajo puedes retirar ofertas.', limit: ['Productos', 2, 24] },
@@ -47,6 +48,7 @@ const META: Record<string, { name: string; desc: string; limit?: [string, number
 /** Sections whose title the visitor sees with a default when left empty. */
 const DEFAULT_TITLE: Record<string, string> = {
   ...Object.fromEntries(Object.entries(META).map(([k, m]) => [k, m.name])),
+  search: '¿Qué estás buscando?',
   category_rows: 'Lo mejor en {category}',
   preorders: 'Próximamente',
   seller_banner: '¿Tienes una marca o tienda? Llega a compradores globales',

@@ -13,6 +13,7 @@ import { Input, Select } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn, currencySymbol } from '@/lib/utils';
 import { t, getIntlLocale, getLocale } from '@/lib/i18n';
+import { SiteSearch } from '@/components/shop/site-search';
 
 const SORTS = [
   ['relevance', 'Más relevantes'],
@@ -90,6 +91,7 @@ export function CatalogView({ categorySlug }: { categorySlug?: string }) {
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-4 lg:px-8">
       <Breadcrumbs items={[{ label: t('Catálogo'), href: '/catalogo' }, ...path.map((c: any) => ({ label: t(c.name), href: `/catalogo/categorias/${c.slug}` }))]} />
+      <SiteSearch initial={sp.get('q') ?? ''} className="mt-3 max-w-2xl" />
       <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-extrabold sm:text-3xl">{title}</h1>

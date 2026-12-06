@@ -2,8 +2,10 @@
  * Home page layout (Admin → Configuración → Portada): which sections the home page shows, in which
  * order, with which title and how many items. Every section starts enabled; a section with nothing to
  * show is hidden on its own (no sales in the window, no store flash deal running, no preorders...).
+ * Exception: the category tiles start off; the search box took their place (2026-12-06).
  */
 export const HOME_SECTION_KEYS = [
+  'search',
   'categories',
   'recommended',
   'flash_deals',
@@ -56,8 +58,12 @@ export interface HomeLayout {
   sections: HomeSection[];
 }
 
+/** Sections that start disabled (the admin can still turn them on). */
+const OFF_BY_DEFAULT: ReadonlySet<HomeSectionKey> = new Set(['categories']);
+
 /** Limits per section: [default, min, max]. */
 const LIMITS: Record<HomeSectionKey, [number, number, number]> = {
+  search: [0, 0, 0],
   categories: [9, 3, 19],
   recommended: [12, 4, 24],
   flash_deals: [6, 2, 24],
@@ -86,7 +92,7 @@ const EXTRA: Partial<Record<HomeSectionKey, Partial<HomeSection>>> = {
 export function defaultHomeLayout(): HomeLayout {
   return {
     avoidRepeats: true,
-    sections: HOME_SECTION_KEYS.map((key) => ({ key, enabled: true, title: '', limit: LIMITS[key][0], ...structuredClone(EXTRA[key] ?? {}) })),
+    sections: HOME_SECTION_KEYS.map((key) => ({ key, enabled: !OFF_BY_DEFAULT.has(key), title: '', limit: LIMITS[key][0], ...structuredClone(EXTRA[key] ?? {}) })),
   };
 }
 
@@ -133,6 +139,14 @@ export function normalizeHomeLayout(raw: unknown): HomeLayout {
       out.thresholds = t.length ? t : [...ex.thresholds!];
     }
     sections.push(out);
+  }
+  // Layouts saved before the search section existed: it takes the place of the category tiles, which turn off
+  // (decision 2026-12-06). Once the admin saves with 'search' in the list, their choice is kept as is.
+  if (sections.length && !seen.has('search')) {
+    const at = sections.findIndex((s) => s.key === 'categories');
+    if (at >= 0) sections[at].enabled = false;
+    sections.splice(at >= 0 ? at : 0, 0, base.sections.find((s) => s.key === 'search')!);
+    seen.add('search');
   }
   for (const s of base.sections) if (!seen.has(s.key)) sections.push(s);
   return { avoidRepeats: r.avoidRepeats !== false, sections };

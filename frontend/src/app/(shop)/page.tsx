@@ -7,6 +7,7 @@ import { getServerLocale, getT } from '@/lib/i18n/server';
 import { SectionHeading, StoreCards } from '@/components/shop/home-blocks';
 import { PriceRanges, RecentlyViewed } from '@/components/shop/home-client';
 import { CategoryIcon } from '@/components/shop/category-icon';
+import { SiteSearch } from '@/components/shop/site-search';
 import { Button } from '@/components/ui/button';
 import { Empty } from '@/components/ui/misc';
 
@@ -66,6 +67,7 @@ async function Hero({ preview }: { preview: any[] }) {
 
 /** Default title of each section (Spanish source text, translated with t). */
 const DEFAULT_TITLES: Record<string, string> = {
+  search: '¿Qué estás buscando?',
   categories: 'Explora por categorías',
   flash_deals: 'Ofertas relámpago',
   best_sellers: 'Más vendidos',
@@ -84,7 +86,7 @@ const DEFAULT_TITLES: Record<string, string> = {
 /** Layout of API builds that don't send `sections` yet: the four sections the home page always had. */
 function legacySections(data: any) {
   return [
-    { key: 'categories', limit: 9 },
+    { key: 'search' },
     { key: 'recommended', limit: 12 },
     ...(data?.featuredEnabled !== false ? [{ key: 'featured', limit: 12, items: data?.featured ?? [] }] : []),
     { key: 'deals', limit: 6, items: data?.deals ?? [] },
@@ -95,13 +97,25 @@ function legacySections(data: any) {
 
 const SECTION = 'mt-7 lg:mt-9';
 
+/**
+ * API builds from before the search section: the search box takes the category tiles' place (the API does the
+ * same with layouts saved before it existed), so the home page never goes without it.
+ */
+function withSearch(sections: any[], apiKnowsSearch: boolean) {
+  if (apiKnowsSearch || sections.some((s) => s.key === 'search')) return sections;
+  const at = sections.findIndex((s) => s.key === 'categories');
+  const out = sections.filter((s) => s.key !== 'categories');
+  out.splice(at >= 0 ? at : 0, 0, { key: 'search' });
+  return out;
+}
+
 export default async function HomePage() {
   const t = await getT();
   const locale = await getServerLocale();
   const data = await serverGet<any>('/home', 30);
   const categories = data?.categories ?? [];
   const featured = data?.featured ?? [];
-  const sections: any[] = data?.sections ?? legacySections(data);
+  const sections: any[] = withSearch(data?.sections ?? legacySections(data), typeof data?.searchSection === 'boolean');
   /** Admin title for the visitor's language, else the default title translated. */
   const titleOf = (s: any, vars?: Record<string, string>) => {
     const custom = { es: s.title, en: s.titleEn, fr: s.titleFr, ht: s.titleHt }[locale]?.trim();
@@ -118,6 +132,15 @@ export default async function HomePage() {
 
   const render = (s: any) => {
     switch (s.key) {
+      case 'search':
+        return (
+          <section key={s.key} className={SECTION} data-home-section={s.key}>
+            <div className="rounded-2xl border border-brand-100 bg-gradient-to-br from-brand-50 to-white px-4 py-6 text-center sm:px-8 sm:py-8">
+              <h2 className="text-lg font-extrabold text-brand-950 sm:text-2xl">{titleOf(s)}</h2>
+              <SiteSearch size="lg" className="mx-auto mt-4 max-w-3xl" />
+            </div>
+          </section>
+        );
       case 'categories':
         return categories.length ? (
           <section key={s.key} className={SECTION} data-home-section={s.key}>

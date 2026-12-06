@@ -3761,5 +3761,8 @@
 "Código no válido: elige la moneda en la lista.": "Code non valable : choisissez la devise dans la liste.",
 "Elige la moneda, un margen opcional sobre la tasa de mercado (0 a 15 %) y los países que la ven (se sugieren solos; códigos de 2 letras separados por comas).": "Choisissez la devise, une marge facultative sur le taux du marché (0 à 15 %) et les pays qui la voient (suggérés automatiquement ; codes à 2 lettres séparés par des virgules).",
   "Usar mi ubicación actual ({c})": "Utiliser ma position actuelle ({c})",
-  "Detectar mi ubicación automáticamente": "Détecter ma position automatiquement"
+  "Detectar mi ubicación automáticamente": "Détecter ma position automatiquement",
+"¿Qué estás buscando?": "Que recherchez-vous ?",
+"Buscador": "Barre de recherche",
+"Caja de búsqueda grande con sugerencias de productos, tiendas y categorías. Ctrl + K la enfoca.": "Grande barre de recherche avec suggestions de produits, boutiques et catégories. Ctrl + K la sélectionne."
 }
