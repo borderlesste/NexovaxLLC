@@ -3860,5 +3860,14 @@
 "Aviso diario de stock bajo": "Alerte quotidienne de stock faible",
 "Cada mañana, el dueño de cada tienda recibe en la campana y por correo las variantes que llegaron a su stock mínimo.": "Chaque matin, le propriétaire de chaque boutique reçoit dans la cloche et par e-mail les variantes arrivées à leur stock minimum.",
 "Avisos a seguidores de tiendas": "Avis aux abonnés des boutiques",
-"Quien sigue una tienda recibe un aviso cuando publica un producto nuevo (como máximo uno por tienda y día).": "Les abonnés d’une boutique reçoivent un avis quand elle publie un nouveau produit (au plus un par boutique et par jour)."
+"Quien sigue una tienda recibe un aviso cuando publica un producto nuevo (como máximo uno por tienda y día).": "Les abonnés d’une boutique reçoivent un avis quand elle publie un nouveau produit (au plus un par boutique et par jour).",
+"Estás al día": "Vous êtes à jour",
+"No tienes notificaciones nuevas.": "Vous n'avez aucune nouvelle notification.",
+"Ver anteriores": "Voir les précédentes",
+"Anteriores": "Précédentes",
+"No hay notificaciones anteriores.": "Aucune notification précédente.",
+"Quitar de la campana": "Retirer de la cloche",
+"Eliminar del historial": "Supprimer de l'historique",
+"Días que una notificación leída sigue en la campana": "Jours pendant lesquels une notification lue reste dans la cloche",
+"Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "Passé ce délai, la notification lue quitte la cloche et reste seulement dans l'historique («Voir toutes les notifications»). Les non lues sont toujours affichées."
 }

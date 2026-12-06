@@ -2,6 +2,7 @@ import { mailRuntime } from '../mail/mail.templates';
 import { Injectable, Logger } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { badRequest } from '../common/errors';
+import { SettingsService } from '../settings/settings.service';
 
 export type NotificationCategory = 'ORDERS' | 'MESSAGES' | 'RETURNS' | 'PAYMENTS' | 'SUPPORT' | 'STORE' | 'PRODUCT_ALERTS' | 'ACCOUNT';
 export type Channel = 'IN_APP' | 'EMAIL';
@@ -60,7 +61,10 @@ export const categoryForTemplate = (template: string): NotificationCategory =>
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
-  constructor(private readonly db: DbService) {}
+  constructor(
+    private readonly db: DbService,
+    private readonly settings: SettingsService,
+  ) {}
 
   async enabled(userId: string, category: NotificationCategory, channel: Channel) {
     if (category === 'ACCOUNT') return true;
@@ -139,11 +143,22 @@ export class NotificationsService {
     }
   }
 
-  async list(userId: string, q: { unread?: boolean; category?: string; before?: string; limit?: number; locale?: string }) {
+  /**
+   * `view` (bell only): NEW = unread notices; EARLIER = read ones the person did not remove from the bell
+   * and that were read less than `security.controls.notificationBellArchiveDays` ago (older ones are archived:
+   * they stay in the full history, not in the bell). Without `view` it is the full history.
+   */
+  async list(userId: string, q: { unread?: boolean; category?: string; before?: string; limit?: number; locale?: string; view?: 'NEW' | 'EARLIER' }) {
     const limit = Math.min(Math.max(q.limit ?? 20, 1), 50);
     const params: unknown[] = [userId];
     let where = `user_id = $1 and status in ('VISIBLE','READ')`;
-    if (q.unread) where += ` and status = 'VISIBLE'`;
+    if (q.unread || q.view === 'NEW') where += ` and status = 'VISIBLE'`;
+    if (q.view === 'EARLIER') {
+      const days = (await this.settings.get('security.controls')).notificationBellArchiveDays;
+      params.push(days);
+      where += ` and status = 'READ' and coalesce((payload->>'hiddenFromBell')::boolean, false) = false
+                 and coalesce(read_at, visible_at) > now() - make_interval(days => $${params.length}::int)`;
+    }
     if (q.category) {
       params.push(q.category);
       where += ` and category_code = $${params.length}`;
@@ -177,6 +192,18 @@ export class NotificationsService {
       await this.db.exec(`update public.notifications set status = 'READ', read_at = now() where user_id = $1 and status = 'VISIBLE'`, [userId]);
     else if (ids.length)
       await this.db.exec(`update public.notifications set status = 'READ', read_at = now() where user_id = $1 and status = 'VISIBLE' and id = any($2::uuid[])`, [userId, ids]);
+    return { unread: await this.unreadCount(userId) };
+  }
+
+  /** ✕ in the bell: the notice leaves the bell (and counts as read) but stays in the full history. */
+  async hideFromBell(userId: string, id: string) {
+    await this.db.exec(
+      `update public.notifications
+          set status = 'READ', read_at = coalesce(read_at, now()),
+              payload = coalesce(payload, '{}'::jsonb) || '{"hiddenFromBell":true}'::jsonb
+        where user_id = $1 and id = $2 and status in ('VISIBLE','READ')`,
+      [userId, id],
+    );
     return { unread: await this.unreadCount(userId) };
   }
 

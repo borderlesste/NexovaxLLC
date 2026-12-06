@@ -1201,5 +1201,14 @@
 "Aviso diario de stock bajo": "Daily low-stock notice",
 "Cada mañana, el dueño de cada tienda recibe en la campana y por correo las variantes que llegaron a su stock mínimo.": "Every morning, each store owner gets, in the bell and by e-mail, the variants that reached their minimum stock.",
 "Avisos a seguidores de tiendas": "Notices to store followers",
-"Quien sigue una tienda recibe un aviso cuando publica un producto nuevo (como máximo uno por tienda y día).": "People who follow a store get a notice when it lists a new product (at most one per store and day)."
+"Quien sigue una tienda recibe un aviso cuando publica un producto nuevo (como máximo uno por tienda y día).": "People who follow a store get a notice when it lists a new product (at most one per store and day).",
+"Estás al día": "You're all caught up",
+"No tienes notificaciones nuevas.": "You have no new notifications.",
+"Ver anteriores": "See earlier",
+"Anteriores": "Earlier",
+"No hay notificaciones anteriores.": "No earlier notifications.",
+"Quitar de la campana": "Remove from the bell",
+"Eliminar del historial": "Delete from history",
+"Días que una notificación leída sigue en la campana": "Days a read notification stays in the bell",
+"Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "After this period, a read notification leaves the bell and stays only in the history («See all notifications»). Unread ones are always shown."
 }

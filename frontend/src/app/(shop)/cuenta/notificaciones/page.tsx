@@ -84,7 +84,7 @@ function Inbox() {
                   </button>
                   <div className="flex items-start gap-1">
                     {!n.read && <button onClick={() => act(() => post('/me/notifications/read', { ids: [n.id] }))} className="rounded-md p-1.5 text-muted hover:bg-white hover:text-ink" title={t('Marcar como leída')} aria-label={t('Marcar como leída')}><CheckCheck className="size-4" /></button>}
-                    <button onClick={() => act(() => del(`/me/notifications/${n.id}`))} className="rounded-md p-1.5 text-muted hover:bg-white hover:text-red-600" title={t('Descartar')} aria-label={t('Descartar')}><X className="size-4" /></button>
+                    <button onClick={() => act(() => del(`/me/notifications/${n.id}`))} className="rounded-md p-1.5 text-muted hover:bg-white hover:text-red-600" title={t('Eliminar del historial')} aria-label={t('Eliminar del historial')}><X className="size-4" /></button>
                   </div>
                 </li>
               );

@@ -3860,5 +3860,14 @@
 "Aviso diario de stock bajo": "Avi chak jou pou stòk ki ba",
 "Cada mañana, el dueño de cada tienda recibe en la campana y por correo las variantes que llegaron a su stock mínimo.": "Chak maten, pwopriyetè chak boutik resevwa nan klòch la ak pa imèl varyant ki rive nan stòk minimòm yo.",
 "Avisos a seguidores de tiendas": "Avi pou moun ki swiv boutik yo",
-"Quien sigue una tienda recibe un aviso cuando publica un producto nuevo (como máximo uno por tienda y día).": "Moun ki swiv yon boutik resevwa yon avi lè li pibliye yon nouvo pwodwi (pa plis pase youn pa boutik chak jou)."
+"Quien sigue una tienda recibe un aviso cuando publica un producto nuevo (como máximo uno por tienda y día).": "Moun ki swiv yon boutik resevwa yon avi lè li pibliye yon nouvo pwodwi (pa plis pase youn pa boutik chak jou).",
+"Estás al día": "Ou ajou",
+"No tienes notificaciones nuevas.": "Ou pa gen okenn nouvo notifikasyon.",
+"Ver anteriores": "Wè sa ki te anvan yo",
+"Anteriores": "Anvan",
+"No hay notificaciones anteriores.": "Pa gen notifikasyon anvan.",
+"Quitar de la campana": "Retire nan klòch la",
+"Eliminar del historial": "Efase nan istorik la",
+"Días que una notificación leída sigue en la campana": "Konbyen jou yon notifikasyon ki li rete nan klòch la",
+"Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "Apre delè sa a, notifikasyon ki li a soti nan klòch la epi li rete sèlman nan istorik la («Wè tout notifikasyon yo»). Sa ki pa li yo toujou parèt."
 }

@@ -29,8 +29,9 @@ export class NotificationsController {
   constructor(private readonly svc: NotificationsService) {}
 
   @Get()
-  list(@CurrentUser() u: RequestUser, @Req() req: any, @Query('unread') unread?: string, @Query('category') category?: string, @Query('before') before?: string, @Query('limit') limit?: string) {
+  list(@CurrentUser() u: RequestUser, @Req() req: any, @Query('unread') unread?: string, @Query('category') category?: string, @Query('before') before?: string, @Query('limit') limit?: string, @Query('view') view?: string) {
     return this.svc.list(u.id, {
+      view: view === 'new' ? 'NEW' : view === 'earlier' ? 'EARLIER' : undefined,
       unread: unread === 'true',
       category: CATS.includes(category ?? '') ? category : undefined,
       before: before && !isNaN(Date.parse(before)) ? before : undefined,
@@ -47,6 +48,11 @@ export class NotificationsController {
   @Post('read')
   read(@CurrentUser() u: RequestUser, @Body() dto: MarkReadDto) {
     return this.svc.markRead(u.id, dto.all ? 'ALL' : dto.ids ?? []);
+  }
+
+  @Post(':id/hide')
+  hide(@CurrentUser() u: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.svc.hideFromBell(u.id, id);
   }
 
   @Delete(':id')

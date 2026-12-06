@@ -32,7 +32,7 @@ describe('seller notifications follow the selected language', () => {
 
   it('is written in the account language and re-read in the language used now', async () => {
     const db = fakeDb('en');
-    const svc = new NotificationsService(db as any);
+    const svc = new NotificationsService(db as any, {} as any);
     await svc.notify('u1', { category: 'ORDERS', eventType: 'SELLER_ORDER_DELIVERED', title: localized.es.title, body: localized.es.body, localized });
     expect(db.rows[0].title).toBe('Order delivered');
     for (const l of ['es', 'en', 'fr', 'ht'] as const) {
@@ -44,7 +44,7 @@ describe('seller notifications follow the selected language', () => {
 
   it('fills missing languages (ht → fr → en → es)', async () => {
     const db = fakeDb('ht');
-    const svc = new NotificationsService(db as any);
+    const svc = new NotificationsService(db as any, {} as any);
     await svc.notify('u1', { category: 'STORE', eventType: 'X', title: 'Hola', localized: { fr: { title: 'Bonjour' } } });
     expect(db.rows[0].title).toBe('Bonjour');
     expect((await svc.list('u1', { locale: 'en' })).items[0].title).toBe('Hola');
@@ -52,7 +52,7 @@ describe('seller notifications follow the selected language', () => {
 
   it('chat notices carry every language', async () => {
     const db = fakeDb('es');
-    const svc = new NotificationsService(db as any);
+    const svc = new NotificationsService(db as any, {} as any);
     await svc.message('u1', 'c1', { es: 'Nuevo mensaje de Ana', en: 'New message from Ana', fr: 'Nouveau message de Ana', ht: 'Nouvo mesaj nan men Ana' }, 'hola', '/vendedor/mensajes');
     expect(db.rows[0].title).toBe('Nuevo mensaje de Ana');
     expect((await svc.list('u1', { locale: 'fr' })).items[0].title).toBe('Nouveau message de Ana');
@@ -60,7 +60,7 @@ describe('seller notifications follow the selected language', () => {
 
   it('older notices without translations stay as written', async () => {
     const db = fakeDb('es');
-    const svc = new NotificationsService(db as any);
+    const svc = new NotificationsService(db as any, {} as any);
     await svc.notify('u1', { category: 'ORDERS', eventType: 'X', title: 'Solo español' });
     expect((await svc.list('u1', { locale: 'en' })).items[0].title).toBe('Solo español');
   });

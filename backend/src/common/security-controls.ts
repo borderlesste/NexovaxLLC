@@ -41,6 +41,8 @@ export interface SecurityControls {
   webhookPayloadRetentionDays: number;
   /** Data retention: days read or dismissed notifications are kept (unread ones stay). */
   readNotificationRetentionDays: number;
+  /** Bell: days a read notice still appears under «Anteriores» in the bell; afterwards it is archived (history only). */
+  notificationBellArchiveDays: number;
 }
 
 export const SECURITY_CONTROL_LIMITS: Record<keyof SecurityControls, [min: number, max: number, def: number]> = {
@@ -63,6 +65,7 @@ export const SECURITY_CONTROL_LIMITS: Record<keyof SecurityControls, [min: numbe
   emailLogRetentionDays: [90, 1825, 365],
   webhookPayloadRetentionDays: [30, 365, 90],
   readNotificationRetentionDays: [30, 1825, 365],
+  notificationBellArchiveDays: [1, 365, 30],
 };
 
 export const DEFAULT_SECURITY_CONTROLS: SecurityControls = Object.fromEntries(
