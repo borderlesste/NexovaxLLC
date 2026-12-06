@@ -108,6 +108,7 @@ function LandingHeroEditor({ value, onChange }: { value: LandingHero; onChange: 
           <Switch checked={value.enabled} onCheckedChange={(x) => set({ enabled: x })} />
         </div>
         {value.enabled && <HeroProductPicker source="admin" value={value.productIds} onChange={(productIds) => set({ productIds })} />}
+        <p className="text-xs text-muted">{t('Los cambios del hero se aplican al pulsar «Guardar cambios»; la portada se actualiza en menos de un minuto.')}</p>
       </div>
     </Card>
   );

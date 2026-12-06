@@ -168,6 +168,16 @@ export default function SettingsPage() {
   useEffect(() => {
     if (q.data) { setS(structuredClone(q.data.settings)); setRate(q.data.commission ? String(+(q.data.commission.rate * 100).toFixed(2)) : ''); }
   }, [q.data]);
+  // Nothing here saves on its own: edits wait for «Guardar cambios». Say so while there are any, and warn before
+  // the tab is closed or reloaded with them (an admin picking hero products lost them that way).
+  const rateChanged = rate !== '' && !!q.data?.commission && Math.abs(Number(rate) / 100 - q.data.commission.rate) > 1e-9;
+  const dirty = !!(s && q.data) && (rateChanged || Object.entries(s).some(([k, v]) => JSON.stringify(v) !== JSON.stringify(q.data.settings[k])));
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   if (q.isLoading || !s) return <PageLoader />;
   const d = q.data;
   const set = (k: string, v: any) => setS({ ...s, [k]: v });
@@ -179,7 +189,7 @@ export default function SettingsPage() {
       return;
     setBusy(true);
     try {
-      const commissionRate = rate !== '' && d.commission && Math.abs(Number(rate) / 100 - d.commission.rate) > 1e-9 ? Number(rate) / 100 : undefined;
+      const commissionRate = rateChanged ? Number(rate) / 100 : undefined;
       // Amounts are edited as text (so decimals can be typed) and sent as numbers.
       if (Array.isArray(changed['shipping.rates']))
         changed['shipping.rates'] = (changed['shipping.rates'] as any[]).map((x) => ({ ...x, amount: Number(x.amount || 0), estimated_days: Number(x.estimated_days || 0) }));
@@ -437,6 +447,15 @@ export default function SettingsPage() {
           </div>
         </Card>
       </div>
+      {dirty && (
+        <div className="sticky bottom-4 z-30 mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 shadow-lg" role="status" data-settings-unsaved>
+          <span className="text-sm font-semibold text-amber-800">{t('Tienes cambios sin guardar. Si sales de la página se pierden.')}</span>
+          <span className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={() => { setS(structuredClone(d.settings)); setRate(d.commission ? String(+(d.commission.rate * 100).toFixed(2)) : ''); }}>{t('Descartar')}</Button>
+            <Button size="sm" onClick={save} loading={busy} data-settings-save-sticky><Check /> {t('Guardar cambios')}</Button>
+          </span>
+        </div>
+      )}
     </>
   );
 }
