@@ -17,6 +17,7 @@ import { slugify } from '../common/slug';
 import { fromMinor, toMinor } from '../common/money';
 import { invalidateUserCache, RequestUser } from '../auth/auth';
 import { mediaUrl } from '../catalog/catalog.sql';
+import { isColorOption } from '../common/variant-options-i18n';
 import { realOrder, TEST_PENDING } from '../common/live-orders';
 import { inPreviousWindow, inWindow, sellerNetExpr, sellerOrderRefunds, soldSellerOrder } from '../common/sales-sql';
 import { SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
@@ -723,9 +724,21 @@ export class SellerService {
         c,
       );
       if (removed.length) {
+        // A photo saved on a removed variant stays with its color: it moves to a kept variant of the
+        // same color (the store shows a color's photo for all its sizes). With no such variant it is unlinked.
+        const colorOptionIds = (input.options ?? [])
+          .filter((o) => isColorOption(o.name) || o.values.some((v) => v.swatch))
+          .map((o) => optionMap.get(o.name.trim().toLowerCase())?.id)
+          .filter((id): id is string => !!id);
         await this.db.exec(
-          `update public.product_media set variant_id = null where product_id = $1 and variant_id = any($2::uuid[])`,
-          [product.id, removed.map((v) => v.id)], c,
+          `update public.product_media pm set variant_id = (
+              select kept.variant_id from public.variant_option_assignments gone
+                join public.variant_option_assignments kept on kept.option_value_id = gone.option_value_id
+                join public.product_variants pv on pv.id = kept.variant_id
+               where gone.variant_id = pm.variant_id and gone.option_id = any($3::uuid[]) and kept.variant_id = any($4::uuid[])
+               order by pv.is_default desc, pv.created_at limit 1)
+            where pm.product_id = $1 and pm.variant_id = any($2::uuid[])`,
+          [product.id, removed.map((v) => v.id), colorOptionIds, keptVariantIds], c,
         );
       }
       for (const r of removed)

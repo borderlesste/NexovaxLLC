@@ -3747,5 +3747,11 @@
 "Tu banco puede usar su propia tasa de cambio y cobrar una comisión.": "Bank ou ka itilize pwòp to chanj li epi fè w peye yon frè.",
 "Moneda de los precios": "Lajan pri yo",
 "Ver precios en {c}": "Montre pri yo an {c}",
-"Ver precios aproximados en {c}": "Montre pri apeprè yo an {c}"
+"Ver precios aproximados en {c}": "Montre pri apeprè yo an {c}",
+"Agotado en {color}": "Fini nan {color}",
+"{a} disponibles": "{a} disponib",
+"{v} (agotado)": "{v} (fini)",
+"Agotado: {v}": "Fini: {v}",
+"Color de la foto": "Koulè foto a",
+"Todos los colores": "Tout koulè yo"
 }

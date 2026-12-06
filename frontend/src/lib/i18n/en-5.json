@@ -1088,5 +1088,11 @@
 "Moneda de los precios": "Price currency",
 "Ver precios en {c}": "Show prices in {c}",
 "Ver precios aproximados en {c}": "Show approximate prices in {c}",
-"Países": "Countries"
+"Países": "Countries",
+"Agotado en {color}": "Sold out in {color}",
+"{a} disponibles": "{a} available",
+"{v} (agotado)": "{v} (sold out)",
+"Agotado: {v}": "Sold out: {v}",
+"Color de la foto": "Photo color",
+"Todos los colores": "All colors"
 }

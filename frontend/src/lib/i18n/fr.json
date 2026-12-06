@@ -3747,5 +3747,11 @@
 "Tu banco puede usar su propia tasa de cambio y cobrar una comisión.": "Votre banque peut appliquer son propre taux de change et facturer des frais.",
 "Moneda de los precios": "Devise des prix",
 "Ver precios en {c}": "Afficher les prix en {c}",
-"Ver precios aproximados en {c}": "Afficher les prix approximatifs en {c}"
+"Ver precios aproximados en {c}": "Afficher les prix approximatifs en {c}",
+"Agotado en {color}": "Épuisé en {color}",
+"{a} disponibles": "{a} disponibles",
+"{v} (agotado)": "{v} (épuisé)",
+"Agotado: {v}": "Épuisé : {v}",
+"Color de la foto": "Couleur de la photo",
+"Todos los colores": "Toutes les couleurs"
 }

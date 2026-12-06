@@ -400,7 +400,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
                         <button onClick={() => mediaAction(m.id, 'delete')} title={t('Eliminar')} aria-label={t('Eliminar')}><Trash2 className="size-4 text-red-600" /></button>
                       </div>
                     </div>
-                    {productId && <MediaVariantSelect productId={productId} mediaId={m.id} variantId={m.variantId} variants={product.variants} />}
+                    {productId && <MediaVariantSelect productId={productId} mediaId={m.id} variantId={m.variantId} variants={product.variants} options={product.options} />}
                   </div>
                 ))}
               </div>
