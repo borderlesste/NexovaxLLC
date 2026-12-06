@@ -18,6 +18,7 @@ import { fromMinor, toMinor } from '../common/money';
 import { invalidateUserCache, RequestUser } from '../auth/auth';
 import { mediaUrl } from '../catalog/catalog.sql';
 import { isColorOption } from '../common/variant-options-i18n';
+import { normalizeStoreHero, StoreHero } from '../catalog/hero';
 import { realOrder, TEST_PENDING } from '../common/live-orders';
 import { inPreviousWindow, inWindow, sellerNetExpr, sellerOrderRefunds, soldSellerOrder } from '../common/sales-sql';
 import { SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
@@ -232,6 +233,7 @@ export class SellerService {
       supportPhone: s.support_phone,
       logoUrl: s.logo_asset_id ? mediaUrl(s.logo_asset_id) : null,
       bannerUrl: s.banner_asset_id ? mediaUrl(s.banner_asset_id) : null,
+      hero: normalizeStoreHero(s.hero),
       legalName: s.legal_name,
       entityType: s.entity_type_code,
       countryCode: s.registration_country_code,
@@ -427,6 +429,23 @@ export class SellerService {
         where seller_id = $1`,
       [sellerId, input.displayName ?? '', input.shortDescription?.trim() || null, input.description?.trim() || null, input.supportEmail ?? '', input.supportPhone ?? ''],
     );
+    return this.store(sellerId);
+  }
+
+  /**
+   * The store's hero. Only the store's own products count (any not archived: a draft shows once published),
+   * in the order the seller chose.
+   */
+  async updateStoreHero(sellerId: string, input: Partial<StoreHero>) {
+    const hero = normalizeStoreHero(input);
+    if (hero.productIds.length) {
+      const own = new Set((await this.db.many<{ id: string }>(
+        `select id from public.products where seller_id = $1 and id = any($2::uuid[]) and status <> 'ARCHIVED'`,
+        [sellerId, hero.productIds],
+      )).map((r) => r.id.toLowerCase()));
+      hero.productIds = hero.productIds.filter((id) => own.has(id));
+    }
+    await this.db.exec(`update public.seller_store_profiles set hero = $2::jsonb where seller_id = $1`, [sellerId, JSON.stringify(hero)]);
     return this.store(sellerId);
   }
 

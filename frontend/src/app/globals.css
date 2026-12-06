@@ -62,6 +62,22 @@
   box-shadow: var(--shadow-card);
 }
 
+/* Hero product strip: two identical halves slide left by one half, so the loop never jumps. */
+@keyframes hero-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.hero-marquee-track {
+  animation: hero-marquee var(--hero-marquee-duration, 40s) linear infinite;
+}
+.hero-marquee:hover .hero-marquee-track,
+.hero-marquee:focus-within .hero-marquee-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-marquee-track { animation: none; }
+}
+
 @utility scrollbar-thin {
   scrollbar-width: thin;
 }

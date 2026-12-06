@@ -14,6 +14,7 @@ import { Checkbox, Dialog, Empty, Pagination, Segmented, Skeleton } from '@/comp
 import { Input, Select, Textarea } from '@/components/ui/input';
 import { ProductGrid, Stars } from '@/components/shop/product-card';
 import { ShareDialog } from '@/components/shop/share-button';
+import { HeroMarquee } from '@/components/shop/hero-marquee';
 import { useRequireAuth } from '@/components/shop/hooks';
 import { LogoMark } from '@/components/layout/logo';
 import { t, getIntlLocale, countryName } from '@/lib/i18n';
@@ -118,6 +119,8 @@ export function StoreView({ initial }: { initial: any }) {
           </div>
         </div>
       </section>
+
+      {store.hero && <StoreHero hero={store.hero} />}
 
       <Segmented
         className="mt-4"
@@ -273,6 +276,40 @@ export function StoreView({ initial }: { initial: any }) {
         <Textarea value={msg} onChange={(e) => setMsg(e.target.value)} placeholder={t('Escribe tu consulta…')} maxLength={1000} />
       </Dialog>
     </div>
+  );
+}
+
+/**
+ * The store's own hero (seller panel → Configuración): its headline and the products it chose, sliding to the left
+ * and passing under the text on wide screens; below the text on small ones.
+ */
+function StoreHero({ hero }: { hero: { title: string; subtitle: string; items: any[] } }) {
+  const hasText = !!(hero.title || hero.subtitle);
+  const edges = '[mask-image:linear-gradient(to_right,transparent,#000_12%,#000_88%,transparent)]';
+  return (
+    <section className="relative mt-4 overflow-hidden rounded-3xl bg-gradient-to-br from-white via-brand-50 to-brand-100">
+      <HeroMarquee
+        items={hero.items}
+        className={cn(
+          'absolute inset-y-0 right-0 hidden items-center md:flex',
+          hasText ? 'w-[75%] [mask-image:linear-gradient(to_right,transparent,rgb(0_0_0/0.18)_30%,#000_55%)]' : cn('w-full', edges),
+        )}
+        imageClassName="size-32 lg:size-36"
+      />
+      {hasText && (
+        <div className="relative z-10 p-4 sm:p-6 md:max-w-[50%] md:py-10">
+          {hero.title && <h2 className="text-xl font-extrabold leading-tight tracking-tight text-balance text-brand-950 sm:text-2xl">{hero.title}</h2>}
+          {hero.subtitle && <p className="mt-1.5 text-sm text-muted">{hero.subtitle}</p>}
+        </div>
+      )}
+      <HeroMarquee
+        items={hero.items}
+        className={cn('relative pb-3 md:hidden', edges, !hasText && 'pt-3')}
+        imageClassName="size-24 sm:size-28"
+      />
+      {/* No text: on wide screens the strip is the whole hero, so it needs its own height. */}
+      {!hasText && <div className="hidden h-44 md:block" />}
+    </section>
   );
 }
 

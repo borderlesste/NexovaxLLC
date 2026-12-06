@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { ArrowRight, Globe2, Headphones, LayoutGrid, ShieldCheck, ShoppingCart, Store, Truck } from 'lucide-react';
 import { serverGet } from '@/lib/server-api';
 import { Recommendations } from '@/components/shop/recommendations';
-import { ProductGrid, ProductImage } from '@/components/shop/product-card';
+import { ProductGrid } from '@/components/shop/product-card';
+import { HeroMarquee } from '@/components/shop/hero-marquee';
 import { getServerLocale, getT } from '@/lib/i18n/server';
 import { SectionHeading, StoreCards } from '@/components/shop/home-blocks';
 import { PriceRanges, RecentlyViewed } from '@/components/shop/home-client';
@@ -17,21 +18,42 @@ export const revalidate = 30;
 const HOME_GAP = 'gap-2 md:gap-2.5';
 const HOME_GRID = `grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 ${HOME_GAP}`;
 
-async function Hero({ preview }: { preview: any[] }) {
+/** Default hero wording (Spanish source text, translated with t); the admin's own text replaces it per language. */
+const HERO_DEFAULTS = {
+  badge: 'Un carrito único para tus compras internacionales',
+  title: 'Compra en tiendas de todo el mundo y recíbelo en tu puerta',
+  subtitle: 'Explora productos seleccionados de tiendas registradas, con el costo de envío antes de pagar, seguimiento paso a paso e impuestos claros desde el primer momento.',
+} as const;
+
+/**
+ * Landing hero (Admin → Configuración → Portada). The chosen products slide to the left on the right-hand side and
+ * pass under the text, fading out as they reach it. `fallback` feeds the strip when the API predates the hero
+ * setting (no `hero` in /home).
+ */
+async function Hero({ hero, fallback }: { hero?: any; fallback: any[] }) {
   const t = await getT();
-  const fit = (await serverGet<{ cardImageFit?: 'CONTAIN' | 'COVER' }>('/config/public', 60))?.cardImageFit === 'CONTAIN' ? 'CONTAIN' : 'COVER';
+  const locale = await getServerLocale();
+  const pick = (field: keyof typeof HERO_DEFAULTS) =>
+    ({ es: hero?.[field], en: hero?.[`${field}En`], fr: hero?.[`${field}Fr`], ht: hero?.[`${field}Ht`] } as Record<string, string | undefined>)[locale]?.trim() ||
+    t(HERO_DEFAULTS[field]);
+  const items: any[] = hero ? hero.items ?? [] : fallback;
   return (
     <section className="relative overflow-hidden bg-gradient-to-br from-white via-brand-50 to-brand-100">
       <div className="absolute -right-24 -top-32 size-[420px] rounded-full bg-brand-200/50 blur-3xl" />
-      <div className="relative mx-auto grid grid-cols-1 max-w-[1400px] items-center gap-6 px-4 py-5 lg:grid-cols-[1.8fr_1fr] lg:px-8 lg:py-5">
-        <div>
+      {/* Wide screens: the strip fills the right of the hero and runs under the text, faint there so the text stays
+          readable, and in full where the text ends. */}
+      <HeroMarquee
+        items={items}
+        className="absolute inset-y-0 right-0 hidden w-[78%] items-center lg:flex [mask-image:linear-gradient(to_right,transparent,rgb(0_0_0/0.18)_30%,#000_52%)]"
+        imageClassName="size-36 xl:size-40"
+      />
+      <div className="relative mx-auto max-w-[1400px] px-4 py-5 lg:px-8 lg:py-8">
+        <div className="relative z-10 lg:max-w-[50%]">
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-accent-50 px-2.5 py-1 text-xs font-semibold text-accent-700">
-            <Globe2 className="size-3.5" /> {t('Un carrito único para tus compras internacionales')}
+            <Globe2 className="size-3.5" /> {pick('badge')}
           </span>
-          <h1 className="mt-2.5 text-xl font-extrabold leading-tight tracking-tight text-balance text-brand-950 sm:text-[26px]">
-            {t('Compra en tiendas de todo el mundo y recíbelo en tu puerta')}
-          </h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted">{t('Explora productos seleccionados de tiendas registradas, con el costo de envío antes de pagar, seguimiento paso a paso e impuestos claros desde el primer momento.')}</p>
+          <h1 className="mt-2.5 text-xl font-extrabold leading-tight tracking-tight text-balance text-brand-950 sm:text-[26px]">{pick('title')}</h1>
+          <p className="mt-1 max-w-3xl text-sm text-muted">{pick('subtitle')}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2.5">
             <Button asChild>
               <Link href="/catalogo"><ShoppingCart /> {t('Explorar catálogo')} <ArrowRight /></Link>
@@ -41,26 +63,13 @@ async function Hero({ preview }: { preview: any[] }) {
             </Button>
           </div>
         </div>
-        <div className="relative hidden lg:block">
-          <div className="ml-auto w-full max-w-[360px] rounded-xl border-[5px] border-ink bg-white p-2 shadow-xl">
-            <div className="mb-1.5 flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-red-400" /><span className="size-2 rounded-full bg-amber-400" /><span className="size-2 rounded-full bg-emerald-400" />
-              <span className="ml-2 h-3 flex-1 rounded bg-surface" />
-            </div>
-            <div className="grid grid-cols-4 gap-2">
-              {(preview.length ? preview : Array.from({ length: 4 })).slice(0, 4).map((p: any, i) => (
-                <div key={i} className="rounded-lg bg-surface p-1.5">
-                  <ProductImage src={p?.imageUrl} alt={p?.title ?? ''} sizes="80px" fit={fit} className="aspect-square w-full rounded-md" />
-                  <div className="mt-1 h-1.5 w-3/4 rounded bg-brand-100" />
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="absolute -bottom-3 right-[345px] grid size-12 place-items-center rounded-2xl bg-brand-600 text-white shadow-xl">
-            <Store className="size-6" />
-          </div>
-        </div>
       </div>
+      {/* Small screens: the same strip below the buttons, fading at both edges. */}
+      <HeroMarquee
+        items={items}
+        className="relative -mt-1 pb-3 lg:hidden [mask-image:linear-gradient(to_right,transparent,#000_12%,#000_88%,transparent)]"
+        imageClassName="size-24 sm:size-28"
+      />
     </section>
   );
 }
@@ -245,7 +254,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <Hero preview={featured.length ? featured : data?.popular ?? data?.newest ?? []} />
+      <Hero hero={data?.hero} fallback={featured.length ? featured : data?.popular ?? data?.newest ?? []} />
       <div className="mx-auto max-w-[1400px] px-4 lg:px-8">
         {sections.map(render)}
         {!sections.some((s) => s.items?.length || s.rows?.length || s.ranges?.length) && !categories.length && (

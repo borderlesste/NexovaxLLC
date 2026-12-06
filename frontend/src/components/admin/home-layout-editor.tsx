@@ -1,15 +1,16 @@
 'use client';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDown, ArrowUp, ChevronDown, LayoutTemplate, RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, GalleryHorizontal, LayoutTemplate, RotateCcw } from 'lucide-react';
 import { get } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/input';
+import { Field, Input, Textarea } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/misc';
+import { HeroProductPicker } from '@/components/shop/hero-product-picker';
 
 export interface HomeSection {
   key: string;
@@ -25,7 +26,92 @@ export interface HomeSection {
   maxPerSeller?: number;
   thresholds?: number[];
 }
-export interface HomeLayout { avoidRepeats: boolean; sections: HomeSection[] }
+/** Landing hero; empty texts show the default wording, translated (the API keeps the shape in catalog/hero.ts). */
+export interface LandingHero {
+  enabled: boolean;
+  badge: string; badgeEn: string; badgeFr: string; badgeHt: string;
+  title: string; titleEn: string; titleFr: string; titleHt: string;
+  subtitle: string; subtitleEn: string; subtitleFr: string; subtitleHt: string;
+  productIds: string[];
+}
+export interface HomeLayout { hero?: LandingHero; avoidRepeats: boolean; sections: HomeSection[] }
+
+/** Default wording of the landing hero: the same Spanish source text the home page translates. */
+const HERO_TEXT = {
+  badge: { label: 'Etiqueta', max: 60, def: 'Un carrito único para tus compras internacionales' },
+  title: { label: 'Título', max: 90, def: 'Compra en tiendas de todo el mundo y recíbelo en tu puerta' },
+  subtitle: { label: 'Subtítulo', max: 240, def: 'Explora productos seleccionados de tiendas registradas, con el costo de envío antes de pagar, seguimiento paso a paso e impuestos claros desde el primer momento.' },
+} as const;
+const HERO_LANGS = [
+  ['', 'Español'],
+  ['En', 'Inglés'],
+  ['Fr', 'Francés'],
+  ['Ht', 'Criollo haitiano'],
+] as const;
+const EMPTY_HERO: LandingHero = {
+  enabled: true,
+  badge: '', badgeEn: '', badgeFr: '', badgeHt: '',
+  title: '', titleEn: '', titleFr: '', titleHt: '',
+  subtitle: '', subtitleEn: '', subtitleFr: '', subtitleHt: '',
+  productIds: [],
+};
+
+/** Admin → Configuración → Portada → Hero: the landing page headline and the products sliding beside it. */
+function LandingHeroEditor({ value, onChange }: { value: LandingHero; onChange: (v: LandingHero) => void }) {
+  const [lang, setLang] = useState<(typeof HERO_LANGS)[number][0]>('');
+  const set = (patch: Partial<LandingHero>) => onChange({ ...value, ...patch });
+  return (
+    <Card data-landing-hero-editor>
+      <CardHeader
+        icon={<GalleryHorizontal />}
+        title={t('Hero de la portada')}
+        subtitle={t('Lo primero que ve el visitante: el texto a la izquierda y, a la derecha, las fotos de los productos que elijas pasando hacia la izquierda por debajo del texto.')}
+      />
+      <div className="space-y-4 p-5">
+        <div className="flex flex-wrap gap-1.5" role="tablist">
+          {HERO_LANGS.map(([code, name]) => (
+            <button
+              key={code || 'es'}
+              type="button"
+              role="tab"
+              aria-selected={lang === code}
+              onClick={() => setLang(code)}
+              className={cn('rounded-lg px-3 py-1.5 text-sm font-medium', lang === code ? 'bg-brand-600 text-white' : 'bg-surface text-muted hover:text-ink')}
+            >
+              {t(name)}
+            </button>
+          ))}
+        </div>
+        <div className="grid grid-cols-1 gap-4">
+          {(Object.keys(HERO_TEXT) as (keyof typeof HERO_TEXT)[]).map((field) => {
+            const m = HERO_TEXT[field];
+            const key = `${field}${lang}` as keyof LandingHero;
+            const props = {
+              value: (value[key] as string) ?? '',
+              maxLength: m.max,
+              placeholder: t(m.def),
+              onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => set({ [key]: e.target.value } as Partial<LandingHero>),
+              'data-hero-field': key,
+            };
+            return (
+              <Field key={field} label={t(m.label)} hint={t('Vacío: el texto de ejemplo, traducido. Hasta {n} caracteres.', { n: m.max })}>
+                {field === 'subtitle' ? <Textarea rows={2} {...props} /> : <Input {...props} />}
+              </Field>
+            );
+          })}
+        </div>
+        <div className="flex items-start gap-3 rounded-xl border border-line p-4">
+          <span className="flex-1">
+            <b className="block text-sm">{t('Mostrar fotos de productos en el hero')}</b>
+            <span className="text-xs text-muted">{t('Las fotos se ven sin fondo: el blanco de la foto se funde con el hero y los PNG transparentes se ven tal cual. Se detienen al pasar el ratón y quedan quietas si el visitante pidió menos movimiento.')}</span>
+          </span>
+          <Switch checked={value.enabled} onCheckedChange={(x) => set({ enabled: x })} />
+        </div>
+        {value.enabled && <HeroProductPicker source="admin" value={value.productIds} onChange={(productIds) => set({ productIds })} />}
+      </div>
+    </Card>
+  );
+}
 
 /** Name, default title and what each section shows (the API keeps the same keys in home-layout.ts). */
 const META: Record<string, { name: string; desc: string; limit?: [string, number, number] }> = {
@@ -162,49 +248,52 @@ export function HomeLayoutEditor({ value, onChange, defaults }: { value?: HomeLa
   };
   const active = v.sections.filter((s) => s.enabled).length;
   return (
-    <Card data-home-layout-editor>
-      <CardHeader
-        icon={<LayoutTemplate />}
-        title={t('Secciones de la portada')}
-        subtitle={t('Activa, ordena y ajusta cada sección de la página de inicio. Las secciones sin contenido se ocultan solas. Los cambios se ven en la portada en menos de un minuto.')}
-        action={defaults && <Button variant="secondary" size="sm" onClick={() => onChange(structuredClone(defaults))}><RotateCcw /> {t('Restablecer')}</Button>}
-      />
-      <div className="space-y-3 p-5">
-        <div className="flex items-start gap-3 rounded-xl border border-line p-4">
-          <span className="flex-1">
-            <b className="block text-sm">{t('Evitar productos repetidos')}</b>
-            <span className="text-xs text-muted">{t('Si un producto ya aparece en una sección de arriba, se salta en las de abajo (mientras la sección siga teniendo suficientes productos).')}</span>
-          </span>
-          <Switch checked={v.avoidRepeats} onCheckedChange={(x) => onChange({ ...v, avoidRepeats: x })} />
+    <div className="space-y-6">
+      <LandingHeroEditor value={v.hero ?? defaults?.hero ?? EMPTY_HERO} onChange={(hero) => onChange({ ...v, hero })} />
+      <Card data-home-layout-editor>
+        <CardHeader
+          icon={<LayoutTemplate />}
+          title={t('Secciones de la portada')}
+          subtitle={t('Activa, ordena y ajusta cada sección de la página de inicio. Las secciones sin contenido se ocultan solas. Los cambios se ven en la portada en menos de un minuto.')}
+          action={defaults && <Button variant="secondary" size="sm" onClick={() => onChange({ ...structuredClone(defaults), hero: v.hero })}><RotateCcw /> {t('Restablecer')}</Button>}
+        />
+        <div className="space-y-3 p-5">
+          <div className="flex items-start gap-3 rounded-xl border border-line p-4">
+            <span className="flex-1">
+              <b className="block text-sm">{t('Evitar productos repetidos')}</b>
+              <span className="text-xs text-muted">{t('Si un producto ya aparece en una sección de arriba, se salta en las de abajo (mientras la sección siga teniendo suficientes productos).')}</span>
+            </span>
+            <Switch checked={v.avoidRepeats} onCheckedChange={(x) => onChange({ ...v, avoidRepeats: x })} />
+          </div>
+          <p className="text-xs text-muted">{t('{a} de {b} secciones activas. El encabezado y la barra de confianza siempre van arriba.', { a: active, b: v.sections.length })}</p>
+          <ol className="space-y-2">
+            {v.sections.map((s, i) => {
+              const m = META[s.key] ?? { name: s.key, desc: '' };
+              const isOpen = open === s.key;
+              return (
+                <li key={s.key} className={cn('overflow-hidden rounded-xl border border-line bg-white', !s.enabled && 'opacity-70')} data-home-section-row={s.key}>
+                  <div className="flex items-center gap-2 p-3">
+                    <span className="flex flex-col">
+                      <button type="button" className="rounded p-0.5 text-muted hover:bg-surface hover:text-ink disabled:opacity-30" onClick={() => move(i, -1)} disabled={i === 0} aria-label={t('Subir')}><ArrowUp className="size-4" /></button>
+                      <button type="button" className="rounded p-0.5 text-muted hover:bg-surface hover:text-ink disabled:opacity-30" onClick={() => move(i, 1)} disabled={i === v.sections.length - 1} aria-label={t('Bajar')}><ArrowDown className="size-4" /></button>
+                    </span>
+                    <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700">{i + 1}</span>
+                    <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(isOpen ? null : s.key)}>
+                      <b className="block truncate text-sm">{s.title || t(m.name)}</b>
+                      <span className="line-clamp-1 text-xs text-muted">{t(m.desc)}</span>
+                    </button>
+                    <button type="button" className="rounded-lg p-1.5 text-muted hover:bg-surface" onClick={() => setOpen(isOpen ? null : s.key)} aria-label={t('Opciones')}>
+                      <ChevronDown className={cn('size-4 transition', isOpen && 'rotate-180')} />
+                    </button>
+                    <Switch checked={s.enabled} onCheckedChange={(x) => setSection(s.key, { enabled: x })} />
+                  </div>
+                  {isOpen && <SectionOptions s={s} set={(patch) => setSection(s.key, patch)} />}
+                </li>
+              );
+            })}
+          </ol>
         </div>
-        <p className="text-xs text-muted">{t('{a} de {b} secciones activas. El encabezado y la barra de confianza siempre van arriba.', { a: active, b: v.sections.length })}</p>
-        <ol className="space-y-2">
-          {v.sections.map((s, i) => {
-            const m = META[s.key] ?? { name: s.key, desc: '' };
-            const isOpen = open === s.key;
-            return (
-              <li key={s.key} className={cn('overflow-hidden rounded-xl border border-line bg-white', !s.enabled && 'opacity-70')} data-home-section-row={s.key}>
-                <div className="flex items-center gap-2 p-3">
-                  <span className="flex flex-col">
-                    <button type="button" className="rounded p-0.5 text-muted hover:bg-surface hover:text-ink disabled:opacity-30" onClick={() => move(i, -1)} disabled={i === 0} aria-label={t('Subir')}><ArrowUp className="size-4" /></button>
-                    <button type="button" className="rounded p-0.5 text-muted hover:bg-surface hover:text-ink disabled:opacity-30" onClick={() => move(i, 1)} disabled={i === v.sections.length - 1} aria-label={t('Bajar')}><ArrowDown className="size-4" /></button>
-                  </span>
-                  <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-brand-50 text-xs font-bold text-brand-700">{i + 1}</span>
-                  <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setOpen(isOpen ? null : s.key)}>
-                    <b className="block truncate text-sm">{s.title || t(m.name)}</b>
-                    <span className="line-clamp-1 text-xs text-muted">{t(m.desc)}</span>
-                  </button>
-                  <button type="button" className="rounded-lg p-1.5 text-muted hover:bg-surface" onClick={() => setOpen(isOpen ? null : s.key)} aria-label={t('Opciones')}>
-                    <ChevronDown className={cn('size-4 transition', isOpen && 'rotate-180')} />
-                  </button>
-                  <Switch checked={s.enabled} onCheckedChange={(x) => setSection(s.key, { enabled: x })} />
-                </div>
-                {isOpen && <SectionOptions s={s} set={(patch) => setSection(s.key, patch)} />}
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-    </Card>
+      </Card>
+    </div>
   );
 }

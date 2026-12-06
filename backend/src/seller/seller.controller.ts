@@ -89,6 +89,14 @@ export class StoreDto {
   @IsOptional() @IsPhone() supportPhone?: string;
 }
 
+/** The store's hero: headline, subtitle and up to 12 of its own products sliding behind them. */
+export class StoreHeroDto {
+  @IsBoolean() enabled: boolean;
+  @IsOptional() @IsCleanText(0, 90) title?: string;
+  @IsOptional() @IsCleanText(0, 240) subtitle?: string;
+  @IsArray() @ArrayMaxSize(12) @IsUUID('all', { each: true }) productIds: string[];
+}
+
 class OptionValueDto {
   @IsCleanText(1, 40) label: string;
   @IsOptional() @IsHexColor() swatch?: string | null;
@@ -284,6 +292,11 @@ export class SellerController {
   @Put('store')
   updateStore(@CurrentUser() user: RequestUser, @Body() dto: StoreDto, @Headers('x-seller-id') h?: string) {
     return this.seller.updateStore(this.sid(user, h, 'SETTINGS'), dto);
+  }
+
+  @Put('store/hero')
+  updateStoreHero(@CurrentUser() user: RequestUser, @Body() dto: StoreHeroDto, @Headers('x-seller-id') h?: string) {
+    return this.seller.updateStoreHero(this.sid(user, h, 'SETTINGS'), dto);
   }
 
   @Post('store/:kind')

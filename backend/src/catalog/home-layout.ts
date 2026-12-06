@@ -1,3 +1,5 @@
+import { defaultLandingHero, LandingHero, normalizeLandingHero } from './hero';
+
 /**
  * Home page layout (Admin → Configuración → Portada): which sections the home page shows, in which
  * order, with which title and how many items. Every section starts enabled; a section with nothing to
@@ -53,6 +55,8 @@ export interface HomeSection {
 }
 
 export interface HomeLayout {
+  /** The landing hero at the top of the page (texts and the products sliding behind them). */
+  hero: LandingHero;
   /** Skip a product in a section when a section above already shows it (as long as the section keeps enough). */
   avoidRepeats: boolean;
   sections: HomeSection[];
@@ -91,6 +95,7 @@ const EXTRA: Partial<Record<HomeSectionKey, Partial<HomeSection>>> = {
 
 export function defaultHomeLayout(): HomeLayout {
   return {
+    hero: defaultLandingHero(),
     avoidRepeats: true,
     sections: HOME_SECTION_KEYS.map((key) => ({ key, enabled: !OFF_BY_DEFAULT.has(key), title: '', limit: LIMITS[key][0], ...structuredClone(EXTRA[key] ?? {}) })),
   };
@@ -149,5 +154,5 @@ export function normalizeHomeLayout(raw: unknown): HomeLayout {
     seen.add('search');
   }
   for (const s of base.sections) if (!seen.has(s.key)) sections.push(s);
-  return { avoidRepeats: r.avoidRepeats !== false, sections };
+  return { hero: normalizeLandingHero(r.hero), avoidRepeats: r.avoidRepeats !== false, sections };
 }

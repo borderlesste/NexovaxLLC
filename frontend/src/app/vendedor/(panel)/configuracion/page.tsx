@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ExternalLink, FileText, ImageIcon, MapPin, Store, UploadCloud, X } from 'lucide-react';
+import { Check, ExternalLink, FileText, GalleryHorizontal, ImageIcon, MapPin, Store, UploadCloud, X } from 'lucide-react';
 import { LogoMark } from '@/components/layout/logo';
 import { toast } from 'sonner';
 import { del, errorMessage, get, put, upload } from '@/lib/api';
@@ -14,7 +14,8 @@ import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { ENTITY_TYPES, entityLabel, fiscalPayload, taxIdHint } from '@/lib/entities';
 import { useAuth } from '@/lib/auth';
 import { StatusBadge } from '@/components/ui/badge';
-import { PageLoader } from '@/components/ui/misc';
+import { PageLoader, Switch } from '@/components/ui/misc';
+import { HeroProductPicker } from '@/components/shop/hero-product-picker';
 import { cityLine, CountrySelect, GeoFields, PhoneInput } from '@/components/shop/geo-fields';
 import { t } from '@/lib/i18n';
 import { SellerTrustList } from '@/components/shop/seller-trust';
@@ -49,6 +50,56 @@ function ShipFromCard({ store, onSaved }: { store: any; onSaved: () => void }) {
         <Field label={t('Teléfono')} required><PhoneInput countryCode={f.countryCode} value={f.phone} onChange={(v) => setF((s) => ({ ...s, phone: v }))} required /></Field>
       </div>
       <Button className="mt-4 w-full" onClick={save} loading={busy}><Check /> {t('Guardar dirección')}</Button>
+    </Card>
+  );
+}
+
+/** The store's own hero: headline, subtitle and the products that slide past them on the public store page. */
+function StoreHeroCard({ store, onSaved }: { store: any; onSaved: (r: any) => void }) {
+  const h = store.hero ?? {};
+  const [f, setF] = useState({ enabled: !!h.enabled, title: h.title ?? '', subtitle: h.subtitle ?? '', productIds: (h.productIds ?? []) as string[] });
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    try {
+      const r = await put('/seller/store/hero', f);
+      onSaved(r);
+      toast.success(t('Hero de la tienda guardado.'));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card data-store-hero-editor>
+      <CardHeader
+        icon={<GalleryHorizontal />}
+        title={t('Hero de la tienda')}
+        subtitle={t('Un encabezado bajo la portada de tu tienda: tu texto y las fotos de los productos que elijas pasando hacia la izquierda.')}
+        action={<Switch checked={f.enabled} onCheckedChange={(enabled) => setF({ ...f, enabled })} />}
+      />
+      <div className="space-y-4 p-5">
+        {!f.enabled && <p className="rounded-lg bg-surface p-3 text-sm text-muted">{t('Desactivado: tu tienda no muestra hero. Actívalo para elegir el texto y los productos.')}</p>}
+        {f.enabled && (
+          <>
+            <Field label={t('Título')} hint={t('Hasta {n} caracteres.', { n: 90 })}>
+              <Input value={f.title} maxLength={90} placeholder={t('Ej.: Nueva colección de verano')} onChange={(e) => setF({ ...f, title: e.target.value })} data-store-hero-title />
+            </Field>
+            <Field label={t('Subtítulo')} hint={t('Hasta {n} caracteres.', { n: 240 })}>
+              <Textarea rows={2} value={f.subtitle} maxLength={240} onChange={(e) => setF({ ...f, subtitle: e.target.value })} />
+            </Field>
+            <div>
+              <p className="text-sm font-semibold">{t('Productos del hero')}</p>
+              <p className="mb-2 text-xs text-muted">{t('Hasta 12 de tus productos publicados. Las fotos se ven sin fondo: usa fotos con fondo blanco o PNG transparente.')}</p>
+              <HeroProductPicker source="seller" value={f.productIds} onChange={(productIds) => setF({ ...f, productIds })} />
+            </div>
+          </>
+        )}
+        <Button className="w-full" onClick={save} loading={busy} disabled={f.enabled && !f.title.trim() && !f.productIds.length} data-store-hero-save>
+          <Check /> {t('Guardar hero')}
+        </Button>
+      </div>
     </Card>
   );
 }
@@ -152,6 +203,7 @@ export default function StoreSettingsPage() {
               <Field label={t('Teléfono de atención')}><PhoneInput countryCode={q.data?.shipFrom?.countryCode ?? q.data?.address?.countryCode} value={f.supportPhone} onChange={(v) => setF((s) => ({ ...s, supportPhone: v }))} /></Field>
             </div>
           </Card>
+          <StoreHeroCard store={s} onSaved={(r) => qc.setQueryData(['seller-store'], r)} />
         </div>
         <div className="space-y-5 xl:col-start-2 xl:row-span-2 xl:row-start-1">
           <Card>

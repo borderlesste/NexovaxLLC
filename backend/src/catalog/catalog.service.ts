@@ -11,6 +11,7 @@ import { soldOrder } from '../common/sales-sql';
 import { productHasPreorderSql } from '../preorders/preorders.sql';
 import { FLASH_ENDS_SQL, mapProductCard, mediaUrl, PRODUCT_CARD_JOINS, PRODUCT_CARD_SELECT } from './catalog.sql';
 import type { HomeSection, HomeSectionKey } from './home-layout';
+import { HERO_MAX_PRODUCTS, inChosenOrder, normalizeStoreHero } from './hero';
 import { publicSellerIdentity, SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
 
 export interface ProductQuery {
@@ -483,6 +484,8 @@ export class CatalogService {
       `select s.id, s.slug, s.status, s.activated_at, s.created_at, ${SELLER_TRUST_SQL('s')},
               coalesce(ssp.display_name, s.slug) as name, ssp.short_description, ssp.description,
               ssp.support_email, ssp.support_phone, ssp.logo_asset_id, ssp.banner_asset_id,
+              -- read through to_jsonb so the page keeps working before the hero migration is applied
+              to_jsonb(ssp) -> 'hero' as hero,
               slp.legal_name, slp.entity_type_code, slp.registration_country_code
          from public.sellers s left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          left join public.seller_legal_profiles slp on slp.seller_id = s.id
@@ -516,6 +519,12 @@ export class CatalogService {
         [s.id],
       ),
     ]);
+    // The store's hero: its chosen products that are for sale, in the seller's order.
+    const heroCfg = normalizeStoreHero(s.hero);
+    const heroItems = heroCfg.enabled && heroCfg.productIds.length
+      ? await this.listProducts({ ids: heroCfg.productIds, seller: s.slug, pageSize: HERO_MAX_PRODUCTS })
+        .then((r) => inChosenOrder(heroCfg.productIds, r.items), () => [])
+      : [];
     const offers = await this.db.one(
       `select count(*)::int as n from public.products p
         where p.seller_id = $1 and p.status = 'ACTIVE' and exists (
@@ -533,6 +542,9 @@ export class CatalogService {
       supportPhone: s.support_phone,
       logoUrl: s.logo_asset_id ? mediaUrl(s.logo_asset_id) : null,
       bannerUrl: s.banner_asset_id ? mediaUrl(s.banner_asset_id) : null,
+      hero: heroCfg.enabled && (heroCfg.title || heroItems.length)
+        ? { title: heroCfg.title, subtitle: heroCfg.subtitle, items: heroItems }
+        : null,
       trust: sellerTrust(s),
       // Who sells: trader (legal name + country) or private seller (country only).
       seller: publicSellerIdentity(s),
@@ -684,7 +696,14 @@ export class CatalogService {
       };
     });
     const pick = (k: HomeSectionKey) => (sections.find((x) => x.key === k) as any)?.items ?? [];
+    // Hero: the products the admin chose (those still for sale, in their order); none chosen = featured, else popular.
+    const { productIds, ...heroText } = layout.hero;
+    const chosen = layout.hero.enabled && productIds.length
+      ? await run(() => this.listProducts({ ids: productIds, pageSize: HERO_MAX_PRODUCTS })).then((r) => inChosenOrder(productIds, r.items), () => [])
+      : [];
+    const heroItems = (chosen.length ? chosen : pick('featured').length ? pick('featured') : popular.items).slice(0, HERO_MAX_PRODUCTS);
     return {
+      hero: { ...heroText, items: layout.hero.enabled ? heroItems : [] },
       categories: categories.map((c) => ({ id: c.id, name: c.name, slug: c.slug, productCount: c.productCount })),
       sections,
       // Kept for the hero preview and for older web builds.
