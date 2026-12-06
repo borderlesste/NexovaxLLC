@@ -70,6 +70,8 @@ export const config = {
   /** Product translations (Admin → Configuración → General → Traducción de productos). */
   anthropicApiKey: secret('ANTHROPIC_API_KEY', 'anthropic_api_key'),
   googleTranslateApiKey: secret('GOOGLE_TRANSLATE_API_KEY', 'google_translate_api_key'),
+  /** Daily exchange rates (Admin → Configuración → Monedas), provider Open Exchange Rates. */
+  openExchangeRatesAppId: secret('OPEN_EXCHANGE_RATES_APP_ID', 'open_exchange_rates_app_id'),
   /** Shared secret expected as `?token=` on the Shippo webhook URL. */
   shippoWebhookToken: process.env.SHIPPO_WEBHOOK_TOKEN || secret('SHIPPO_WEBHOOK_TOKEN', 'shippo_webhook_token'),
   /** Label format bought from Shippo (PDF, PDF_4x6, PNG, ZPLII). */

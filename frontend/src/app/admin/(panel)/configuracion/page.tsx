@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ShippoCarriers } from '@/components/admin/shippo-carriers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Activity, BarChart3, Bell, LayoutTemplate, Check, CheckCircle2, Code2, Coins, CreditCard, Database, Globe2, KeyRound, Languages, Landmark, Layers, Mail, Percent, Plus, Send, Settings, Shield, ShieldCheck, Star, Store, Trash2, Truck, UserPlus, Users, BookOpen, Receipt, Scale, Search, Wrench } from 'lucide-react';
+  Activity, ArrowLeftRight, BarChart3, Bell, LayoutTemplate, Check, CheckCircle2, Code2, Coins, CreditCard, Database, Globe2, KeyRound, Languages, Landmark, Layers, Mail, Percent, Plus, Send, Settings, Shield, ShieldCheck, Star, Store, Trash2, Truck, UserPlus, Users, BookOpen, Receipt, Scale, Search, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 import { del, errorMessage, get, put } from '@/lib/api';
 import { cn, fmtDate, money } from '@/lib/utils';
@@ -22,6 +22,7 @@ import { HelpEditor } from '@/components/admin/help-editor';
 import { SeoEditor } from '@/components/admin/seo-editor';
 import { GoogleEditor } from '@/components/admin/google-editor';
 import { ProductTranslationEditor } from '@/components/admin/product-translation-editor';
+import { FxRatesEditor } from '@/components/admin/fx-rates-editor';
 import { HomeLayoutEditor } from '@/components/admin/home-layout-editor';
 import { FlashDealsAdmin } from '@/components/admin/flash-deals-admin';
 import { TaxRegionsDialog } from '@/components/admin/tax-regions';
@@ -35,6 +36,7 @@ const TABS = [
   ['commissions', 'Comisiones', Coins],
   ['shipping', 'Envíos', Truck],
   ['payments', 'Pagos', Landmark],
+  ['currencies', 'Monedas', ArrowLeftRight],
   ['notifications', 'Notificaciones', Bell],
   ['disputes', 'Disputas', Scale],
   ['help', 'Ayuda y redes', BookOpen],
@@ -365,6 +367,7 @@ export default function SettingsPage() {
               </div>
             </Card>
           )}
+          {tab === 'currencies' && <FxRatesEditor value={s['fx.rates']} onChange={(v) => set('fx.rates', v)} />}
           {tab === 'home' && <><HomeLayoutEditor value={s['home.layout']} defaults={d.homeLayoutDefaults} onChange={(v) => set('home.layout', v)} /><FlashDealsAdmin /></>}
           {tab === 'help' && <HelpEditor settings={s} />}
           {tab === 'seo' && <SeoEditor value={s['seo.defaults']} onChange={(v) => set('seo.defaults', v)} marketplaceName={s['marketplace.name']} />}

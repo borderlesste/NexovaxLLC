@@ -166,6 +166,16 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'Los productos por ejecución deben ser un número entero entre 1 y 50.': ['Products per run must be a whole number between 1 and 50.', 'Les produits par exécution doivent être un nombre entier entre 1 et 50.', 'Pwodwi pa ekzekisyon yo dwe yon nonb antye ant 1 ak 50.'],
   'Ese es el idioma original del producto: edítalo en el formulario principal.': ['That is the product’s original language: edit it in the main form.', 'C’est la langue d’origine du produit : modifiez-la dans le formulaire principal.', 'Sa se lang orijinal pwodwi a: modifye l nan fòmilè prensipal la.'],
   'El título es obligatorio.': ['The title is required.', 'Le titre est obligatoire.', 'Tit la obligatwa.'],
+  'Configuración de monedas inválida.': ['Invalid currency settings.', 'Paramètres de devises non valables.', 'Paramèt lajan yo pa valab.'],
+  'Proveedor de tasas no soportado.': ['Unsupported exchange rate provider.', 'Fournisseur de taux non pris en charge.', 'Founisè to sa a pa sipòte.'],
+  'Proveedor de respaldo no soportado.': ['Unsupported backup provider.', 'Fournisseur de secours non pris en charge.', 'Founisè rezèv sa a pa sipòte.'],
+  'La antigüedad máxima no puede ser menor que la frecuencia de actualización.': ['The maximum age can’t be shorter than the update frequency.', 'L’ancienneté maximale ne peut pas être inférieure à la fréquence de mise à jour.', 'Laj maksimòm nan pa ka pi kout pase frekans mizajou a.'],
+  'Cada moneda debe ser un código ISO de 3 letras, por ejemplo DOP.': ['Each currency must be a 3-letter ISO code, for example DOP.', 'Chaque devise doit être un code ISO à 3 lettres, par exemple DOP.', 'Chak lajan dwe yon kòd ISO 3 lèt, pa egzanp DOP.'],
+  'La moneda del marketplace no necesita tasa de cambio.': ['The marketplace currency doesn’t need an exchange rate.', 'La devise du marketplace n’a pas besoin de taux de change.', 'Lajan marketplace la pa bezwen to chanj.'],
+  'Esta tasa ya fue revisada.': ['This rate was already reviewed.', 'Ce taux a déjà été examiné.', 'To sa a deja revize.'],
+  'Ya hay una tasa más reciente en uso para esta moneda.': ['A newer rate is already in use for this currency.', 'Un taux plus récent est déjà utilisé pour cette devise.', 'Gen yon to ki pi resan ki deja ap itilize pou lajan sa a.'],
+  'Decisión inválida.': ['Invalid decision.', 'Décision non valable.', 'Desizyon an pa valab.'],
+  'Falta la clave OPEN_EXCHANGE_RATES_APP_ID en el servidor.': ['The OPEN_EXCHANGE_RATES_APP_ID key is missing on the server.', 'La clé OPEN_EXCHANGE_RATES_APP_ID manque sur le serveur.', 'Kle OPEN_EXCHANGE_RATES_APP_ID la manke sou sèvè a.'],
 };
 
 /** Words that appear inside the sentences below. */
@@ -176,6 +186,13 @@ const W: Record<string, [string, string, string]> = {
 
 /** Sentences with embedded values. Order matters: the first match wins. */
 export const PATTERNS: [RegExp, string, string, string][] = [
+  [/^La frecuencia de actualización debe ser un número entero de horas entre (\d+) y (\d+)\.$/, 'The update frequency must be a whole number of hours between $1 and $2.', 'La fréquence de mise à jour doit être un nombre entier d’heures compris entre $1 et $2.', 'Frekans mizajou a dwe yon nonb antye èdtan ant $1 ak $2.'],
+  [/^La antigüedad máxima debe ser un número entero de horas entre (\d+) y (\d+)\.$/, 'The maximum age must be a whole number of hours between $1 and $2.', 'L’ancienneté maximale doit être un nombre entier d’heures compris entre $1 et $2.', 'Laj maksimòm nan dwe yon nonb antye èdtan ant $1 ak $2.'],
+  [/^La variación máxima debe estar entre (\d+) % y (\d+) %\.$/, 'The maximum change must be between $1 % and $2 %.', 'La variation maximale doit être comprise entre $1 % et $2 %.', 'Varyasyon maksimòm nan dwe ant $1 % ak $2 %.'],
+  [/^El margen debe estar entre (\d+) % y (\d+) %\.$/, 'The margin must be between $1 % and $2 %.', 'La marge doit être comprise entre $1 % et $2 %.', 'Maj la dwe ant $1 % ak $2 %.'],
+  [/^Puedes activar hasta (\d+) monedas\.$/, 'You can turn on up to $1 currencies.', 'Vous pouvez activer jusqu’à $1 devises.', 'Ou ka aktive jiska $1 lajan.'],
+  [/^La moneda ([A-Z]{3}) está repetida\.$/, 'The currency $1 is repeated.', 'La devise $1 est en double.', 'Lajan $1 an repete.'],
+  [/^No se pudieron obtener las tasas: (.+)$/, 'The rates could not be fetched: $1', 'Impossible d’obtenir les taux : $1', 'Nou pa t ka jwenn to yo: $1'],
   [/^No se puede eliminar todavía: (.+)$/, 'It can’t be deleted yet: $1', 'Suppression impossible pour le moment : $1', 'Ou poko ka efase l: $1'],
   [/^Los productos por página deben ser un número entero entre (\d+) y (\d+)\.$/, 'Products per page must be a whole number between $1 and $2.', 'Le nombre de produits par page doit être un entier compris entre $1 et $2.', 'Kantite pwodwi pa paj dwe yon nonb antye ant $1 ak $2.'],
   [/^Zona inválida en la tarifa «(.+)»\.$/, 'Invalid zone in the “$1” rate.', 'Zone non valable dans le tarif « $1 ».', 'Zòn ki pa valab nan tarif « $1 » la.'],

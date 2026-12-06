@@ -1,4 +1,5 @@
 import { ProductTranslationsService } from '../catalog/product-translations.service';
+import { FxRatesService } from '../fx/fx-rates.service';
 import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
@@ -128,6 +129,7 @@ export class AdminController {
     private readonly orders: OrdersService,
     private readonly shipping: ShippingService,
     private readonly translations: ProductTranslationsService,
+    private readonly fx: FxRatesService,
   ) {}
 
   /** Diagnostic: throws an unexpected error so the team can confirm it reaches Sentry. Super admins only. */
@@ -392,6 +394,32 @@ export class AdminController {
   @Get('product-translations')
   productTranslations() {
     return this.translations.status();
+  }
+
+  /** Exchange rates: current rates, rates waiting for approval and the last fetches. */
+  @Roles('ADMIN')
+  @Get('fx-rates')
+  fxRates() {
+    return this.fx.status();
+  }
+
+  /** Fetches the rates now (even when the daily job is off), so the admin can check the provider. */
+  @Roles('ADMIN')
+  @Post('fx-rates/refresh')
+  async refreshFxRates(@CurrentUser() user: RequestUser) {
+    try {
+      return { summary: await this.fx.refresh({ force: true, actorUserId: user.id }) };
+    } catch (e: any) {
+      throw badRequest('FX_REFRESH_FAILED', String(e?.message ?? e).slice(0, 500));
+    }
+  }
+
+  /** Approves or rejects a rate held because it moved more than the allowed change. */
+  @Roles('ADMIN')
+  @Post('fx-rates/:id/:decision')
+  reviewFxRate(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Param('decision') decision: string) {
+    if (decision !== 'approve' && decision !== 'reject') throw badRequest('FX_DECISION_INVALID', 'Decisión inválida.');
+    return this.fx.review(id, decision === 'approve', user.id);
   }
 
   /** Queues every product that was never translated (or whose translation failed). */

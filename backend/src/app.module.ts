@@ -92,6 +92,7 @@ import { AccountDeletionService } from './account/account-deletion.service';
 import { AccountDeletionController } from './account/account-deletion.controller';
 import { DataRetentionService } from './account/data-retention.service';
 import { AccountExportService } from './account/account-export.service';
+import { FxRatesService } from './fx/fx-rates.service';
 
 @Module({
   imports: [
@@ -122,6 +123,7 @@ import { AccountExportService } from './account/account-export.service';
     SupabaseAdminService,
     CatalogService,
     ProductTranslationsService,
+    FxRatesService,
     AccountService,
     CartService,
     CheckoutService,

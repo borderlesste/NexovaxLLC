@@ -14,6 +14,7 @@ import { StripeTaxService } from './tax/stripe-tax.service';
 import { IdentityVerificationService } from './seller/identity-verification.service';
 import { DataRetentionService } from './account/data-retention.service';
 import { ProductTranslationsService } from './catalog/product-translations.service';
+import { FxRatesService } from './fx/fx-rates.service';
 
 /**
  * Scheduled maintenance (in-process worker for the MVP):
@@ -41,6 +42,7 @@ export class JobsService {
     private readonly identity: IdentityVerificationService,
     private readonly retention: DataRetentionService,
     private readonly translations: ProductTranslationsService,
+    private readonly fx: FxRatesService,
   ) {}
 
   /**
@@ -81,6 +83,12 @@ export class JobsService {
   @Cron(CronExpression.EVERY_MINUTE)
   translateProducts() {
     return this.run('translateProducts', 15, () => this.translations.processDue());
+  }
+
+  /** Daily exchange rates (Admin → Configuración → Monedas): fetches only when due and the feature is on. */
+  @Cron(CronExpression.EVERY_HOUR)
+  refreshFxRates() {
+    return this.run('refreshFxRates', 30, () => this.fx.refresh());
   }
 
   /** Shipping settlements that failed at dispatch time (retry). */
