@@ -120,7 +120,12 @@ function TaxRatesCard({ rates, onChanged }: { rates: any[]; onChanged: () => voi
               const upd = (k: string, v: any) => setRows((rs) => rs.map((x) => (x.countryCode === r.countryCode ? { ...x, [k]: v } : x)));
               return (
                 <tr key={r.countryCode}>
-                  <td className="px-5 py-2 font-semibold">{countryName(r.countryCode)} <span className="text-xs text-muted">{r.countryCode}</span>{r.notes && <span className="block text-xs font-normal text-muted">{r.notes}</span>}</td>
+                  <td className="px-5 py-2 font-semibold">{countryName(r.countryCode)} <span className="text-xs text-muted">{r.countryCode}</span>{r.notes && <span className="block text-xs font-normal text-muted">{r.notes}</span>}
+                    {r.calculationProvider === 'STRIPE_TAX' && Array.isArray(r.stripeRegistrations) && (
+                      r.stripeRegistrations.length
+                        ? <span className="mt-1 block text-xs font-normal text-muted">{t('Stripe cobra impuesto solo en: {a}', { a: r.stripeRegistrations.join(', ') })}</span>
+                        : <span className="mt-1 block rounded bg-amber-50 px-2 py-1 text-xs font-normal text-amber-800">{t('Stripe Tax no tiene ningún registro en este país: el impuesto sale en 0 % en todas las compras. Regístrate en Stripe → Tax → Registrations o apaga Stripe Tax para usar las tasas por estado.')}</span>
+                    )}</td>
                   <td className="pr-3"><Input rule="businessName" value={r.taxName} onChange={(e) => upd('taxName', e.target.value)} className="h-9" /></td>
                   <td className="pr-3"><Input rule="percent" inputMode="decimal" value={r.ratePct} onChange={(e) => upd('ratePct', e.target.value.replace(/[^\d.]/g, ''))} suffix="%" className="h-9" /></td>
                   <td className="pr-3"><Input rule="percent" inputMode="decimal" value={r.reducedPct} placeholder={r.ratePct} onChange={(e) => upd('reducedPct', e.target.value.replace(/[^\d.]/g, ''))} suffix="%" className="h-9" aria-label={t('Tasa reducida')} /></td>
@@ -148,7 +153,7 @@ function TaxRatesCard({ rates, onChanged }: { rates: any[]; onChanged: () => voi
         <Button className="self-end" onClick={add}><Plus /> {t('Agregar')}</Button>
       </div>
       <p className="px-5 pb-5 text-xs text-muted">{t('Las tasas iniciales son tasas generales de referencia; confírmalas con tu asesor fiscal. El impuesto aplicado queda guardado como evidencia en cada pedido.')}</p>
-      <TaxRegionsDialog countryCode={regionsOf ?? ''} open={!!regionsOf} onOpenChange={(o) => !o && setRegionsOf(null)} onChanged={onChanged} />
+      <TaxRegionsDialog stripeTax={rows.some((x) => x.countryCode === regionsOf && x.calculationProvider === 'STRIPE_TAX')} countryCode={regionsOf ?? ''} open={!!regionsOf} onOpenChange={(o) => !o && setRegionsOf(null)} onChanged={onChanged} />
     </Card>
   );
 }

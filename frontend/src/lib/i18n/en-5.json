@@ -1211,5 +1211,8 @@
 "Eliminar del historial": "Delete from history",
 "Días que una notificación leída sigue en la campana": "Days a read notification stays in the bell",
 "Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "After this period, a read notification leaves the bell and stays only in the history («See all notifications»). Unread ones are always shown.",
-"Comisiones de Stripe/PayPal: {a} · Neto: {b}": "Stripe/PayPal fees: {a} · Net: {b}"
+"Comisiones de Stripe/PayPal: {a} · Neto: {b}": "Stripe/PayPal fees: {a} · Net: {b}",
+"Stripe cobra impuesto solo en: {a}": "Stripe charges tax only in: {a}",
+"Stripe Tax no tiene ningún registro en este país: el impuesto sale en 0 % en todas las compras. Regístrate en Stripe → Tax → Registrations o apaga Stripe Tax para usar las tasas por estado.": "Stripe Tax has no registration in this country: tax comes out at 0% on every purchase. Register in Stripe → Tax → Registrations or turn Stripe Tax off to use the state rates.",
+"Este país usa Stripe Tax: estas tasas por estado no se aplican en el checkout. Para que se apliquen, apaga «Stripe Tax» en la fila del país y guarda.": "This country uses Stripe Tax: these state rates are not applied at checkout. To apply them, turn off «Stripe Tax» on the country row and save."
 }

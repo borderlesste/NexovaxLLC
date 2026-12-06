@@ -69,6 +69,34 @@ export class StripeTaxService {
     private readonly stripe: StripeService,
   ) {}
 
+  private registrationsCache?: { at: number; value: Map<string, string[]> | null };
+
+  /**
+   * Places where Stripe Tax is allowed to charge tax (active registrations), by country: the US
+   * entries are state codes. Stripe returns 0 tax everywhere else. Cached 10 minutes; null when
+   * Stripe can't be asked (not configured or unreachable).
+   */
+  async registrations(): Promise<Map<string, string[]> | null> {
+    if (this.registrationsCache && Date.now() - this.registrationsCache.at < 10 * 60_000) return this.registrationsCache.value;
+    let value: Map<string, string[]> | null = null;
+    if (this.stripe.enabled) {
+      try {
+        value = new Map();
+        for await (const r of this.stripe.api.tax.registrations.list({ status: 'active', limit: 100 })) {
+          const opts: any = (r.country_options as any)?.[r.country.toLowerCase()];
+          const place = String(opts?.state ?? r.country).toUpperCase();
+          const country = r.country.toUpperCase();
+          value.set(country, [...(value.get(country) ?? []), place]);
+        }
+      } catch (e: any) {
+        this.logger.warn(`Stripe Tax registrations: ${e?.message ?? e}`);
+        value = null;
+      }
+    }
+    this.registrationsCache = { at: Date.now(), value };
+    return value;
+  }
+
   async calculate(currency: string, address: StripeTaxAddress, lines: StripeTaxLine[], opts: { cache?: boolean } = {}) {
     if (!this.stripe.enabled) throw new AppError('TAX_UNAVAILABLE', 'No pudimos calcular los impuestos. Inténtalo de nuevo en unos minutos.', HttpStatus.SERVICE_UNAVAILABLE);
     const country = address.country_code.toUpperCase();

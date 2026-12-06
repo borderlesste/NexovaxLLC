@@ -17,7 +17,7 @@ const num = (v: string) => v.replace(/[^\d.]/g, '');
  * Admin → Configuración → Impuestos: rates by state / province of the shipping address. An active
  * row replaces the country rate for buyers in that state (US sales tax by state).
  */
-export function TaxRegionsDialog({ countryCode, open, onOpenChange, onChanged }: { countryCode: string; open: boolean; onOpenChange: (o: boolean) => void; onChanged: () => void }) {
+export function TaxRegionsDialog({ countryCode, open, onOpenChange, onChanged, stripeTax = false }: { countryCode: string; open: boolean; onOpenChange: (o: boolean) => void; onChanged: () => void; stripeTax?: boolean }) {
   const qc = useQueryClient();
   const key = ['admin-tax-regions', countryCode];
   const q = useQuery({ queryKey: key, queryFn: () => get<any[]>(`/admin/tax-rates/${countryCode}/regions`), enabled: open && !!countryCode });
@@ -68,6 +68,7 @@ export function TaxRegionsDialog({ countryCode, open, onOpenChange, onChanged }:
       description={t('Una fila activa reemplaza la tasa del país para direcciones de envío en ese estado. Activa solo los estados donde estás registrado para cobrar el impuesto. Estas tasas son estatales: no incluyen impuestos de ciudad o condado ni exenciones por tipo de producto.')}>
       {q.isLoading ? <PageLoader /> : (
         <div className="space-y-3">
+          {stripeTax && <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">{t('Este país usa Stripe Tax: estas tasas por estado no se aplican en el checkout. Para que se apliquen, apaga «Stripe Tax» en la fila del país y guarda.')}</p>}
           <div className="flex flex-wrap items-center gap-3">
             <Input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={t('Buscar estado…')} className="h-9 max-w-xs" />
             <span className="text-xs text-muted">{t('{a} de {n} activos', { a: active, n: rows.length })}</span>

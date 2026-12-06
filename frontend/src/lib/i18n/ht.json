@@ -3870,5 +3870,8 @@
 "Eliminar del historial": "Efase nan istorik la",
 "Días que una notificación leída sigue en la campana": "Konbyen jou yon notifikasyon ki li rete nan klòch la",
 "Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "Apre delè sa a, notifikasyon ki li a soti nan klòch la epi li rete sèlman nan istorik la («Wè tout notifikasyon yo»). Sa ki pa li yo toujou parèt.",
-"Comisiones de Stripe/PayPal: {a} · Neto: {b}": "Frè Stripe/PayPal: {a} · Nèt: {b}"
+"Comisiones de Stripe/PayPal: {a} · Neto: {b}": "Frè Stripe/PayPal: {a} · Nèt: {b}",
+"Stripe cobra impuesto solo en: {a}": "Stripe chaje taks sèlman nan: {a}",
+"Stripe Tax no tiene ningún registro en este país: el impuesto sale en 0 % en todas las compras. Regístrate en Stripe → Tax → Registrations o apaga Stripe Tax para usar las tasas por estado.": "Stripe Tax pa gen okenn enskripsyon nan peyi sa a: taks la soti 0 % sou tout acha. Enskri nan Stripe → Tax → Registrations oswa fèmen Stripe Tax pou itilize to pa eta yo.",
+"Este país usa Stripe Tax: estas tasas por estado no se aplican en el checkout. Para que se apliquen, apaga «Stripe Tax» en la fila del país y guarda.": "Peyi sa a itilize Stripe Tax: to pa eta sa yo pa aplike nan peman an. Pou aplike yo, fèmen «Stripe Tax» sou liy peyi a epi anrejistre."
 }

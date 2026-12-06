@@ -963,7 +963,7 @@ export class AdminService {
         where g.rule_type_code = 'PAYOUT_POLICY' and ppd.currency_code = $1 order by v.effective_from desc limit 1`,
       [settings['marketplace.currency']],
     );
-    const [taxRates, currencies] = await Promise.all([this.tax.list(), this.db.many(`select code, name, decimal_places from public.currencies where code = any($1) order by code`, [MARKETPLACE_CURRENCIES])]);
+    const [taxRates, currencies] = await Promise.all([this.taxRates(), this.db.many(`select code, name, decimal_places from public.currencies where code = any($1) order by code`, [MARKETPLACE_CURRENCIES])]);
     const roles = await this.db.many(
       `select r.code, r.name, r.description, (select count(*) from public.user_roles ur where ur.role_id = r.id and ur.revoked_at is null)::int as users,
               (select count(*) from public.role_permissions rp where rp.role_id = r.id and rp.revoked_at is null)::int as permissions
@@ -1234,8 +1234,12 @@ export class AdminService {
   }
 
   // ------------------------------------------------------------------ tax rates
-  taxRates() {
-    return this.tax.list();
+  /** Tax rows; a Stripe Tax country also says where Stripe may charge (registrations), or null if unknown. */
+  async taxRates() {
+    const rows = await this.tax.list();
+    if (!rows.some((r) => r.calculationProvider === 'STRIPE_TAX')) return rows;
+    const regs = await this.stripeTax.registrations();
+    return rows.map((r) => (r.calculationProvider === 'STRIPE_TAX' ? { ...r, stripeRegistrations: regs ? regs.get(r.countryCode) ?? [] : null } : r));
   }
 
   saveTaxRate(admin: RequestUser, input: Parameters<TaxService['upsert']>[1]) {

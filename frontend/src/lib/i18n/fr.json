@@ -3870,5 +3870,8 @@
 "Eliminar del historial": "Supprimer de l'historique",
 "Días que una notificación leída sigue en la campana": "Jours pendant lesquels une notification lue reste dans la cloche",
 "Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "Passé ce délai, la notification lue quitte la cloche et reste seulement dans l'historique («Voir toutes les notifications»). Les non lues sont toujours affichées.",
-"Comisiones de Stripe/PayPal: {a} · Neto: {b}": "Frais Stripe/PayPal : {a} · Net : {b}"
+"Comisiones de Stripe/PayPal: {a} · Neto: {b}": "Frais Stripe/PayPal : {a} · Net : {b}",
+"Stripe cobra impuesto solo en: {a}": "Stripe ne facture la taxe que dans : {a}",
+"Stripe Tax no tiene ningún registro en este país: el impuesto sale en 0 % en todas las compras. Regístrate en Stripe → Tax → Registrations o apaga Stripe Tax para usar las tasas por estado.": "Stripe Tax n'a aucun enregistrement dans ce pays : la taxe est de 0 % sur tous les achats. Enregistrez-vous dans Stripe → Tax → Registrations ou désactivez Stripe Tax pour utiliser les taux par État.",
+"Este país usa Stripe Tax: estas tasas por estado no se aplican en el checkout. Para que se apliquen, apaga «Stripe Tax» en la fila del país y guarda.": "Ce pays utilise Stripe Tax : ces taux par État ne sont pas appliqués au paiement. Pour les appliquer, désactivez « Stripe Tax » sur la ligne du pays et enregistrez."
 }
