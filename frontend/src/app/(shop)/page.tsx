@@ -134,8 +134,9 @@ export default async function HomePage() {
     switch (s.key) {
       case 'search':
         return (
-          <section key={s.key} className={SECTION} data-home-section={s.key}>
-            <div className="rounded-2xl border border-brand-100 bg-gradient-to-br from-brand-50 to-white px-4 py-6 text-center sm:px-8 sm:py-8">
+          // Negative bottom margin: the next section sits close to the search box (12-16 px instead of 28-36).
+          <section key={s.key} className={`${SECTION} -mb-4 lg:-mb-5`} data-home-section={s.key}>
+            <div className="rounded-2xl border border-brand-100 bg-gradient-to-br from-brand-50 to-white px-4 py-5 text-center sm:px-8 sm:py-6">
               <h2 className="text-lg font-extrabold text-brand-950 sm:text-2xl">{titleOf(s)}</h2>
               <SiteSearch size="lg" className="mx-auto mt-4 max-w-3xl" />
             </div>
