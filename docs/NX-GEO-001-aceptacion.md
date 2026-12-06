@@ -5,10 +5,10 @@ Fecha: 2026-11-21. Alcance: país de entrega sugerido, disponibilidad por destin
 Dónde se verificó cada caso:
 - **Jest**: pruebas del backend (`pnpm --filter @rd/backend test`), 73/73 correctas en 11 suites.
 - **Navegador**: `scripts/e2e-geo.mjs` con Chromium contra el frontend compilado y una API simulada, 11/11 correctas.
-- **BD**: consultas SQL de solo lectura en Supabase (proyecto BovedaNegra) y el asesor de seguridad.
-- **Producción**: `pnpm e2e:geo` contra https://nexovax.com y https://api.nexovax.com/api, ejecutado por el usuario el 2026-11-21: **30 correctas, 0 con problemas** (API, navegador y sin errores de JavaScript).
+- **BD**: consultas SQL de solo lectura en la base de producción y el asesor de seguridad.
+- **Producción**: `pnpm e2e:geo` contra producción, ejecutado por el usuario el 2026-11-21: **30 correctas, 0 con problemas** (API, navegador y sin errores de JavaScript).
 
-**Estado: NX-GEO-001 aceptado el 2026-11-21 y reabierto el 2026-11-23** por una auditoría externa sobre `12e35c9` que encontró cinco huecos (casos 26 a 33). Están corregidos en código y probados con Jest; queda pendiente aplicar la migración `20261125100000_nexovax_cart_merge_receipts.sql` en producción, desplegar la API en Render y repetir `pnpm e2e:geo`.
+**Estado: NX-GEO-001 aceptado el 2026-11-21 y reabierto el 2026-11-23** por una auditoría externa sobre `12e35c9` que encontró cinco huecos (casos 26 a 33). Están corregidos en código y probados con Jest; queda pendiente aplicar la migración `20261125100000_nexovax_cart_merge_receipts.sql` en producción, desplegar la API y repetir `pnpm e2e:geo`.
 
 | # | Caso | Resultado | Evidencia |
 |---|------|-----------|-----------|
@@ -17,7 +17,7 @@ Dónde se verificó cada caso:
 | 3 | Cambio manual del destino se guarda en `nx_delivery_country` y se recupera en la siguiente visita | Correcto | Producción; navegador |
 | 4 | Cambiar el destino no cambia el idioma (y viceversa) | Correcto | Producción; navegador; Jest |
 | 5 | Cookie con país inválido se ignora | Correcto | Jest |
-| 6 | Encabezados de país falsificados por el cliente no se aceptan (solo con `PROXY_SHARED_SECRET`) | Correcto | Jest `delivery-context.spec`, `geo-http.spec` |
+| 6 | Encabezados de país falsificados por el cliente no se aceptan  | Correcto | Jest `delivery-context.spec`, `geo-http.spec` |
 | 7 | Respuestas de contexto y disponibilidad no se guardan en cachés compartidas (`private, no-store`) | Correcto | Jest `geo-http.spec` |
 | 8 | Disponibilidad por producto y por variante: Disponible / No disponible / Por confirmar con motivo | Correcto | Jest `availability.spec` (regla `evaluateRoute`); ver caso 28 |
 | 9 | Restricciones de tienda (ALL/DOMESTIC/ONLY/EXCEPT) y de producto (ALL/ONLY/EXCEPT) | Correcto | Jest `availability.spec` |
@@ -51,14 +51,14 @@ Dónde se verificó cada caso:
 | 32 | El importe aceptado podía no coincidir con el cobrado | El pedido lleva el total que vio el comprador y se rechaza si el importe calculado es otro (`CHECKOUT_TOTAL_CHANGED`). La página vuelve a cotizar ante cualquiera de estos rechazos | Revisión de código |
 | 33 | El aviso dice que no se guarda la IP, pero los registros HTTP incluían `remoteAddress` | Los registros HTTP ya no incluyen la IP; Sentry (API y web) elimina la IP y los encabezados que la contienen | Revisión de código (`app.module.ts`, `instrument.ts`) |
 
-Pendiente operativo (fuera del código): activar en Sentry la opción del proyecto "Prevent Storing of IP Addresses" y revisar la retención de registros de Render y Vercel.
+Pendiente operativo (fuera del código): activar en Sentry la opción que evita guardar direcciones IP y revisar la retención de registros del hosting.
 
-Observación del asesor de seguridad de Supabase: solo el aviso informativo "RLS habilitado sin políticas" en las tablas nuevas. Es intencional: solo la API accede a ellas con su rol propio.
+Observación del asesor de seguridad de Supabase: solo el aviso informativo "RLS habilitado sin políticas" en las tablas nuevas. Es intencional: solo la API accede a ellas.
 
 ## Cómo repetirlo en producción
 
 ```bash
-WEB_URL=https://nexovax.com API_URL=https://api.nexovax.com/api pnpm e2e:geo
+WEB_URL=<url-de-la-web> API_URL=<url-de-la-api>/api pnpm e2e:geo
 ```
 
 No crea cuentas ni escribe datos. Termina con código 1 si algún caso falla.

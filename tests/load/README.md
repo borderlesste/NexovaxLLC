@@ -42,16 +42,14 @@ API_URL=http://localhost:4000/api PROFILE=stress k6 run tests/load/browse.js
 
 ## Límite por IP
 
-La API permite 300 peticiones por minuto por IP. Desde una sola máquina, todos los usuarios
+La API limita las peticiones por minuto de cada IP. Desde una sola máquina, todos los usuarios
 virtuales comparten ese límite y verás respuestas 429: se cuentan aparte (`rate_limited`), no
-como errores. Para medir la capacidad real, define `PROXY_SHARED_SECRET` (el mismo de Render;
+como errores. Para medir la capacidad real, define `PROXY_SHARED_SECRET` (el mismo que usa la API;
 en GitHub, como secreto del repositorio): cada usuario virtual se presenta con su propia IP del
 rango de pruebas 198.18.0.0/15, igual que hace la web con los visitantes reales.
 
 ## Antes de lanzar `load`, `stress` o `spike` contra producción
 
-- La API en Render tiene 0,5 CPU y 512 MB: `stress`, `spike` y `capacity` pueden saturarla. Es
+- `stress`, `spike` y `capacity` pueden saturar la API. Es
   lo que queremos medir, pero la tienda irá lenta mientras dure. Hazlo en horas sin visitas.
-- La base usa el pooler de Supabase: con `DATABASE_URL` en el puerto 5432 (modo sesión) hay
-  un máximo de 15 conexiones; usa el puerto 6543 (modo transacción).
-- Las peticiones cuentan para el uso de Render, Supabase y GitHub Actions.
+- Las peticiones cuentan para el uso del hosting, la base de datos y GitHub Actions.
