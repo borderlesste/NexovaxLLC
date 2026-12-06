@@ -247,23 +247,6 @@ export default async function HomePage() {
   return (
     <>
       <Hero preview={featured.length ? featured : data?.popular ?? data?.newest ?? []} />
-      <section className="border-b border-line bg-white" data-trust-badges>
-        <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-4 px-4 py-4 sm:grid-cols-3 lg:px-8">
-          {[
-            [ShieldCheck, 'Pagos protegidos', 'Pagas con métodos seguros y la tienda recibe tu dinero solo después de la entrega.'],
-            [Store, 'Tiendas registradas', 'Cada tienda se registra en el marketplace y verificamos su cuenta de cobro antes de pagarle. Sus insignias indican solo lo que comprobamos.'],
-            [Truck, 'Envíos claros y rastreables', 'Conoce el costo del envío antes de pagar, con tarifas de transportadoras como DHL, UPS y USPS cuando están disponibles.'],
-          ].map(([Icon, title, d]: any) => (
-            <div key={title} className="flex items-start gap-3">
-              <Icon className="size-7 shrink-0 text-brand-600" strokeWidth={1.7} />
-              <div>
-                <p className="text-sm font-bold">{t(title)}</p>
-                <p className="text-xs text-muted">{t(d)}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
       <div className="mx-auto max-w-[1400px] px-4 lg:px-8">
         {sections.map(render)}
         {!sections.some((s) => s.items?.length || s.rows?.length || s.ranges?.length) && !categories.length && (
