@@ -7,6 +7,7 @@ import { PayoutSchedulesService } from './seller/payout-schedules.service';
 import { ShippingSettlementService } from './shipping/shipping-settlement.service';
 import { AffiliatesService } from './promotions/affiliates.service';
 import { AnalyticsService } from './analytics/analytics.service';
+import { SearchAnalyticsService } from './analytics/search-analytics.service';
 import { AlertsService } from './analytics/alerts.service';
 import { RecommendationsService } from './analytics/recommendations.service';
 import { PoliciesService } from './account/policies.service';
@@ -35,6 +36,7 @@ export class JobsService {
     private readonly shippingSettlement: ShippingSettlementService,
     private readonly affiliates: AffiliatesService,
     private readonly analytics: AnalyticsService,
+    private readonly searchAnalytics: SearchAnalyticsService,
     private readonly alerts: AlertsService,
     private readonly recommendations: RecommendationsService,
     private readonly policies: PoliciesService,
@@ -171,6 +173,15 @@ export class JobsService {
   }
 
   /** «Identidad verificada» documents past their retention period (Admin → Configuración → Seguridad). */
+  /** Search analytics: delete searches older than the retention set in Admin → Búsquedas. */
+  @Cron(CronExpression.EVERY_DAY_AT_3AM)
+  purgeSearches() {
+    return this.run('purgeSearches', 120, async () => {
+      const n = await this.searchAnalytics.purge();
+      return n ? `Searches purged: ${n}` : null;
+    });
+  }
+
   @Cron(CronExpression.EVERY_DAY_AT_4AM)
   purgeIdentityDocuments() {
     return this.run('purgeIdentityDocuments', 120, async () => {

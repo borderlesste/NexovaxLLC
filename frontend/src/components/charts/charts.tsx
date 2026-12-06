@@ -6,9 +6,11 @@ import { money, compact, num, currencySymbol } from '@/lib/utils';
 const BRAND = '#0a6cf5';
 const PALETTE = ['#0a6cf5', '#f5901a', '#8ebbfd', '#fbd09a', '#34d399', '#f87171', '#60a5fa'];
 
+const hourLabel = (d: string) => new Date(d).toLocaleTimeString(getIntlLocale(), { hour: '2-digit', minute: '2-digit' });
 const dayLabel = (d: string) => new Date(d + (d.length === 10 ? 'T12:00:00' : '')).toLocaleDateString(getIntlLocale(), { day: '2-digit', month: 'short' });
 
-export function AreaTrend({ data, xKey = 'day', yKey = 'sales', height = 260, currency = true, color = BRAND }: { data: any[]; xKey?: string; yKey?: string; height?: number; currency?: boolean; color?: string }) {
+export function AreaTrend({ data, xKey = 'day', yKey = 'sales', height = 260, currency = true, color = BRAND, hourly = false }: { data: any[]; xKey?: string; yKey?: string; height?: number; currency?: boolean; color?: string; hourly?: boolean }) {
+  const label = hourly ? hourLabel : dayLabel;
   const rows = data.map((d) => ({ ...d, [yKey]: Number(d[yKey]) }));
   return (
     <ResponsiveContainer width="100%" height={height}>
@@ -20,9 +22,9 @@ export function AreaTrend({ data, xKey = 'day', yKey = 'sales', height = 260, cu
           </linearGradient>
         </defs>
         <CartesianGrid stroke="#e9eef6" vertical={false} />
-        <XAxis dataKey={xKey} tickFormatter={dayLabel} tickLine={false} axisLine={false} minTickGap={24} />
+        <XAxis dataKey={xKey} tickFormatter={label} tickLine={false} axisLine={false} minTickGap={24} />
         <YAxis tickFormatter={(v) => (currency ? `${currencySymbol()}${compact(v)}` : compact(v))} tickLine={false} axisLine={false} width={56} />
-        <Tooltip formatter={(v: any) => (currency ? money(v) : num(v))} labelFormatter={dayLabel} contentStyle={{ borderRadius: 12, border: '1px solid #e3e8f0' }} />
+        <Tooltip formatter={(v: any) => (currency ? money(v) : num(v))} labelFormatter={label} contentStyle={{ borderRadius: 12, border: '1px solid #e3e8f0' }} />
         <Area type="monotone" dataKey={yKey} stroke={color} strokeWidth={2.5} fill={`url(#g-${yKey})`} dot={false} activeDot={{ r: 5 }} />
       </AreaChart>
     </ResponsiveContainer>

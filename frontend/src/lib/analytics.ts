@@ -16,14 +16,29 @@ export function rememberPath(path: string, search: string) {
   }
 }
 
+/**
+ * The in-site page before this one. Page effects run before the layout's rememberPath, so on arrival
+ * nx.nav.cur still holds the previous page; once updated, the previous one is in nx.nav.prev.
+ */
+function previousPath() {
+  try {
+    const cur = sessionStorage.getItem('nx.nav.cur');
+    const here = window.location.pathname + window.location.search;
+    return (cur && cur !== here ? cur : sessionStorage.getItem(PREV)) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** True when the page before this one was a catalog search results list (/catalogo?q=…). */
+export function cameFromSearchResults() {
+  const prev = previousPath();
+  return prev.startsWith('/catalogo') && /[?&]q=/.test(prev);
+}
+
 function source(): string {
   if (new URLSearchParams(window.location.search).has('ref')) return 'AFFILIATE';
-  let prev = '';
-  try {
-    prev = sessionStorage.getItem(PREV) ?? '';
-  } catch {
-    /* ignore */
-  }
+  const prev = previousPath();
   if (prev) {
     if (prev === '/' || prev.startsWith('/?')) return 'HOME';
     if (prev.startsWith('/catalogo')) return /[?&](q|search)=/.test(prev) ? 'SEARCH' : 'CATALOG';

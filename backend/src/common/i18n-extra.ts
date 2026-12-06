@@ -4,6 +4,7 @@
  * `$1`, `$2`… are the captured parts, copied as they are (names, numbers, codes).
  */
 export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
+  'Configuración de búsquedas inválida.': ['Invalid search settings.', 'Paramètres des recherches non valables.', 'Paramèt rechèch yo pa valab.'],
   'El panel del equipo requiere la verificación en dos pasos. Actívala o escribe el código de tu app de autenticación.': ['The team panel requires two-step verification. Turn it on or enter the code from your authenticator app.', 'Le panneau de l’équipe exige la vérification en deux étapes. Activez-la ou saisissez le code de votre application d’authentification.', 'Panno ekip la mande verifikasyon an de etap. Aktive l oswa ekri kòd aplikasyon otantifikasyon ou.'],
   'Para gestionar cobros y retiros necesitas la verificación en dos pasos. Actívala o escribe el código de tu app de autenticación.': ['To manage payouts and withdrawals you need two-step verification. Turn it on or enter the code from your authenticator app.', 'Pour gérer les versements et les retraits, la vérification en deux étapes est nécessaire. Activez-la ou saisissez le code de votre application d’authentification.', 'Pou jere peman ak retrè, ou bezwen verifikasyon an de etap. Aktive l oswa ekri kòd aplikasyon otantifikasyon ou.'],
   'Probaste demasiados códigos que no existen. Espera una hora antes de intentarlo de nuevo.': ['You tried too many codes that don’t exist. Wait an hour before trying again.', 'Vous avez essayé trop de codes inexistants. Attendez une heure avant de réessayer.', 'Ou eseye twòp kòd ki pa egziste. Tann yon èdtan anvan ou eseye ankò.'],
@@ -187,6 +188,11 @@ const W: Record<string, [string, string, string]> = {
 
 /** Sentences with embedded values. Order matters: the first match wins. */
 export const PATTERNS: [RegExp, string, string, string][] = [
+  [/^Los días que se conservan las búsquedas deben estar entre (\d+) y (\d+)\.$/, 'The days searches are kept must be between $1 and $2.', 'Les jours de conservation des recherches doivent être compris entre $1 et $2.', 'Kantite jou rechèch yo rete dwe ant $1 ak $2.'],
+  [/^El mínimo de búsquedas para «En alza» debe estar entre (\d+) y (\d+)\.$/, 'The minimum searches for “Rising” must be between $1 and $2.', 'Le minimum de recherches pour « En hausse » doit être compris entre $1 et $2.', 'Minimòm rechèch pou «K ap monte» dwe ant $1 ak $2.'],
+  [/^Las filas por lista deben estar entre (\d+) y (\d+)\.$/, 'Rows per list must be between $1 and $2.', 'Les lignes par liste doivent être comprises entre $1 et $2.', 'Liy pou chak lis dwe ant $1 ak $2.'],
+  [/^Puedes ignorar hasta (\d+) palabras\.$/, 'You can ignore up to $1 words.', 'Vous pouvez ignorer jusqu’à $1 mots.', 'Ou ka inyore jiska $1 mo.'],
+  [/^Cada palabra ignorada puede tener hasta (\d+) caracteres\.$/, 'Each ignored word can have up to $1 characters.', 'Chaque mot ignoré peut comporter jusqu’à $1 caractères.', 'Chak mo ki inyore ka gen jiska $1 karaktè.'],
   [/^La frecuencia de actualización debe ser un número entero de horas entre (\d+) y (\d+)\.$/, 'The update frequency must be a whole number of hours between $1 and $2.', 'La fréquence de mise à jour doit être un nombre entier d’heures compris entre $1 et $2.', 'Frekans mizajou a dwe yon nonb antye èdtan ant $1 ak $2.'],
   [/^La antigüedad máxima debe ser un número entero de horas entre (\d+) y (\d+)\.$/, 'The maximum age must be a whole number of hours between $1 and $2.', 'L’ancienneté maximale doit être un nombre entier d’heures compris entre $1 et $2.', 'Laj maksimòm nan dwe yon nonb antye èdtan ant $1 ak $2.'],
   [/^La variación máxima debe estar entre (\d+) % y (\d+) %\.$/, 'The maximum change must be between $1 % and $2 %.', 'La variation maximale doit être comprise entre $1 % et $2 %.', 'Varyasyon maksimòm nan dwe ant $1 % ak $2 %.'],

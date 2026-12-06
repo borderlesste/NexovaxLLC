@@ -9,13 +9,14 @@ import { CategoryIcon } from '@/components/shop/category-icon';
 import { get } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { logSearch, markSearchSource, type SearchSource } from '@/lib/search-analytics';
 
 /**
  * Product search with suggestions (products, stores and categories; product titles match in every language).
  * Lives on the home page and the catalog, not in the header. Ctrl/⌘ + K focuses the one on the page
  * (marked with data-site-search), or opens it in a dialog where the page has none (see SearchShortcut).
  */
-export function SiteSearch({ className, size = 'md', initial = '', autoFocus, onDone, pageBox = true }: {
+export function SiteSearch({ className, size = 'md', initial = '', autoFocus, onDone, pageBox = true, source }: {
   className?: string;
   /** false for the header copy, so Ctrl+K and the header's observer only look at the page's own box. */
   pageBox?: boolean;
@@ -23,8 +24,12 @@ export function SiteSearch({ className, size = 'md', initial = '', autoFocus, on
   initial?: string;
   autoFocus?: boolean;
   onDone?: () => void;
+  /** Where the search is typed, for Admin → Búsquedas (default: header copy, home page or catalog). */
+  source?: SearchSource;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const src: SearchSource = source ?? (!pageBox ? 'HEADER' : pathname === '/' ? 'HOME' : 'CATALOG');
   const [q, setQ] = useState(initial);
   const [open, setOpen] = useState(false);
   useEffect(() => setQ(initial), [initial]);
@@ -37,10 +42,16 @@ export function SiteSearch({ className, size = 'md', initial = '', autoFocus, on
   const go = (term: string) => {
     setOpen(false);
     onDone?.();
+    markSearchSource(src);
     router.push(`/catalogo?q=${encodeURIComponent(term.trim())}`);
   };
   const s = sugg.data;
   const hasSugg = s && (s.products.length || s.stores.length || s.categories.length);
+  // Opening a suggestion is a search too (its results are the suggestions shown).
+  const pick = () => {
+    if (s) logSearch(q, s.products.length + s.stores.length + s.categories.length, 'SUGGEST', s.products.map((p: any) => p.slug));
+    onDone?.();
+  };
   const lg = size === 'lg';
   return (
     <div className={cn('relative', className)}>
@@ -83,17 +94,17 @@ export function SiteSearch({ className, size = 'md', initial = '', autoFocus, on
       {open && q.trim().length >= 2 && hasSugg ? (
         <div className={cn('absolute left-0 right-0 z-40 overflow-hidden rounded-xl border border-line bg-white text-left shadow-xl', lg ? 'top-[calc(100%+6px)]' : 'top-12')}>
           {s.products.map((p: any) => (
-            <Link key={p.slug} href={`/producto/${p.slug}`} onClick={onDone} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-brand-50">
+            <Link key={p.slug} href={`/producto/${p.slug}`} onClick={pick} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-brand-50">
               <Package className="size-4 shrink-0 text-muted" /> {p.title}
             </Link>
           ))}
           {s.stores.map((st: any) => (
-            <Link key={st.slug} href={`/tienda/${st.slug}`} onClick={onDone} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-brand-50">
+            <Link key={st.slug} href={`/tienda/${st.slug}`} onClick={pick} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-brand-50">
               <Store className="size-4 shrink-0 text-muted" /> {st.name}
             </Link>
           ))}
           {s.categories.map((c: any) => (
-            <Link key={c.slug} href={`/catalogo/categorias/${c.slug}`} onClick={onDone} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-brand-50">
+            <Link key={c.slug} href={`/catalogo/categorias/${c.slug}`} onClick={pick} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-brand-50">
               <CategoryIcon slug={c.slug} className="size-4 shrink-0 text-muted" /> {c.name}
             </Link>
           ))}
@@ -137,7 +148,7 @@ export function SearchShortcut() {
         <Dialog.Overlay className="fixed inset-0 z-50 bg-ink/40" />
         <Dialog.Content className="fixed left-1/2 top-24 z-50 w-[min(640px,92vw)] -translate-x-1/2 rounded-xl bg-white p-4 shadow-2xl">
           <Dialog.Title className="mb-3 text-sm font-semibold text-muted">{t('¿Qué estás buscando?')}</Dialog.Title>
-          {open && <SiteSearch size="lg" autoFocus onDone={() => setOpen(false)} />}
+          {open && <SiteSearch size="lg" autoFocus source="SHORTCUT" onDone={() => setOpen(false)} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

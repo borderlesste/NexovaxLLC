@@ -73,6 +73,8 @@ import { PromotionsController } from './promotions/promotions.controller';
 import { FlashDealsService } from './promotions/flash-deals.service';
 import { AnalyticsController } from './analytics/analytics.controller';
 import { AnalyticsService } from './analytics/analytics.service';
+import { SearchAnalyticsController } from './analytics/search-analytics.controller';
+import { SearchAnalyticsService } from './analytics/search-analytics.service';
 import { AlertsService } from './analytics/alerts.service';
 import { RecommendationsService } from './analytics/recommendations.service';
 import { CouponsService } from './promotions/coupons.service';
@@ -115,7 +117,7 @@ import { FxController } from './fx/fx.controller';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     ScheduleModule.forRoot(),
   ],
-  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, PreordersController, SellerIdentityController, AdminIdentityController],
+  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, SearchAnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, PreordersController, SellerIdentityController, AdminIdentityController],
   providers: [
     DbService,
     IdentityVerificationService,
@@ -160,6 +162,7 @@ import { FxController } from './fx/fx.controller';
     OffersService,
     FlashDealsService,
     AnalyticsService,
+    SearchAnalyticsService,
     AlertsService,
     RecommendationsService,
     CardsService,

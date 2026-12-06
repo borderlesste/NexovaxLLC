@@ -1,0 +1,87 @@
+/**
+ * Search analytics settings (Admin → Búsquedas → Ajustes, setting search.analytics).
+ * Values are clamped so a typo never breaks the report or keeps data forever.
+ */
+export interface SearchAnalyticsSettings {
+  /** Store new searches. Off: nothing new is saved (the report still shows what is kept). */
+  enabled: boolean;
+  /** Days a search is kept; older ones are deleted every night. */
+  retentionDays: number;
+  /** Searches with any of these words (or equal to these phrases) are neither saved nor shown. */
+  ignoredTerms: string[];
+  /** Minimum searches in the period for a term to appear among the rising ones. */
+  trendingMinSearches: number;
+  /** Rows shown in each list of the report. */
+  reportLimit: number;
+}
+
+export const SEARCH_ANALYTICS_LIMITS = {
+  retentionDays: [7, 730],
+  trendingMinSearches: [1, 1000],
+  reportLimit: [10, 200],
+  ignoredTerms: 300,
+  ignoredTermLength: 60,
+} as const;
+
+export const DEFAULT_SEARCH_ANALYTICS: SearchAnalyticsSettings = {
+  enabled: true,
+  retentionDays: 90,
+  ignoredTerms: [],
+  trendingMinSearches: 3,
+  reportLimit: 50,
+};
+
+/** Search key: lower case, no accents, single spaces, at most 100 characters (same as the stored term). */
+export function normalizeSearchTerm(v: unknown) {
+  return String(v ?? '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[\u0000-\u001f<>]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100)
+    .trim();
+}
+
+const clampInt = (v: unknown, [min, max]: readonly [number, number], def: number) => {
+  const n = Number(v);
+  return Number.isInteger(n) ? Math.min(Math.max(n, min), max) : def;
+};
+
+export function normalizeSearchAnalytics(v: any): SearchAnalyticsSettings {
+  const d = DEFAULT_SEARCH_ANALYTICS;
+  const L = SEARCH_ANALYTICS_LIMITS;
+  const terms = Array.isArray(v?.ignoredTerms) ? v.ignoredTerms : [];
+  return {
+    enabled: typeof v?.enabled === 'boolean' ? v.enabled : d.enabled,
+    retentionDays: clampInt(v?.retentionDays, L.retentionDays, d.retentionDays),
+    ignoredTerms: [...new Set<string>(terms.map(normalizeSearchTerm).filter((x: string) => x.length > 0 && x.length <= L.ignoredTermLength))].slice(0, L.ignoredTerms),
+    trendingMinSearches: clampInt(v?.trendingMinSearches, L.trendingMinSearches, d.trendingMinSearches),
+    reportLimit: clampInt(v?.reportLimit, L.reportLimit, d.reportLimit),
+  };
+}
+
+/** Spanish message when a value is out of range (the admin form shows it), or null. */
+export function invalidSearchAnalytics(v: any): string | null {
+  const L = SEARCH_ANALYTICS_LIMITS;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return 'Configuración de búsquedas inválida.';
+  if (v.enabled != null && typeof v.enabled !== 'boolean') return 'Configuración de búsquedas inválida.';
+  const int = (x: unknown, [min, max]: readonly [number, number]) => x == null || (Number.isInteger(x) && (x as number) >= min && (x as number) <= max);
+  if (!int(v.retentionDays, L.retentionDays)) return `Los días que se conservan las búsquedas deben estar entre ${L.retentionDays[0]} y ${L.retentionDays[1]}.`;
+  if (!int(v.trendingMinSearches, L.trendingMinSearches)) return `El mínimo de búsquedas para «En alza» debe estar entre ${L.trendingMinSearches[0]} y ${L.trendingMinSearches[1]}.`;
+  if (!int(v.reportLimit, L.reportLimit)) return `Las filas por lista deben estar entre ${L.reportLimit[0]} y ${L.reportLimit[1]}.`;
+  if (v.ignoredTerms != null) {
+    if (!Array.isArray(v.ignoredTerms) || v.ignoredTerms.length > L.ignoredTerms) return `Puedes ignorar hasta ${L.ignoredTerms} palabras.`;
+    if (v.ignoredTerms.some((x: unknown) => typeof x !== 'string' || x.trim().length > L.ignoredTermLength || /[\u0000-\u001f<>]/.test(x)))
+      return `Cada palabra ignorada puede tener hasta ${L.ignoredTermLength} caracteres.`;
+  }
+  return null;
+}
+
+/** True when the (normalized) term is an ignored phrase or contains an ignored word/phrase. */
+export function isIgnoredTerm(term: string, ignored: string[]) {
+  if (!ignored.length) return false;
+  const padded = ` ${term} `;
+  return ignored.some((w) => term === w || padded.includes(` ${w} `));
+}

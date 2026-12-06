@@ -15,7 +15,8 @@ import { StockAlertButton } from '@/components/shop/stock-alert';
 import { ProductPreorder, useProductPreorders } from '@/components/shop/product-preorder';
 import { AvailabilityPanel } from '@/components/shop/availability';
 import { Recommendations } from '@/components/shop/recommendations';
-import { trackProductView } from '@/lib/analytics';
+import { cameFromSearchResults, trackProductView } from '@/lib/analytics';
+import { trackSearchClick } from '@/lib/search-analytics';
 import { rememberViewed } from '@/lib/recently-viewed';
 import { FlashCountdown } from '@/components/shop/flash-countdown';
 import { ga, type GaItem } from '@/lib/ga';
@@ -42,6 +43,7 @@ export function ProductDetail({ initial }: { initial: any }) {
   const router = useRouter();
   const { session } = useAuth();
   useEffect(() => trackProductView(initial.id), [initial.id]);
+  useEffect(() => void trackSearchClick(initial.id, initial.slug, cameFromSearchResults()), [initial.id, initial.slug]);
   useEffect(() => rememberViewed(initial.id), [initial.id]);
   const q = useQuery({ queryKey: ['product', initial.slug, !!session], queryFn: () => get(`/products/${initial.slug}`), initialData: initial });
   const p = q.data;

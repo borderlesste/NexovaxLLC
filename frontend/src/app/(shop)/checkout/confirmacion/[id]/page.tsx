@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { ErrorBox, PageLoader } from '@/components/ui/misc';
 import { t } from '@/lib/i18n';
 import { ga } from '@/lib/ga';
+import { trackSearchPurchase } from '@/lib/search-analytics';
 
 export default function ConfirmationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -26,6 +27,8 @@ export default function ConfirmationPage({ params }: { params: Promise<{ id: str
   useEffect(() => {
     const r = q.data;
     if (r?.orderId) ga.purchase(r.orderNumber ?? r.orderId, r.currency, Number(r.amount) || 0);
+    // Search analytics: searches whose clicked product is in this order count as bought (no identity stored).
+    if (r?.orderId) trackSearchPurchase(r.orderId);
   }, [q.data]);
   if (q.isLoading) return <PageLoader />;
   if (q.isError) return <div className="mx-auto max-w-2xl px-4 py-16"><ErrorBox message={t('No encontramos esta compra.')} /></div>;

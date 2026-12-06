@@ -1,4 +1,5 @@
 import { DEFAULT_SECURITY_CONTROLS, normalizeSecurityControls, SecurityControls } from '../common/security-controls';
+import { DEFAULT_SEARCH_ANALYTICS, normalizeSearchAnalytics, SearchAnalyticsSettings } from '../common/search-analytics-settings';
 import { Locale, setMailRuntime } from '../mail/mail.templates';
 import { Injectable } from '@nestjs/common';
 import { DbService, Queryable } from '../db/db.service';
@@ -213,6 +214,8 @@ export interface PlatformSettings {
   'receipts.seller_tax_id': ReceiptTaxIdSettings;
   /** Tunable security controls (payout hold, bank-transfer reservations, recovery e-mails). */
   'security.controls': SecurityControls;
+  /** Search analytics for the admin (Admin → Búsquedas): on/off, retention, ignored words, report sizes. */
+  'search.analytics': SearchAnalyticsSettings;
 }
 
 const DEFAULTS: PlatformSettings = {
@@ -274,6 +277,7 @@ const DEFAULTS: PlatformSettings = {
   'fx.rates': DEFAULT_FX_RATES,
   'receipts.seller_tax_id': DEFAULT_RECEIPT_TAX_ID,
   'security.controls': DEFAULT_SECURITY_CONTROLS,
+  'search.analytics': DEFAULT_SEARCH_ANALYTICS,
 };
 
 /** Reads/writes versioned, typed platform settings (public.system_setting_values). */
@@ -313,6 +317,7 @@ export class SettingsService {
     out['fx.rates'] = normalizeFxRates(out['fx.rates']);
     out['receipts.seller_tax_id'] = normalizeReceiptTaxId(out['receipts.seller_tax_id']);
     out['security.controls'] = normalizeSecurityControls(out['security.controls']);
+    out['search.analytics'] = normalizeSearchAnalytics(out['search.analytics']);
     if (!client) {
       this.cache = { at: Date.now(), value: out };
       setMailRuntime({

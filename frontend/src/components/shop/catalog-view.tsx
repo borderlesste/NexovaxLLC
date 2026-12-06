@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 import { get } from '@/lib/api';
 import { ProductGrid } from './product-card';
@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { cn, currencySymbol } from '@/lib/utils';
 import { t, getIntlLocale, getLocale } from '@/lib/i18n';
 import { SiteSearch } from '@/components/shop/site-search';
+import { logSearch } from '@/lib/search-analytics';
 
 const SORTS = [
   ['relevance', 'Más relevantes'],
@@ -53,6 +54,12 @@ export function CatalogView({ categorySlug }: { categorySlug?: string }) {
     router.push(`${pathname}?${p.toString()}`, { scroll: false });
   };
   const q = useQuery({ queryKey: ['products', params.toString()], queryFn: () => get(`/products?${params.toString()}`), placeholderData: (prev) => prev });
+  // Search analytics (Admin → Búsquedas): the term and how many products it found, once the results arrive.
+  const term = sp.get('q')?.trim() ?? '';
+  const found = q.isSuccess && !q.isPlaceholderData ? Number(q.data?.total ?? 0) : null;
+  useEffect(() => {
+    if (term && found != null) logSearch(term, found);
+  }, [term, found]);
   const pageHref = (n: number) => {
     const p = new URLSearchParams(sp.toString());
     if (n > 1) p.set('page', String(n));

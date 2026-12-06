@@ -32,6 +32,8 @@ const RULES = {
   users: [],
   settings: [],
   policies: [],
+  /** Admin → Búsquedas: what buyers search for (and don't find). */
+  searchStats: [],
 } satisfies Record<string, Role[]>;
 
 export type Permission = keyof typeof RULES;
@@ -63,6 +65,7 @@ export const SECTIONS: { href: string; label: string; perm: Permission }[] = [
   { href: '/admin/incidencias-pago', label: 'Disputas y reembolsos', perm: 'paymentIncidents' },
   { href: '/admin/comisiones', label: 'Comisiones y payouts', perm: 'commissions' },
   { href: '/admin/usuarios', label: 'Usuarios', perm: 'users' },
+  { href: '/admin/busquedas', label: 'Búsquedas', perm: 'searchStats' },
   { href: '/admin/configuracion', label: 'Configuración', perm: 'settings' },
   { href: '/admin/politicas', label: 'Políticas legales', perm: 'policies' },
 ];

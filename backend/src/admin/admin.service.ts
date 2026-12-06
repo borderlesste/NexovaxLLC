@@ -1,3 +1,4 @@
+import { invalidSearchAnalytics, normalizeSearchAnalytics } from '../common/search-analytics-settings';
 import { invalidProductTranslation, normalizeProductTranslation } from '../catalog/product-translation-settings';
 import { invalidFxRates, normalizeFxRates } from '../fx/fx-settings';
 import { invalidateCached } from '../common/single-flight';
@@ -1010,7 +1011,7 @@ export class AdminService {
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'fx.rates', 'receipts.seller_tax_id', 'security.controls']);
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1060,6 +1061,12 @@ export class AdminService {
       const bad = invalidSecurityControl(sc);
       if (bad) throw badRequest('SECURITY_CONTROL_INVALID', 'Un valor de seguridad está fuera del rango permitido.');
       s['security.controls'] = normalizeSecurityControls({ ...(await this.settings.get('security.controls')), ...sc });
+    }
+    const sa = s['search.analytics'];
+    if (sa != null) {
+      const bad = invalidSearchAnalytics(sa);
+      if (bad) throw badRequest('SEARCH_ANALYTICS_INVALID', bad);
+      s['search.analytics'] = normalizeSearchAnalytics({ ...(await this.settings.get('search.analytics')), ...(sa as any) });
     }
     const rt = s['receipts.seller_tax_id'];
     if (rt != null) {
