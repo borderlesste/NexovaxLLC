@@ -3647,7 +3647,7 @@
 "Al guardar un producto se traduce en segundo plano a los otros idiomas. Si falta una traducción, el comprador ve el texto original.": "Lè yo anrejistre yon pwodwi, li tradui an awyè plan nan lòt lang yo. Si yon tradiksyon manke, achtè a wè tèks orijinal la.",
 "Al guardar, tu producto se traduce automáticamente a los otros idiomas del marketplace. Podrás revisar y corregir cada idioma aquí.": "Lè w anrejistre, pwodwi w la tradui otomatikman nan lòt lang mache a. W ap ka revize epi korije chak lang isit la.",
 "Aviso «Traducido automáticamente»": "Avi « Tradui otomatikman »",
-"Cambiaste el texto original después de esta corrección. Revísala.": "Ou chanje tèks orijinal la apre koreksyon sa a. Revize l.",
+"Cambiaste el texto original después de esta corrección: los compradores ven el original hasta que la revises y la guardes.": "Ou chanje tèks orijinal la apre koreksyon sa a: achtè yo wè orijinal la jiskaske ou revize l epi anrejistre l.",
 "Clave configurada": "Kle a konfigire",
 "Corregida por ti": "Ou menm ki korije l",
 "Criollo haitiano": "Kreyòl ayisyen",

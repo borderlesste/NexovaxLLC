@@ -37,12 +37,12 @@ export const SOURCE_HASH_SQL = (p: string, seo: string) =>
                  coalesce(${seo}.meta_title,''), coalesce(${seo}.meta_description,'')))`;
 
 /**
- * A translation row that may be used for search: a seller correction, or an automatic translation of the
- * product's current texts. The job's source_hash is the current hash (saveProduct queues the product in
+ * A translation row that may be used for search: one made from the product's current texts (automatic or
+ * a seller correction). The job's source_hash is the current hash (saveProduct queues the product in
  * the same transaction that changes its texts), which keeps the search free of a per-row md5.
  */
 export const USABLE_TRANSLATION_SQL = (pt: string) =>
-  `(${pt}.is_manual or ${pt}.source_hash = (select j.source_hash from public.nx_product_translation_jobs j where j.product_id = ${pt}.product_id))`;
+  `(${pt}.source_hash = (select j.source_hash from public.nx_product_translation_jobs j where j.product_id = ${pt}.product_id))`;
 
 const PRODUCT_TEXTS_SQL = `
   select p.id, p.title, p.short_description, p.description, p.size_guide, seo.meta_title, seo.meta_description,
@@ -297,9 +297,10 @@ export class ProductTranslationsService {
     collect(body, found, 0);
     if (!found.length) return body;
     const ids = [...new Set(found.map((p) => p.id))];
-    // `fresh`: the row was made from the product's current texts. An automatic translation of an older
-    // text is never shown (the original is, until the job translates the new text). A seller correction
-    // is kept: the seller decides when to update it (the editor flags it as outdated).
+    // `fresh`: the row was made from the product's current texts. A translation of an older text is never
+    // shown, the original is: an automatic one until the job translates the new text, a seller correction
+    // until the seller reviews and saves it again (decided 2026-12-06; the editor flags it as outdated).
+    // The job never overwrites a correction, outdated or not.
     const rows = await this.db.many(
       `select t.product_id, t.title, t.short_description, t.description, t.size_guide, t.meta_title, t.meta_description, t.is_manual,
               t.source_hash = ${SOURCE_HASH_SQL('p', 'seo')} as fresh
@@ -309,7 +310,7 @@ export class ProductTranslationsService {
         where t.locale = $1 and t.product_id = any($2::uuid[])`,
       [locale, ids],
     );
-    const usable = rows.filter((r: any) => r.is_manual || r.fresh === true);
+    const usable = rows.filter((r: any) => r.fresh === true);
     if (!usable.length) return body;
     const byId = new Map(usable.map((r: any) => [r.product_id, r]));
     const swap = new Map<any, any>();

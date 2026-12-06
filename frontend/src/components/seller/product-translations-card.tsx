@@ -102,7 +102,7 @@ export function ProductTranslationsCard({ productId }: { productId: string }) {
               : <Badge tone="gray">{t('Sin traducción: los compradores ven el texto original')}</Badge>}
             {current?.isManual && current.outdated && (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
-                <AlertTriangle className="size-3.5" /> {t('Cambiaste el texto original después de esta corrección. Revísala.')}
+                <AlertTriangle className="size-3.5" /> {t('Cambiaste el texto original después de esta corrección: los compradores ven el original hasta que la revises y la guardes.')}
               </span>
             )}
           </div>

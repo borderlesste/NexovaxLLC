@@ -3647,7 +3647,7 @@
 "Al guardar un producto se traduce en segundo plano a los otros idiomas. Si falta una traducción, el comprador ve el texto original.": "Lorsqu’un produit est enregistré, il est traduit en arrière-plan dans les autres langues. S’il manque une traduction, l’acheteur voit le texte d’origine.",
 "Al guardar, tu producto se traduce automáticamente a los otros idiomas del marketplace. Podrás revisar y corregir cada idioma aquí.": "À l’enregistrement, votre produit est traduit automatiquement dans les autres langues du marketplace. Vous pourrez vérifier et corriger chaque langue ici.",
 "Aviso «Traducido automáticamente»": "Mention « Traduit automatiquement »",
-"Cambiaste el texto original después de esta corrección. Revísala.": "Vous avez modifié le texte d’origine après cette correction. Vérifiez-la.",
+"Cambiaste el texto original después de esta corrección: los compradores ven el original hasta que la revises y la guardes.": "Vous avez modifié le texte d’origine après cette correction : les acheteurs voient l’original jusqu’à ce que vous la vérifiiez et l’enregistriez.",
 "Clave configurada": "Clé configurée",
 "Corregida por ti": "Corrigée par vous",
 "Criollo haitiano": "Créole haïtien",

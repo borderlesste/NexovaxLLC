@@ -986,7 +986,7 @@
 "Al guardar un producto se traduce en segundo plano a los otros idiomas. Si falta una traducción, el comprador ve el texto original.": "When a product is saved, it is translated in the background into the other languages. If a translation is missing, the buyer sees the original text.",
 "Al guardar, tu producto se traduce automáticamente a los otros idiomas del marketplace. Podrás revisar y corregir cada idioma aquí.": "When you save, your product is automatically translated into the marketplace’s other languages. You can review and correct each language here.",
 "Aviso «Traducido automáticamente»": "“Automatically translated” notice",
-"Cambiaste el texto original después de esta corrección. Revísala.": "You changed the original text after this correction. Review it.",
+"Cambiaste el texto original después de esta corrección: los compradores ven el original hasta que la revises y la guardes.": "You changed the original text after this correction: buyers see the original until you review and save it.",
 "Clave configurada": "Key configured",
 "Corregida por ti": "Corrected by you",
 "Criollo haitiano": "Haitian Creole",

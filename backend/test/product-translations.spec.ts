@@ -69,15 +69,18 @@ describe('product translations', () => {
       expect(sql).toMatch(/join public\.products p/);
     });
 
-    it("a seller's correction is kept after the original changes (the editor flags it as outdated)", async () => {
+    it("an outdated seller correction is not shown either: the buyer sees the original until the seller saves it again", async () => {
       const { svc } = service([{ product_id: ID, title: 'Blue shirt (fixed)', short_description: null, description: 'Cotton', is_manual: true, fresh: false }]);
       const out = await svc.localize(detail(), 'en');
-      expect(out.title).toBe('Blue shirt (fixed)');
-      expect(out.translation).toMatchObject({ automatic: false });
+      expect(out.title).toBe('Camisa azul');
+      expect(out.translation).toBeUndefined();
     });
 
-    it('catalog search ignores outdated automatic translations', () => {
-      for (const sql of [searchMatch('$1'), searchScore('$1')]) expect(sql).toMatch(/pt\.is_manual or pt\.source_hash = \(select j\.source_hash from public\.nx_product_translation_jobs j/);
+    it('catalog search ignores outdated translations (automatic or corrected)', () => {
+      for (const sql of [searchMatch('$1'), searchScore('$1')]) {
+        expect(sql).toMatch(/pt\.source_hash = \(select j\.source_hash from public\.nx_product_translation_jobs j/);
+        expect(sql).not.toMatch(/is_manual/);
+      }
     });
   });
 
