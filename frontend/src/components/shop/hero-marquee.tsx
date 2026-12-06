@@ -5,9 +5,9 @@ import { cn } from '@/lib/utils';
 type HeroProduct = { id: string; slug: string; title: string; imageUrl?: string | null };
 
 /** Seconds each product takes to cross its own width: slow enough to recognise it. */
-const SECONDS_PER_ITEM = 3.5;
-/** One half of the loop needs enough photos to be wider than the hero, or a gap would show. */
-const MIN_PER_HALF = 8;
+const SECONDS_PER_ITEM = 3.2;
+/** One half of the loop needs enough photos to be wider than the hero (up to ~1900 px screens), or a gap would show. */
+const MIN_PER_HALF = 12;
 
 /**
  * Hero product strip: the photos slide to the left in a loop, without frame or background. Photos with a white
@@ -28,8 +28,8 @@ export function HeroMarquee({ items, className, imageClassName = 'size-32 sm:siz
       <ul className="hero-marquee-track flex w-max items-center" style={{ '--hero-marquee-duration': duration } as React.CSSProperties}>
         {[...half, ...half].map((p, i) => (
           // The second half repeats the first for the loop: hidden from screen readers and from the tab order.
-          <li key={`${p.id}-${i}`} className="shrink-0 px-3 sm:px-5" aria-hidden={i >= photos.length || undefined}>
-            <Link href={`/producto/${p.slug}`} title={p.title} tabIndex={i >= photos.length ? -1 : undefined} className="block transition-transform duration-300 hover:-translate-y-1">
+          <li key={`${p.id}-${i}`} className="shrink-0 px-1 sm:px-2" aria-hidden={i >= photos.length || undefined}>
+            <Link href={`/producto/${p.slug}`} title={p.title} tabIndex={i >= photos.length ? -1 : undefined} className="block cursor-pointer rounded-lg transition-transform duration-300 hover:-translate-y-1 focus-visible:outline-2 focus-visible:outline-brand-600">
               <ProductImage src={p.imageUrl} alt={i >= photos.length ? '' : p.title} className={cn('object-contain', imageClassName)} />
             </Link>
           </li>

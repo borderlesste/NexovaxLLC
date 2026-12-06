@@ -47,8 +47,9 @@ async function Hero({ hero, fallback }: { hero?: any; fallback: any[] }) {
         className="absolute inset-y-0 right-0 hidden w-[78%] items-center lg:flex [mask-image:linear-gradient(to_right,transparent,rgb(0_0_0/0.18)_30%,#000_52%)]"
         imageClassName="size-36 xl:size-40"
       />
-      <div className="relative mx-auto max-w-[1400px] px-4 py-5 lg:px-8 lg:py-8">
-        <div className="relative z-10 lg:max-w-[50%]">
+      {/* This layer spans the whole hero above the strip: clicks go through it to the photos, except on the text. */}
+      <div className="pointer-events-none relative mx-auto max-w-[1400px] px-4 py-5 lg:px-8 lg:py-8">
+        <div className="pointer-events-auto relative z-10 lg:max-w-[50%]">
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-accent-50 px-2.5 py-1 text-xs font-semibold text-accent-700">
             <Globe2 className="size-3.5" /> {pick('badge')}
           </span>
