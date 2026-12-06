@@ -16,6 +16,7 @@ import { IdentityVerificationService } from './seller/identity-verification.serv
 import { DataRetentionService } from './account/data-retention.service';
 import { ProductTranslationsService } from './catalog/product-translations.service';
 import { FxRatesService } from './fx/fx-rates.service';
+import { ProcessorFeesService } from './payments/processor-fees.service';
 
 /**
  * Scheduled maintenance (in-process worker for the MVP):
@@ -45,6 +46,7 @@ export class JobsService {
     private readonly retention: DataRetentionService,
     private readonly translations: ProductTranslationsService,
     private readonly fx: FxRatesService,
+    private readonly processorFees: ProcessorFeesService,
   ) {}
 
   /**
@@ -239,5 +241,14 @@ export class JobsService {
   @Cron(CronExpression.EVERY_30_MINUTES)
   releaseFunds() {
     return this.run('releaseFunds', 30, () => this.orders.retryPendingReleases().then(() => null));
+  }
+
+  /** Stripe/PayPal fees of captured payments, booked as a platform expense once the provider settles them. */
+  @Cron(CronExpression.EVERY_30_MINUTES)
+  syncProcessorFees() {
+    return this.run('processorFees', 30, async () => {
+      const r = await this.processorFees.syncPending();
+      return r.recorded ? `Processor fees booked: ${r.recorded}` : null;
+    });
   }
 }

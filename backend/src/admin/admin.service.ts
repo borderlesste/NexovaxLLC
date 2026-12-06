@@ -856,9 +856,17 @@ export class AdminService {
       ),
     ]);
     const paid = await this.db.one(`select coalesce(sum(requested_amount),0)::text as paid from public.payouts where status = 'PAID' and paid_at >= now() - $1::interval and currency_code = $2`, [period, currency]);
+    // What Stripe/PayPal kept from the period's payments (a platform expense; refunds don't give it back).
+    const fees = await this.db.one(
+      `select coalesce(sum(bt.fee_amount),0)::numeric(18,2)::text as fees
+         from public.payment_provider_balance_transactions bt join public.payments p on p.id = bt.payment_id
+         join public.orders o on o.id = p.order_id
+        where bt.transaction_type = 'CHARGE' and bt.currency_code = $2 and ${inWindow('o.placed_at', '$1')} and ${realOrder('o.id')}`,
+      [days, currency],
+    );
     return {
       currency,
-      kpis: { ...k, payoutsPaid: paid!.paid, activeSellers: sellers!.active, sellersWithSales: sellers!.with_sales, avgCommissionRate: Number(k!.products) > 0 ? Number(k!.commission) / Number(k!.products) : null },
+      kpis: { ...k, payoutsPaid: paid!.paid, processorFees: fees!.fees, activeSellers: sellers!.active, sellersWithSales: sellers!.with_sales, avgCommissionRate: Number(k!.products) > 0 ? Number(k!.commission) / Number(k!.products) : null },
       series,
       payouts: (await this.payouts({})).slice(0, 8),
       pendingTransfers: await this.pendingTransfers(),

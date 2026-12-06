@@ -68,6 +68,11 @@ export class PaypalService {
     );
   }
 
+  /** A capture with its seller_receivable_breakdown (PayPal's fee for it). */
+  getCapture(captureId: string) {
+    return this.call<any>('GET', `/v2/payments/captures/${encodeURIComponent(captureId)}`);
+  }
+
   // ---- disputes
   /** Sends proof (tracking, notes, files) for a dispute waiting on the seller. */
   async provideDisputeEvidence(disputeId: string, input: unknown, files: { data: Buffer; name: string; type: string }[]) {

@@ -3869,5 +3869,6 @@
 "Quitar de la campana": "Retirer de la cloche",
 "Eliminar del historial": "Supprimer de l'historique",
 "Días que una notificación leída sigue en la campana": "Jours pendant lesquels une notification lue reste dans la cloche",
-"Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "Passé ce délai, la notification lue quitte la cloche et reste seulement dans l'historique («Voir toutes les notifications»). Les non lues sont toujours affichées."
+"Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "Passé ce délai, la notification lue quitte la cloche et reste seulement dans l'historique («Voir toutes les notifications»). Les non lues sont toujours affichées.",
+"Comisiones de Stripe/PayPal: {a} · Neto: {b}": "Frais Stripe/PayPal : {a} · Net : {b}"
 }

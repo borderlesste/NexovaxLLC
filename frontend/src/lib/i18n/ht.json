@@ -3869,5 +3869,6 @@
 "Quitar de la campana": "Retire nan klòch la",
 "Eliminar del historial": "Efase nan istorik la",
 "Días que una notificación leída sigue en la campana": "Konbyen jou yon notifikasyon ki li rete nan klòch la",
-"Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "Apre delè sa a, notifikasyon ki li a soti nan klòch la epi li rete sèlman nan istorik la («Wè tout notifikasyon yo»). Sa ki pa li yo toujou parèt."
+"Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "Apre delè sa a, notifikasyon ki li a soti nan klòch la epi li rete sèlman nan istorik la («Wè tout notifikasyon yo»). Sa ki pa li yo toujou parèt.",
+"Comisiones de Stripe/PayPal: {a} · Neto: {b}": "Frè Stripe/PayPal: {a} · Nèt: {b}"
 }

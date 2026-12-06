@@ -59,6 +59,7 @@ import { WebhooksController } from './shipping/webhooks.controller';
 import { StripeService } from './payments/stripe.service';
 import { PaypalService } from './payments/paypal.service';
 import { PaymentsService } from './payments/payments.service';
+import { ProcessorFeesService } from './payments/processor-fees.service';
 import { PaymentsWebhooksController } from './payments/payments.controller';
 import { PaymentIncidentsController } from './payments/incidents.controller';
 import { PaymentIncidentsService } from './payments/incidents.service';
@@ -148,6 +149,7 @@ import { FxController } from './fx/fx.controller';
     StripeService,
     PaypalService,
     PaymentsService,
+    ProcessorFeesService,
     PoliciesService,
     PaymentIncidentsService,
     DisputeResponseService,

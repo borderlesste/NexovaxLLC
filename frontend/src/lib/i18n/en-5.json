@@ -1210,5 +1210,6 @@
 "Quitar de la campana": "Remove from the bell",
 "Eliminar del historial": "Delete from history",
 "Días que una notificación leída sigue en la campana": "Days a read notification stays in the bell",
-"Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "After this period, a read notification leaves the bell and stays only in the history («See all notifications»). Unread ones are always shown."
+"Pasado este plazo, la notificación leída sale de la campana y queda solo en el historial («Ver todas las notificaciones»). Las no leídas siempre se muestran.": "After this period, a read notification leaves the bell and stays only in the history («See all notifications»). Unread ones are always shown.",
+"Comisiones de Stripe/PayPal: {a} · Neto: {b}": "Stripe/PayPal fees: {a} · Net: {b}"
 }
