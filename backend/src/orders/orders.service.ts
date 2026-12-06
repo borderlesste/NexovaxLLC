@@ -830,7 +830,9 @@ export class OrdersService {
                   as customer_controls_seller
            from public.shipments sh join public.shipment_trackings st on st.shipment_id = sh.id
            join public.orders o on o.id = sh.order_id
-          where sh.id = $1 order by st.created_at desc limit 1 for update of sh, st`,
+          -- Lock order st → sh, the same as updateTracking() and apply_tracking_event(): the opposite
+          -- order deadlocked against the buyer's own confirmation (shipment-pickup-postgres.spec.ts P2).
+          where sh.id = $1 order by st.created_at desc limit 1 for update of st, sh`,
         [shipmentId],
         c,
       );
