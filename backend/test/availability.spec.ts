@@ -1,4 +1,4 @@
-import { AvailabilityService, evaluateRoute, RouteFacts } from '../src/geo/availability';
+import { AvailabilityService, evaluateRoute, RouteFacts, shipsToCountries } from '../src/geo/availability';
 
 const flatIntl = { code: 'INTL', name: 'Internacional', description: '', amount: 20, estimated_days: 10, requires_address: true, zone: 'INTERNATIONAL' as const };
 const pickup = { code: 'PICKUP', name: 'Retiro', description: '', amount: 0, estimated_days: 1, requires_address: false };
@@ -58,5 +58,34 @@ describe('availability by destination (NX-GEO-001)', () => {
     const result = await service.forItems('DO', [productId], [variantId]);
     expect(result.items[productId]).toMatchObject({ status, reason, shipsFrom: 'US' });
     expect(result.variants[variantId]).toMatchObject({ status, reason, shipsFrom: 'US' });
+  });
+});
+
+describe('where it does ship, when a destination rule rules the country out', () => {
+  it('a store that ships only to some countries lists them, in its order, without the current one', () => {
+    expect(ev({ destination: 'BR', store: { mode: 'ONLY', countries: ['US', 'DO', 'HT', 'MX', 'CA', 'PR'] } }))
+      .toMatchObject({ status: 'UNAVAILABLE', reason: 'STORE_EXCLUDED', shipsTo: ['US', 'DO', 'HT', 'MX', 'CA', 'PR'] });
+  });
+
+  it('a domestic-only store lists its own country', () => {
+    expect(ev({ store: { mode: 'DOMESTIC', countries: [] } })).toMatchObject({ reason: 'STORE_DOMESTIC_ONLY', shipsTo: ['US'] });
+  });
+
+  it('product rules and the marketplace list narrow it down', () => {
+    expect(shipsToCountries({ ...base, destination: 'BR', store: { mode: 'ONLY', countries: ['US', 'DO', 'HT'] }, product: { mode: 'EXCEPT', countries: ['HT'] } })).toEqual(['US', 'DO']);
+    expect(shipsToCountries({ ...base, destination: 'BR', offered: ['US', 'DO'], store: { mode: 'ONLY', countries: ['US', 'DO', 'HT'] } })).toEqual(['US', 'DO']);
+    expect(ev({ destination: 'BR', product: { mode: 'ONLY', countries: ['DO', 'US'] } })).toMatchObject({ reason: 'PRODUCT_EXCLUDED', shipsTo: ['DO', 'US'] });
+    expect(ev({ destination: 'BR', offered: ['US', 'DO', 'HT'], store: { mode: 'EXCEPT', countries: ['HT'] } })).toMatchObject({ reason: 'MARKETPLACE_NOT_SERVED', shipsTo: ['US', 'DO'] });
+  });
+
+  it('an open-ended rule ("all except …") has no list to show', () => {
+    const a = ev({ store: { mode: 'EXCEPT', countries: ['DO'] } });
+    expect(a).toMatchObject({ status: 'UNAVAILABLE', reason: 'STORE_EXCLUDED' });
+    expect(a.shipsTo).toBeUndefined();
+  });
+
+  it('only "No disponible" by a destination rule carries the list', () => {
+    expect(ev({ store: { mode: 'ONLY', countries: ['DO'] }, knownLane: true }).shipsTo).toBeUndefined();
+    expect(ev({ liveRates: false, store: { mode: 'ONLY', countries: ['DO', 'US'] } })).not.toHaveProperty('shipsTo');
   });
 });

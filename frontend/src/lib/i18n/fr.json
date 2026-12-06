@@ -3899,5 +3899,10 @@
 "Hasta 12 de tus productos publicados. Las fotos se ven sin fondo: usa fotos con fondo blanco o PNG transparente.": "Jusqu’à 12 de vos produits publiés. Les photos s’affichent sans fond : utilisez des photos sur fond blanc ou des PNG transparents.",
 "Guardar hero": "Enregistrer le hero",
 "Tienes cambios sin guardar. Si sales de la página se pierden.": "Vous avez des modifications non enregistrées. Elles seront perdues si vous quittez la page.",
-"Los cambios del hero se aplican al pulsar «Guardar cambios»; la portada se actualiza en menos de un minuto.": "Les modifications du hero s’appliquent en cliquant sur « Enregistrer les modifications » ; la page d’accueil se met à jour en moins d’une minute."
+"Los cambios del hero se aplican al pulsar «Guardar cambios»; la portada se actualiza en menos de un minuto.": "Les modifications du hero s’appliquent en cliquant sur « Enregistrer les modifications » ; la page d’accueil se met à jour en moins d’une minute.",
+"Esta tienda envía a:": "Cette boutique livre vers :",
+"Este producto se envía a:": "Ce produit est livré vers :",
+"Cambiar el destino de entrega a {c}": "Changer la destination de livraison pour {c}",
+"y {n} más": "et {n} de plus",
+"ver menos": "voir moins"
 }

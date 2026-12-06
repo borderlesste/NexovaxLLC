@@ -27,6 +27,11 @@ export interface Availability {
   reason: AvailabilityReason;
   /** Country the store ships from (not the store's domicile or where the item was made). */
   shipsFrom: string | null;
+  /**
+   * When a destination rule rules this country out: the countries it does ship to, as the store (or product)
+   * configured them. Absent when that list is open-ended (e.g. "every country except …").
+   */
+  shipsTo?: string[];
 }
 
 export type RestrictionMode = 'ALL' | 'DOMESTIC' | 'ONLY' | 'EXCEPT';
@@ -58,6 +63,27 @@ const allows = (r: Restriction | null, dest: string, origin: string | null): boo
   return !r.countries.includes(dest);
 };
 
+/** Reasons where the buyer can be told where the product does ship (a destination rule, not a missing rate). */
+const RESTRICTED: AvailabilityReason[] = ['MARKETPLACE_NOT_SERVED', 'STORE_DOMESTIC_ONLY', 'STORE_EXCLUDED', 'PRODUCT_EXCLUDED'];
+
+/**
+ * Countries this product can be sent to by its destination rules (marketplace, store, product), in the order
+ * they were configured, without the current destination. Null when the rules don't name a closed list
+ * ("all" or "all except …" on a marketplace that serves every country): there is nothing finite to show.
+ */
+export function shipsToCountries(f: Pick<RouteFacts, 'destination' | 'offered' | 'origin' | 'store' | 'product'>): string[] | null {
+  const named =
+    f.store?.mode === 'ONLY' ? f.store.countries
+    : f.store?.mode === 'DOMESTIC' ? (f.origin ? [f.origin] : [])
+    : f.product?.mode === 'ONLY' ? f.product.countries
+    : f.offered.length ? f.offered
+    : null;
+  if (!named) return null;
+  return [...new Set(named.map((c) => c.toUpperCase()))].filter(
+    (c) => c !== f.destination && (!f.offered.length || f.offered.includes(c)) && allows(f.store, c, f.origin) === true && allows(f.product, c, f.origin) === true,
+  );
+}
+
 /**
  * Country-level availability of one product for a destination. Informative: it never replaces
  * the checkout validation with the confirmed address. Uncertainty (no address, a provider that
@@ -65,7 +91,10 @@ const allows = (r: Restriction | null, dest: string, origin: string | null): boo
  */
 export function evaluateRoute(f: RouteFacts): Availability {
   const shipsFrom = f.origin;
-  const out = (status: AvailabilityStatus, reason: AvailabilityReason): Availability => ({ status, reason, shipsFrom });
+  const out = (status: AvailabilityStatus, reason: AvailabilityReason): Availability => {
+    const shipsTo = status === 'UNAVAILABLE' && RESTRICTED.includes(reason) ? shipsToCountries(f) : null;
+    return shipsTo?.length ? { status, reason, shipsFrom, shipsTo } : { status, reason, shipsFrom };
+  };
   if (f.offered.length && !f.offered.includes(f.destination)) return out('UNAVAILABLE', 'MARKETPLACE_NOT_SERVED');
   if (!f.requiresShipping) return out('AVAILABLE', 'NO_SHIPPING_NEEDED');
   const store = allows(f.store, f.destination, f.origin);

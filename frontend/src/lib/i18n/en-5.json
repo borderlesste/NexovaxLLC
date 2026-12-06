@@ -1240,5 +1240,10 @@
 "Hasta 12 de tus productos publicados. Las fotos se ven sin fondo: usa fotos con fondo blanco o PNG transparente.": "Up to 12 of your published products. Photos appear without a background: use photos with a white background or transparent PNGs.",
 "Guardar hero": "Save hero",
 "Tienes cambios sin guardar. Si sales de la página se pierden.": "You have unsaved changes. They are lost if you leave the page.",
-"Los cambios del hero se aplican al pulsar «Guardar cambios»; la portada se actualiza en menos de un minuto.": "Hero changes apply when you press “Save changes”; the home page updates in less than a minute."
+"Los cambios del hero se aplican al pulsar «Guardar cambios»; la portada se actualiza en menos de un minuto.": "Hero changes apply when you press “Save changes”; the home page updates in less than a minute.",
+"Esta tienda envía a:": "This store ships to:",
+"Este producto se envía a:": "This product ships to:",
+"Cambiar el destino de entrega a {c}": "Change the delivery destination to {c}",
+"y {n} más": "and {n} more",
+"ver menos": "show less"
 }

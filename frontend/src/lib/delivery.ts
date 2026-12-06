@@ -102,6 +102,8 @@ export interface Availability {
   reason: string;
   /** Country the store ships from. */
   shipsFrom: string | null;
+  /** When a destination rule rules the country out: where it does ship (as configured). */
+  shipsTo?: string[];
 }
 
 /**

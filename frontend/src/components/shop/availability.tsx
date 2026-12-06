@@ -1,8 +1,10 @@
 'use client';
-import { CheckCircle2, CircleHelp, MapPin, XCircle } from 'lucide-react';
+import { useState } from 'react';
+import { CheckCircle2, ChevronDown, ChevronUp, CircleHelp, MapPin, XCircle } from 'lucide-react';
 import { availabilityText, useAvailability, useAvailabilityMany, useDelivery, type Availability } from '@/lib/delivery';
 import { countryName, t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { flagEmoji, useFlagEmoji } from '@/lib/flags';
 import { DeliveryCountrySelector } from '@/components/layout/delivery-country-selector';
 
 const TONE = {
@@ -36,15 +38,78 @@ export function AvailabilityPanel({ productId, variantId, className }: { product
   const tone = TONE[a.status];
   const Icon = tone.icon;
   const { title, detail } = textOf(a, country);
+  const shipsTo = a.status === 'UNAVAILABLE' ? a.shipsTo ?? [] : [];
   return (
     <div className={cn('flex items-start gap-3 rounded-xl border px-4 py-3 text-sm', tone.box, className)} data-availability={a.status} role="status">
       <Icon className="mt-0.5 size-5 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{title}</p>
-        {detail && <p className="mt-0.5 text-xs opacity-90">{detail}</p>}
+        {shipsTo.length ? (
+          <ShipsToList countries={shipsTo} productRule={a.reason === 'PRODUCT_EXCLUDED'} />
+        ) : (
+          detail && <p className="mt-0.5 text-xs opacity-90">{detail}</p>
+        )}
       </div>
       <DeliveryCountrySelector compact className="shrink-0 bg-white/70 text-ink" />
     </div>
+  );
+}
+
+/** Countries shown before «y N más». */
+const SHIPS_TO_VISIBLE = 3;
+
+/**
+ * "Esta tienda envía a: 🇺🇸 Estados Unidos · 🇩🇴 República Dominicana · 🇭🇹 Haití · y 3 más ▾": the destinations the
+ * store (or product) has configured. Picking one makes it the delivery destination, which updates prices,
+ * shipping, currency and this panel (e.g. to buy a gift for someone in another country).
+ */
+function ShipsToList({ countries, productRule }: { countries: string[]; productRule: boolean }) {
+  const { setCountry } = useDelivery();
+  const flags = useFlagEmoji();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const extra = countries.length - SHIPS_TO_VISIBLE;
+  const shown = open || extra <= 0 ? countries : countries.slice(0, SHIPS_TO_VISIBLE);
+  const pick = async (cc: string) => {
+    setBusy(cc);
+    try {
+      await setCountry(cc);
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <p className="mt-0.5 text-xs leading-relaxed" data-ships-to>
+      <span className="opacity-90">{productRule ? t('Este producto se envía a:') : t('Esta tienda envía a:')}</span>{' '}
+      {shown.map((cc, i) => {
+        const name = countryName(cc) || cc;
+        return (
+          <span key={cc}>
+            {i > 0 && <span className="opacity-60"> · </span>}
+            <button
+              type="button"
+              onClick={() => pick(cc)}
+              disabled={!!busy}
+              title={t('Cambiar el destino de entrega a {c}', { c: name })}
+              className="font-semibold underline-offset-2 hover:underline disabled:opacity-60"
+              data-ships-to-country={cc}
+            >
+              {flags && <span aria-hidden="true">{flagEmoji(cc)} </span>}
+              {name}
+            </button>
+          </span>
+        );
+      })}
+      {extra > 0 && (
+        <>
+          <span className="opacity-60"> · </span>
+          <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="inline-flex items-center gap-0.5 font-semibold underline-offset-2 hover:underline" data-ships-to-more>
+            {open ? t('ver menos') : t('y {n} más', { n: extra })}
+            {open ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+          </button>
+        </>
+      )}
+    </p>
   );
 }
 
