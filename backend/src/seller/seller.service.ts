@@ -811,10 +811,11 @@ export class SellerService {
           c,
         );
       }
+      // Texts changed → translate them in the background. Same transaction as the edit, so the job's
+      // source_hash always matches the saved texts (catalog search uses it to skip outdated translations).
+      await this.translations.enqueue(product.id, c);
       return product.id;
     });
-    // Texts changed → translate them into the other languages in the background.
-    await this.translations.enqueue(id).catch(() => undefined);
     return this.getProduct(sellerId, id);
   }
 

@@ -36,6 +36,14 @@ export const SOURCE_HASH_SQL = (p: string, seo: string) =>
   `md5(concat_ws(chr(31), ${p}.title, coalesce(${p}.short_description,''), coalesce(${p}.description,''), coalesce(${p}.size_guide,''),
                  coalesce(${seo}.meta_title,''), coalesce(${seo}.meta_description,'')))`;
 
+/**
+ * A translation row that may be used for search: a seller correction, or an automatic translation of the
+ * product's current texts. The job's source_hash is the current hash (saveProduct queues the product in
+ * the same transaction that changes its texts), which keeps the search free of a per-row md5.
+ */
+export const USABLE_TRANSLATION_SQL = (pt: string) =>
+  `(${pt}.is_manual or ${pt}.source_hash = (select j.source_hash from public.nx_product_translation_jobs j where j.product_id = ${pt}.product_id))`;
+
 const PRODUCT_TEXTS_SQL = `
   select p.id, p.title, p.short_description, p.description, p.size_guide, seo.meta_title, seo.meta_description,
          ${SOURCE_HASH_SQL('p', 'seo')} as source_hash
@@ -50,7 +58,7 @@ const rowTexts = (r: any): ProductTexts => ({
   metaDescription: r.meta_description ?? null,
 });
 
-interface TranslationResult {
+export interface TranslationResult {
   sourceLocale: ProductLocale | null;
   translations: Partial<Record<ProductLocale, ProductTexts>>;
 }
@@ -154,14 +162,18 @@ export class ProductTranslationsService {
     }
     const texts = rowTexts(row);
     const result = s.provider === 'GOOGLE' ? await this.googleTranslate(texts, key) : await this.claudeTranslate(texts, s.model, key);
-    await this.db.tx(async (c) => {
+    // Every language other than the original must come back with every text the seller filled in.
+    // A missing language or text is saved for none of it and retried (with backoff, FAILED after MAX_ATTEMPTS):
+    // the job is DONE only when the product is fully translated.
+    const missing = missingLocales(texts, result);
+    const saved = await this.db.tx(async (c) => {
       // The seller may have edited the product while we were translating: keep the job pending for the new text.
       const still = await this.db.one(`${PRODUCT_TEXTS_SQL} where p.id = $1 for update of p`, [productId], c);
-      if (!still || still.source_hash !== row.source_hash) return;
+      if (!still || still.source_hash !== row.source_hash) return false;
       // The product's own language never has a row (the original is shown).
       if (result.sourceLocale) await this.db.exec(`delete from public.nx_product_translations where product_id = $1 and locale = $2`, [productId, result.sourceLocale], c);
       for (const [locale, t] of Object.entries(result.translations) as [ProductLocale, ProductTexts][]) {
-        if (locale === result.sourceLocale || !t?.title?.trim()) continue;
+        if (locale === result.sourceLocale || missing.includes(locale)) continue;
         await this.db.exec(
           `insert into public.nx_product_translations
              (product_id, locale, title, short_description, description, size_guide, meta_title, meta_description, is_manual, source_hash, provider, updated_at)
@@ -176,13 +188,20 @@ export class ProductTranslationsService {
           c,
         );
       }
+      if (missing.length) {
+        await this.db.exec(`update public.nx_product_translation_jobs set source_locale = $2 where product_id = $1 and source_hash = $3`, [productId, result.sourceLocale, row.source_hash], c);
+        return true;
+      }
       await this.db.exec(
         `update public.nx_product_translation_jobs set status = 'DONE', source_locale = $2, attempts = 0, last_error = null, updated_at = now()
           where product_id = $1 and source_hash = $3`,
         [productId, result.sourceLocale, row.source_hash],
         c,
       );
+      return true;
     });
+    // The complete languages are saved; the job stays PENDING and processDue() schedules the retry.
+    if (saved && missing.length) throw new Error(`Incomplete translation from ${s.provider}: missing ${missing.join(', ')}`);
     return true;
   }
 
@@ -256,7 +275,10 @@ export class ProductTranslationsService {
       if (target === source) continue;
       const data = await call('', { q: present.map((f) => texts[f]), target, format: 'text', ...(source ? { source } : {}) });
       const t: any = { ...texts };
-      present.forEach((f, i) => (t[f] = decodeEntities(data?.translations?.[i]?.translatedText ?? texts[f])));
+      present.forEach((f, i) => {
+        const out = data?.translations?.[i]?.translatedText;
+        t[f] = typeof out === 'string' && out.trim() ? decodeEntities(out) : null; // missing → incomplete, never the original
+      });
       translations[target] = t;
     }
     return { sourceLocale: source, translations };
@@ -275,13 +297,21 @@ export class ProductTranslationsService {
     collect(body, found, 0);
     if (!found.length) return body;
     const ids = [...new Set(found.map((p) => p.id))];
+    // `fresh`: the row was made from the product's current texts. An automatic translation of an older
+    // text is never shown (the original is, until the job translates the new text). A seller correction
+    // is kept: the seller decides when to update it (the editor flags it as outdated).
     const rows = await this.db.many(
-      `select product_id, title, short_description, description, size_guide, meta_title, meta_description, is_manual
-         from public.nx_product_translations where locale = $1 and product_id = any($2::uuid[])`,
+      `select t.product_id, t.title, t.short_description, t.description, t.size_guide, t.meta_title, t.meta_description, t.is_manual,
+              t.source_hash = ${SOURCE_HASH_SQL('p', 'seo')} as fresh
+         from public.nx_product_translations t
+         join public.products p on p.id = t.product_id
+         left join public.product_seo seo on seo.product_id = p.id
+        where t.locale = $1 and t.product_id = any($2::uuid[])`,
       [locale, ids],
     );
-    if (!rows.length) return body;
-    const byId = new Map(rows.map((r: any) => [r.product_id, r]));
+    const usable = rows.filter((r: any) => r.is_manual || r.fresh === true);
+    if (!usable.length) return body;
+    const byId = new Map(usable.map((r: any) => [r.product_id, r]));
     const swap = new Map<any, any>();
     for (const p of found) {
       const t = byId.get(p.id);
@@ -369,11 +399,22 @@ export class ProductTranslationsService {
 
 const clip = (v: string | null | undefined, n: number) => (v == null ? null : String(v).slice(0, n));
 
-/** A text the seller left empty stays empty in every language. */
+const filled = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+
+/** A text the seller left empty stays empty in every language; a text the provider left out stays null (incomplete). */
 function keepNulls(src: ProductTexts, t: Partial<ProductTexts>): ProductTexts {
   const out: any = {};
-  for (const f of FIELDS) out[f] = src[f] == null || src[f] === '' ? null : typeof t[f] === 'string' && t[f]!.trim() ? t[f] : src[f];
+  for (const f of FIELDS) out[f] = !filled(src[f]) ? null : filled(t[f]) ? t[f] : null;
   return out;
+}
+
+/** Languages (other than the original) that did not come back with every text the seller filled in. */
+export function missingLocales(src: ProductTexts, result: TranslationResult): ProductLocale[] {
+  return PRODUCT_LOCALES.filter((l) => {
+    if (l === result.sourceLocale) return false;
+    const t = result.translations[l];
+    return !t || FIELDS.some((f) => filled(src[f]) && !filled(t[f]));
+  });
 }
 
 function decodeEntities(s: string) {

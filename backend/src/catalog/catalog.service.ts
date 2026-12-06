@@ -1,6 +1,7 @@
 import { cached } from '../common/single-flight';
 import { Injectable, Logger } from '@nestjs/common';
 import { taxonomyOptionLabel } from '../common/i18n-catalog';
+import { USABLE_TRANSLATION_SQL } from './product-translations.service';
 import { attributeLabel } from '../common/attributes';
 import { DbService } from '../db/db.service';
 import { SettingsService, CATALOG_PAGE_SIZE_MAX } from '../settings/settings.service';
@@ -69,7 +70,7 @@ export function searchMatch(param: string) {
             or exists (select 1 from public.brands b where b.id = p.brand_id and public.nx_search_norm(b.name) like '%' || w || '%')
             or exists (select 1 from public.categories cc where cc.id = p.category_id and public.nx_search_norm(cc.name) like '%' || w || '%')
             or (length(w) >= 4 and extensions.word_similarity(w, public.nx_search_norm(p.title)) >= 0.5)
-            or exists (select 1 from public.nx_product_translations pt where pt.product_id = p.id
+            or exists (select 1 from public.nx_product_translations pt where pt.product_id = p.id and ${USABLE_TRANSLATION_SQL('pt')}
                          and (pt.search_text like '%' || w || '%'
                               or (length(w) >= 4 and extensions.word_similarity(w, pt.search_title) >= 0.5)))))`;
 }
@@ -85,7 +86,7 @@ const titleScore = (param: string, normTitle: string) =>
  */
 export function searchScore(param: string) {
   return `greatest(${titleScore(param, 'public.nx_search_norm(p.title)')},
-           coalesce((select max(${titleScore(param, 'pt.search_title')}) from public.nx_product_translations pt where pt.product_id = p.id), 0))`;
+           coalesce((select max(${titleScore(param, 'pt.search_title')}) from public.nx_product_translations pt where pt.product_id = p.id and ${USABLE_TRANSLATION_SQL('pt')}), 0))`;
 }
 
 /** Accent/case-insensitive, typo-tolerant match of a name column against $1. */
