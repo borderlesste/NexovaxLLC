@@ -3753,5 +3753,7 @@
 "{v} (agotado)": "{v} (épuisé)",
 "Agotado: {v}": "Épuisé : {v}",
 "Color de la foto": "Couleur de la photo",
-"Todos los colores": "Toutes les couleurs"
+"Todos los colores": "Toutes les couleurs",
+"Cobrado en {b}. Equivale a ≈ {l}.": "Débité en {b}. Cela équivaut à ≈ {l}.",
+"Tasa del día de la compra: 1 {b} = {r} {c} ({d}). Tu banco puede usar su propia tasa.": "Taux du jour de l’achat : 1 {b} = {r} {c} ({d}). Votre banque peut appliquer son propre taux."
 }

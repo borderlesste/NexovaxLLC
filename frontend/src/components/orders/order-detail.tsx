@@ -19,6 +19,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { ProductImage } from '@/components/shop/product-card';
 import { CancellationPanel, CancelPurchaseDialog } from './cancellation';
 import { OrderIssuesCard } from './order-issues';
+import { OrderLocalEquivalent } from '@/components/shop/local-price';
 
 type Role = 'customer' | 'seller' | 'admin';
 
@@ -288,6 +289,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
             {order.totals.affiliate !== undefined && Number(order.totals.affiliate) > 0 && <div className="flex justify-between text-muted"><dt>{t('Comisión de afiliado')}</dt><dd>{money(order.totals.affiliate, order.currency)}</dd></div>}
             <div className="flex justify-between border-t border-line pt-2 text-base font-extrabold"><dt>{t('Total')}</dt><dd>{money(order.totals.total, order.currency)}</dd></div>
           </dl>
+          {role === 'customer' && <OrderLocalEquivalent fx={order.localEquivalent} className="mt-2" />}
           {role === 'customer' && <Button variant="outline" className="mt-4 w-full" asChild><Link href={`/cuenta/pedidos/${order.id}/recibo`} data-receipt-link><FileText /> {t('Ver recibo de compra')}</Link></Button>}
         </div>
         <OrderIssuesCard order={order} role={role} onContactSeller={contactSeller} />

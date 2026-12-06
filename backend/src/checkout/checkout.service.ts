@@ -20,6 +20,7 @@ import { ONLINE_PAYMENT_TTL_MIN, PaymentsService } from '../payments/payments.se
 import { MailService } from '../mail/mail.service';
 import { AvailabilityService } from '../geo/availability';
 import { freeShippingPolicies, qualifiesForFreeShipping, SELLER_FREE_SHIPPING, sellerFreeShippingOption } from '../shipping/free-shipping';
+import { saveCheckoutFxSnapshot } from '../fx/fx-snapshot';
 
 const ENGINE = 'nx-checkout-2.0';
 const SANDBOX_PROVIDER = 'RD_SANDBOX';
@@ -838,6 +839,8 @@ export class CheckoutService {
       return sessionId;
     });
 
+    // Local-currency equivalent the buyer saw (receipt, e-mail). Informative and best effort: never blocks the order.
+    if (!replayed) await saveCheckoutFxSnapshot(this.db, this.settings, checkoutId, address.country_code);
     const result = await this.resultFor(checkoutId, userId);
     if (replayed) return result;
     if (result.orderId) {

@@ -122,3 +122,40 @@ describe('local prices for buyers', () => {
     expect(localizeMessage('El país DO está en dos monedas (DOP y HTG).', 'en')).toBe('The country DO is in two currencies (DOP and HTG).');
   });
 });
+
+describe('local equivalent frozen on the order', () => {
+  const { saveCheckoutFxSnapshot, orderFxSnapshot } = require('../src/fx/fx-snapshot');
+  const fresh = new Date().toISOString();
+  const settings = (over: any = {}) => ({
+    get: async () => ({ ...DEFAULT_FX_RATES, enabled: true, showToBuyers: true, currencies: [{ code: 'DOP', marginPercent: 0, countries: ['DO'] }], ...over }),
+    currency: async () => 'USD',
+  });
+  function db(payment: any) {
+    const exec = jest.fn(async () => 1);
+    return {
+      exec,
+      many: jest.fn(async () => [{ code: 'DOP', rate: '61.35', rate_at: fresh, fetched_at: fresh, provider: 'OPEN_EXCHANGE_RATES' }]),
+      one: jest.fn(async () => payment),
+    };
+  }
+
+  it('stores the local total for the delivery country at the rate the buyer saw', async () => {
+    const d = db({ amount: '20.00', currency_code: 'USD' });
+    await saveCheckoutFxSnapshot(d, settings(), 'chk-1', 'do');
+    expect(d.exec).toHaveBeenCalledTimes(1);
+    const params = (d.exec.mock.calls[0] as any[])[1];
+    expect(params).toEqual(['chk-1', 'DO', 'USD', 'DOP', 61.35, fresh, '20.00', '1227.00']);
+  });
+
+  it('skips countries without a local currency, the feature off, and never throws', async () => {
+    const us = db({ amount: '20.00', currency_code: 'USD' });
+    await saveCheckoutFxSnapshot(us, settings(), 'chk-1', 'US');
+    const off = db({ amount: '20.00', currency_code: 'USD' });
+    await saveCheckoutFxSnapshot(off, settings({ showToBuyers: false }), 'chk-1', 'DO');
+    expect(us.exec).not.toHaveBeenCalled();
+    expect(off.exec).not.toHaveBeenCalled();
+    const broken: any = { many: async () => { throw new Error('relation does not exist'); }, one: async () => null, exec: jest.fn() };
+    await expect(saveCheckoutFxSnapshot(broken, settings(), 'chk-1', 'DO')).resolves.toBeUndefined();
+    await expect(orderFxSnapshot({ one: async () => { throw new Error('missing table'); } }, 'o1')).resolves.toBeNull();
+  });
+});

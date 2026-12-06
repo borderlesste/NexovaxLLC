@@ -3753,5 +3753,7 @@
 "{v} (agotado)": "{v} (fini)",
 "Agotado: {v}": "Fini: {v}",
 "Color de la foto": "Koulè foto a",
-"Todos los colores": "Tout koulè yo"
+"Todos los colores": "Tout koulè yo",
+"Cobrado en {b}. Equivale a ≈ {l}.": "Peye an {b}. Sa vo ≈ {l}.",
+"Tasa del día de la compra: 1 {b} = {r} {c} ({d}). Tu banco puede usar su propia tasa.": "To jou acha a: 1 {b} = {r} {c} ({d}). Bank ou ka itilize pwòp to li."
 }

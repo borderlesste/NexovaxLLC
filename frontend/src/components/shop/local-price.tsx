@@ -86,3 +86,15 @@ export function CurrencySwitch({ className }: { className?: string }) {
     </div>
   );
 }
+
+/** Order (receipt, order page): local equivalent frozen at checkout, with the rate the buyer saw. */
+export function OrderLocalEquivalent({ fx, className }: { fx?: { baseCurrency: string; currency: string; rate: number; rateAt: string; localTotal: string } | null; className?: string }) {
+  if (!fx) return null;
+  const rate = Number(fx.rate).toLocaleString(getIntlLocale(), { maximumFractionDigits: 4 });
+  return (
+    <div className={cn('text-xs text-muted', className)} data-order-local-equivalent>
+      <p>{t('Cobrado en {b}. Equivale a ≈ {l}.', { b: fx.baseCurrency, l: money(fx.localTotal, fx.currency) })}</p>
+      <p>{t('Tasa del día de la compra: 1 {b} = {r} {c} ({d}). Tu banco puede usar su propia tasa.', { b: fx.baseCurrency, r: rate, c: fx.currency, d: fmtDate(fx.rateAt) })}</p>
+    </div>
+  );
+}

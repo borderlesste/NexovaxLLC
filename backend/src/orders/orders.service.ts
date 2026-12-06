@@ -18,6 +18,7 @@ import { carrierTrackingUrl, isKnownCarrier, safeExternalUrl, trackingLink } fro
 import { ShippingSettlementService } from '../shipping/shipping-settlement.service';
 import { CANCELLABLE_SQL, CancellationsService } from './cancellations.service';
 import { realOrder } from '../common/live-orders';
+import { orderFxSnapshot } from '../fx/fx-snapshot';
 
 export type OrderScope = { kind: 'customer'; userId: string } | { kind: 'seller'; sellerId: string } | { kind: 'admin' };
 
@@ -336,6 +337,8 @@ export class OrdersService {
       currency: o.currency_code,
       tax: o.tax_info ? { name: o.tax_info.code ?? 'Tax', rate: o.tax_info.rate != null ? Number(o.tax_info.rate) : null, country: o.tax_info.country ?? null } : null,
       totals,
+      // Approximate amount in the buyer's local currency at the day's rate when the order was placed (charged in `currency`).
+      localEquivalent: await orderFxSnapshot(this.db, o.id),
       customer: { id: o.customer_id, name: o.customer_name, email: scope.kind === 'customer' ? o.customer_email : maskEmail(o.customer_email, scope.kind), phone: o.customer_phone },
       shippingAddress: address
         ? { recipientName: address.recipient_name, line1: address.line1, line2: address.line2, city: address.city, region: address.region, postalCode: address.postal_code, countryCode: address.country_code, phone: address.phone }

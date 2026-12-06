@@ -1094,5 +1094,7 @@
 "{v} (agotado)": "{v} (sold out)",
 "Agotado: {v}": "Sold out: {v}",
 "Color de la foto": "Photo color",
-"Todos los colores": "All colors"
+"Todos los colores": "All colors",
+"Cobrado en {b}. Equivale a ≈ {l}.": "Charged in {b}. That’s ≈ {l}.",
+"Tasa del día de la compra: 1 {b} = {r} {c} ({d}). Tu banco puede usar su propia tasa.": "Rate on the day of purchase: 1 {b} = {r} {c} ({d}). Your bank may use its own rate."
 }

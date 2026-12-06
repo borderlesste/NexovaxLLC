@@ -6,6 +6,7 @@ import { DbService } from '../db/db.service';
 import { categoryForTemplate, NotificationsService } from '../notifications/notifications.service';
 import { orderRef, paymentRef, payoutRef, refundRef, returnRef, ticketRef } from '../common/refs';
 import { esc, intlLocale, mailRuntime, webUrl, ItemLine, itemsTable, itemsText, layout, Locale, money, p, Rendered, rows } from './mail.templates';
+import { orderFxSnapshot } from '../fx/fx-snapshot';
 
 interface SendInput {
   template: string;
@@ -362,6 +363,16 @@ export class MailService {
             ht: one ? `Boutik ${join('ak')} resevwa avi epi n ap fè w konnen lè atik ou yo pati.` : `Boutik ${join('ak')} resevwa avi epi n ap fè w konnen lè atik ou yo pati.`,
           };
       const discount = Number(o.discount ?? 0);
+      const fx = await orderFxSnapshot(this.db, orderId);
+      const fxRate = fx ? Number(fx.rate.toFixed(4)) : 0;
+      const fxLine = fx && fx.baseCurrency === cur
+        ? p(`<span style="color:#64748b;font-size:13px">${esc(t(
+            `Cobrado en ${cur}. Equivale a ≈ ${money(fx.localTotal, fx.currency, l)} con la tasa del día (1 ${cur} = ${fxRate} ${fx.currency}). Tu banco puede usar su propia tasa.`,
+            `Charged in ${cur}. That’s about ${money(fx.localTotal, fx.currency, l)} at the day’s rate (1 ${cur} = ${fxRate} ${fx.currency}). Your bank may use its own rate.`,
+            `Débité en ${cur}. Cela équivaut à environ ${money(fx.localTotal, fx.currency, l)} au taux du jour (1 ${cur} = ${fxRate} ${fx.currency}). Votre banque peut appliquer son propre taux.`,
+            `Peye an ${cur}. Sa vo apeprè ${money(fx.localTotal, fx.currency, l)} ak to jodi a (1 ${cur} = ${fxRate} ${fx.currency}). Bank ou ka itilize pwòp to li.`,
+          ))}</span>`)
+        : '';
       const taxRate = o.tax_rate != null && o.tax_rate !== '' && Number(o.tax_rate) > 0 ? +(Number(o.tax_rate) * 100).toFixed(2) : null;
       await this.send({
         template: 'ORDER_CONFIRMED',
@@ -389,6 +400,7 @@ export class MailService {
               ],
               { boldLast: true },
             ) +
+            fxLine +
             (address.length ? p(`<b>${t('Dirección de entrega', 'Shipping address', 'Adresse de livraison', 'Adrès livrezon')}</b><br>${address.map(esc).join('<br>')}`) : '') +
             p(`<a href="${esc(receiptUrl)}" style="color:#0a6cf5">${t('Ver o descargar el recibo de compra', 'View or download your receipt', 'Voir ou télécharger le reçu', 'Wè oswa telechaje resi a')}</a>`),
           cta: { label: t('Ver mi pedido', 'View my order', 'Voir ma commande', 'Wè kòmand mwen'), url: `${webUrl()}/cuenta/pedidos/${orderId}` },

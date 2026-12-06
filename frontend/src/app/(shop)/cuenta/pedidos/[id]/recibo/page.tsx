@@ -10,6 +10,7 @@ import { fmtDateTime, money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ErrorBox, PageLoader } from '@/components/ui/misc';
 import { LogoMark } from '@/components/layout/logo';
+import { OrderLocalEquivalent } from '@/components/shop/local-price';
 
 /** How the order was paid, as shown to the buyer. */
 function paymentLabel(payment: any) {
@@ -153,6 +154,7 @@ export default function ReceiptPage({ params }: { params: Promise<{ id: string }
             <div className="flex justify-between border-t border-line pt-2 text-base font-extrabold" data-receipt-total>
               <dt>{paid ? t('Total pagado') : t('Total a pagar')}</dt><dd>{money(o.totals.total, cur)}</dd>
             </div>
+            <OrderLocalEquivalent fx={o.localEquivalent} className="pt-1 text-right" />
           </dl>
         </section>
 
