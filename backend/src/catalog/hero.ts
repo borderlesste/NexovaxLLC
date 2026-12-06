@@ -13,7 +13,7 @@ export const heroProductIds = (v: unknown): string[] =>
   [...new Set((Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && UUID.test(x)).map((x) => x.toLowerCase()))]
     .slice(0, HERO_MAX_PRODUCTS);
 
-/** Landing hero. Empty texts use the default wording, translated; no products = the featured or popular ones. */
+/** Landing hero. Empty texts use the default wording, translated; no products listed = the most viewed ones. */
 export interface LandingHero {
   enabled: boolean;
   badge: string; badgeEn: string; badgeFr: string; badgeHt: string;

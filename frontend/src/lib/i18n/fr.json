@@ -3878,7 +3878,7 @@
 "Producto no publicado": "Produit non publié",
 "No se muestra hasta que vuelva a estar publicado": "Non affiché tant qu’il n’est pas republié",
 "Sin foto: no se muestra en el hero": "Sans photo : non affiché dans le hero",
-"Ninguno: se muestran los productos destacados o, si no hay, los más populares.": "Aucun : les produits mis en avant sont affichés ou, à défaut, les plus populaires.",
+"Ninguno: el hero muestra los productos más vistos de los últimos 30 días.": "Aucun : le hero affiche les produits les plus consultés des 30 derniers jours.",
 "Elige los productos que pasan por el hero de tu tienda.": "Choisissez les produits qui défilent dans le hero de votre boutique.",
 "Buscar producto publicado…": "Rechercher un produit publié…",
 "Elegido": "Choisi",
@@ -3897,5 +3897,7 @@
 "Ej.: Nueva colección de verano": "Ex. : Nouvelle collection d’été",
 "Productos del hero": "Produits du hero",
 "Hasta 12 de tus productos publicados. Las fotos se ven sin fondo: usa fotos con fondo blanco o PNG transparente.": "Jusqu’à 12 de vos produits publiés. Les photos s’affichent sans fond : utilisez des photos sur fond blanc ou des PNG transparents.",
-"Guardar hero": "Enregistrer le hero"
+"Guardar hero": "Enregistrer le hero",
+"Tienes cambios sin guardar. Si sales de la página se pierden.": "Vous avez des modifications non enregistrées. Elles seront perdues si vous quittez la page.",
+"Los cambios del hero se aplican al pulsar «Guardar cambios»; la portada se actualiza en menos de un minuto.": "Les modifications du hero s’appliquent en cliquant sur « Enregistrer les modifications » ; la page d’accueil se met à jour en moins d’une minute."
 }

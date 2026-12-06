@@ -2,6 +2,7 @@ jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}) }));
 import { HERO_MAX_PRODUCTS, inChosenOrder, normalizeLandingHero, normalizeStoreHero } from '../src/catalog/hero';
 import { normalizeHomeLayout } from '../src/catalog/home-layout';
 import { SellerService } from '../src/seller/seller.service';
+import { CatalogService } from '../src/catalog/catalog.service';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -78,5 +79,37 @@ describe('store hero (seller panel)', () => {
     await seller.updateStoreHero('seller', { enabled: false, title: '', subtitle: '', productIds: [] });
     expect(db.many).not.toHaveBeenCalled();
     expect(JSON.parse(db.exec.mock.calls[0][1][1])).toEqual({ enabled: false, title: '', subtitle: '', productIds: [] });
+  });
+});
+
+describe('landing hero products', () => {
+  const card = (n: number, photo = true) => ({ id: id(n), imageUrl: photo ? `/api/media/${n}` : null });
+  const setup = (byIds: any[], mostViewed: any[]) => {
+    const catalog = new CatalogService({} as any, {} as any);
+    const list = jest.spyOn(catalog, 'listProducts').mockImplementation(async (q: any) => ({ items: q.ids ? byIds : mostViewed }) as any);
+    return { catalog, list };
+  };
+
+  it('shows exactly the products the admin listed, in the admin’s order', async () => {
+    const { catalog, list } = setup([card(1), card(2), card(3)], [card(9)]);
+    const items = await catalog.landingHeroItems([id(3), id(1), id(2)]);
+    expect(items.map((p: any) => p.id)).toEqual([id(3), id(1), id(2)]);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list.mock.calls[0][0]).toMatchObject({ ids: [id(3), id(1), id(2)], pageSize: 12 });
+  });
+
+  it('with an empty list, shows the most viewed products that have a photo, up to 12', async () => {
+    const viewed = [card(1, false), ...Array.from({ length: 15 }, (_, i) => card(i + 2))];
+    const { catalog, list } = setup([], viewed);
+    const items = await catalog.landingHeroItems([]);
+    expect(list.mock.calls[0][0]).toMatchObject({ sort: 'most_viewed' });
+    expect(items).toHaveLength(12);
+    expect(items.map((p: any) => p.id)).not.toContain(id(1));
+    expect(items[0].id).toBe(id(2));
+  });
+
+  it('a list whose products are all no longer for sale falls back to the most viewed', async () => {
+    const { catalog } = setup([], [card(7)]);
+    expect((await catalog.landingHeroItems([id(4)])).map((p: any) => p.id)).toEqual([id(7)]);
   });
 });

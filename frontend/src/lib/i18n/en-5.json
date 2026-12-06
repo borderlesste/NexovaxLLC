@@ -1219,7 +1219,7 @@
 "Producto no publicado": "Product not published",
 "No se muestra hasta que vuelva a estar publicado": "Not shown until it is published again",
 "Sin foto: no se muestra en el hero": "No photo: not shown in the hero",
-"Ninguno: se muestran los productos destacados o, si no hay, los más populares.": "None: the featured products are shown or, if there are none, the most popular.",
+"Ninguno: el hero muestra los productos más vistos de los últimos 30 días.": "None: the hero shows the most viewed products of the last 30 days.",
 "Elige los productos que pasan por el hero de tu tienda.": "Choose the products that pass through your store’s hero.",
 "Buscar producto publicado…": "Search published product…",
 "Elegido": "Chosen",
@@ -1238,5 +1238,7 @@
 "Ej.: Nueva colección de verano": "E.g.: New summer collection",
 "Productos del hero": "Hero products",
 "Hasta 12 de tus productos publicados. Las fotos se ven sin fondo: usa fotos con fondo blanco o PNG transparente.": "Up to 12 of your published products. Photos appear without a background: use photos with a white background or transparent PNGs.",
-"Guardar hero": "Save hero"
+"Guardar hero": "Save hero",
+"Tienes cambios sin guardar. Si sales de la página se pierden.": "You have unsaved changes. They are lost if you leave the page.",
+"Los cambios del hero se aplican al pulsar «Guardar cambios»; la portada se actualiza en menos de un minuto.": "Hero changes apply when you press “Save changes”; the home page updates in less than a minute."
 }

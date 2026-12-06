@@ -9,7 +9,7 @@ import { notFound } from '../common/errors';
 import { clampPage, clampPageSize } from '../common/paging';
 import { soldOrder } from '../common/sales-sql';
 import { productHasPreorderSql } from '../preorders/preorders.sql';
-import { FLASH_ENDS_SQL, mapProductCard, mediaUrl, PRODUCT_CARD_JOINS, PRODUCT_CARD_SELECT } from './catalog.sql';
+import { FLASH_ENDS_SQL, mapProductCard, mediaUrl, MOST_VIEWED_SQL, PRODUCT_CARD_JOINS, PRODUCT_CARD_SELECT } from './catalog.sql';
 import type { HomeSection, HomeSectionKey } from './home-layout';
 import { HERO_MAX_PRODUCTS, inChosenOrder, normalizeStoreHero } from './hero';
 import { publicSellerIdentity, SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
@@ -37,7 +37,7 @@ export interface ProductQuery {
   minDiscount?: number;
   /** Only products with a running store flash deal, ending soonest first (home "Ofertas relámpago"). */
   flash?: boolean;
-  sort?: 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'rating' | 'best_selling' | 'featured' | 'flash_ending';
+  sort?: 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'rating' | 'best_selling' | 'featured' | 'flash_ending' | 'most_viewed';
   page?: number;
   pageSize?: number;
   /** Attribute filters: attribute code -> accepted values (option codes, free text or true/false). */
@@ -189,6 +189,8 @@ export class CatalogService {
         relevance: 'coalesce(sold.qty,0) desc, coalesce(rv.avg_rating,0) desc, p.published_at desc',
         flash_ending: `${FLASH_ENDS_SQL('p')} asc nulls last, p.published_at desc`,
         featured: '(select fp.sort_order from public.nx_featured_products fp where fp.product_id = p.id) asc nulls last, p.published_at desc',
+        // Views of the last 30 days (daily totals from product analytics); ties: best sellers, then the newest.
+        most_viewed: `${MOST_VIEWED_SQL('p')} desc, coalesce(sold.qty,0) desc, p.published_at desc nulls last`,
       }[query.sort ?? 'relevance'] ?? 'p.published_at desc';
 
     // No ?pageSize → the admin's catalog page size (Admin → Configuración → General → Catálogo).
@@ -600,6 +602,21 @@ export class CatalogService {
     });
   }
 
+  /**
+   * Products of the landing hero: exactly the ones the admin listed (those still for sale, in the admin's order).
+   * With none listed, or none of them still for sale, the most viewed products with a photo.
+   */
+  async landingHeroItems(productIds: string[], run: <T>(f: () => Promise<T>) => Promise<T> = (f) => f()) {
+    if (productIds.length) {
+      const chosen = await run(() => this.listProducts({ ids: productIds, pageSize: HERO_MAX_PRODUCTS }))
+        .then((r) => inChosenOrder(productIds, r.items), () => []);
+      if (chosen.length) return chosen;
+    }
+    // Extra rows: products without a photo can't show in the strip and are skipped.
+    return run(() => this.listProducts({ sort: 'most_viewed', pageSize: HERO_MAX_PRODUCTS * 2 }))
+      .then((r) => r.items.filter((p: { imageUrl?: string | null }) => p.imageUrl).slice(0, HERO_MAX_PRODUCTS), () => []);
+  }
+
   private async buildHome(onDegraded: () => void = () => {}) {
     // Queued, not all at once: a burst of a dozen listings on a busy database could exceed its statement timeout.
     const run = limiter(HOME_QUERY_CONCURRENCY);
@@ -696,14 +713,9 @@ export class CatalogService {
       };
     });
     const pick = (k: HomeSectionKey) => (sections.find((x) => x.key === k) as any)?.items ?? [];
-    // Hero: the products the admin chose (those still for sale, in their order); none chosen = featured, else popular.
     const { productIds, ...heroText } = layout.hero;
-    const chosen = layout.hero.enabled && productIds.length
-      ? await run(() => this.listProducts({ ids: productIds, pageSize: HERO_MAX_PRODUCTS })).then((r) => inChosenOrder(productIds, r.items), () => [])
-      : [];
-    const heroItems = (chosen.length ? chosen : pick('featured').length ? pick('featured') : popular.items).slice(0, HERO_MAX_PRODUCTS);
     return {
-      hero: { ...heroText, items: layout.hero.enabled ? heroItems : [] },
+      hero: { ...heroText, items: layout.hero.enabled ? await this.landingHeroItems(productIds, run) : [] },
       categories: categories.map((c) => ({ id: c.id, name: c.name, slug: c.slug, productCount: c.productCount })),
       sections,
       // Kept for the hero preview and for older web builds.

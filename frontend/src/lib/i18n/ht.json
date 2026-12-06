@@ -3878,7 +3878,7 @@
 "Producto no publicado": "Pwodwi pa pibliye",
 "No se muestra hasta que vuelva a estar publicado": "Li pap parèt jiskaske li pibliye ankò",
 "Sin foto: no se muestra en el hero": "San foto: li pap parèt nan hero a",
-"Ninguno: se muestran los productos destacados o, si no hay, los más populares.": "Okenn: se pwodwi an vedèt yo ki parèt oswa, si pa genyen, sa ki pi popilè yo.",
+"Ninguno: el hero muestra los productos más vistos de los últimos 30 días.": "Okenn: hero a montre pwodwi moun plis gade nan 30 dènye jou yo.",
 "Elige los productos que pasan por el hero de tu tienda.": "Chwazi pwodwi ki pase nan hero boutik ou a.",
 "Buscar producto publicado…": "Chèche yon pwodwi ki pibliye…",
 "Elegido": "Chwazi",
@@ -3897,5 +3897,7 @@
 "Ej.: Nueva colección de verano": "Egz.: Nouvo koleksyon ete",
 "Productos del hero": "Pwodwi hero a",
 "Hasta 12 de tus productos publicados. Las fotos se ven sin fondo: usa fotos con fondo blanco o PNG transparente.": "Jiska 12 nan pwodwi ou pibliye yo. Foto yo parèt san fon: sèvi ak foto ki gen fon blan oswa PNG transparan.",
-"Guardar hero": "Anrejistre hero a"
+"Guardar hero": "Anrejistre hero a",
+"Tienes cambios sin guardar. Si sales de la página se pierden.": "Ou gen chanjman ki pa anrejistre. Yo pèdi si ou kite paj la.",
+"Los cambios del hero se aplican al pulsar «Guardar cambios»; la portada se actualiza en menos de un minuto.": "Chanjman hero a aplike lè ou peze «Sere chanjman yo»; paj dakèy la mete ajou nan mwens pase yon minit."
 }

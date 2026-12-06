@@ -23,6 +23,10 @@ export const FLASH_ENDS_SQL = (p: string) =>
   `(select min(fd.ends_at) from public.nx_flash_deals fd
      where fd.product_id = ${p}.id and fd.status = 'ACTIVE' and fd.starts_at <= now() and fd.ends_at > now())`;
 
+/** Product views of the last 30 days, from the daily totals of product analytics (0 when it has none). */
+export const MOST_VIEWED_SQL = (p: string) =>
+  `coalesce((select sum(ds.views) from public.nx_product_daily_stats ds where ds.product_id = ${p}.id and ds.day > current_date - 30), 0)`;
+
 /** Card-level projection for a product (one row per product). */
 export const PRODUCT_CARD_SELECT = (currencyParam: string) => `
   p.id, p.slug, p.title, p.short_description, p.status, p.created_at, p.published_at,

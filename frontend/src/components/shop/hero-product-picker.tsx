@@ -90,7 +90,7 @@ export function HeroProductPicker({ value, onChange, source }: { value: string[]
           </ol>
         ) : (
           <p className="p-3 text-sm text-muted">
-            {source === 'admin' ? t('Ninguno: se muestran los productos destacados o, si no hay, los más populares.') : t('Elige los productos que pasan por el hero de tu tienda.')}
+            {source === 'admin' ? t('Ninguno: el hero muestra los productos más vistos de los últimos 30 días.') : t('Elige los productos que pasan por el hero de tu tienda.')}
           </p>
         )}
       </div>
