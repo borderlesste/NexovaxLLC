@@ -1,12 +1,13 @@
 'use client';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { CreditCard, LayoutGrid, Layers, MessageSquare, Package, RotateCcw, Settings, ShoppingCart, Wallet, Clock, AlertTriangle , TicketPercent, Handshake , BarChart3, Users, Zap } from 'lucide-react';
+import { CreditCard, LayoutGrid, Layers, MessageSquare, Package, RotateCcw, Settings, ShoppingCart, Wallet, Clock, AlertTriangle , TicketPercent, Handshake , BarChart3, Users, Zap, LogOut } from 'lucide-react';
+import { toast } from 'sonner';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { Empty, PageLoader } from '@/components/ui/misc';
 import { useAuth, type SellerArea } from '@/lib/auth';
-import { get } from '@/lib/api';
+import { errorMessage, get, post } from '@/lib/api';
 import { SellerRoleRevoked } from '@/components/shop/seller-role-revoked';
 import { t } from '@/lib/i18n';
 
@@ -30,7 +31,8 @@ const AREA: Record<string, SellerArea | 'OWNER'> = {
 const areaOf = (href: string) => AREA[href.split('/')[2] ?? ''];
 
 export default function SellerLayout({ children }: { children: React.ReactNode }) {
-  const { session, loading, seller, me, sellerCan, selectSeller } = useAuth();
+  const { session, loading, seller, me, sellerCan, selectSeller, refresh } = useAuth();
+  const [leaving, setLeaving] = useState(false);
   const allowed = (href: string) => {
     const a = areaOf(href);
     return !a || (a === 'OWNER' ? !!seller?.isOwner : sellerCan(a));
@@ -82,6 +84,31 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
               ))}
             </select>
           </label>
+        )}
+        {!seller.isOwner && (
+          <button
+            type="button"
+            disabled={leaving}
+            onClick={async () => {
+              if (!window.confirm(t('¿Salir del equipo de {a}? Perderás el acceso a su panel hasta que el propietario te invite de nuevo.', { a: seller.slug }))) return;
+              setLeaving(true);
+              try {
+                await post('/seller/team/leave');
+                toast.success(t('Saliste del equipo de la tienda.'));
+                const rest = me?.sellers.filter((s) => s.id !== seller.id) ?? [];
+                if (rest.length) selectSeller(rest[0].id);
+                refresh();
+                router.replace(rest.length ? '/vendedor/dashboard' : '/cuenta/perfil');
+              } catch (e) {
+                toast.error(errorMessage(e));
+              } finally {
+                setLeaving(false);
+              }
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+          >
+            <LogOut className="size-4" /> {t('Salir del equipo de esta tienda')}
+          </button>
         )}
         {seller.status !== 'ACTIVE' ? (
           <div className="flex gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">

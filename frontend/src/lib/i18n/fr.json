@@ -3853,5 +3853,8 @@
 "Solo un super administrador puede cambiar este rol.": "Seul un super administrateur peut modifier ce rôle.",
 "Cuenta suspendida: se cerró su acceso y no podrá iniciar sesión.": "Compte suspendu : son accès a été fermé et il ne pourra pas se connecter.",
 "Cuenta reactivada.": "Compte réactivé.",
-"Suspender cierra sus sesiones, impide iniciar sesión y bloquea compras, ventas y el panel. Su tienda, si tiene una, se suspende aparte en Vendedores.": "La suspension ferme ses sessions, empêche la connexion et bloque les achats, les ventes et le panneau. Sa boutique, s’il en a une, se suspend à part dans Vendeurs."
+"Suspender cierra sus sesiones, impide iniciar sesión y bloquea compras, ventas y el panel. Su tienda, si tiene una, se suspende aparte en Vendedores.": "La suspension ferme ses sessions, empêche la connexion et bloque les achats, les ventes et le panneau. Sa boutique, s’il en a une, se suspend à part dans Vendeurs.",
+"¿Salir del equipo de {a}? Perderás el acceso a su panel hasta que el propietario te invite de nuevo.": "Quitter l’équipe de {a} ? Vous perdrez l’accès à son panneau jusqu’à ce que le propriétaire vous invite à nouveau.",
+"Saliste del equipo de la tienda.": "Vous avez quitté l’équipe de la boutique.",
+"Salir del equipo de esta tienda": "Quitter l’équipe de cette boutique"
 }

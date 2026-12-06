@@ -1194,5 +1194,8 @@
 "Solo un super administrador puede cambiar este rol.": "Only a super administrator can change this role.",
 "Cuenta suspendida: se cerró su acceso y no podrá iniciar sesión.": "Account suspended: their access was closed and they can't sign in.",
 "Cuenta reactivada.": "Account reactivated.",
-"Suspender cierra sus sesiones, impide iniciar sesión y bloquea compras, ventas y el panel. Su tienda, si tiene una, se suspende aparte en Vendedores.": "Suspending ends their sessions, prevents sign-in and blocks purchases, selling and the panel. Their store, if any, is suspended separately in Sellers."
+"Suspender cierra sus sesiones, impide iniciar sesión y bloquea compras, ventas y el panel. Su tienda, si tiene una, se suspende aparte en Vendedores.": "Suspending ends their sessions, prevents sign-in and blocks purchases, selling and the panel. Their store, if any, is suspended separately in Sellers.",
+"¿Salir del equipo de {a}? Perderás el acceso a su panel hasta que el propietario te invite de nuevo.": "Leave the {a} team? You’ll lose access to its panel until the owner invites you again.",
+"Saliste del equipo de la tienda.": "You left the store’s team.",
+"Salir del equipo de esta tienda": "Leave this store’s team"
 }

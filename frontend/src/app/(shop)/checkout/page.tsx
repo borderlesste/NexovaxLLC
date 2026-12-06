@@ -61,7 +61,6 @@ export default function CheckoutPage() {
   const [addrDialog, setAddrDialog] = useState<{ open: boolean; address?: Address | null }>({ open: false });
   const [method, setMethod] = useState<PaymentDetails['paymentMethod']>('CARD');
   const [card, setCard] = useState({ number: '', exp: '', cvc: '', name: '' });
-  const [save, setSave] = useState(true);
   const [placing, setPlacing] = useState(false);
   const [idem] = useState(() => uid());
   const [codes, setCodes] = useState<string[]>([]);
@@ -375,7 +374,6 @@ export default function CheckoutPage() {
                   }} />
                 </Field>
                 <Field label={t('CVV')} required><Input inputMode="numeric" autoComplete="cc-csc" placeholder="123" value={card.cvc} onChange={(e) => setCard({ ...card, cvc: e.target.value.replace(/\D/g, '').slice(0, 4) })} /></Field>
-                <div className="sm:col-span-3"><Checkbox checked={save} onChange={setSave} label={t('Guardar esta tarjeta para futuras compras')} /></div>
                 {q.paymentMethods.find((m: any) => m.code === 'CARD')?.sandbox && (
                   <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 sm:col-span-3">
                     {t('Entorno de pruebas: usa')}{' '}<b>4242 4242 4242 4242</b> {t('(aprobada) o')}{' '}<b>4000 0000 0000 0002</b> {t('(rechazada), con cualquier fecha futura y CVV.')}

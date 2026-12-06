@@ -3853,5 +3853,8 @@
 "Solo un super administrador puede cambiar este rol.": "Se sèlman yon super administratè ki ka chanje wòl sa a.",
 "Cuenta suspendida: se cerró su acceso y no podrá iniciar sesión.": "Kont sispann: aksè li fèmen e li p ap ka konekte.",
 "Cuenta reactivada.": "Kont lan reaktive.",
-"Suspender cierra sus sesiones, impide iniciar sesión y bloquea compras, ventas y el panel. Su tienda, si tiene una, se suspende aparte en Vendedores.": "Sispansyon an fèmen sesyon li yo, anpeche l konekte e bloke acha, vant ak panno a. Boutik li, si li genyen youn, sispann apa nan Machann."
+"Suspender cierra sus sesiones, impide iniciar sesión y bloquea compras, ventas y el panel. Su tienda, si tiene una, se suspende aparte en Vendedores.": "Sispansyon an fèmen sesyon li yo, anpeche l konekte e bloke acha, vant ak panno a. Boutik li, si li genyen youn, sispann apa nan Machann.",
+"¿Salir del equipo de {a}? Perderás el acceso a su panel hasta que el propietario te invite de nuevo.": "Kite ekip {a} a? W ap pèdi aksè nan panèl li jiskaske pwopriyetè a envite w ankò.",
+"Saliste del equipo de la tienda.": "Ou kite ekip boutik la.",
+"Salir del equipo de esta tienda": "Kite ekip boutik sa a"
 }

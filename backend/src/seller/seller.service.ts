@@ -905,6 +905,13 @@ export class SellerService {
     await this.db.tx(async (c) => {
       const p = await this.db.one(`select status from public.products where id = $1 and seller_id = $2 for update`, [productId, sellerId], c);
       if (!p) throw notFound('Producto');
+      // A suspended/closed store keeps its listings paused: resuming one would publish it again and
+      // let the store send offers for it, and reactivation would no longer know which ones it paused.
+      if (action === 'RESUME') {
+        const seller = await this.db.one(`select status from public.sellers where id = $1`, [sellerId], c);
+        if (!seller || ['SUSPENDED', 'CLOSED', 'REJECTED'].includes(seller.status))
+          throw new AppError('SELLER_NOT_ALLOWED', 'Tu tienda no puede publicar productos en este momento.', HttpStatus.FORBIDDEN);
+      }
       if (action === 'PAUSE' && p.status === 'ACTIVE') await this.transition(c, productId, p.status, 'PAUSED', user.id, 'Pausado por el vendedor');
       else if (action === 'RESUME' && p.status === 'PAUSED') await this.transition(c, productId, p.status, 'ACTIVE', user.id, 'Reanudado por el vendedor');
       else if (action === 'ARCHIVE' && p.status !== 'ARCHIVED') await this.transition(c, productId, p.status, 'ARCHIVED', user.id, 'Archivado por el vendedor');
