@@ -193,6 +193,7 @@ export const PATTERNS: [RegExp, string, string, string][] = [
   [/^El margen debe estar entre (\d+) % y (\d+) %\.$/, 'The margin must be between $1 % and $2 %.', 'La marge doit être comprise entre $1 % et $2 %.', 'Maj la dwe ant $1 % ak $2 %.'],
   [/^Puedes activar hasta (\d+) monedas\.$/, 'You can turn on up to $1 currencies.', 'Vous pouvez activer jusqu’à $1 devises.', 'Ou ka aktive jiska $1 lajan.'],
   [/^El país ([A-Z]{2}) está en dos monedas \(([A-Z]{3}) y ([A-Z]{3})\)\.$/, 'The country $1 is in two currencies ($2 and $3).', 'Le pays $1 figure dans deux devises ($2 et $3).', 'Peyi $1 lan nan de lajan ($2 ak $3).'],
+  [/^([A-Z]{3}) no es un código de moneda ISO 4217 válido \(por ejemplo CAD, COP, EUR\)\.$/, '$1 isn’t a valid ISO 4217 currency code (for example CAD, COP, EUR).', '$1 n’est pas un code de devise ISO 4217 valable (par exemple CAD, COP, EUR).', '$1 pa yon kòd lajan ISO 4217 ki valab (pa egzanp CAD, COP, EUR).'],
   [/^La moneda ([A-Z]{3}) está repetida\.$/, 'The currency $1 is repeated.', 'La devise $1 est en double.', 'Lajan $1 an repete.'],
   [/^No se pudieron obtener las tasas: (.+)$/, 'The rates could not be fetched: $1', 'Impossible d’obtenir les taux : $1', 'Nou pa t ka jwenn to yo: $1'],
   [/^No se puede eliminar todavía: (.+)$/, 'It can’t be deleted yet: $1', 'Suppression impossible pour le moment : $1', 'Ou poko ka efase l: $1'],

@@ -1096,5 +1096,9 @@
 "Color de la foto": "Photo color",
 "Todos los colores": "All colors",
 "Cobrado en {b}. Equivale a ≈ {l}.": "Charged in {b}. That’s ≈ {l}.",
-"Tasa del día de la compra: 1 {b} = {r} {c} ({d}). Tu banco puede usar su propia tasa.": "Rate on the day of purchase: 1 {b} = {r} {c} ({d}). Your bank may use its own rate."
+"Tasa del día de la compra: 1 {b} = {r} {c} ({d}). Tu banco puede usar su propia tasa.": "Rate on the day of purchase: 1 {b} = {r} {c} ({d}). Your bank may use its own rate.",
+"Elige una moneda": "Choose a currency",
+"código no válido": "invalid code",
+"Código no válido: elige la moneda en la lista.": "Invalid code: choose the currency from the list.",
+"Elige la moneda, un margen opcional sobre la tasa de mercado (0 a 15 %) y los países que la ven (se sugieren solos; códigos de 2 letras separados por comas).": "Choose the currency, an optional margin over the market rate (0 to 15 %) and the countries that see it (suggested automatically; 2-letter codes separated by commas)."
 }

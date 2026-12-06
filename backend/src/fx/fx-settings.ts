@@ -65,6 +65,9 @@ export const DEFAULT_FX_RATES: FxRateSettings = {
 };
 
 const CODE = /^[A-Z]{3}$/;
+/** ISO 4217 codes known to the runtime (Intl): rejects made-up codes such as CAN or COL. */
+const ISO_CURRENCIES = new Set<string>((Intl as any).supportedValuesOf?.('currency') ?? []);
+export const isIsoCurrency = (code: string) => CODE.test(code) && (ISO_CURRENCIES.size === 0 || ISO_CURRENCIES.has(code));
 const COUNTRY = /^[A-Z]{2}$/;
 const countryList = (v: unknown) =>
   Array.isArray(v) ? [...new Set(v.filter((c): c is string => typeof c === 'string').map((c) => c.trim().toUpperCase()).filter((c) => COUNTRY.test(c)))].slice(0, 60) : [];
@@ -126,6 +129,7 @@ export function invalidFxRates(v: any, marketplaceCurrency: string): string | nu
     for (const c of v.currencies) {
       const code = isObject(c) && typeof c.code === 'string' ? c.code.trim().toUpperCase() : '';
       if (!CODE.test(code)) return 'Cada moneda debe ser un código ISO de 3 letras, por ejemplo DOP.';
+      if (!isIsoCurrency(code)) return `${code} no es un código de moneda ISO 4217 válido (por ejemplo CAD, COP, EUR).`;
       if (code === marketplaceCurrency) return 'La moneda del marketplace no necesita tasa de cambio.';
       if (seen.has(code)) return `La moneda ${code} está repetida.`;
       seen.add(code);

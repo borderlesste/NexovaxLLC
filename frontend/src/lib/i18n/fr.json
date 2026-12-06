@@ -3755,5 +3755,9 @@
 "Color de la foto": "Couleur de la photo",
 "Todos los colores": "Toutes les couleurs",
 "Cobrado en {b}. Equivale a ≈ {l}.": "Débité en {b}. Cela équivaut à ≈ {l}.",
-"Tasa del día de la compra: 1 {b} = {r} {c} ({d}). Tu banco puede usar su propia tasa.": "Taux du jour de l’achat : 1 {b} = {r} {c} ({d}). Votre banque peut appliquer son propre taux."
+"Tasa del día de la compra: 1 {b} = {r} {c} ({d}). Tu banco puede usar su propia tasa.": "Taux du jour de l’achat : 1 {b} = {r} {c} ({d}). Votre banque peut appliquer son propre taux.",
+"Elige una moneda": "Choisissez une devise",
+"código no válido": "code non valable",
+"Código no válido: elige la moneda en la lista.": "Code non valable : choisissez la devise dans la liste.",
+"Elige la moneda, un margen opcional sobre la tasa de mercado (0 a 15 %) y los países que la ven (se sugieren solos; códigos de 2 letras separados por comas).": "Choisissez la devise, une marge facultative sur le taux du marché (0 à 15 %) et les pays qui la voient (suggérés automatiquement ; codes à 2 lettres séparés par des virgules)."
 }

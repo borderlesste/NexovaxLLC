@@ -11,7 +11,8 @@ import { Field, Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/misc';
 import { errorMessage, get, post } from '@/lib/api';
 import { fmtDateTime } from '@/lib/utils';
-import { t } from '@/lib/i18n';
+import { getIntlLocale, t } from '@/lib/i18n';
+import { countriesForCurrency } from '@/lib/country-currencies';
 
 type Provider = 'OPEN_EXCHANGE_RATES' | 'EXCHANGERATE_API';
 export interface FxRateSettings {
@@ -31,6 +32,16 @@ interface Status {
   held: { id: string; code: string; rate: string; previousRate: string | null; changePercent: number | null; fetchedAt: string }[];
   fetches: { provider: string; status: 'OK' | 'FAILED'; rateAt: string | null; error: string | null; createdAt: string }[];
 }
+
+/** Every ISO 4217 currency the browser knows, for the currency picker. */
+const ISO_CURRENCIES: string[] = (Intl as any).supportedValuesOf?.('currency') ?? [];
+const currencyName = (code: string) => {
+  try {
+    return new Intl.DisplayNames([getIntlLocale()], { type: 'currency' }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+};
 
 const PROVIDERS: Record<Provider, string> = { OPEN_EXCHANGE_RATES: 'Open Exchange Rates', EXCHANGERATE_API: 'ExchangeRate-API' };
 const DEFAULTS: FxRateSettings = { enabled: false, showToBuyers: false, showSelector: true, provider: 'OPEN_EXCHANGE_RATES', fallbackProvider: 'EXCHANGERATE_API', refreshHours: 24, maxAgeHours: 48, maxChangePercent: 10, currencies: [{ code: 'DOP', marginPercent: 0, countries: ['DO'] }, { code: 'HTG', marginPercent: 0, countries: ['HT'] }] };
@@ -116,14 +127,25 @@ export function FxRatesEditor({ value, onChange }: { value?: Partial<FxRateSetti
         </div>
         <div className="border-t border-line p-5">
           <div className="mb-3 flex items-center justify-between">
-            <div><b className="block text-sm">{t('Monedas locales')}</b><span className="text-xs text-muted">{t('Código ISO de 3 letras, margen opcional sobre la tasa de mercado (0 a 15 %) y países que la ven (códigos de 2 letras separados por comas).')}</span></div>
+            <div><b className="block text-sm">{t('Monedas locales')}</b><span className="text-xs text-muted">{t('Elige la moneda, un margen opcional sobre la tasa de mercado (0 a 15 %) y los países que la ven (se sugieren solos; códigos de 2 letras separados por comas).')}</span></div>
             <Button size="sm" variant="outline" onClick={() => set({ currencies: [...v.currencies, { code: '', marginPercent: 0, countries: [] }] })} disabled={v.currencies.length >= 50}><Plus /> {t('Agregar moneda')}</Button>
           </div>
           <div className="space-y-2">
             {v.currencies.map((c, i) => (
               <div key={`${i}-${c.code}`} className="flex items-end gap-2">
-                <Field label={i === 0 ? t('Moneda') : undefined} className="w-28">
-                  <Input value={c.code} maxLength={3} onChange={(e) => setCur(i, { code: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} />
+                <Field label={i === 0 ? t('Moneda') : undefined} className="w-56">
+                  <Select value={c.code} onChange={(e) => {
+                    const code = e.target.value;
+                    // A new currency starts with the countries that use it (editable).
+                    setCur(i, { code, countries: c.countries?.length && c.code === code ? c.countries : countriesForCurrency(code) });
+                  }}>
+                    {!c.code && <option value="">{t('Elige una moneda')}</option>}
+                    {c.code && !ISO_CURRENCIES.includes(c.code) && <option value={c.code}>{c.code} — {t('código no válido')}</option>}
+                    {ISO_CURRENCIES.filter((code) => code !== (s?.base ?? 'USD') && (code === c.code || !v.currencies.some((o) => o.code === code))).map((code) => (
+                      <option key={code} value={code}>{code} — {currencyName(code)}</option>
+                    ))}
+                  </Select>
+                  {c.code && !ISO_CURRENCIES.includes(c.code) && <p className="mt-1 text-xs text-red-600">{t('Código no válido: elige la moneda en la lista.')}</p>}
                 </Field>
                 <Field label={i === 0 ? t('Margen (%)') : undefined} className="w-32">
                   <Input inputMode="decimal" value={String(c.marginPercent)} onChange={(e) => setCur(i, { marginPercent: numberInput(e.target.value) })} />

@@ -159,3 +159,12 @@ describe('local equivalent frozen on the order', () => {
     await expect(orderFxSnapshot({ one: async () => { throw new Error('missing table'); } }, 'o1')).resolves.toBeNull();
   });
 });
+
+describe('ISO currency codes', () => {
+  it('rejects made-up codes and accepts real ones', () => {
+    expect(invalidFxRates({ currencies: [{ code: 'CAN', countries: ['CA'] }] }, 'USD')).toBe('CAN no es un código de moneda ISO 4217 válido (por ejemplo CAD, COP, EUR).');
+    expect(invalidFxRates({ currencies: [{ code: 'COL', countries: ['CO'] }] }, 'USD')).toMatch(/^COL no es/);
+    expect(invalidFxRates({ currencies: [{ code: 'CAD', countries: ['CA'] }, { code: 'COP', countries: ['CO'] }, { code: 'EUR', countries: ['ES', 'FR'] }] }, 'USD')).toBeNull();
+    expect(localizeMessage('CAN no es un código de moneda ISO 4217 válido (por ejemplo CAD, COP, EUR).', 'en')).toBe('CAN isn’t a valid ISO 4217 currency code (for example CAD, COP, EUR).');
+  });
+});
