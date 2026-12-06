@@ -36,7 +36,7 @@ export function DataExportCard() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-xl">
           <h2 className="text-lg font-bold">{t('Descargar mis datos')}</h2>
-          <p className="mt-1 text-sm text-muted">{t('Obtén una copia de tus datos personales (perfil, direcciones, pedidos, opiniones, mensajes y políticas aceptadas) en un archivo JSON.')}</p>
+          <p className="mt-1 text-sm text-muted">{t('Obtén una copia de tus datos personales (perfil, direcciones, pedidos, opiniones, conversaciones, notificaciones, tu tienda y políticas aceptadas) en un archivo JSON.')}</p>
         </div>
         <Button variant="outline" size="sm" loading={busy} onClick={download} data-data-export-download><Download /> {t('Descargar')}</Button>
       </div>

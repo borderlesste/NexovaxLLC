@@ -10,7 +10,7 @@ import { mediaUrl } from '../catalog/catalog.sql';
 import { MailService } from '../mail/mail.service';
 import { config } from '../config';
 import { assertPasswordAcceptable } from '../common/password';
-import { normalizeAddress, normalizeCountry, REAL_COUNTRY, resolveCityId } from '../common/geo';
+import { e164, normalizeAddress, normalizeCountry, REAL_COUNTRY, resolveCityId } from '../common/geo';
 
 export interface AddressInput {
   label?: string;
@@ -189,12 +189,14 @@ export class AccountService {
   async updateProfile(user: RequestUser, input: { firstName?: string; lastName?: string; phone?: string }) {
     const first = clean(input.firstName);
     const last = clean(input.lastName);
+    // An international number is kept in E.164 ("+18095550101"); a local one as typed.
+    const phone = clean(input.phone);
     await this.db.exec(
       `insert into public.user_profiles (user_id, first_name, last_name, display_name, phone)
        values ($1, $2, $3, $4, $5)
        on conflict (user_id) do update set first_name = excluded.first_name, last_name = excluded.last_name,
               display_name = excluded.display_name, phone = excluded.phone`,
-      [user.id, first, last, [first, last].filter(Boolean).join(' ') || null, clean(input.phone)],
+      [user.id, first, last, [first, last].filter(Boolean).join(' ') || null, phone?.startsWith('+') ? e164(phone) : phone],
     );
     invalidateUserCache(user.id);
     return this.me(user);

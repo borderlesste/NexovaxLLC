@@ -162,7 +162,7 @@ export function GeoFields({ value, onChange }: { value: GeoValue; onChange: (pat
 
 /**
  * Phone that follows the country: shows its calling code ("+1", "+55") when the
- * number is typed without one; the API stores it as "+<code> <number>".
+ * number is typed without one; the API stores it in E.164 ("+<code><number>").
  */
 export function PhoneInput({ countryCode, value, onChange, required }: { countryCode?: string | null; value: string; onChange: (v: string) => void; required?: boolean }) {
   const geo = useCountryGeo(countryCode).data;
@@ -182,7 +182,7 @@ export function PhoneInput({ countryCode, value, onChange, required }: { country
         </div>
       </div>
       {prefix && !intl && value.replace(/\D/g, '').length >= 6 && (
-        <p className="mt-1 text-xs text-muted">{t('Se guardará como +{p} {n}', { p: prefix, n: value.trim() })}</p>
+        <p className="mt-1 text-xs text-muted">{t('Se guardará como +{p} {n}', { p: prefix, n: value.replace(/\D/g, '') })}</p>
       )}
     </div>
   );

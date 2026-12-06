@@ -105,22 +105,26 @@ export function matchRegion(geo: CountryGeo, raw: string) {
 /** Value stored for a region: the carrier code where carriers expect one (US FL, CA ON), else the name. */
 export const regionValue = (r: { name: string; shortCode: string | null }) => r.shortCode ?? r.name;
 
+/** "+1 (809) 555-0101" → "+18095550101": E.164 keeps only "+" and digits. */
+export const e164 = (v: string) => `+${v.replace(/\D/g, '')}`;
+
 /**
- * International phone in E.164-like form: a number without "+" gets the
- * country's calling code. "809-555-0101" in DO → "+1 809-555-0101".
+ * International phone in E.164 ("+18095550101"): a number without "+" gets the
+ * country's calling code. "809-555-0101" in DO → "+18095550101". Carriers, SMS and
+ * payment providers expect this form; screens format it for reading.
  */
 export function normalizePhone(geo: CountryGeo, raw?: string | null) {
   const v = raw?.trim();
   if (!v) return null;
   const digits = v.replace(/\D/g, '');
-  if (v.startsWith('+')) return v.replace(/\s+/g, ' ');
-  if (geo.phonePrefix && digits.startsWith('00' + geo.phonePrefix)) return `+${v.replace(/^\s*00/, '')}`;
+  if (v.startsWith('+')) return e164(v);
+  if (geo.phonePrefix && digits.startsWith('00' + geo.phonePrefix)) return e164(digits.slice(2));
   if (!geo.phonePrefix) return v;
   // NANP numbers typed with the leading 1 ("1 809 555 0101")
-  if (geo.phonePrefix === '1' && digits.length === 11 && digits.startsWith('1')) return `+${v}`;
+  if (geo.phonePrefix === '1' && digits.length === 11 && digits.startsWith('1')) return e164(digits);
   if (geo.phonePrefix === '1' && digits.length !== 10) throw badRequest('PHONE_INVALID', 'El teléfono debe tener 10 dígitos (código de área + número).');
   if (digits.length + geo.phonePrefix.length > 15) throw badRequest('PHONE_INVALID', 'El teléfono tiene demasiados dígitos para el país seleccionado.');
-  return `+${geo.phonePrefix} ${v}`;
+  return e164(geo.phonePrefix + digits);
 }
 
 /** Excludes user-assigned / fixture codes present in shared reference data. */
