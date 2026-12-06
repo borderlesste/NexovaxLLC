@@ -14,6 +14,7 @@ import { Empty, PageLoader } from '@/components/ui/misc';
 import { ProductImage } from '@/components/shop/product-card';
 import { Recommendations } from '@/components/shop/recommendations';
 import { t } from '@/lib/i18n';
+import { LocalEquivalent, RateLine } from '@/components/shop/local-price';
 
 /** Why a line can't be bought as it is, in the visitor's language (the API's `issue` text is Spanish only). */
 /** Warning for a cart line, from the API's `issueCode` (derived here too, for an API that predates it). */
@@ -120,6 +121,7 @@ export default function CartPage() {
                       </div>
                       <div className="text-right">
                         <p className="font-extrabold">{money(i.lineTotal)}</p>
+                        <LocalEquivalent amount={i.lineTotal} />
                         <p className="text-xs text-muted">{money(i.unitPrice)} c/u</p>
                       </div>
                     </li>
@@ -134,7 +136,8 @@ export default function CartPage() {
               <div className="flex justify-between"><span className="text-muted">{t('Productos (')}{c.itemCount})</span><b>{money(c.subtotal)}</b></div>
               <div className="flex justify-between"><span className="text-muted">{t('Envío e impuestos')}</span><span className="text-muted">{t('Se calculan en el pago')}</span></div>
             </div>
-            <div className="mt-4 flex justify-between border-t border-line pt-4 text-lg font-extrabold"><span>{t('Subtotal')}</span><span>{money(c.subtotal)}</span></div>
+            <div className="mt-4 flex justify-between border-t border-line pt-4 text-lg font-extrabold"><span>{t('Subtotal')}</span><span className="text-right">{money(c.subtotal)}<LocalEquivalent amount={c.subtotal} /></span></div>
+            <RateLine className="mt-1 text-right" />
             {guest ? (
               <>
                 <Button size="lg" className="mt-5 w-full" asChild disabled={hasIssues}>

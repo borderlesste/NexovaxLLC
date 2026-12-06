@@ -1074,5 +1074,19 @@
 "Se movieron más que la variación máxima. Mientras no las apruebes, se sigue usando la tasa anterior.": "They moved more than the maximum change. Until you approve them, the previous rate stays in use.",
 "Últimas consultas": "Latest requests",
 "ExchangeRate-API pide mostrar su crédito («Rates By Exchange Rate API») donde se publiquen sus tasas a los compradores.": "ExchangeRate-API asks for its credit («Rates By Exchange Rate API») wherever its rates are shown to buyers.",
-"Monedas": "Currencies"
+"Monedas": "Currencies",
+"Descarga y guarda las tasas en segundo plano. Hace falta para mostrar precios en moneda local.": "Downloads and stores the rates in the background. Needed to show prices in local currency.",
+"Mostrar precios en la moneda local": "Show prices in local currency",
+"Cada comprador ve el equivalente aproximado en la moneda de su país de entrega. El cobro sigue siendo en {c} y el checkout lo indica.": "Each buyer sees the approximate equivalent in their delivery country’s currency. Payment is still charged in {c} and checkout says so.",
+"Selector de moneda": "Currency switch",
+"Permite al comprador cambiar entre su moneda local y {c}.": "Lets buyers switch between their local currency and {c}.",
+"Código ISO de 3 letras, margen opcional sobre la tasa de mercado (0 a 15 %) y países que la ven (códigos de 2 letras separados por comas).": "3-letter ISO code, optional margin over the market rate (0 to 15 %) and the countries that see it (2-letter codes separated by commas).",
+"Precio que se cobra": "Price charged",
+"Tasa del día: 1 {b} = {r} {c} ({d}).": "Today’s rate: 1 {b} = {r} {c} ({d}).",
+"Se cobrará {a} en {b}. Equivale a {l} aproximadamente.": "You’ll be charged {a} in {b}. That’s about {l}.",
+"Tu banco puede usar su propia tasa de cambio y cobrar una comisión.": "Your bank may use its own exchange rate and charge a fee.",
+"Moneda de los precios": "Price currency",
+"Ver precios en {c}": "Show prices in {c}",
+"Ver precios aproximados en {c}": "Show approximate prices in {c}",
+"Países": "Countries"
 }

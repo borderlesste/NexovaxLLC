@@ -3734,5 +3734,18 @@
 "Se movieron más que la variación máxima. Mientras no las apruebes, se sigue usando la tasa anterior.": "Ils ont varié plus que la variation maximale. Tant que vous ne les approuvez pas, l’ancien taux reste utilisé.",
 "Últimas consultas": "Dernières requêtes",
 "ExchangeRate-API pide mostrar su crédito («Rates By Exchange Rate API») donde se publiquen sus tasas a los compradores.": "ExchangeRate-API demande d’afficher sa mention (« Rates By Exchange Rate API ») là où ses taux sont montrés aux acheteurs.",
-"Monedas": "Devises"
+"Monedas": "Devises",
+"Descarga y guarda las tasas en segundo plano. Hace falta para mostrar precios en moneda local.": "Télécharge et enregistre les taux en arrière-plan. Nécessaire pour afficher les prix en devise locale.",
+"Mostrar precios en la moneda local": "Afficher les prix en devise locale",
+"Cada comprador ve el equivalente aproximado en la moneda de su país de entrega. El cobro sigue siendo en {c} y el checkout lo indica.": "Chaque acheteur voit l’équivalent approximatif dans la devise de son pays de livraison. Le paiement reste débité en {c} et le paiement l’indique.",
+"Selector de moneda": "Sélecteur de devise",
+"Permite al comprador cambiar entre su moneda local y {c}.": "Permet à l’acheteur de passer de sa devise locale à {c}.",
+"Código ISO de 3 letras, margen opcional sobre la tasa de mercado (0 a 15 %) y países que la ven (códigos de 2 letras separados por comas).": "Code ISO à 3 lettres, marge facultative sur le taux du marché (0 à 15 %) et pays qui la voient (codes à 2 lettres séparés par des virgules).",
+"Precio que se cobra": "Prix débité",
+"Tasa del día: 1 {b} = {r} {c} ({d}).": "Taux du jour : 1 {b} = {r} {c} ({d}).",
+"Se cobrará {a} en {b}. Equivale a {l} aproximadamente.": "Vous serez débité de {a} en {b}. Cela équivaut à environ {l}.",
+"Tu banco puede usar su propia tasa de cambio y cobrar una comisión.": "Votre banque peut appliquer son propre taux de change et facturer des frais.",
+"Moneda de los precios": "Devise des prix",
+"Ver precios en {c}": "Afficher les prix en {c}",
+"Ver precios aproximados en {c}": "Afficher les prix approximatifs en {c}"
 }

@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { Heart, ImageOff, ShoppingCart, Star } from 'lucide-react';
 import { useState } from 'react';
-import { money, cn } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import { useToggleFavorite } from './hooks';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,7 @@ import { t, getIntlLocale } from '@/lib/i18n';
 import { usePublicConfig } from '@/lib/config';
 import { AvailabilityLine } from './availability';
 import { FlashCountdown } from './flash-countdown';
+import { Price } from '@/components/shop/local-price';
 
 export interface ProductCardData {
   id: string;
@@ -147,8 +148,8 @@ export function ProductCard({ p, showAddToCart, isFavorite }: { p: ProductCardDa
       {p.reviewCount > 0 && <div className="mt-1"><Stars value={p.rating} count={p.reviewCount} /></div>}
       <AvailabilityLine productId={p.id} className="mt-1" />
       <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-        <span className="whitespace-nowrap text-lg font-extrabold">{p.price ? money(p.price) : '—'}</span>
-        {p.compareAtPrice && Number(p.compareAtPrice) > Number(p.price) && <span className="whitespace-nowrap text-xs text-muted line-through">{money(p.compareAtPrice)}</span>}
+        <Price amount={p.price || null} className="whitespace-nowrap text-lg font-extrabold" />
+        {p.compareAtPrice && Number(p.compareAtPrice) > Number(p.price) && <Price amount={p.compareAtPrice} strike className="whitespace-nowrap text-xs text-muted line-through" />}
       </div>
       {canEarnCommission && (
         <Badge tone="green" className="mt-1.5 self-start whitespace-normal">{p.affiliateRatePercent ? t('Gana {r}% de comisión al compartir', { r: p.affiliateRatePercent.toLocaleString(getIntlLocale()) }) : t('Gana comisión al compartir')}</Badge>

@@ -19,7 +19,7 @@ import { trackProductView } from '@/lib/analytics';
 import { rememberViewed } from '@/lib/recently-viewed';
 import { FlashCountdown } from '@/components/shop/flash-countdown';
 import { ga, type GaItem } from '@/lib/ga';
-import { money, cn, fmtDate } from '@/lib/utils';
+import { cn, fmtDate } from '@/lib/utils';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -35,6 +35,7 @@ import { productMetadataLabels } from '@/lib/product-metadata';
 import { t, getIntlLocale, getLocale } from '@/lib/i18n';
 import { IdentityMark, SellerTrustBadges } from '@/components/shop/seller-trust';
 import { usePublicConfig } from '@/lib/config';
+import { Price, RateLine } from '@/components/shop/local-price';
 
 export function ProductDetail({ initial }: { initial: any }) {
   const router = useRouter();
@@ -160,10 +161,11 @@ export function ProductDetail({ initial }: { initial: any }) {
               <span className="inline-flex items-center gap-1 text-muted"><ShoppingCart className="size-4" /> <b className="text-ink">{p.soldCount.toLocaleString(getIntlLocale())}</b> {t('ventas')}</span>
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <span className="text-4xl font-extrabold">{price ? money(price) : '—'}</span>
+              <Price amount={price || null} className="text-4xl font-extrabold" baseClassName="text-sm" />
               {discount ? <Badge tone="violet" className="text-sm">-{discount}%</Badge> : null}
-              {discount ? <span className="text-lg text-muted line-through">{money(compare)}</span> : null}
+              {discount ? <Price amount={compare} strike className="text-lg text-muted line-through" /> : null}
             </div>
+            <RateLine className="mt-1" />
             {p.flashEndsAt && (
               <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold text-red-700" data-flash-deal>
                 {t('Oferta relámpago de la tienda')} <FlashCountdown endsAt={p.flashEndsAt} />

@@ -37,7 +37,7 @@ describe('exchange rates (taux du jour)', () => {
     expect(invalidFxRates({ ...DEFAULT_FX_RATES, enabled: true }, 'USD')).toBeNull();
     const n = normalizeFxRates({ provider: 'EXCHANGERATE_API', fallbackProvider: 'EXCHANGERATE_API', currencies: [{ code: ' htg ', marginPercent: 1.234 }, { code: 'HTG' }] });
     expect(n.fallbackProvider).toBe('NONE');
-    expect(n.currencies).toEqual([{ code: 'HTG', marginPercent: 1.23 }]);
+    expect(n.currencies).toEqual([{ code: 'HTG', marginPercent: 1.23, countries: [] }]);
   });
 
   it('translates the new admin messages', () => {
@@ -88,5 +88,37 @@ describe('exchange rate not found', () => {
     expect(notFound('Tasa de cambio').message).toBe('Tasa de cambio no encontrada.');
     expect(localizeMessage('Tasa de cambio no encontrada.', 'en')).toBe('Exchange rate not found.');
     expect(localizeMessage('Tasa de cambio no encontrada.', 'fr')).toBe('Taux de change introuvable.');
+  });
+});
+
+describe('local prices for buyers', () => {
+  const base = { ...DEFAULT_FX_RATES, enabled: true, showToBuyers: true };
+  function svc(settings: any, rows: any[]) {
+    const db: any = { many: jest.fn(async () => rows) };
+    return new FxRatesService(db, { get: async () => settings, currency: async () => 'USD' } as any);
+  }
+  const fresh = new Date().toISOString();
+
+  it('shows nothing while fetching or displaying is off', async () => {
+    expect((await svc({ ...base, showToBuyers: false }, []).display()).enabled).toBe(false);
+    expect((await svc({ ...base, enabled: false }, []).display()).currencies).toEqual([]);
+  });
+
+  it('gives each country its currency with the margin, skipping stale rates', async () => {
+    const s = { ...base, currencies: [{ code: 'DOP', marginPercent: 2, countries: ['DO'] }, { code: 'HTG', marginPercent: 0, countries: ['HT'] }] };
+    const old = new Date(Date.now() - 72 * 3600_000).toISOString();
+    const out = await svc(s, [
+      { code: 'DOP', rate: '60', rate_at: fresh, fetched_at: fresh, provider: 'EXCHANGERATE_API' },
+      { code: 'HTG', rate: '130', rate_at: old, fetched_at: old, provider: 'EXCHANGERATE_API' },
+    ]).display();
+    expect(out).toMatchObject({ enabled: true, base: 'USD', currencies: [{ code: 'DOP', rate: 61.2, countries: ['DO'] }] });
+    expect(out.attribution?.text).toBe('Rates By Exchange Rate API');
+  });
+
+  it('validates countries per currency', () => {
+    expect(invalidFxRates({ currencies: [{ code: 'DOP', countries: ['DOM'] }] }, 'USD')).toMatch(/2 letras/);
+    expect(invalidFxRates({ currencies: [{ code: 'DOP', countries: ['DO'] }, { code: 'HTG', countries: ['do'] }] }, 'USD')).toBe('El país DO está en dos monedas (DOP y HTG).');
+    expect(normalizeFxRates({ currencies: [{ code: 'DOP', countries: ['do', 'DO', 'x'] }] }).currencies[0].countries).toEqual(['DO']);
+    expect(localizeMessage('El país DO está en dos monedas (DOP y HTG).', 'en')).toBe('The country DO is in two currencies (DOP and HTG).');
   });
 });

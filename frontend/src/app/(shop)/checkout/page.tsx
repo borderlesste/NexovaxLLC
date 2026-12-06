@@ -21,6 +21,7 @@ import { cityLine } from '@/components/shop/geo-fields';
 import { AddressCountryNotice } from '@/components/shop/availability';
 import { usePublicConfig } from '@/lib/config';
 import { countryName, t } from '@/lib/i18n';
+import { ChargeNotice, LocalEquivalent } from '@/components/shop/local-price';
 
 function Steps({ current }: { current: number }) {
   const steps = [t('Carrito'), t('Envío'), t('Pago'), t('Confirmación')];
@@ -423,7 +424,8 @@ export default function CheckoutPage() {
               <dd>{money(q.taxTotal, q.currency)}</dd>
             </div>
           </dl>
-          <div className="mt-4 flex items-center justify-between rounded-xl bg-brand-50 px-4 py-3 text-xl font-extrabold"><span>{t('Total a pagar')}</span><span className="text-brand-800">{money(q.total, q.currency)}</span></div>
+          <div className="mt-4 flex items-center justify-between rounded-xl bg-brand-50 px-4 py-3 text-xl font-extrabold"><span>{t('Total a pagar')}</span><span className="text-right text-brand-800">{money(q.total, q.currency)}<LocalEquivalent amount={q.total} className="text-brand-700" /></span></div>
+          <ChargeNotice total={q.total} currency={q.currency} className="mt-3" />
           {checkoutError && <div className="mt-3"><ErrorBox message={errorMessage(checkoutError)} onRetry={refreshAddressesAndQuote} /></div>}
           {method === 'CARD' && stripeKey ? (
             <StripePayButton place={() => placeOnline('CARD')} onPaid={onPaid} disabled={!canPlace} resetKey={`${resetKey}|${chosenCard?.id ?? 'new'}|${saveStripe}`} savedCard={!!chosenCard} />

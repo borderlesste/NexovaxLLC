@@ -15,11 +15,20 @@ export interface FxCurrencySetting {
   code: string;
   /** Added on top of the market rate for this currency (0 = market rate). */
   marginPercent: number;
+  /** Buyers whose delivery country is one of these (ISO alpha-2) see prices in this currency. */
+  countries: string[];
 }
 
 export interface FxRateSettings {
   /** Fetch rates in the background. Off: nothing is fetched and no converted price is shown. */
   enabled: boolean;
+  /**
+   * Show buyers the equivalent of each price in their local currency (by delivery country).
+   * Payments are still charged in the marketplace currency. Needs `enabled` and a current rate.
+   */
+  showToBuyers: boolean;
+  /** Let buyers switch between their local currency and the marketplace currency. */
+  showSelector: boolean;
   provider: FxProvider;
   /** Used when the main provider fails. NONE = keep the last rates until the next attempt. */
   fallbackProvider: FxProvider | 'NONE';
@@ -42,18 +51,23 @@ export const FX_LIMITS = {
 
 export const DEFAULT_FX_RATES: FxRateSettings = {
   enabled: false,
+  showToBuyers: false,
+  showSelector: true,
   provider: 'OPEN_EXCHANGE_RATES',
   fallbackProvider: 'EXCHANGERATE_API',
   refreshHours: 24,
   maxAgeHours: 48,
   maxChangePercent: 10,
   currencies: [
-    { code: 'DOP', marginPercent: 0 },
-    { code: 'HTG', marginPercent: 0 },
+    { code: 'DOP', marginPercent: 0, countries: ['DO'] },
+    { code: 'HTG', marginPercent: 0, countries: ['HT'] },
   ],
 };
 
 const CODE = /^[A-Z]{3}$/;
+const COUNTRY = /^[A-Z]{2}$/;
+const countryList = (v: unknown) =>
+  Array.isArray(v) ? [...new Set(v.filter((c): c is string => typeof c === 'string').map((c) => c.trim().toUpperCase()).filter((c) => COUNTRY.test(c)))].slice(0, 60) : [];
 const inRange = (v: unknown, [min, max]: readonly [number, number], integer = true) =>
   typeof v === 'number' && Number.isFinite(v) && (!integer || Number.isInteger(v)) && v >= min && v <= max;
 const isObject = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -70,12 +84,15 @@ export function normalizeFxRates(v: any): FxRateSettings {
         .map((c: any) => ({
           code: c.code.trim().toUpperCase(),
           marginPercent: inRange(c.marginPercent, FX_LIMITS.marginPercent, false) ? Math.round(c.marginPercent * 100) / 100 : 0,
+          countries: countryList(c.countries),
         }))
         .filter((c: FxCurrencySetting) => !seen.has(c.code) && !!seen.add(c.code))
         .slice(0, FX_LIMITS.currencies)
     : d.currencies;
   return {
     enabled: typeof o.enabled === 'boolean' ? o.enabled : d.enabled,
+    showToBuyers: typeof o.showToBuyers === 'boolean' ? o.showToBuyers : d.showToBuyers,
+    showSelector: typeof o.showSelector === 'boolean' ? o.showSelector : d.showSelector,
     provider,
     fallbackProvider: fallback === provider ? 'NONE' : fallback,
     refreshHours: inRange(o.refreshHours, FX_LIMITS.refreshHours) ? o.refreshHours : d.refreshHours,
@@ -88,7 +105,8 @@ export function normalizeFxRates(v: any): FxRateSettings {
 /** Admin input check: null when valid, else the Spanish error message. */
 export function invalidFxRates(v: any, marketplaceCurrency: string): string | null {
   if (!isObject(v)) return 'Configuración de monedas inválida.';
-  if (v.enabled != null && typeof v.enabled !== 'boolean') return 'Configuración de monedas inválida.';
+  for (const k of ['enabled', 'showToBuyers', 'showSelector'])
+    if (v[k] != null && typeof v[k] !== 'boolean') return 'Configuración de monedas inválida.';
   if (v.provider != null && !(FX_PROVIDERS as readonly string[]).includes(v.provider)) return 'Proveedor de tasas no soportado.';
   if (v.fallbackProvider != null && v.fallbackProvider !== 'NONE' && !(FX_PROVIDERS as readonly string[]).includes(v.fallbackProvider))
     return 'Proveedor de respaldo no soportado.';
@@ -104,6 +122,7 @@ export function invalidFxRates(v: any, marketplaceCurrency: string): string | nu
   if (v.currencies != null) {
     if (!Array.isArray(v.currencies) || v.currencies.length > FX_LIMITS.currencies) return `Puedes activar hasta ${FX_LIMITS.currencies} monedas.`;
     const seen = new Set<string>();
+    const countryOwner = new Map<string, string>();
     for (const c of v.currencies) {
       const code = isObject(c) && typeof c.code === 'string' ? c.code.trim().toUpperCase() : '';
       if (!CODE.test(code)) return 'Cada moneda debe ser un código ISO de 3 letras, por ejemplo DOP.';
@@ -112,6 +131,16 @@ export function invalidFxRates(v: any, marketplaceCurrency: string): string | nu
       seen.add(code);
       if (c.marginPercent != null && !inRange(c.marginPercent, FX_LIMITS.marginPercent, false))
         return `El margen debe estar entre ${FX_LIMITS.marginPercent[0]} % y ${FX_LIMITS.marginPercent[1]} %.`;
+      if (c.countries != null) {
+        if (!Array.isArray(c.countries) || c.countries.length > 60) return 'Configuración de monedas inválida.';
+        for (const raw of c.countries) {
+          const cc = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
+          if (!COUNTRY.test(cc)) return 'Cada país debe ser un código ISO de 2 letras, por ejemplo DO.';
+          const other = countryOwner.get(cc);
+          if (other && other !== code) return `El país ${cc} está en dos monedas (${other} y ${code}).`;
+          countryOwner.set(cc, code);
+        }
+      }
     }
   }
   return null;

@@ -93,6 +93,7 @@ import { AccountDeletionController } from './account/account-deletion.controller
 import { DataRetentionService } from './account/data-retention.service';
 import { AccountExportService } from './account/account-export.service';
 import { FxRatesService } from './fx/fx-rates.service';
+import { FxController } from './fx/fx.controller';
 
 @Module({
   imports: [
@@ -114,7 +115,7 @@ import { FxRatesService } from './fx/fx-rates.service';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     ScheduleModule.forRoot(),
   ],
-  controllers: [HealthController, GeoController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, PreordersController, SellerIdentityController, AdminIdentityController],
+  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, PreordersController, SellerIdentityController, AdminIdentityController],
   providers: [
     DbService,
     IdentityVerificationService,

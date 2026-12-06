@@ -16,12 +16,14 @@ import { t } from '@/lib/i18n';
 type Provider = 'OPEN_EXCHANGE_RATES' | 'EXCHANGERATE_API';
 export interface FxRateSettings {
   enabled: boolean;
+  showToBuyers: boolean;
+  showSelector: boolean;
   provider: Provider;
   fallbackProvider: Provider | 'NONE';
   refreshHours: number | '';
   maxAgeHours: number | '';
   maxChangePercent: number | '';
-  currencies: { code: string; marginPercent: number | '' }[];
+  currencies: { code: string; marginPercent: number | ''; countries: string[] }[];
 }
 interface RateRow { code: string; marginPercent: number; rate: number | null; effectiveRate: number | null; rateAt: string | null; fetchedAt: string | null; provider: string | null; stale: boolean }
 interface Status {
@@ -31,7 +33,7 @@ interface Status {
 }
 
 const PROVIDERS: Record<Provider, string> = { OPEN_EXCHANGE_RATES: 'Open Exchange Rates', EXCHANGERATE_API: 'ExchangeRate-API' };
-const DEFAULTS: FxRateSettings = { enabled: false, provider: 'OPEN_EXCHANGE_RATES', fallbackProvider: 'EXCHANGERATE_API', refreshHours: 24, maxAgeHours: 48, maxChangePercent: 10, currencies: [{ code: 'DOP', marginPercent: 0 }, { code: 'HTG', marginPercent: 0 }] };
+const DEFAULTS: FxRateSettings = { enabled: false, showToBuyers: false, showSelector: true, provider: 'OPEN_EXCHANGE_RATES', fallbackProvider: 'EXCHANGERATE_API', refreshHours: 24, maxAgeHours: 48, maxChangePercent: 10, currencies: [{ code: 'DOP', marginPercent: 0, countries: ['DO'] }, { code: 'HTG', marginPercent: 0, countries: ['HT'] }] };
 const numberInput = (v: string) => (v.trim() === '' ? '' : Number(v.replace(',', '.')));
 const fmtRate = (n: number | string | null) => (n == null ? '—' : Number(n).toLocaleString(undefined, { maximumFractionDigits: 4 }));
 
@@ -80,8 +82,16 @@ export function FxRatesEditor({ value, onChange }: { value?: Partial<FxRateSetti
           subtitle={t('Descarga cada día la tasa de cambio de las monedas locales. Los pedidos, comisiones y pagos a vendedores siguen en la moneda del marketplace ({c}).', { c: s?.base ?? 'USD' })} />
         <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
           <div className="flex items-start gap-3 rounded-xl border border-line p-4 sm:col-span-2">
-            <span className="flex-1"><b className="block text-sm">{t('Actualizar tasas automáticamente')}</b><span className="text-xs text-muted">{t('Por ahora solo se descargan y guardan las tasas: los compradores todavía no ven precios convertidos.')}</span></span>
+            <span className="flex-1"><b className="block text-sm">{t('Actualizar tasas automáticamente')}</b><span className="text-xs text-muted">{t('Descarga y guarda las tasas en segundo plano. Hace falta para mostrar precios en moneda local.')}</span></span>
             <Switch checked={v.enabled} onCheckedChange={(x) => set({ enabled: x })} />
+          </div>
+          <div className="flex items-start gap-3 rounded-xl border border-line p-4 sm:col-span-2">
+            <span className="flex-1"><b className="block text-sm">{t('Mostrar precios en la moneda local')}</b><span className="text-xs text-muted">{t('Cada comprador ve el equivalente aproximado en la moneda de su país de entrega. El cobro sigue siendo en {c} y el checkout lo indica.', { c: s?.base ?? 'USD' })}</span></span>
+            <Switch checked={v.showToBuyers} onCheckedChange={(x) => set({ showToBuyers: x })} />
+          </div>
+          <div className="flex items-start gap-3 rounded-xl border border-line p-4 sm:col-span-2">
+            <span className="flex-1"><b className="block text-sm">{t('Selector de moneda')}</b><span className="text-xs text-muted">{t('Permite al comprador cambiar entre su moneda local y {c}.', { c: s?.base ?? 'USD' })}</span></span>
+            <Switch checked={v.showSelector} onCheckedChange={(x) => set({ showSelector: x })} />
           </div>
           <Field label={t('Proveedor')} hint={v.provider === 'OPEN_EXCHANGE_RATES' ? t('La clave se guarda como secreto del servidor ({k}), nunca aquí.', { k: 'OPEN_EXCHANGE_RATES_APP_ID' }) : t('No necesita clave. Publica las tasas una vez al día.')}>
             <Select value={v.provider} onChange={(e) => set({ provider: e.target.value as Provider, fallbackProvider: v.fallbackProvider === e.target.value ? 'NONE' : v.fallbackProvider })}>
@@ -106,17 +116,20 @@ export function FxRatesEditor({ value, onChange }: { value?: Partial<FxRateSetti
         </div>
         <div className="border-t border-line p-5">
           <div className="mb-3 flex items-center justify-between">
-            <div><b className="block text-sm">{t('Monedas locales')}</b><span className="text-xs text-muted">{t('Código ISO de 3 letras y margen opcional sobre la tasa de mercado (0 a 15 %).')}</span></div>
-            <Button size="sm" variant="outline" onClick={() => set({ currencies: [...v.currencies, { code: '', marginPercent: 0 }] })} disabled={v.currencies.length >= 50}><Plus /> {t('Agregar moneda')}</Button>
+            <div><b className="block text-sm">{t('Monedas locales')}</b><span className="text-xs text-muted">{t('Código ISO de 3 letras, margen opcional sobre la tasa de mercado (0 a 15 %) y países que la ven (códigos de 2 letras separados por comas).')}</span></div>
+            <Button size="sm" variant="outline" onClick={() => set({ currencies: [...v.currencies, { code: '', marginPercent: 0, countries: [] }] })} disabled={v.currencies.length >= 50}><Plus /> {t('Agregar moneda')}</Button>
           </div>
           <div className="space-y-2">
             {v.currencies.map((c, i) => (
-              <div key={i} className="flex items-end gap-2">
+              <div key={`${i}-${c.code}`} className="flex items-end gap-2">
                 <Field label={i === 0 ? t('Moneda') : undefined} className="w-28">
                   <Input value={c.code} maxLength={3} onChange={(e) => setCur(i, { code: e.target.value.toUpperCase().replace(/[^A-Z]/g, '') })} />
                 </Field>
                 <Field label={i === 0 ? t('Margen (%)') : undefined} className="w-32">
                   <Input inputMode="decimal" value={String(c.marginPercent)} onChange={(e) => setCur(i, { marginPercent: numberInput(e.target.value) })} />
+                </Field>
+                <Field label={i === 0 ? t('Países') : undefined} className="flex-1">
+                  <CountriesInput value={c.countries ?? []} onChange={(countries) => setCur(i, { countries })} />
                 </Field>
                 <Button size="icon" variant="ghost" aria-label={t('Quitar')} onClick={() => set({ currencies: v.currencies.filter((_, j) => j !== i) })}><Trash2 /></Button>
               </div>
@@ -192,5 +205,17 @@ export function FxRatesEditor({ value, onChange }: { value?: Partial<FxRateSetti
         </div>
       </Card>
     </>
+  );
+}
+
+/** Comma-separated country codes; keeps what is being typed and passes the parsed list up. */
+function CountriesInput({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const [raw, setRaw] = useState(value.join(', '));
+  return (
+    <Input value={raw} placeholder="DO" onChange={(e) => {
+      const text = e.target.value.toUpperCase();
+      setRaw(text);
+      onChange(text.split(/[^A-Z]+/).filter(Boolean));
+    }} onBlur={() => setRaw(value.join(', '))} />
   );
 }

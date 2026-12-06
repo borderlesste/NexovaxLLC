@@ -174,6 +174,7 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'La moneda del marketplace no necesita tasa de cambio.': ['The marketplace currency doesn’t need an exchange rate.', 'La devise du marketplace n’a pas besoin de taux de change.', 'Lajan marketplace la pa bezwen to chanj.'],
   'Esta tasa ya fue revisada.': ['This rate was already reviewed.', 'Ce taux a déjà été examiné.', 'To sa a deja revize.'],
   'Ya hay una tasa más reciente en uso para esta moneda.': ['A newer rate is already in use for this currency.', 'Un taux plus récent est déjà utilisé pour cette devise.', 'Gen yon to ki pi resan ki deja ap itilize pou lajan sa a.'],
+  'Cada país debe ser un código ISO de 2 letras, por ejemplo DO.': ['Each country must be a 2-letter ISO code, for example DO.', 'Chaque pays doit être un code ISO à 2 lettres, par exemple DO.', 'Chak peyi dwe yon kòd ISO 2 lèt, pa egzanp DO.'],
   'Decisión inválida.': ['Invalid decision.', 'Décision non valable.', 'Desizyon an pa valab.'],
   'Falta la clave OPEN_EXCHANGE_RATES_APP_ID en el servidor.': ['The OPEN_EXCHANGE_RATES_APP_ID key is missing on the server.', 'La clé OPEN_EXCHANGE_RATES_APP_ID manque sur le serveur.', 'Kle OPEN_EXCHANGE_RATES_APP_ID la manke sou sèvè a.'],
 };
@@ -191,6 +192,7 @@ export const PATTERNS: [RegExp, string, string, string][] = [
   [/^La variación máxima debe estar entre (\d+) % y (\d+) %\.$/, 'The maximum change must be between $1 % and $2 %.', 'La variation maximale doit être comprise entre $1 % et $2 %.', 'Varyasyon maksimòm nan dwe ant $1 % ak $2 %.'],
   [/^El margen debe estar entre (\d+) % y (\d+) %\.$/, 'The margin must be between $1 % and $2 %.', 'La marge doit être comprise entre $1 % et $2 %.', 'Maj la dwe ant $1 % ak $2 %.'],
   [/^Puedes activar hasta (\d+) monedas\.$/, 'You can turn on up to $1 currencies.', 'Vous pouvez activer jusqu’à $1 devises.', 'Ou ka aktive jiska $1 lajan.'],
+  [/^El país ([A-Z]{2}) está en dos monedas \(([A-Z]{3}) y ([A-Z]{3})\)\.$/, 'The country $1 is in two currencies ($2 and $3).', 'Le pays $1 figure dans deux devises ($2 et $3).', 'Peyi $1 lan nan de lajan ($2 ak $3).'],
   [/^La moneda ([A-Z]{3}) está repetida\.$/, 'The currency $1 is repeated.', 'La devise $1 est en double.', 'Lajan $1 an repete.'],
   [/^No se pudieron obtener las tasas: (.+)$/, 'The rates could not be fetched: $1', 'Impossible d’obtenir les taux : $1', 'Nou pa t ka jwenn to yo: $1'],
   [/^No se puede eliminar todavía: (.+)$/, 'It can’t be deleted yet: $1', 'Suppression impossible pour le moment : $1', 'Ou poko ka efase l: $1'],

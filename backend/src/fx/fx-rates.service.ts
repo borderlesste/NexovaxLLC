@@ -194,11 +194,12 @@ export class FxRatesService {
     const maxAgeMs = s.maxAgeHours * 3600_000;
     return s.currencies.map((c) => {
       const r: any = byCode.get(c.code);
-      if (!r) return { code: c.code, marginPercent: c.marginPercent, rate: null, effectiveRate: null, rateAt: null, fetchedAt: null, provider: null, stale: true };
+      if (!r) return { code: c.code, marginPercent: c.marginPercent, countries: c.countries, rate: null, effectiveRate: null, rateAt: null, fetchedAt: null, provider: null, stale: true };
       const rate = Number(r.rate);
       return {
         code: c.code,
         marginPercent: c.marginPercent,
+        countries: c.countries,
         rate,
         effectiveRate: effectiveRate(rate, c.marginPercent),
         rateAt: r.rate_at,
@@ -207,6 +208,26 @@ export class FxRatesService {
         stale: Date.now() - new Date(r.fetched_at).getTime() > maxAgeMs,
       };
     });
+  }
+
+  /**
+   * What buyers' browsers need to show local prices (public, GET /fx/display): only current rates
+   * (with margin) of currencies tied to at least one country, and nothing at all while it is off.
+   * Payments are charged in `base`; these rates only show an equivalent.
+   */
+  async display() {
+    const s = await this.settings.get('fx.rates');
+    const base = await this.settings.currency();
+    if (!s.enabled || !s.showToBuyers) return { enabled: false, base, showSelector: false, currencies: [], attribution: null };
+    const rows = (await this.rows(base, s)).filter((r) => !r.stale && r.effectiveRate && r.countries.length && r.code !== base);
+    return {
+      enabled: rows.length > 0,
+      base,
+      showSelector: s.showSelector,
+      currencies: rows.map((r) => ({ code: r.code, rate: r.effectiveRate, countries: r.countries, rateAt: r.rateAt })),
+      // ExchangeRate-API's open endpoint asks for a credit wherever its rates are shown.
+      attribution: rows.some((r) => r.provider === 'EXCHANGERATE_API') ? { text: 'Rates By Exchange Rate API', url: 'https://www.exchangerate-api.com' } : null,
+    };
   }
 
   /** Admin screen: current rates, rates waiting for approval and the last fetches. */

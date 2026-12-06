@@ -3734,5 +3734,18 @@
 "Se movieron más que la variación máxima. Mientras no las apruebes, se sigue usando la tasa anterior.": "Yo chanje plis pase varyasyon maksimòm nan. Toutotan ou pa apwouve yo, ansyen to a rete an sèvis.",
 "Últimas consultas": "Dènye demann yo",
 "ExchangeRate-API pide mostrar su crédito («Rates By Exchange Rate API») donde se publiquen sus tasas a los compradores.": "ExchangeRate-API mande pou yo mete kredi li («Rates By Exchange Rate API») kote yo montre to li yo bay achtè.",
-"Monedas": "Lajan"
+"Monedas": "Lajan",
+"Descarga y guarda las tasas en segundo plano. Hace falta para mostrar precios en moneda local.": "Li telechaje epi sere to yo an aryè plan. Sa nesesè pou montre pri an lajan lokal.",
+"Mostrar precios en la moneda local": "Montre pri yo an lajan lokal",
+"Cada comprador ve el equivalente aproximado en la moneda de su país de entrega. El cobro sigue siendo en {c} y el checkout lo indica.": "Chak achtè wè ekivalan apeprè a nan lajan peyi livrezon li. Peman an toujou fèt an {c} e kès la di sa.",
+"Selector de moneda": "Seleksyon lajan",
+"Permite al comprador cambiar entre su moneda local y {c}.": "Pèmèt achtè a chanje ant lajan lokal li ak {c}.",
+"Código ISO de 3 letras, margen opcional sobre la tasa de mercado (0 a 15 %) y países que la ven (códigos de 2 letras separados por comas).": "Kòd ISO 3 lèt, maj opsyonèl sou to mache a (0 a 15 %) ak peyi ki wè l (kòd 2 lèt separe ak vigil).",
+"Precio que se cobra": "Pri yo fè w peye",
+"Tasa del día: 1 {b} = {r} {c} ({d}).": "To jodi a: 1 {b} = {r} {c} ({d}).",
+"Se cobrará {a} en {b}. Equivale a {l} aproximadamente.": "Y ap fè w peye {a} an {b}. Sa vo apeprè {l}.",
+"Tu banco puede usar su propia tasa de cambio y cobrar una comisión.": "Bank ou ka itilize pwòp to chanj li epi fè w peye yon frè.",
+"Moneda de los precios": "Lajan pri yo",
+"Ver precios en {c}": "Montre pri yo an {c}",
+"Ver precios aproximados en {c}": "Montre pri apeprè yo an {c}"
 }

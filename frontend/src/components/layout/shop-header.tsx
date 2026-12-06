@@ -10,6 +10,8 @@ import {
 import { Logo } from './logo';
 import { LanguageSwitcher } from './language-switcher';
 import { DeliveryCountrySelector } from './delivery-country-selector';
+import { CurrencySwitch } from '@/components/shop/local-price';
+import { useAvailableLocalCurrency } from '@/lib/fx';
 import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/misc';
@@ -218,6 +220,7 @@ export function ShopHeader() {
         <DeliveryCountrySelector codeOnly className="ml-auto hidden shrink-0 md:flex 2xl:hidden" />
         <SearchBox className="hidden w-full max-w-md md:ml-2 md:block" />
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1 md:ml-2">
+          <CurrencySwitch className="hidden sm:flex" />
           <LanguageSwitcher className="hidden sm:flex" />
           <Link href="/cuenta/favoritos" className="relative hidden rounded-lg p-2 hover:bg-brand-50 sm:block" aria-label={t('Favoritos')}>
             <Heart className="size-5" />
@@ -255,6 +258,7 @@ export function ShopHeader() {
               <span>Idioma / Language</span>
               <LanguageSwitcher />
             </div>
+            <MobileCurrencyRow />
             <div className="flex items-center justify-between rounded-lg px-3 py-1 text-sm font-semibold md:hidden">
               <span>{t('Enviar a')}</span>
               <DeliveryCountrySelector compact />
@@ -277,5 +281,17 @@ export function ShopHeader() {
         </div>
       )}
     </header>
+  );
+}
+
+/** Mobile menu row for the price currency switch (only when a local currency applies). */
+function MobileCurrencyRow() {
+  const local = useAvailableLocalCurrency();
+  if (!local) return null;
+  return (
+    <div className="flex items-center justify-between rounded-lg px-3 py-1 text-sm font-semibold sm:hidden">
+      <span>{t('Moneda de los precios')}</span>
+      <CurrencySwitch className="flex" />
+    </div>
   );
 }
