@@ -29,6 +29,9 @@ const writeCookie = (cc: string) => {
   const secure = typeof location !== 'undefined' && location.protocol === 'https:' ? '; secure' : '';
   document.cookie = `${DELIVERY_COOKIE}=${cc}; path=/; max-age=31536000; samesite=lax${secure}`;
 };
+const clearCookie = () => {
+  document.cookie = `${DELIVERY_COOKIE}=; path=/; max-age=0; samesite=lax`;
+};
 const pendingFlag = {
   get: () => { try { return localStorage.getItem(PENDING_KEY) === '1'; } catch { return false; } },
   set: (on: boolean) => { try { if (on) localStorage.setItem(PENDING_KEY, '1'); else localStorage.removeItem(PENDING_KEY); } catch { /* storage blocked */ } },
@@ -79,7 +82,16 @@ export function useDelivery() {
     [me, qc],
   );
 
-  return { context: q.data, loading: q.isLoading, setCountry };
+  /** Drops the explicit choice (browser and account) so the destination follows the visitor's location again. */
+  const resetToAutomatic = useCallback(async () => {
+    clearCookie();
+    pendingFlag.set(false);
+    if (me) await put('/me/delivery-country', { country: null }).catch(() => undefined);
+    await qc.invalidateQueries({ queryKey: ['geo-context'] });
+    if (me) qc.invalidateQueries({ queryKey: ['me'] });
+  }, [me, qc]);
+
+  return { context: q.data, loading: q.isLoading, setCountry, resetToAutomatic };
 }
 
 // ------------------------------------------------------------------ availability by destination

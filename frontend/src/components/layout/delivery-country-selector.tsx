@@ -1,6 +1,6 @@
 'use client';
 import * as Popover from '@radix-ui/react-popover';
-import { Check, MapPin, Search } from 'lucide-react';
+import { Check, LocateFixed, MapPin, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useCountries } from '@/components/shop/geo-fields';
 import { useDelivery } from '@/lib/delivery';
@@ -15,7 +15,7 @@ const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCas
  * changes the language.
  */
 export function DeliveryCountrySelector({ className, compact, codeOnly }: { className?: string; compact?: boolean; codeOnly?: boolean }) {
-  const { context, setCountry } = useDelivery();
+  const { context, setCountry, resetToAutomatic } = useDelivery();
   const all = useCountries();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState('');
@@ -30,6 +30,14 @@ export function DeliveryCountrySelector({ className, compact, codeOnly }: { clas
   const current = context.deliveryCountry;
   const name = countryName(current) || current;
   const suggested = context.isApproximate;
+
+  const manual = context.source === 'manual' || context.source === 'account';
+  const detectedName = context.detectedCountry ? countryName(context.detectedCountry) || context.detectedCountry : null;
+  const goAutomatic = async () => {
+    setOpen(false);
+    setQ('');
+    await resetToAutomatic();
+  };
 
   const pick = async (code: string) => {
     setOpen(false);
@@ -84,6 +92,16 @@ export function DeliveryCountrySelector({ className, compact, codeOnly }: { clas
               />
             </div>
           </div>
+          {manual && (
+            <button
+              type="button"
+              onClick={goAutomatic}
+              className="flex w-full items-center gap-2 border-b border-line px-4 py-2.5 text-left text-sm font-semibold text-brand-700 hover:bg-brand-50"
+            >
+              <LocateFixed className="size-4 shrink-0" />
+              {detectedName ? t('Usar mi ubicación actual ({c})', { c: detectedName }) : t('Detectar mi ubicación automáticamente')}
+            </button>
+          )}
           <ul role="listbox" aria-label={t('Países de entrega')} className="max-h-72 overflow-y-auto p-1">
             {list.map((c) => (
               <li key={c.code} role="option" aria-selected={c.code === current}>

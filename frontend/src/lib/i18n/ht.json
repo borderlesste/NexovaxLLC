@@ -3759,5 +3759,7 @@
 "Elige una moneda": "Chwazi yon lajan",
 "código no válido": "kòd ki pa valab",
 "Código no válido: elige la moneda en la lista.": "Kòd la pa valab: chwazi lajan an nan lis la.",
-"Elige la moneda, un margen opcional sobre la tasa de mercado (0 a 15 %) y los países que la ven (se sugieren solos; códigos de 2 letras separados por comas).": "Chwazi lajan an, yon maj opsyonèl sou to mache a (0 a 15 %) ak peyi ki wè l (yo sijere otomatikman; kòd 2 lèt separe ak vigil)."
+"Elige la moneda, un margen opcional sobre la tasa de mercado (0 a 15 %) y los países que la ven (se sugieren solos; códigos de 2 letras separados por comas).": "Chwazi lajan an, yon maj opsyonèl sou to mache a (0 a 15 %) ak peyi ki wè l (yo sijere otomatikman; kòd 2 lèt separe ak vigil).",
+  "Usar mi ubicación actual ({c})": "Itilize kote m ye kounye a ({c})",
+  "Detectar mi ubicación automáticamente": "Detekte kote m ye otomatikman"
 }
