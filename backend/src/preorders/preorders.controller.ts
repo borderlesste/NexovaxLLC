@@ -2,7 +2,7 @@ import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Delete, Get, Headers, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { IsISO8601, IsInt, IsUUID, Matches, Max, Min } from 'class-validator';
-import { CurrentUser, FreshUser, Public, RequestUser, requireSeller } from '../auth/auth';
+import { CurrentUser, FreshUser, Public, RequestUser, requireBuyer, requireSeller } from '../auth/auth';
 import { PreordersService } from './preorders.service';
 
 export class ConfigurePreorderDto {
@@ -37,6 +37,7 @@ export class PreordersController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('me/preorders')
   reserve(@CurrentUser() user: RequestUser, @Body() body: ReservePreorderDto) {
+    requireBuyer(user);
     return this.preorders.reserve(user.id, user.sellers.map((store) => store.id), body.offerId, body.quantity);
   }
 

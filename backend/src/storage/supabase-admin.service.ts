@@ -128,6 +128,8 @@ export class SupabaseAdminService {
       const msg = error?.message ?? '';
       if (code === 'invalid_credentials' || /invalid login/i.test(msg))
         throw new AppError('INVALID_CREDENTIALS', 'Correo o contraseña incorrectos.', HttpStatus.UNAUTHORIZED);
+      if (code === 'user_banned' || /banned/i.test(msg))
+        throw new AppError('ACCOUNT_RESTRICTED', 'Tu cuenta está suspendida. Contacta a soporte.', HttpStatus.FORBIDDEN);
       if (code === 'email_not_confirmed' || /email not confirmed/i.test(msg))
         throw new AppError('EMAIL_NOT_CONFIRMED', 'Debes confirmar tu correo antes de iniciar sesión.', HttpStatus.FORBIDDEN);
       if (code === 'captcha_failed' || /captcha/i.test(msg))
@@ -165,6 +167,19 @@ export class SupabaseAdminService {
       throw new AppError('AUTH_PROVIDER_ERROR', 'No se pudo crear la cuenta. Inténtalo de nuevo.', HttpStatus.BAD_GATEWAY);
     }
     return data.user!;
+  }
+
+  /**
+   * Suspension at the identity provider: a banned Supabase user cannot sign in or refresh a session,
+   * and the database's RLS (rd_authz.has_current_auth_session) refuses it too. ~100 years = until lifted.
+   */
+  async setSignInBlocked(userId: string, blocked: boolean) {
+    const { error } = await this.admin.auth.admin.updateUserById(userId, { ban_duration: blocked ? '876000h' : 'none' });
+    if (error) {
+      this.logger.warn(`setSignInBlocked(${blocked}) failed: ${error.message}`);
+      if (isTransientAuthError(error)) throw new UpstreamUnavailableError('AUTH_PROVIDER_ERROR', 'No se pudo actualizar el acceso de la cuenta. Inténtalo de nuevo.');
+      throw new AppError('AUTH_PROVIDER_ERROR', 'No se pudo actualizar el acceso de la cuenta. Inténtalo de nuevo.', HttpStatus.BAD_GATEWAY);
+    }
   }
 
   /** True when the account has an e-mail/password identity (OAuth-only accounts have none yet). */

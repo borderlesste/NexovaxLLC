@@ -115,8 +115,22 @@ export class SellerService {
   ) {}
 
   // ------------------------------------------------------------------ onboarding
+  /** Whether the latest «Vendedor» grant of this account was revoked by staff (not merely never given). */
+  private async sellerRoleWithdrawn(userId: string) {
+    const r = await this.db.one<{ revoked: boolean }>(
+      `select (ur.revoked_at is not null and ur.revoked_by is not null) as revoked
+         from public.user_roles ur join public.roles r on r.id = ur.role_id
+        where ur.user_id = $1 and r.code = 'SELLER' order by ur.assigned_at desc limit 1`,
+      [userId],
+    );
+    return !!r?.revoked;
+  }
+
   async onboard(user: RequestUser, input: OnboardingInput & { acceptTerms?: boolean }, client: { ip?: string | null; userAgent?: string | null; locale?: string } = {}) {
     if (user.sellers.some((s) => s.isOwner)) throw conflict('SELLER_EXISTS', 'Ya tienes una tienda registrada.');
+    // The «Vendedor» role taken away in Admin → Usuarios: neither the old store nor a new one comes back on its own.
+    if (user.sellerRoleRevoked || (!user.roles.includes('SELLER') && (await this.sellerRoleWithdrawn(user.id))))
+      throw new AppError('SELLER_ROLE_REVOKED', 'Tu permiso de vendedor está desactivado. Contacta a soporte.', HttpStatus.FORBIDDEN);
     if (input.acceptTerms !== true) throw badRequest('SELLER_TERMS_REQUIRED', 'Debes aceptar los términos para vendedores.');
     if (!(await this.settings.get('features.seller_registration')))
       throw new AppError('SELLER_REGISTRATION_CLOSED', 'El registro de vendedores está cerrado temporalmente.', HttpStatus.FORBIDDEN);

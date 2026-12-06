@@ -4,7 +4,8 @@ import 'reflect-metadata';
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() }));
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { AuthGuard, IS_PUBLIC, ROLES, RequestUser, RoleCode, requireSeller, requireSellerOwner, SELLER_AREAS, sellerCan } from '../src/auth/auth';
+import { AuthGuard, IS_PUBLIC, ROLES, RequestUser, RoleCode, requireBuyer, requireSeller, requireSellerOwner, SELLER_AREAS, sellerCan } from '../src/auth/auth';
+import { jwtVerify } from 'jose';
 import { TeamController } from '../src/seller/team.controller';
 import { cleanAreas } from '../src/seller/team.service';
 import { SellerController } from '../src/seller/seller.controller';
@@ -104,4 +105,52 @@ describe('seller team areas', () => {
     await expect(team.list(owner, OWNED.id)).resolves.toBeDefined();
   });
   it('keeps only known areas', () => expect(cleanAreas(['ORDERS', 'ADMIN', 'PRODUCTS', 1])).toEqual(['PRODUCTS', 'ORDERS']));
+});
+
+describe('roles that are not staff (Admin → Usuarios checkboxes)', () => {
+  it('«Comprador» off blocks buying', () => expect(() => requireBuyer(user({ roles: ['MODERATOR'] }))).toThrow(/permiso para comprar/));
+  it('«Comprador» on lets buying through', () => expect(() => requireBuyer(user())).not.toThrow());
+  it('a store owner whose «Vendedor» role was turned off gets a clear refusal', () =>
+    expect(() => requireSeller(user({ sellerRoleRevoked: true }))).toThrow(/vendedor está desactivado/));
+
+  function guardWithDb(rows: { roles: string[]; sellers: any[]; status?: string }) {
+    (jwtVerify as jest.Mock).mockResolvedValue({ payload: { sub: 'u-' + Math.random(), aal: 'aal1' } });
+    const db = {
+      one: async () => ({ id: 'u1', email: 'a@b.c', status: rows.status ?? 'ACTIVE', email_verified_at: '2026-01-01' }),
+      many: async (sql: string) => (sql.includes('user_roles') ? rows.roles.map((code) => ({ code })) : rows.sellers),
+      exec: async () => undefined,
+    };
+    const reflector = { getAllAndOverride: () => undefined } as unknown as Reflector;
+    const guard = new AuthGuard(reflector, db as any);
+    const req: any = { headers: { authorization: 'Bearer x' } };
+    const ec = { switchToHttp: () => ({ getRequest: () => req }), getHandler: () => null, getClass: () => null } as unknown as ExecutionContext;
+    return { run: () => guard.canActivate(ec), req };
+  }
+  const store = { id: OWNED.id, slug: 'mine', status: 'ACTIVE', is_owner: true, areas: null };
+  const team = { id: MEMBER_OF.id, slug: 'team', status: 'ACTIVE', is_owner: false, areas: ['ORDERS'] };
+
+  it('the owner keeps the store while «Vendedor» is on', async () => {
+    const g = guardWithDb({ roles: ['CUSTOMER', 'SELLER'], sellers: [store] });
+    await g.run();
+    expect(g.req.user.sellers.map((s: any) => s.id)).toEqual([OWNED.id]);
+    expect(g.req.user.sellerRoleRevoked).toBeUndefined();
+  });
+  it('the owner loses the store when «Vendedor» is off; team memberships stay', async () => {
+    const g = guardWithDb({ roles: ['CUSTOMER'], sellers: [store, team] });
+    await g.run();
+    expect(g.req.user.sellers.map((s: any) => s.id)).toEqual([MEMBER_OF.id]);
+    expect(g.req.user.sellerRoleRevoked).toBe(true);
+  });
+});
+
+describe('suspended accounts on public routes', () => {
+  it('browse as visitors (the session is dropped)', async () => {
+    (jwtVerify as jest.Mock).mockResolvedValue({ payload: { sub: 'susp-1', aal: 'aal1' } });
+    const db = { one: async () => ({ id: 'susp-1', email: 'a@b.c', status: 'SUSPENDED', email_verified_at: '2026-01-01' }), many: async () => [], exec: async () => undefined };
+    const reflector = { getAllAndOverride: (key: string) => (key === IS_PUBLIC ? true : undefined) } as unknown as Reflector;
+    const req: any = { headers: { authorization: 'Bearer x' } };
+    const ec = { switchToHttp: () => ({ getRequest: () => req }), getHandler: () => null, getClass: () => null } as unknown as ExecutionContext;
+    await expect(new AuthGuard(reflector, db as any).canActivate(ec)).resolves.toBe(true);
+    expect(req.user).toBeUndefined();
+  });
 });

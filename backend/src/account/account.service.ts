@@ -5,7 +5,7 @@ import { DbService } from '../db/db.service';
 import { SettingsService } from '../settings/settings.service';
 import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import { AppError, badRequest, forbidden, notFound } from '../common/errors';
-import { RequestUser, invalidateUserCache } from '../auth/auth';
+import { RESTRICTED_STATUSES, RequestUser, invalidateUserCache } from '../auth/auth';
 import { mediaUrl } from '../catalog/catalog.sql';
 import { MailService } from '../mail/mail.service';
 import { config } from '../config';
@@ -90,8 +90,13 @@ export class AccountService {
   }
 
   /** Password sign-in on behalf of the browser (see AccountController.login). */
-  login(email: string, password: string, captchaToken?: string | null) {
-    return this.supa.signInWithPassword(email.trim().toLowerCase(), password, captchaToken);
+  async login(email: string, password: string, captchaToken?: string | null) {
+    const session = await this.supa.signInWithPassword(email.trim().toLowerCase(), password, captchaToken);
+    // The password was right: only now say that the account is suspended (no account discovery before).
+    const row = await this.db.one<{ status: string }>(`select status from public.users where lower(email::text) = $1`, [email.trim().toLowerCase()]);
+    if (row && RESTRICTED_STATUSES.includes(row.status))
+      throw new AppError('ACCOUNT_RESTRICTED', 'Tu cuenta está suspendida. Contacta a soporte.', HttpStatus.FORBIDDEN);
+    return session;
   }
 
   /**
@@ -175,6 +180,8 @@ export class AccountService {
       avatarUrl: p.avatar_asset_id ? mediaUrl(p.avatar_asset_id) : null,
       roles: user.roles,
       sellers: user.sellers,
+      /** Owns a store but the «Vendedor» role is off: the panel explains it instead of offering a new store. */
+      sellerRoleRevoked: !!user.sellerRoleRevoked,
       counts,
     };
   }

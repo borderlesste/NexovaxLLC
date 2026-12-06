@@ -141,6 +141,10 @@ export default function CheckoutPage() {
 
   const checkoutError = addresses.error ?? quote.error;
   if (loading || !session || (!q && !checkoutError)) return <PageLoader />;
+  if (me && !me.roles.includes('CUSTOMER'))
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16"><div className="card"><Empty icon={<ShoppingBag />} title={t('Tu cuenta no tiene permiso para comprar')} description={t('El equipo del marketplace desactivó las compras de esta cuenta. Si crees que es un error, contacta a soporte.')} action={<Button asChild><Link href="/ayuda">{t('Contactar a soporte')}</Link></Button>} /></div></div>
+    );
   if (!q && checkoutError instanceof ApiError && checkoutError.code === 'CART_EMPTY')
     return (
       <div className="mx-auto max-w-3xl px-4 py-16"><div className="card"><Empty icon={<ShoppingBag />} title={t('Tu carrito está vacío')} description={t('Agrega productos antes de finalizar la compra.')} action={<Button asChild><Link href="/catalogo">{t('Explorar productos')}</Link></Button>} /></div></div>

@@ -7,6 +7,7 @@ import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { Empty, PageLoader } from '@/components/ui/misc';
 import { useAuth, type SellerArea } from '@/lib/auth';
 import { get } from '@/lib/api';
+import { SellerRoleRevoked } from '@/components/shop/seller-role-revoked';
 import { t } from '@/lib/i18n';
 
 /** Section of the panel each page belongs to; 'OWNER' pages are only for the store owner. */
@@ -39,11 +40,12 @@ export default function SellerLayout({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (loading) return;
     if (!session) router.replace(`/auth/iniciar-sesion?next=${encodeURIComponent(pathname)}`);
-    else if (me && !seller) router.replace('/vendedor/registro');
+    else if (me && !seller && !me.sellerRoleRevoked) router.replace('/vendedor/registro');
   }, [loading, session, seller, me, router, pathname]);
   const canOrders = !!seller && sellerCan('ORDERS');
   const counts = useQuery({ queryKey: ['seller-order-counts', seller?.id], queryFn: () => get('/seller/orders/counts'), enabled: canOrders, refetchInterval: 60_000 });
   const returns = useQuery({ queryKey: ['seller-returns-count', seller?.id], queryFn: () => get('/seller/returns?status=ACTION'), enabled: canOrders, refetchInterval: 60_000 });
+  if (me && !seller && me.sellerRoleRevoked) return <SellerRoleRevoked />;
   if (loading || !session || !seller) return <PageLoader />;
   const firstAllowed = Object.keys(AREA).map((k) => `/vendedor/${k}`).find(allowed);
   const rc = returns.data?.counts;
@@ -112,3 +114,4 @@ function SectionLocked({ first }: { first?: string }) {
     />
   );
 }
+

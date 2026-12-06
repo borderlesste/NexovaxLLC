@@ -9,12 +9,34 @@ import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
-import { Badge, StatusBadge } from '@/components/ui/badge';
+import { Badge } from '@/components/ui/badge';
 import { Avatar, Checkbox, Dialog, Empty, Pagination, Spinner } from '@/components/ui/misc';
 import { t } from '@/lib/i18n';
 import { AccountDeletions } from '@/components/admin/account-deletions';
+import { useAuth } from '@/lib/auth';
 
 const ROLES: [string, string][] = [['CUSTOMER', 'Comprador'], ['SELLER', 'Vendedor'], ['SUPPORT', 'Soporte'], ['MODERATOR', 'Moderador'], ['ADMIN', 'Administrador'], ['SUPER_ADMIN', 'Super admin']];
+/** What each role really unlocks (enforced by the API, see backend/src/auth/auth.ts). */
+const ROLE_HINTS: Record<string, string> = {
+  CUSTOMER: 'Puede comprar y reservar preventas.',
+  SELLER: 'Puede gestionar su tienda. Sin este rol, su tienda deja de estar disponible desde su cuenta.',
+  SUPPORT: 'Panel: pedidos, reportes de soporte y devoluciones.',
+  MODERATOR: 'Panel: productos, tiendas, categorías y moderación.',
+  ADMIN: 'Todo el panel, salvo modificar cuentas de administradores.',
+  SUPER_ADMIN: 'Todo, incluidas las cuentas y roles de administradores.',
+};
+/** Account states (users.status): not the product labels of the shared status map. */
+const ACCOUNT_STATUS: Record<string, [string, 'green' | 'amber' | 'red' | 'gray']> = {
+  ACTIVE: ['Activa', 'green'],
+  PENDING_VERIFICATION: ['Correo sin confirmar', 'amber'],
+  SUSPENDED: ['Suspendida', 'red'],
+  BLOCKED: ['Bloqueada', 'red'],
+  CLOSED: ['Eliminada', 'gray'],
+};
+const AccountStatus = ({ status }: { status: string }) => {
+  const [label, tone] = ACCOUNT_STATUS[status] ?? [status, 'gray'];
+  return <Badge tone={tone}>{t(label)}</Badge>;
+};
 
 export default function UsersPage() {
   const qc = useQueryClient();
@@ -22,16 +44,32 @@ export default function UsersPage() {
   const [role, setRole] = useState('');
   const [page, setPage] = useState(1);
   const [edit, setEdit] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const { me } = useAuth();
+  const iAmSuper = !!me?.roles.includes('SUPER_ADMIN');
+  const editIsAdmin = !!edit && (edit.roles.includes('ADMIN') || edit.roles.includes('SUPER_ADMIN'));
+  // Same hierarchy as the API: only a super admin touches administrator accounts or roles; nobody edits their own status.
+  const roleLocked = (r: string) => busy || (!iAmSuper && (editIsAdmin || r === 'ADMIN' || r === 'SUPER_ADMIN'));
+  const statusLocked = busy || !edit || edit.id === me?.id || (!iAmSuper && editIsAdmin) || !['ACTIVE', 'SUSPENDED'].includes(edit.status);
   const q = useQuery({ queryKey: ['admin-users', search, role, page], queryFn: () => get(`/admin/users?search=${encodeURIComponent(search)}&role=${role}&page=${page}`) });
   const toggle = async (r: string, grant: boolean) => {
+    if (roleLocked(r)) return;
+    setBusy(true);
     try {
       await post(`/admin/users/${edit.id}/roles`, { role: r, grant });
       setEdit({ ...edit, roles: grant ? [...edit.roles, r] : edit.roles.filter((x: string) => x !== r) });
       qc.invalidateQueries({ queryKey: ['admin-users'] });
-    } catch (e) { toast.error(errorMessage(e)); }
+    } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
   };
   const setStatus = async (status: string) => {
-    try { await post(`/admin/users/${edit.id}/status`, { status }); setEdit({ ...edit, status }); qc.invalidateQueries({ queryKey: ['admin-users'] }); toast.success(t('Estado actualizado.')); } catch (e) { toast.error(errorMessage(e)); }
+    if (statusLocked) return;
+    setBusy(true);
+    try {
+      await post(`/admin/users/${edit.id}/status`, { status });
+      setEdit({ ...edit, status });
+      qc.invalidateQueries({ queryKey: ['admin-users'] });
+      toast.success(status === 'SUSPENDED' ? t('Cuenta suspendida: se cerró su acceso y no podrá iniciar sesión.') : t('Cuenta reactivada.'));
+    } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
   };
   return (
     <>
@@ -49,7 +87,7 @@ export default function UsersPage() {
               <tbody className="divide-y divide-line">{q.data.items.map((u: any) => (
                 <tr key={u.id}><td className="px-5 py-3"><span className="flex items-center gap-3"><Avatar name={u.name} size={34} /><span><b>{u.name}</b><span className="block text-xs text-muted">{u.email}</span></span></span></td>
                   <td><span className="flex flex-wrap gap-1">{u.roles.map((r: string) => <Badge key={r} tone={['ADMIN', 'SUPER_ADMIN'].includes(r) ? 'red' : r === 'SELLER' ? 'green' : 'violet'}>{t(ROLES.find(([v]) => v === r)?.[1] ?? r)}</Badge>)}</span></td>
-                  <td>{u.orders}</td><td className="text-muted">{fmtDate(u.createdAt)}</td><td className="text-muted">{fmtDate(u.lastLoginAt)}</td><td><StatusBadge status={u.status} label={u.status === 'ACTIVE' ? t('Activo') : undefined} /></td>
+                  <td>{u.orders}</td><td className="text-muted">{fmtDate(u.createdAt)}</td><td className="text-muted">{fmtDate(u.lastLoginAt)}</td><td><AccountStatus status={u.status} /></td>
                   <td className="pr-5 text-right"><Button size="sm" variant="secondary" onClick={() => setEdit(u)}><UserCog /> {t('Gestionar')}</Button></td></tr>
               ))}</tbody>
             </table>
@@ -60,9 +98,15 @@ export default function UsersPage() {
       {edit && (
         <Dialog open onOpenChange={(o) => !o && setEdit(null)} title={edit.name} description={edit.email}>
           <p className="mb-2 flex items-center gap-2 font-bold"><Shield className="size-4 text-brand-600" /> {t('Roles y permisos')}</p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{ROLES.map(([v, l]) => <Checkbox key={v} checked={edit.roles.includes(v)} onChange={(g) => toggle(v, g)} label={t(l)} />)}</div>
-          <div className="mt-5 flex items-center justify-between border-t border-line pt-4"><span className="text-sm">{t('Estado de la cuenta:')}{' '}<StatusBadge status={edit.status} /></span>
-            {edit.status === 'SUSPENDED' ? <Button size="sm" onClick={() => setStatus('ACTIVE')}>{t('Reactivar')}</Button> : <Button size="sm" variant="danger" onClick={() => setStatus('SUSPENDED')}>{t('Suspender cuenta')}</Button>}</div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{ROLES.map(([v, l]) => (
+            <div key={v} className={roleLocked(v) && !busy ? 'opacity-60' : undefined} title={roleLocked(v) && !busy ? t('Solo un super administrador puede cambiar este rol.') : undefined}>
+              <Checkbox checked={edit.roles.includes(v)} disabled={roleLocked(v)} onChange={(g) => toggle(v, g)} label={t(l)} />
+              <p className="ml-6 text-xs text-muted">{t(ROLE_HINTS[v])}</p>
+            </div>
+          ))}</div>
+          <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4"><span className="text-sm">{t('Estado de la cuenta:')}{' '}<AccountStatus status={edit.status} /></span>
+            {edit.status === 'SUSPENDED' ? <Button size="sm" disabled={statusLocked} onClick={() => setStatus('ACTIVE')}>{t('Reactivar')}</Button> : <Button size="sm" variant="danger" disabled={statusLocked} onClick={() => setStatus('SUSPENDED')}>{t('Suspender cuenta')}</Button>}</div>
+          <p className="mt-2 text-xs text-muted">{t('Suspender cierra sus sesiones, impide iniciar sesión y bloquea compras, ventas y el panel. Su tienda, si tiene una, se suspende aparte en Vendedores.')}</p>
         </Dialog>
       )}
     </>

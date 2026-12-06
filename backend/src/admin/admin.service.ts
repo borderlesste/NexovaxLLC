@@ -1456,11 +1456,17 @@ export class AdminService {
   async setUserStatus(admin: RequestUser, userId: string, status: 'ACTIVE' | 'SUSPENDED') {
     if (userId === admin.id) throw badRequest('SELF_STATUS', 'No puedes cambiar el estado de tu propia cuenta.');
     await this.db.tx(async (c) => {
-      await this.guardStaffChange(c, admin, userId, { status });
-      await this.db.exec(`update public.users set status = $2 where id = $1 and status in ('ACTIVE','SUSPENDED')`, [userId, status], c);
+      const target = await this.guardStaffChange(c, admin, userId, { status });
+      if (!['ACTIVE', 'SUSPENDED'].includes(target.status))
+        throw conflict('USER_STATUS_LOCKED', 'Esta cuenta no se puede suspender ni reactivar desde aquí (aún no confirmó su correo o fue eliminada).');
+      if (target.status === status) return;
+      await this.db.exec(`update public.users set status = $2 where id = $1`, [userId, status], c);
+      // Also at the identity provider: no new sign-in and no session refresh while suspended. Inside the
+      // transaction, so a failure there leaves the account as it was instead of half suspended.
+      await this.supa.setSignInBlocked(userId, status === 'SUSPENDED');
     });
     invalidateUserCache(userId);
-    return { ok: true };
+    return { ok: true, status };
   }
 }
 

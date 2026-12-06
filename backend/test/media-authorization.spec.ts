@@ -95,7 +95,7 @@ describe('media download authorization over HTTP', () => {
   });
 
   it('allows the active owner and authorized staff to download a verification document without caching it', async () => {
-    const owner = addAccount({ sellerId: seller, isOwner: true });
+    const owner = addAccount({ sellerId: seller, isOwner: true, roles: ['CUSTOMER', 'SELLER'] });
     const staff = addAccount({ roles: ['SUPPORT'] });
     for (const { token } of [owner, staff]) {
       await download(verificationDocument, token).expect(200).expect('Content-Type', 'application/pdf').expect('Cache-Control', 'private, no-store');
@@ -104,7 +104,7 @@ describe('media download authorization over HTTP', () => {
   });
 
   it('does not serve verification documents to anonymous users, other stores, or store team members', async () => {
-    const foreignOwner = addAccount({ sellerId: otherSeller, isOwner: true });
+    const foreignOwner = addAccount({ sellerId: otherSeller, isOwner: true, roles: ['CUSTOMER', 'SELLER'] });
     const teamMember = addAccount({ sellerId: seller });
     await download(verificationDocument).expect(403);
     await download(verificationDocument, foreignOwner.token).expect(403);
@@ -114,7 +114,7 @@ describe('media download authorization over HTTP', () => {
   });
 
   it.each(['SUSPENDED', 'BLOCKED', 'CLOSED'])('denies %s accounts even with a valid token and a cached active profile', async (status) => {
-    const owner = addAccount({ sellerId: seller, isOwner: true });
+    const owner = addAccount({ sellerId: seller, isOwner: true, roles: ['CUSTOMER', 'SELLER'] });
     const staff = addAccount({ roles: ['MODERATOR'] });
     for (const { account, token } of [owner, staff]) {
       await request(app.getHttpServer()).get('/api/session').auth(token, { type: 'bearer' }).expect(200);

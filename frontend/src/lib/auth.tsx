@@ -34,6 +34,8 @@ export interface Me {
   roles: Role[];
   /** Stores the user owns or works in. Owners have every area; team members only the ones they were given. */
   sellers: { id: string; slug: string; status: string; isOwner: boolean; areas: SellerArea[] }[];
+  /** The account owns a store but its «Vendedor» role was turned off in Admin → Usuarios. */
+  sellerRoleRevoked?: boolean;
   counts: { favorites: number; cart_items: number; unread_conversations: number };
 }
 
@@ -83,13 +85,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     retry: 1,
   });
 
-  // Account deleted while signed in: drop the stale session instead of showing broken pages.
+  // Account deleted or suspended while signed in: drop the session instead of showing broken pages.
   useEffect(() => {
     const e = meQ.error;
-    if (e instanceof ApiError && ['ACCOUNT_CLOSED', 'PROFILE_NOT_PROVISIONED'].includes(e.code)) {
+    if (e instanceof ApiError && ['ACCOUNT_CLOSED', 'PROFILE_NOT_PROVISIONED', 'ACCOUNT_RESTRICTED'].includes(e.code)) {
+      const reason = e.code === 'ACCOUNT_RESTRICTED' ? 'suspendida' : 'eliminada';
       supabase().auth.signOut().finally(() => {
         qc.clear();
-        if (!window.location.pathname.startsWith('/auth/')) window.location.assign('/auth/iniciar-sesion?cuenta=eliminada');
+        if (!window.location.pathname.startsWith('/auth/')) window.location.assign(`/auth/iniciar-sesion?cuenta=${reason}`);
       });
     }
   }, [meQ.error, qc]);
@@ -168,6 +171,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       if (e instanceof ApiError && !apiUnavailable(e)) {
         if (e.code === 'EMAIL_NOT_CONFIRMED') throw Object.assign(new Error(e.message), { code: 'EMAIL_NOT_CONFIRMED' });
+        if (e.code === 'ACCOUNT_RESTRICTED') await supabase().auth.signOut().catch(() => undefined);
         throw new Error(e.message);
       }
       if (!(e instanceof ApiError) && !(e instanceof TypeError)) throw e;
@@ -182,6 +186,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) {
       if (/invalid login/i.test(error.message)) throw new Error(t('Correo o contraseña incorrectos.'));
       if (/captcha/i.test(error.message)) throw new Error(t('No pudimos verificar que eres una persona. Completa la verificación e inténtalo de nuevo.'));
+      if (/banned/i.test(error.message)) throw new Error(t('Tu cuenta está suspendida. Contacta a soporte.'));
       if (/email not confirmed/i.test(error.message)) throw Object.assign(new Error(t('Debes confirmar tu correo antes de iniciar sesión.')), { code: 'EMAIL_NOT_CONFIRMED' });
       if (/rate limit|too many/i.test(error.message)) throw new Error(t('Demasiados intentos. Espera unos minutos.'));
       throw new Error(t('Ocurrió un error inesperado.'));

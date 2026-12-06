@@ -29,6 +29,11 @@ export interface RequestUser {
    * the account keeps its roles (so the panel can explain what is missing) but isStaff() refuses.
    */
   staffMfaPending?: boolean;
+  /**
+   * The user owns a store but their «Vendedor» role is off (revoked in Admin → Usuarios): the store is
+   * left out of `sellers`, so no seller endpoint works for them until the role is given back.
+   */
+  sellerRoleRevoked?: boolean;
 }
 
 /** Parts of the seller panel a team member can be given (permission codes seller.area.<area lower>). */
@@ -67,6 +72,18 @@ export function isStaff(u: RequestUser | undefined, ...roles: RoleCode[]) {
   if (!u || u.staffMfaPending) return false;
   if (u.roles.includes('SUPER_ADMIN') || u.roles.includes('ADMIN')) return true;
   return roles.some((r) => u.roles.includes(r));
+}
+
+/** Account states that lock the user out of everything that needs a session. */
+export const RESTRICTED_STATUSES = ['SUSPENDED', 'BLOCKED'];
+
+/**
+ * Buying (checkout, pre-order deposits) needs the «Comprador» role: Admin → Usuarios can take it away
+ * to stop an account from purchasing while it keeps its other roles.
+ */
+export function requireBuyer(user: RequestUser) {
+  if (!user.roles.includes('CUSTOMER'))
+    throw new AppError('BUYER_ROLE_REQUIRED', 'Tu cuenta no tiene permiso para comprar. Contacta a soporte.', HttpStatus.FORBIDDEN);
 }
 
 export const ROLE_NAMES: Record<RoleCode, string> = {
@@ -116,11 +133,16 @@ export class AuthGuard implements CanActivate {
       }
     }
 
-    if (isPublic) return true;
+    if (isPublic) {
+      // A suspended or closed account browses public pages as a visitor: its session must not carry
+      // into the public routes that act for a signed-in user (cart, guest flows, tracking...).
+      if (req.user && (req.user.status === 'CLOSED' || RESTRICTED_STATUSES.includes(req.user.status))) req.user = undefined;
+      return true;
+    }
     const user: RequestUser | undefined = req.user;
     if (!user) throw new AppError('UNAUTHENTICATED', 'Debes iniciar sesión.', HttpStatus.UNAUTHORIZED);
     if (user.status === 'CLOSED') throw new AppError('ACCOUNT_CLOSED', 'Esta cuenta fue eliminada.', HttpStatus.UNAUTHORIZED);
-    if (['SUSPENDED', 'BLOCKED'].includes(user.status)) {
+    if (RESTRICTED_STATUSES.includes(user.status)) {
       throw new AppError('ACCOUNT_RESTRICTED', 'Tu cuenta está restringida. Contacta a soporte.', HttpStatus.FORBIDDEN);
     }
     if (roles?.length) {
@@ -170,12 +192,16 @@ export class AuthGuard implements CanActivate {
         order by (s.owner_user_id = $1) desc, s.created_at`,
       [sub],
     );
+    const roleCodes = roles.map((r) => r.code);
+    // A store owner acts as a seller only while the «Vendedor» role is on (same rule as the database's RLS).
+    const sellerRoleRevoked = !roleCodes.includes('SELLER') && sellers.some((s) => s.is_owner);
     const user: RequestUser = {
       id: row.id,
       email: row.email,
       status: row.status,
-      roles: roles.map((r) => r.code),
-      sellers: sellers.map((s) => ({
+      roles: roleCodes,
+      ...(sellerRoleRevoked ? { sellerRoleRevoked } : {}),
+      sellers: sellers.filter((s) => !s.is_owner || roleCodes.includes('SELLER')).map((s) => ({
         id: s.id,
         slug: s.slug,
         status: s.status,
@@ -198,6 +224,8 @@ export class AuthGuard implements CanActivate {
  */
 export function requireSeller(user: RequestUser, sellerId?: string, area?: SellerArea) {
   const s = sellerId ? user.sellers.find((x) => x.id === sellerId) : user.sellers[0];
+  if (!s && user.sellerRoleRevoked)
+    throw new AppError('SELLER_ROLE_REVOKED', 'Tu permiso de vendedor está desactivado. Contacta a soporte.', HttpStatus.FORBIDDEN);
   if (!s) throw new AppError('NO_SELLER', 'Aún no tienes una tienda. Crea tu tienda para continuar.', HttpStatus.FORBIDDEN);
   if (area && !s.isOwner && !s.areas.includes(area))
     throw new AppError('SELLER_AREA_FORBIDDEN', 'No tienes permiso para esta sección de la tienda. Pídeselo al propietario.', HttpStatus.FORBIDDEN);

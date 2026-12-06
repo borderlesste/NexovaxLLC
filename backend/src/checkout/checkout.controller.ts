@@ -4,7 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { IsPersonName, ToNumber } from '../common/validators';
 import { Transform, Type } from 'class-transformer';
-import { CurrentUser, RequestUser } from '../auth/auth';
+import { CurrentUser, RequestUser, requireBuyer } from '../auth/auth';
 import { CheckoutService } from './checkout.service';
 import { DbService } from '../db/db.service';
 import { notFound } from '../common/errors';
@@ -56,6 +56,7 @@ export class CheckoutController {
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('place')
   place(@CurrentUser() user: RequestUser, @Body() dto: PlaceOrderDto) {
+    requireBuyer(user);
     return this.checkout.placeOrder(user.id, dto);
   }
 

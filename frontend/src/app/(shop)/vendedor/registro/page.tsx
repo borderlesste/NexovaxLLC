@@ -10,6 +10,7 @@ import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
 import { PageLoader } from '@/components/ui/misc';
+import { SellerRoleRevoked } from '@/components/shop/seller-role-revoked';
 import { CountrySelect, GeoFields, PhoneInput } from '@/components/shop/geo-fields';
 import { ENTITY_TYPES, entityLabel, fiscalPayload, taxIdHint } from '@/lib/entities';
 import { t } from '@/lib/i18n';
@@ -61,6 +62,7 @@ export default function SellerOnboardingPage() {
     [!f.city.trim(), t('Ciudad')],
   ].filter(([m]) => m).map(([, l]) => l as string);
   if (loading) return <PageLoader />;
+  if (!seller && me?.sellerRoleRevoked) return <SellerRoleRevoked />;
   if (seller)
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
