@@ -16,7 +16,7 @@ import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/misc';
 import { CategoryIcon } from '@/components/shop/category-icon';
-import { SearchShortcut } from '@/components/shop/site-search';
+import { SearchShortcut, SiteSearch, usePageSearchScrolledAway } from '@/components/shop/site-search';
 import { useAuth } from '@/lib/auth';
 import { useGuestCart } from '@/lib/guest-cart';
 import { roleList } from '@/lib/permissions';
@@ -123,6 +123,8 @@ export function ShopHeader() {
   const pathname = usePathname();
   const [mobile, setMobile] = useState(false);
   useEffect(() => setMobile(false), [pathname]);
+  /** The page's search box scrolled away: a compact copy shows in the header (in its row on desktop, below it on mobile). */
+  const searchAway = usePageSearchScrolledAway();
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
       <div className="mx-auto flex h-[72px] max-w-[1400px] items-center gap-2 px-3 sm:gap-4 sm:px-4 lg:px-8">
@@ -143,6 +145,7 @@ export function ShopHeader() {
         <DeliveryCountrySelector className="ml-auto hidden shrink-0 2xl:flex" />
         <DeliveryCountrySelector codeOnly className="ml-auto hidden shrink-0 md:flex 2xl:hidden" />
         <SearchShortcut />
+        {searchAway && <SiteSearch pageBox={false} className="hidden w-full max-w-md md:ml-2 md:block" />}
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1 md:ml-2">
           <CurrencySwitch className="hidden sm:flex" />
           <LanguageSwitcher className="hidden sm:flex" />
@@ -174,6 +177,11 @@ export function ShopHeader() {
           {me && <div className="sm:ml-1"><UserMenu /></div>}
         </div>
       </div>
+      {searchAway && !mobile && (
+        <div className="border-t border-line px-3 py-2 md:hidden">
+          <SiteSearch pageBox={false} />
+        </div>
+      )}
       {mobile && (
         <div className="border-t border-line bg-white px-4 py-3 lg:hidden">
           <nav className="grid gap-1">

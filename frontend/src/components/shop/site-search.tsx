@@ -15,8 +15,10 @@ import { t } from '@/lib/i18n';
  * Lives on the home page and the catalog, not in the header. Ctrl/⌘ + K focuses the one on the page
  * (marked with data-site-search), or opens it in a dialog where the page has none (see SearchShortcut).
  */
-export function SiteSearch({ className, size = 'md', initial = '', autoFocus, onDone }: {
+export function SiteSearch({ className, size = 'md', initial = '', autoFocus, onDone, pageBox = true }: {
   className?: string;
+  /** false for the header copy, so Ctrl+K and the header's observer only look at the page's own box. */
+  pageBox?: boolean;
   size?: 'md' | 'lg';
   initial?: string;
   autoFocus?: boolean;
@@ -51,7 +53,7 @@ export function SiteSearch({ className, size = 'md', initial = '', autoFocus, on
       >
         <Search className={cn('pointer-events-none absolute top-1/2 -translate-y-1/2 text-muted', lg ? 'left-4 size-5' : 'left-3 size-4')} />
         <input
-          data-site-search
+          data-site-search={pageBox ? '' : undefined}
           type="search"
           autoFocus={autoFocus}
           value={q}
@@ -140,4 +142,36 @@ export function SearchShortcut() {
       </Dialog.Portal>
     </Dialog.Root>
   );
+}
+
+/**
+ * True while the page has its own search box (home, catalog) and it has scrolled out of view above the screen:
+ * the header then shows a compact copy, so the search never gets lost while scrolling. Pages without a box: false.
+ */
+export function usePageSearchScrolledAway() {
+  const pathname = usePathname();
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    setAway(false);
+    let io: IntersectionObserver | undefined;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attach = () => {
+      const box = document.querySelector<HTMLElement>('input[data-site-search]');
+      if (!box) {
+        // Client pages render their box a moment later.
+        if (tries++ < 20) timer = setTimeout(attach, 150);
+        return;
+      }
+      // Header height (72 px) as top margin: "out of view" means hidden behind or above the sticky header.
+      io = new IntersectionObserver(([e]) => setAway(!e.isIntersecting && e.boundingClientRect.top < 72), { rootMargin: '-72px 0px 0px 0px' });
+      io.observe(box);
+    };
+    attach();
+    return () => {
+      io?.disconnect();
+      if (timer) clearTimeout(timer);
+    };
+  }, [pathname]);
+  return away;
 }
