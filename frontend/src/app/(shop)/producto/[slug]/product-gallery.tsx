@@ -11,10 +11,10 @@ import { cn } from '@/lib/utils';
 type Photo = { url: string; alt?: string | null; variantId?: string | null };
 type GalleryProduct = { id: string; slug: string; title: string; images: Photo[]; isFavorite?: boolean };
 
-export function ProductGallery({ product, variantId, colorVariants }: {
+/** `photoUrl` is the photo of the selected color/variant; the parent remounts the gallery when the selection changes. */
+export function ProductGallery({ product, photoUrl }: {
   product: GalleryProduct;
-  variantId?: string;
-  colorVariants: string[];
+  photoUrl?: string;
 }) {
   const { images, title } = product;
   const [manualUrl, setManualUrl] = useState<string | null>(null);
@@ -22,11 +22,8 @@ export function ProductGallery({ product, variantId, colorVariants }: {
   const fit = useCardImageFit();
   const fav = useToggleFavorite();
 
-  // A photo linked to the same color also applies to sizes without their own photo.
   const current = images.find((im) => im.url === manualUrl)
-    ?? images.find((im) => !!variantId && im.variantId === variantId)
-    ?? images.find((im) => im.variantId && colorVariants.includes(im.variantId))
-    ?? images.find((im) => !im.variantId)
+    ?? images.find((im) => im.url === photoUrl)
     ?? images[0];
   const index = current ? images.indexOf(current) : 0;
   const multiple = images.length > 1;

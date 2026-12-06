@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowRight, Box, Check, CreditCard, ExternalLink, HelpCircle, List, MessageSquare, Minus, Plus, RotateCcw, ShieldCheck,
-  Languages, ShoppingCart, Star, Store, Truck, Zap,
+  Languages, ShoppingCart, Star, Store, Truck, XCircle, Zap,
 } from 'lucide-react';
 import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -31,6 +31,7 @@ import { post, errorMessage } from '@/lib/api';
 import { toast } from 'sonner';
 import { ProductGallery } from './product-gallery';
 import { isColorOption } from '@/lib/variant-words';
+import { photoFor, photoOptionId, pickVariant } from '@/lib/variant-selection';
 import { productMetadataLabels } from '@/lib/product-metadata';
 import { t, getIntlLocale, getLocale } from '@/lib/i18n';
 import { IdentityMark, SellerTrustBadges } from '@/components/shop/seller-trust';
@@ -57,12 +58,22 @@ export function ProductDetail({ initial }: { initial: any }) {
   const preorders = useProductPreorders(p.id, p.variants.some((v: any) => v.stock <= 0));
   const offers = preorders.data?.items ?? [];
   const reservableVariants = new Set(offers.filter((offer) => offer.remaining > 0).map((offer) => offer.variantId));
+  const buyable = (v: any) => v.stock > 0 || reservableVariants.has(v.id);
   const firstVariant = p.variants.find((v: any) => v.stock > 0)
     ?? p.variants.find((v: any) => reservableVariants.has(v.id))
     ?? p.variants.find((v: any) => offers.some((offer) => offer.variantId === v.id))
     ?? p.variants[0];
   const selected = choice ?? firstVariant?.optionValues ?? {};
-  const selectOption = (optionId: string, valueId: string) => setChoice({ ...selected, [optionId]: valueId });
+  const colorOption = p.options.find((o: any) => isColorOption(o.name))
+    ?? p.options.find((o: any) => o.displayType === 'SWATCH');
+  /**
+   * A color click moves to a buyable variant of that color (keeping the size when it has stock);
+   * a size click keeps the color when that combination exists.
+   */
+  const selectOption = (optionId: string, valueId: string) => {
+    const next = pickVariant(p.variants, p.options, selected, optionId, valueId, buyable, optionId === colorOption?.id ? 'buyable' : 'keep');
+    setChoice(next?.optionValues ? { ...selected, ...next.optionValues } : { ...selected, [optionId]: valueId });
+  };
   // A plain lookup: `selected` is a new object on most renders, so memoizing it saved nothing.
   const variant = !p.options.length ? p.variants[0] : p.variants.find((v: any) => p.options.every((o: any) => v.optionValues?.[o.id] === selected[o.id]));
   const cart = useAddToCart();
@@ -77,19 +88,27 @@ export function ProductDetail({ initial }: { initial: any }) {
   const compare = variant?.compareAtPrice ?? p.compareAtPrice;
   const discount = price && compare && Number(compare) > Number(price) ? Math.round((1 - Number(price) / Number(compare)) * 100) : null;
   const stock = variant?.stock ?? 0;
+  // A quantity chosen for a color with more stock never carries over beyond what the new color has.
+  const units = Math.min(qty, Math.max(stock, 1));
   const preorder = stock <= 0 ? offers.find((offer) => offer.variantId === variant?.id) : undefined;
   const hasReviews = p.reviewCount > 0;
-  const colorOption = p.options.find((o: any) => isColorOption(o.name))
-    ?? p.options.find((o: any) => o.displayType === 'SWATCH');
-  const colorVariants = colorOption ? p.variants
-    .filter((v: any) => v.optionValues?.[colorOption.id] === selected[colorOption.id])
-    .map((v: any) => v.id) : [];
+  const photo = photoFor(p.images, p.variants, selected, variant?.id, photoOptionId(p.options, p.variants, p.images, colorOption?.id));
+  const colorLabel = colorOption?.values.find((v: any) => v.id === selected[colorOption.id])?.label;
+  const soldOut = !!variant && stock <= 0;
   const labels = productMetadataLabels(getLocale());
 
+  // A color is available when any of its variants can be bought (its click picks one);
+  // other values are judged against the rest of the current selection.
   const isAvailable = (optionId: string, valueId: string) =>
-    p.variants.some((v: any) => v.optionValues?.[optionId] === valueId
-      && (v.stock > 0 || reservableVariants.has(v.id))
-      && p.options.every((o: any) => o.id === optionId || !selected[o.id] || v.optionValues?.[o.id] === selected[o.id]));
+    p.variants.some((v: any) => v.optionValues?.[optionId] === valueId && buyable(v)
+      && (optionId === colorOption?.id
+        || p.options.every((o: any) => o.id === optionId || !selected[o.id] || v.optionValues?.[o.id] === selected[o.id])));
+
+  // The whole color is sold out, or only this combination (e.g. one size of a color that has others).
+  const colorSoldOut = !!colorOption && !!selected[colorOption.id] && !isAvailable(colorOption.id, selected[colorOption.id]);
+  const combination = p.options.map((o: any) => o.values.find((v: any) => v.id === selected[o.id])?.label).filter(Boolean).join(' / ');
+  const soldOutNote = colorSoldOut && colorLabel ? t('Agotado en {color}', { color: colorLabel })
+    : combination ? t('Agotado: {v}', { v: combination }) : t('Agotado');
 
   const gaItem = (): GaItem => ({
     item_id: p.id, item_name: p.title, price: ga.num(variant?.price ?? p.price), item_brand: p.brand?.name ?? undefined,
@@ -100,13 +119,15 @@ export function ProductDetail({ initial }: { initial: any }) {
 
   const addToCart = async () => {
     if (!variant) return toast.error(t('Selecciona una combinación disponible.'));
-    const r = await cart.add(variant.id, qty);
-    if (r) ga.addToCart(p.currency, { ...gaItem(), quantity: qty });
+    if (variant.stock <= 0) return toast.error(t('Agotado'));
+    const r = await cart.add(variant.id, units);
+    if (r) ga.addToCart(p.currency, { ...gaItem(), quantity: units });
   };
   /** Goes to the checkout without stacking units on top of the ones already in the cart. */
   const buyNowClick = async () => {
     if (!variant) return toast.error(t('Selecciona una combinación disponible.'));
-    const added = await buyNow.buy(variant.id, qty);
+    if (variant.stock <= 0) return toast.error(t('Agotado'));
+    const added = await buyNow.buy(variant.id, units);
     if (added === null) return;
     if (added > 0) ga.addToCart(p.currency, { ...gaItem(), quantity: added });
     router.push('/checkout');
@@ -132,7 +153,7 @@ export function ProductDetail({ initial }: { initial: any }) {
     <div className="mx-auto max-w-[1400px] px-4 py-4 lg:px-8">
       <Breadcrumbs items={[...p.breadcrumbs.map((b: any) => ({ label: b.name, href: `/catalogo/categorias/${b.slug}` })), { label: p.title }]} />
       <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-7">
-        <ProductGallery key={JSON.stringify([p.id, selected])} product={p} variantId={variant?.id} colorVariants={colorVariants} />
+        <ProductGallery key={JSON.stringify([p.id, selected])} product={p} photoUrl={photo?.url} />
         <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -185,17 +206,22 @@ export function ProductDetail({ initial }: { initial: any }) {
               const cur = o.values.find((v: any) => v.id === selected[o.id]);
               return (
                 <div key={o.id} className="mt-5">
-                  <p className="mb-2 text-sm font-semibold">{o.name}: <span className="font-normal">{cur?.label ?? t('Selecciona')}</span></p>
+                  <p className="mb-2 text-sm font-semibold">
+                    {o.name}: <span className="font-normal">{cur?.label ?? t('Selecciona')}</span>
+                    {o.id === colorOption?.id && cur && !isAvailable(o.id, cur.id) && <span className="ml-2 font-semibold text-red-600">· {t('Agotado')}</span>}
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {o.values.map((v: any) => {
                       const avail = isAvailable(o.id, v.id);
                       const active = selected[o.id] === v.id;
+                      const name = avail ? v.label : t('{v} (agotado)', { v: v.label });
                       return v.swatch ? (
-                        <button key={v.id} title={v.label} aria-label={v.label} aria-pressed={active} onClick={() => selectOption(o.id, v.id)} className={cn('grid size-10 place-items-center rounded-full border-2 p-0.5', active ? 'border-brand-600' : 'border-line', !avail && 'opacity-40')}>
-                          <span className="size-full rounded-full border border-black/10" style={{ background: v.swatch }} />
+                        <button type="button" key={v.id} title={name} aria-label={name} aria-pressed={active} onClick={() => selectOption(o.id, v.id)} className={cn('relative grid size-10 place-items-center overflow-hidden rounded-full border-2 p-0.5', active ? 'border-brand-600' : 'border-line')}>
+                          <span className={cn('size-full rounded-full border border-black/10', !avail && 'opacity-40')} style={{ background: v.swatch }} />
+                          {!avail && <span aria-hidden className="absolute left-1/2 top-1/2 h-0.5 w-12 -translate-x-1/2 -translate-y-1/2 -rotate-45 bg-red-600" />}
                         </button>
                       ) : (
-                        <button key={v.id} aria-pressed={active} onClick={() => selectOption(o.id, v.id)} className={cn('h-10 min-w-12 rounded-lg border px-3 text-sm font-semibold', active ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line bg-white', !avail && 'text-muted line-through')}>
+                        <button type="button" key={v.id} title={avail ? undefined : name} aria-label={avail ? undefined : name} aria-pressed={active} onClick={() => selectOption(o.id, v.id)} className={cn('h-10 min-w-12 rounded-lg border px-3 text-sm font-semibold', active ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line bg-white', !avail && 'text-muted line-through')}>
                           {v.label}
                         </button>
                       );
@@ -214,12 +240,12 @@ export function ProductDetail({ initial }: { initial: any }) {
               <p className="mb-2 text-sm font-semibold">{t('Cantidad')}</p>
               <div className="flex items-center gap-4">
                 <div className="inline-flex items-center rounded-lg border border-line bg-white">
-                  <button className="grid size-10 place-items-center" onClick={() => setQty((x) => Math.max(1, x - 1))} aria-label={t('Menos')}><Minus className="size-4" /></button>
-                  <span className="w-10 text-center font-semibold">{qty}</span>
-                  <button className="grid size-10 place-items-center" onClick={() => setQty((x) => Math.min(Math.max(stock, 1), x + 1))} aria-label={t('Más')}><Plus className="size-4" /></button>
+                  <button className="grid size-10 place-items-center" onClick={() => setQty(Math.max(1, units - 1))} aria-label={t('Menos')}><Minus className="size-4" /></button>
+                  <span className="w-10 text-center font-semibold">{units}</span>
+                  <button className="grid size-10 place-items-center" onClick={() => setQty(Math.min(Math.max(stock, 1), units + 1))} aria-label={t('Más')}><Plus className="size-4" /></button>
                 </div>
                 <span className={cn('text-sm', stock > 0 ? 'text-emerald-600' : 'text-red-600')}>
-                  {!variant ? t('Combinación no disponible') : stock > 0 ? (stock <= 5 ? t('¡Solo quedan {a}!', { a: stock }) : `${stock} disponibles`) : t('Agotado')}
+                  {!variant ? t('Combinación no disponible') : stock > 0 ? (stock <= 5 ? t('¡Solo quedan {a}!', { a: stock }) : t('{a} disponibles', { a: stock })) : t('Agotado')}
                 </span>
               </div>
             </div>}
@@ -230,8 +256,13 @@ export function ProductDetail({ initial }: { initial: any }) {
                 {preorder.remaining <= 0 && <StockAlertButton productId={p.id} variantId={p.variants.length > 1 ? variant.id : null} slug={p.slug} />}
               </div>
             ) : <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Button size="lg" onClick={addToCart} loading={cart.isPending} disabled={!variant || stock <= 0 || buyNow.isPending}><ShoppingCart /> {t('Agregar al carrito')}</Button>
-              <Button size="lg" variant="outline" onClick={buyNowClick} loading={buyNow.isPending} disabled={!variant || stock <= 0 || cart.isPending}><Zap /> {t('Comprar ahora')}</Button>
+              {soldOut && (
+                <p id="sold-out-note" role="status" className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-semibold text-red-700 sm:col-span-2" data-sold-out>
+                  <XCircle aria-hidden className="size-5 shrink-0" /> {soldOutNote}
+                </p>
+              )}
+              <Button size="lg" onClick={addToCart} loading={cart.isPending} disabled={!variant || soldOut || buyNow.isPending} aria-describedby={soldOut ? 'sold-out-note' : undefined} data-add-to-cart><ShoppingCart /> {soldOut ? t('Agotado') : t('Agregar al carrito')}</Button>
+              <Button size="lg" variant="outline" onClick={buyNowClick} loading={buyNow.isPending} disabled={!variant || soldOut || cart.isPending} aria-describedby={soldOut ? 'sold-out-note' : undefined} data-buy-now><Zap /> {t('Comprar ahora')}</Button>
               {variant && stock <= 0 && <StockAlertButton productId={p.id} variantId={p.variants?.length > 1 ? variant.id : null} slug={p.slug} />}
             </div>}
           </div>
