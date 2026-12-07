@@ -1264,5 +1264,8 @@
 "Comisiones Stripe/PayPal: minutos antes de reintentar": "Stripe/PayPal fees: minutes before retrying",
 "Si el procesador aún no liquidó un cobro o la consulta falló, se vuelve a consultar pasado este tiempo (se duplica en cada intento, como máximo un día).": "If the processor hasn't settled a charge yet or the lookup failed, it is looked up again after this time (doubled on each attempt, at most one day).",
 "Comisiones Stripe/PayPal: intentos antes de revisión manual": "Stripe/PayPal fees: attempts before manual review",
-"Tras este número de consultas sin éxito, el cobro pasa a revisión manual en Finanzas.": "After this many unsuccessful lookups, the charge goes to manual review in Finance."
+"Tras este número de consultas sin éxito, el cobro pasa a revisión manual en Finanzas.": "After this many unsuccessful lookups, the charge goes to manual review in Finance.",
+"Depósitos de Stripe: días hacia atrás": "Stripe payouts: days back",
+"Cada hora se registran en contabilidad los depósitos de Stripe a tu banco (y los devueltos) de estos últimos días.": "Every hour, Stripe payouts to your bank (and returned ones) from these last days are recorded in the books.",
+"Depositado por Stripe en tu banco en el período: {a}": "Deposited by Stripe in your bank in the period: {a}"
 }

@@ -95,6 +95,7 @@ export default function AdminFinancePage() {
             <div className="rounded-xl bg-amber-50 p-4"><p className="text-xs font-semibold text-amber-700">{t('Pendientes')}</p><p className="mt-1 text-2xl font-extrabold text-ink">{fs.pending}</p>{fs.pending > 0 && <p className="text-xs text-muted">{t('El más antiguo: hace {a} h', { a: fs.oldest_pending_hours })}</p>}</div>
             <div className="rounded-xl bg-red-50 p-4"><p className="text-xs font-semibold text-red-700">{t('Revisión manual')}</p><p className="mt-1 text-2xl font-extrabold text-ink">{fs.review}</p></div>
           </div>
+          {Number(d.processorPayouts) > 0 && <p className="px-5 pb-4 text-sm text-muted">{t('Depositado por Stripe en tu banco en el período: {a}', { a: money(d.processorPayouts) })}</p>}
           {fs.items.length > 0 && (
             <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm">
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Pedido')}</th><th>{t('Procesador')}</th><th>{t('Monto')}</th><th>{t('Motivo')}</th><th>{t('Intentos')}</th><th /></tr></thead>

@@ -49,6 +49,8 @@ export interface SecurityControls {
   processorFeeRetryMinutes: number;
   /** Stripe/PayPal fees: lookups of one charge before it goes to manual review in Admin → Finanzas. */
   processorFeeMaxAttempts: number;
+  /** Stripe payouts: days back the job looks for payouts to the bank (paid or returned) to book them. */
+  processorPayoutLookbackDays: number;
 }
 
 export const SECURITY_CONTROL_LIMITS: Record<keyof SecurityControls, [min: number, max: number, def: number]> = {
@@ -75,6 +77,7 @@ export const SECURITY_CONTROL_LIMITS: Record<keyof SecurityControls, [min: numbe
   processorFeeBatchSize: [5, 200, 25],
   processorFeeRetryMinutes: [15, 1440, 60],
   processorFeeMaxAttempts: [3, 50, 12],
+  processorPayoutLookbackDays: [7, 90, 30],
 };
 
 export const DEFAULT_SECURITY_CONTROLS: SecurityControls = Object.fromEntries(

@@ -3923,5 +3923,8 @@
 "Comisiones Stripe/PayPal: minutos antes de reintentar": "Frè Stripe/PayPal: minit anvan eseye ankò",
 "Si el procesador aún no liquidó un cobro o la consulta falló, se vuelve a consultar pasado este tiempo (se duplica en cada intento, como máximo un día).": "Si processeur a poko regle yon peman oswa si tchèk la echwe, yo tcheke l ankò apre tan sa a (li double chak fwa, pi plis yon jou).",
 "Comisiones Stripe/PayPal: intentos antes de revisión manual": "Frè Stripe/PayPal: tantativ anvan revizyon manyèl",
-"Tras este número de consultas sin éxito, el cobro pasa a revisión manual en Finanzas.": "Apre kantite tchèk sa yo san siksè, peman an ale nan revizyon manyèl nan Finans."
+"Tras este número de consultas sin éxito, el cobro pasa a revisión manual en Finanzas.": "Apre kantite tchèk sa yo san siksè, peman an ale nan revizyon manyèl nan Finans.",
+"Depósitos de Stripe: días hacia atrás": "Depo Stripe: jou anvan",
+"Cada hora se registran en contabilidad los depósitos de Stripe a tu banco (y los devueltos) de estos últimos días.": "Chak èdtan, depo Stripe nan bank ou (ak sa ki retounen) pou dènye jou sa yo anrejistre nan kontablite.",
+"Depositado por Stripe en tu banco en el período: {a}": "Stripe depoze nan bank ou pandan peryòd la: {a}"
 }

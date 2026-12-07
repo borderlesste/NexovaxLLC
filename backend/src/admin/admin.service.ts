@@ -884,8 +884,16 @@ export class AdminService {
          join public.payments p on p.id = c.payment_id left join public.orders o on o.id = p.order_id
         where s.status = 'MANUAL_REVIEW' order by s.updated_at desc limit 20`,
     ).catch(() => []);
+    // Stripe payouts to the bank booked in the period (net of the ones the bank returned).
+    const deposits = await this.db.one(
+      `select coalesce(sum(case when batch_type = 'PROCESSOR_PAYOUT' then debit_total else -debit_total end),0)::numeric(18,2)::text as a
+         from public.ledger_batches where batch_type in ('PROCESSOR_PAYOUT','PROCESSOR_PAYOUT_REVERSAL') and status = 'POSTED'
+          and currency_code = $1 and posted_at >= now() - $2::interval`,
+      [currency, period],
+    );
     return {
       currency,
+      processorPayouts: deposits!.a,
       processorFeeSync: feeSync ? { ...feeSync, items: feeReview } : null,
       kpis: { ...k, payoutsPaid: paid!.paid, processorFees: fees!.fees, activeSellers: sellers!.active, sellersWithSales: sellers!.with_sales, avgCommissionRate: Number(k!.products) > 0 ? Number(k!.commission) / Number(k!.products) : null },
       series,

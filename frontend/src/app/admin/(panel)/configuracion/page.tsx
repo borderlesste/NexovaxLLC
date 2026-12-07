@@ -70,6 +70,7 @@ const SECURITY_FIELDS = [
   ['processorFeeBatchSize', 'Comisiones Stripe/PayPal: cobros por conciliación', 'Cuántos cobros se consultan en Stripe o PayPal cada 30 minutos para registrar su comisión.', 5, 200],
   ['processorFeeRetryMinutes', 'Comisiones Stripe/PayPal: minutos antes de reintentar', 'Si el procesador aún no liquidó un cobro o la consulta falló, se vuelve a consultar pasado este tiempo (se duplica en cada intento, como máximo un día).', 15, 1440],
   ['processorFeeMaxAttempts', 'Comisiones Stripe/PayPal: intentos antes de revisión manual', 'Tras este número de consultas sin éxito, el cobro pasa a revisión manual en Finanzas.', 3, 50],
+  ['processorPayoutLookbackDays', 'Depósitos de Stripe: días hacia atrás', 'Cada hora se registran en contabilidad los depósitos de Stripe a tu banco (y los devueltos) de estos últimos días.', 7, 90],
 ] as const;
 
 function TaxRatesCard({ rates, onChanged }: { rates: any[]; onChanged: () => void }) {

@@ -3923,5 +3923,8 @@
 "Comisiones Stripe/PayPal: minutos antes de reintentar": "Frais Stripe/PayPal : minutes avant de réessayer",
 "Si el procesador aún no liquidó un cobro o la consulta falló, se vuelve a consultar pasado este tiempo (se duplica en cada intento, como máximo un día).": "Si le processeur n'a pas encore réglé un paiement ou si la consultation a échoué, il est consulté à nouveau après ce délai (doublé à chaque tentative, au plus un jour).",
 "Comisiones Stripe/PayPal: intentos antes de revisión manual": "Frais Stripe/PayPal : tentatives avant revue manuelle",
-"Tras este número de consultas sin éxito, el cobro pasa a revisión manual en Finanzas.": "Après ce nombre de consultations sans succès, le paiement passe en revue manuelle dans Finances."
+"Tras este número de consultas sin éxito, el cobro pasa a revisión manual en Finanzas.": "Après ce nombre de consultations sans succès, le paiement passe en revue manuelle dans Finances.",
+"Depósitos de Stripe: días hacia atrás": "Virements Stripe : jours en arrière",
+"Cada hora se registran en contabilidad los depósitos de Stripe a tu banco (y los devueltos) de estos últimos días.": "Chaque heure, les virements Stripe vers votre banque (et ceux retournés) de ces derniers jours sont enregistrés en comptabilité.",
+"Depositado por Stripe en tu banco en el período: {a}": "Versé par Stripe sur votre banque pendant la période : {a}"
 }

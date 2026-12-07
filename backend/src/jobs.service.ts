@@ -16,6 +16,7 @@ import { IdentityVerificationService } from './seller/identity-verification.serv
 import { DataRetentionService } from './account/data-retention.service';
 import { ProductTranslationsService } from './catalog/product-translations.service';
 import { FxRatesService } from './fx/fx-rates.service';
+import { ProcessorPayoutsService } from './payments/processor-payouts.service';
 import { ProcessorFeesService } from './payments/processor-fees.service';
 
 /**
@@ -47,6 +48,7 @@ export class JobsService {
     private readonly translations: ProductTranslationsService,
     private readonly fx: FxRatesService,
     private readonly processorFees: ProcessorFeesService,
+    private readonly processorPayouts: ProcessorPayoutsService,
   ) {}
 
   /**
@@ -249,6 +251,15 @@ export class JobsService {
     return this.run('processorFees', 30, async () => {
       const r = await this.processorFees.syncPending();
       return r.recorded || r.review || r.failed ? `Processor fees: ${r.recorded} booked, ${r.waiting} waiting, ${r.failed} failed, ${r.review} to manual review` : null;
+    });
+  }
+
+  /** Stripe payouts to the bank: money moves from PROCESSOR_CLEARING to BANK_CASH in the ledger. */
+  @Cron(CronExpression.EVERY_HOUR)
+  syncProcessorPayouts() {
+    return this.run('processorPayouts', 60, async () => {
+      const r = await this.processorPayouts.syncStripePayouts();
+      return r.booked || r.reversed || r.skipped ? `Stripe payouts: ${r.booked} booked, ${r.reversed} reversed, ${r.skipped} skipped (currency)` : null;
     });
   }
 }
