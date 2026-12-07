@@ -864,8 +864,29 @@ export class AdminService {
         where bt.transaction_type = 'CHARGE' and bt.currency_code = $2 and ${inWindow('o.placed_at', '$1')} and ${realOrder('o.id')}`,
       [days, currency],
     );
+    // How complete that figure is: captured charges of the period whose fee is booked, still pending or
+    // waiting for a person (settled in another currency, amounts that don't add up, repeated failures).
+    const feeSync = await this.db.one(
+      `select count(*) filter (where s.status = 'DONE')::int as done,
+              count(*) filter (where coalesce(s.status, 'PENDING') = 'PENDING')::int as pending,
+              count(*) filter (where s.status = 'MANUAL_REVIEW')::int as review,
+              coalesce(extract(epoch from now() - min(p.paid_at) filter (where coalesce(s.status, 'PENDING') = 'PENDING')) / 3600, 0)::int as oldest_pending_hours
+         from public.payment_charges c join public.payments p on p.id = c.payment_id
+         join public.orders o on o.id = p.order_id
+         left join public.processor_fee_sync s on s.payment_charge_id = c.id
+        where p.paid_at is not null and c.provider_code in ('STRIPE','PAYPAL') and ${inWindow('o.placed_at', '$1')} and ${realOrder('o.id')}`,
+      [days],
+    ).catch(() => null); // table not created yet (migration 20261207060000): the page still loads
+    const feeReview = await this.db.many(
+      `select c.id as "chargeId", c.provider_code as provider, case when o.id is null then null else '${ORDER_PREFIX}-' || o.public_number end as "orderNumber", p.expected_amount::text as amount, p.currency_code as currency,
+              s.attempts, s.last_error as reason, s.updated_at as "updatedAt"
+         from public.processor_fee_sync s join public.payment_charges c on c.id = s.payment_charge_id
+         join public.payments p on p.id = c.payment_id left join public.orders o on o.id = p.order_id
+        where s.status = 'MANUAL_REVIEW' order by s.updated_at desc limit 20`,
+    ).catch(() => []);
     return {
       currency,
+      processorFeeSync: feeSync ? { ...feeSync, items: feeReview } : null,
       kpis: { ...k, payoutsPaid: paid!.paid, processorFees: fees!.fees, activeSellers: sellers!.active, sellersWithSales: sellers!.with_sales, avgCommissionRate: Number(k!.products) > 0 ? Number(k!.commission) / Number(k!.products) : null },
       series,
       payouts: (await this.payouts({})).slice(0, 8),

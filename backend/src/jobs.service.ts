@@ -248,7 +248,7 @@ export class JobsService {
   syncProcessorFees() {
     return this.run('processorFees', 30, async () => {
       const r = await this.processorFees.syncPending();
-      return r.recorded ? `Processor fees booked: ${r.recorded}` : null;
+      return r.recorded || r.review || r.failed ? `Processor fees: ${r.recorded} booked, ${r.waiting} waiting, ${r.failed} failed, ${r.review} to manual review` : null;
     });
   }
 }

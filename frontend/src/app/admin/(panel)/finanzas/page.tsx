@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BarChart3, Check, Download, Landmark, Layers, Percent, Receipt, Store, User, X } from 'lucide-react';
+import { AlertTriangle, BarChart3, Check, Download, Landmark, Layers, Percent, Receipt, RotateCw, Store, User, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { fmtDate, fmtDateTime, money } from '@/lib/utils';
@@ -27,6 +27,10 @@ export default function AdminFinancePage() {
   const [tf, setTf] = useState({ amount: '', reference: '', periodFrom: '', periodTo: '', notes: '' });
   if (q.isLoading) return <PageLoader />;
   const d = q.data;
+  const k = d.kpis;
+  const fs = d.processorFeeSync ?? { done: 0, pending: 0, review: 0, items: [] };
+  const feesOpen = (fs.pending ?? 0) + (fs.review ?? 0);
+  const feesTotal = feesOpen + (fs.done ?? 0);
   const refresh = () => { q.refetch(); qc.invalidateQueries({ queryKey: ['admin-attention'] }); };
   const confirm = async () => {
     setBusy(true);
@@ -47,20 +51,24 @@ export default function AdminFinancePage() {
       toast.success(t('Pago de impuestos registrado.')); setTaxOpen(false); refresh();
     } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
   };
+  const retryFee = async (chargeId: string) => {
+    try { await post(`/admin/finance/processor-fees/${chargeId}/retry`, {}); toast.success(t('Se volverá a consultar en la próxima conciliación (cada 30 minutos).')); refresh(); } catch (e) { toast.error(errorMessage(e)); }
+  };
   const exportCsv = () => {
-    const rows = [[t('Día'), t('Comisiones'), t('Pagos a vendedores')], ...d.series.map((s: any) => [s.day, s.commission, s.sellers])];
+    const rows: any[][] = [[t('Día'), t('Comisiones'), t('Pagos a vendedores')], ...d.series.map((s: any) => [s.day, s.commission, s.sellers])];
+    rows.push([], [t('Total comisiones de la plataforma'), k.commission], [t('Comisiones de Stripe/PayPal'), k.processorFees], [t('Comisión neta'), (Number(k.commission) - Number(k.processorFees)).toFixed(2)]);
+    if (feesOpen) rows.push([t('Neto provisional: {a} cobros sin comisión conciliada', { a: feesOpen })]);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + toCsv(rows)], { type: 'text/csv' }));
     a.download = `finanzas-${days}d.csv`; a.click();
   };
-  const k = d.kpis;
   return (
     <>
       <PageHeader crumbs={[{ label: t('Panel de administración') }, { label: t('Finanzas') }]} title={t('Finanzas del marketplace')} description={t('Resumen financiero general de la plataforma.')}
         actions={<><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option><option value={365}>{t('Último año')}</option></Select><Button variant="secondary" onClick={exportCsv}><Download /> {t('Exportar')}</Button></>} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         <StatCard label={t('Ventas totales (GMV)')} value={money(k.gmv)} icon={<Layers />} hint={[k.orders === 1 ? t('1 pedido pagado') : t('{a} pedidos pagados', { a: k.orders }), Number(k.refunded) > 0 ? t('Reembolsado: {a}', { a: money(k.refunded) }) : ''].filter(Boolean).join(' · ')} />
-        <StatCard label={t('Comisiones de la plataforma')} value={money(k.commission)} icon={<Percent />} hint={[k.avgCommissionRate != null ? t('{a} % promedio sobre productos', { a: (k.avgCommissionRate * 100).toFixed(1) }) : '', Number(k.processorFees) > 0 ? t('Comisiones de Stripe/PayPal: {a} · Neto: {b}', { a: money(k.processorFees), b: money(Number(k.commission) - Number(k.processorFees)) }) : ''].filter(Boolean).join(' · ')} />
+        <StatCard label={t('Comisiones de la plataforma')} value={money(k.commission)} icon={<Percent />} hint={[k.avgCommissionRate != null ? t('{a} % promedio sobre productos', { a: (k.avgCommissionRate * 100).toFixed(1) }) : '', Number(k.processorFees) > 0 || feesOpen ? t('Comisiones de Stripe/PayPal: {a} · Neto: {b}', { a: money(k.processorFees), b: money(Number(k.commission) - Number(k.processorFees)) }) : '', feesOpen ? t('Neto provisional: {a} cobros sin comisión conciliada', { a: feesOpen }) : ''].filter(Boolean).join(' · ')} />
         <StatCard label={t('Pagos a vendedores')} value={money(k.seller_payable)} icon={<Store />} hint={[t('Liquidado en el período: {a}', { a: money(k.payoutsPaid) }), Number(k.affiliate) > 0 ? t('Afiliados: {a}', { a: money(k.affiliate) }) : ''].filter(Boolean).join(' · ')} />
         <StatCard label={t('Impuestos recaudados')} value={money(k.tax)} icon={<BarChart3 />} hint={[d.taxes ? t('Por declarar: {a}', { a: money(d.taxes.pending) }) : '', t('Envíos: {a}', { a: money(k.shipping) })].filter(Boolean).join(' · ')} />
         <StatCard label={t('Vendedores activos')} value={k.activeSellers} icon={<User />} hint={t('{a} con ventas en el período', { a: k.sellersWithSales ?? 0 })} />
@@ -77,6 +85,27 @@ export default function AdminFinancePage() {
           ) : <Empty title={t('Sin solicitudes de retiro')} />}
         </Card>
       </div>
+      {feesTotal > 0 && (
+        <Card className="mt-5" data-processor-fee-sync>
+          <CardHeader icon={<Percent />} title={t('Conciliación de comisiones Stripe/PayPal')}
+            subtitle={t('Cobros del período cuya comisión del procesador ya está registrada en el libro mayor. Mientras haya pendientes, la comisión neta es provisional.')} />
+          <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-4">
+            <div className="rounded-xl bg-surface p-4"><p className="text-xs font-semibold text-muted">{t('Cobertura')}</p><p className="mt-1 text-2xl font-extrabold text-ink">{Math.floor((100 * (fs.done ?? 0)) / feesTotal)} %</p></div>
+            <div className="rounded-xl bg-emerald-50 p-4"><p className="text-xs font-semibold text-emerald-700">{t('Conciliados')}</p><p className="mt-1 text-2xl font-extrabold text-ink">{fs.done}</p></div>
+            <div className="rounded-xl bg-amber-50 p-4"><p className="text-xs font-semibold text-amber-700">{t('Pendientes')}</p><p className="mt-1 text-2xl font-extrabold text-ink">{fs.pending}</p>{fs.pending > 0 && <p className="text-xs text-muted">{t('El más antiguo: hace {a} h', { a: fs.oldest_pending_hours })}</p>}</div>
+            <div className="rounded-xl bg-red-50 p-4"><p className="text-xs font-semibold text-red-700">{t('Revisión manual')}</p><p className="mt-1 text-2xl font-extrabold text-ink">{fs.review}</p></div>
+          </div>
+          {fs.items.length > 0 && (
+            <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm">
+              <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Pedido')}</th><th>{t('Procesador')}</th><th>{t('Monto')}</th><th>{t('Motivo')}</th><th>{t('Intentos')}</th><th /></tr></thead>
+              <tbody className="divide-y divide-line">{fs.items.map((r: any) => (
+                <tr key={r.chargeId}><td className="px-5 py-3 font-bold">{r.orderNumber ?? '—'}<span className="block text-xs font-normal text-muted">{fmtDateTime(r.updatedAt)}</span></td><td>{r.provider === 'PAYPAL' ? 'PayPal' : 'Stripe'}</td><td>{money(r.amount, r.currency)}</td>
+                  <td className="max-w-[360px] text-xs text-muted"><AlertTriangle className="mr-1 inline size-3.5 text-red-600" />{r.reason}</td><td>{r.attempts}</td>
+                  <td className="pr-5 text-right"><Button size="sm" variant="secondary" onClick={() => retryFee(r.chargeId)}><RotateCw /> {t('Reintentar')}</Button></td></tr>
+              ))}</tbody></table></div>
+          )}
+        </Card>
+      )}
       {d.taxes && (
         <Card className="mt-5">
           <CardHeader icon={<Receipt />} title={t('Impuestos por declarar')} subtitle={t('Impuesto cobrado a los clientes que la plataforma debe pagar a la autoridad tributaria. Registra aquí cada pago al fisco.')}

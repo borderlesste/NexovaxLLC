@@ -43,6 +43,12 @@ export interface SecurityControls {
   readNotificationRetentionDays: number;
   /** Bell: days a read notice still appears under «Anteriores» in the bell; afterwards it is archived (history only). */
   notificationBellArchiveDays: number;
+  /** Stripe/PayPal fees: captured charges looked up per run of the 30-minute job. */
+  processorFeeBatchSize: number;
+  /** Stripe/PayPal fees: minutes before looking again at a charge not settled yet (doubles each attempt, at most a day). */
+  processorFeeRetryMinutes: number;
+  /** Stripe/PayPal fees: lookups of one charge before it goes to manual review in Admin → Finanzas. */
+  processorFeeMaxAttempts: number;
 }
 
 export const SECURITY_CONTROL_LIMITS: Record<keyof SecurityControls, [min: number, max: number, def: number]> = {
@@ -66,6 +72,9 @@ export const SECURITY_CONTROL_LIMITS: Record<keyof SecurityControls, [min: numbe
   webhookPayloadRetentionDays: [30, 365, 90],
   readNotificationRetentionDays: [30, 1825, 365],
   notificationBellArchiveDays: [1, 365, 30],
+  processorFeeBatchSize: [5, 200, 25],
+  processorFeeRetryMinutes: [15, 1440, 60],
+  processorFeeMaxAttempts: [3, 50, 12],
 };
 
 export const DEFAULT_SECURITY_CONTROLS: SecurityControls = Object.fromEntries(

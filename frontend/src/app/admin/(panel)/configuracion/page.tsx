@@ -67,6 +67,9 @@ const SECURITY_FIELDS = [
   ['emailLogRetentionDays', 'Datos: días que se guarda el registro de correos', 'Pasado este plazo se borra el registro de cada correo enviado (destinatario y asunto). Indícalo también en la política de privacidad.', 90, 1825],
   ['webhookPayloadRetentionDays', 'Datos: días que se guarda el detalle de los webhooks', 'Pasado este plazo se borra el contenido que enviaron Stripe, PayPal o Shippo (puede incluir nombres y direcciones). El registro del evento se conserva.', 30, 365],
   ['readNotificationRetentionDays', 'Datos: días que se guardan las notificaciones leídas', 'Las notificaciones leídas o descartadas se borran pasado este plazo. Las no leídas se conservan.', 30, 1825],
+  ['processorFeeBatchSize', 'Comisiones Stripe/PayPal: cobros por conciliación', 'Cuántos cobros se consultan en Stripe o PayPal cada 30 minutos para registrar su comisión.', 5, 200],
+  ['processorFeeRetryMinutes', 'Comisiones Stripe/PayPal: minutos antes de reintentar', 'Si el procesador aún no liquidó un cobro o la consulta falló, se vuelve a consultar pasado este tiempo (se duplica en cada intento, como máximo un día).', 15, 1440],
+  ['processorFeeMaxAttempts', 'Comisiones Stripe/PayPal: intentos antes de revisión manual', 'Tras este número de consultas sin éxito, el cobro pasa a revisión manual en Finanzas.', 3, 50],
 ] as const;
 
 function TaxRatesCard({ rates, onChanged }: { rates: any[]; onChanged: () => void }) {

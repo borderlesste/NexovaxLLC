@@ -1,5 +1,6 @@
 import { ProductTranslationsService } from '../catalog/product-translations.service';
 import { FxRatesService } from '../fx/fx-rates.service';
+import { ProcessorFeesService } from '../payments/processor-fees.service';
 import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
@@ -130,6 +131,7 @@ export class AdminController {
     private readonly shipping: ShippingService,
     private readonly translations: ProductTranslationsService,
     private readonly fx: FxRatesService,
+    private readonly processorFees: ProcessorFeesService,
   ) {}
 
   /** Diagnostic: throws an unexpected error so the team can confirm it reaches Sentry. Super admins only. */
@@ -350,6 +352,13 @@ export class AdminController {
   @Post('finance/tax-remittances')
   recordTaxRemittance(@CurrentUser() user: RequestUser, @Body() dto: TaxRemittanceDto) {
     return this.admin.recordTaxRemittance(user, dto);
+  }
+
+  /** Stripe/PayPal fee in manual review: look it up again on the next run of the fee job. */
+  @Roles('ADMIN')
+  @Post('finance/processor-fees/:chargeId/retry')
+  retryProcessorFee(@Param('chargeId', ParseUUIDPipe) chargeId: string) {
+    return this.processorFees.retry(chargeId);
   }
 
   @Roles('ADMIN')
