@@ -12,9 +12,9 @@ import { Segmented } from '@/components/ui/misc';
 import { del, errorMessage, get, put } from '@/lib/api';
 import { t } from '@/lib/i18n';
 
-type Locale = 'es' | 'en' | 'fr' | 'ht';
-const LOCALES: Locale[] = ['es', 'en', 'fr', 'ht'];
-const LANGUAGE: Record<Locale, string> = { es: 'Español', en: 'Inglés', fr: 'Francés', ht: 'Criollo haitiano' };
+type Locale = 'es' | 'en' | 'fr' | 'ht' | 'pt';
+const LOCALES: Locale[] = ['es', 'en', 'fr', 'ht', 'pt'];
+const LANGUAGE: Record<Locale, string> = { es: 'Español', en: 'Inglés', fr: 'Francés', ht: 'Criollo haitiano', pt: 'Portugués (Brasil)' };
 
 interface Texts { title: string; shortDescription: string | null; description: string | null; sizeGuide: string | null; metaTitle: string | null; metaDescription: string | null }
 interface View {

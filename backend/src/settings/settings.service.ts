@@ -52,9 +52,9 @@ export interface BankTransferSettings {
   instructions: string;
 }
 
-export interface HelpFaq { q: string; a: string; qEn?: string; aEn?: string; qFr?: string; aFr?: string; qHt?: string; aHt?: string }
-export interface HelpSection { title: string; body: string; titleEn?: string; bodyEn?: string; titleFr?: string; bodyFr?: string; titleHt?: string; bodyHt?: string }
-export interface HelpCommissions { body: string; bodyEn?: string; bodyFr?: string; bodyHt?: string; showRate: boolean; showPayoutMinimum: boolean }
+export interface HelpFaq { q: string; a: string; qEn?: string; aEn?: string; qFr?: string; aFr?: string; qHt?: string; aHt?: string; qPt?: string; aPt?: string }
+export interface HelpSection { title: string; body: string; titleEn?: string; bodyEn?: string; titleFr?: string; bodyFr?: string; titleHt?: string; bodyHt?: string; titlePt?: string; bodyPt?: string }
+export interface HelpCommissions { body: string; bodyEn?: string; bodyFr?: string; bodyHt?: string; bodyPt?: string; showRate: boolean; showPayoutMinimum: boolean }
 export type SocialNetwork = 'facebook' | 'instagram' | 'youtube' | 'x' | 'tiktok' | 'linkedin' | 'whatsapp' | 'pinterest';
 export interface SocialLink { network: SocialNetwork; url: string }
 
@@ -63,10 +63,10 @@ export interface SeoSettings {
   /** og:site_name and the title suffix; empty → marketplace.name. */
   siteName: string;
   /** Home page title next to the site name (es + optional translations). */
-  title: string; titleEn?: string; titleFr?: string; titleHt?: string;
+  title: string; titleEn?: string; titleFr?: string; titleHt?: string; titlePt?: string;
   /** Title of every other page; %s is the page title. Empty → "%s · {siteName}". */
   titleTemplate: string;
-  description: string; descriptionEn?: string; descriptionFr?: string; descriptionHt?: string;
+  description: string; descriptionEn?: string; descriptionFr?: string; descriptionHt?: string; descriptionPt?: string;
   keywords: string;
   /** Public origin for canonical links, Open Graph URLs and the sitemap; empty → the web's env (NEXT_PUBLIC_SITE_URL). */
   canonicalUrl: string;
@@ -121,7 +121,7 @@ export interface GoogleSettings {
 /**
  * Company behind the marketplace (Admin → Configuración → Ayuda y redes → Empresa y pie de página).
  * Shown in the footer, /sobre-nosotros and the legal texts. Empty fields are not shown.
- * Texts with En/Fr/Ht variants fall back to the built-in translation, then to Spanish.
+ * Texts with En/Fr/Ht/Pt variants fall back to the built-in translation, then to Spanish.
  */
 export interface CompanyInfo {
   /** Legal name of the company that operates the marketplace (e.g. "NEXOVAX LLC"). */
@@ -138,9 +138,9 @@ export interface CompanyInfo {
   legalRepresentative?: string;
   phone: string;
   /** Support hours, e.g. "Lunes a viernes, 9:00–18:00 (hora del Este, EE. UU.)". */
-  supportHours: string; supportHoursEn?: string; supportHoursFr?: string; supportHoursHt?: string;
+  supportHours: string; supportHoursEn?: string; supportHoursFr?: string; supportHoursHt?: string; supportHoursPt?: string;
   /** Short description under the logo in the footer; empty = the built-in text. */
-  footerText: string; footerTextEn?: string; footerTextFr?: string; footerTextHt?: string;
+  footerText: string; footerTextEn?: string; footerTextFr?: string; footerTextHt?: string; footerTextPt?: string;
 }
 
 export interface CatalogListingSettings {
@@ -328,7 +328,7 @@ export class SettingsService {
       this.cache = { at: Date.now(), value: out };
       setMailRuntime({
         baseUrl: out['marketplace.base_url'] || '', name: out['marketplace.name'] || 'NEXOVAX', supportEmail: out['marketplace.support_email'] || '',
-        locale: (['es', 'en', 'fr', 'ht'].includes(out['marketplace.locale']) ? out['marketplace.locale'] : 'es') as Locale,
+        locale: (['es', 'en', 'fr', 'ht', 'pt'].includes(out['marketplace.locale']) ? out['marketplace.locale'] : 'es') as Locale,
         emailsOn: out['features.email_notifications'] !== false,
       });
     }

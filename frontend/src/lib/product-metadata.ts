@@ -21,6 +21,11 @@ const labels = {
     sizeExample: 'Egz. Tay M — pwatrin 92 rive 98 cm. Mezire toutotou pati ki pi laj nan pwatrin lan.',
     customStyle: 'Lòt stil', addStyle: 'Ajoute yon stil',
   },
+  pt: {
+    condition: 'Condição do produto', new: 'Novo', used: 'Usado', sizeGuide: 'Guia de tamanhos',
+    sizeExample: 'Ex. Tamanho M — busto de 92 a 98 cm. Meça ao redor da parte mais larga do busto.',
+    customStyle: 'Outro estilo', addStyle: 'Adicionar estilo',
+  },
 };
 
 export const productMetadataLabels = (locale: Locale) => labels[locale];

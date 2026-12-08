@@ -1,15 +1,15 @@
 /**
- * Transactional e-mail templates (Spanish / English / French / Haitian Creole). Table-based, inline-styled
+ * Transactional e-mail templates (Spanish / English / French / Haitian Creole / Brazilian Portuguese). Table-based, inline-styled
  * HTML so they render consistently in Gmail, Outlook and mobile clients.
  * Every dynamic value goes through `esc()`.
  */
 import { config } from '../config';
 import { currencyDigits } from '../common/currencies';
 
-export type Locale = 'es' | 'en' | 'fr' | 'ht';
+export type Locale = 'es' | 'en' | 'fr' | 'ht' | 'pt';
 
 /** Number/date locale (Haitian Creole uses French formats, as in Haiti). */
-export const intlLocale = (l: Locale) => ({ es: 'es-419', en: 'en-US', fr: 'fr-FR', ht: 'fr-HT' })[l] ?? 'es-419';
+export const intlLocale = (l: Locale) => ({ es: 'es-419', en: 'en-US', fr: 'fr-FR', ht: 'fr-HT', pt: 'pt-BR' })[l] ?? 'es-419';
 
 /**
  * Values the admin sets in Configuración (refreshed by SettingsService): public site URL for
@@ -82,15 +82,16 @@ export function layout(i: LayoutInput): Rendered {
   const help = `${esc(webUrl())}/ayuda`;
   const se = mailRuntime.supportEmail ? esc(mailRuntime.supportEmail) : '';
   const contact = se
-    ? ({ en: ` Or write to <a href="mailto:${se}" style="color:${BLUE}">${se}</a>.`, fr: ` Ou écrivez à <a href="mailto:${se}" style="color:${BLUE}">${se}</a>.`, ht: ` Oswa ekri nan <a href="mailto:${se}" style="color:${BLUE}">${se}</a>.`, es: ` O escribe a <a href="mailto:${se}" style="color:${BLUE}">${se}</a>.` } as Record<string, string>)[i.locale] ?? ''
+    ? ({ en: ` Or write to <a href="mailto:${se}" style="color:${BLUE}">${se}</a>.`, fr: ` Ou écrivez à <a href="mailto:${se}" style="color:${BLUE}">${se}</a>.`, ht: ` Oswa ekri nan <a href="mailto:${se}" style="color:${BLUE}">${se}</a>.`, pt: ` Ou escreva para <a href="mailto:${se}" style="color:${BLUE}">${se}</a>.`, es: ` O escribe a <a href="mailto:${se}" style="color:${BLUE}">${se}</a>.` } as Record<string, string>)[i.locale] ?? ''
     : '';
   const footer = {
     en: `This is an automated message from ${esc(mailRuntime.name)}. Need help? Visit <a href="${help}" style="color:${BLUE}">our help center</a>.`,
     fr: `Ceci est un message automatique de ${esc(mailRuntime.name)}. Besoin d’aide ? Consultez <a href="${help}" style="color:${BLUE}">notre centre d’aide</a>.`,
     ht: `Sa a se yon mesaj otomatik ${esc(mailRuntime.name)}. Ou bezwen èd? Ale nan <a href="${help}" style="color:${BLUE}">sant èd nou an</a>.`,
+    pt: `Esta é uma mensagem automática de ${esc(mailRuntime.name)}. Precisa de ajuda? Acesse <a href="${help}" style="color:${BLUE}">nossa central de ajuda</a>.`,
     es: `Este es un correo automático de ${esc(mailRuntime.name)}. ¿Necesitas ayuda? Visita <a href="${help}" style="color:${BLUE}">el centro de ayuda</a>.`,
   }[i.locale] + contact;
-  const html = `<!doctype html><html lang="${i.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(i.subject)}</title></head>
+  const html = `<!doctype html><html lang="${i.locale === 'pt' ? 'pt-BR' : i.locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(i.subject)}</title></head>
 <body style="margin:0;background:#f2f5fa;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#0f172a">
 <span style="display:none;max-height:0;overflow:hidden;opacity:0">${esc(i.preheader)}</span>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f2f5fa;padding:24px 12px"><tr><td align="center">
@@ -128,7 +129,7 @@ export interface ItemLine {
 }
 
 export function itemsTable(items: ItemLine[], currency: string, locale: Locale) {
-  const [h1, h2, h3] = ({ en: ['Product', 'Qty', 'Total'], fr: ['Produit', 'Qté', 'Total'], ht: ['Pwodwi', 'Kantite', 'Total'], es: ['Producto', 'Cant.', 'Total'] } as Record<Locale, string[]>)[locale] ?? ['Producto', 'Cant.', 'Total'];
+  const [h1, h2, h3] = ({ en: ['Product', 'Qty', 'Total'], fr: ['Produit', 'Qté', 'Total'], ht: ['Pwodwi', 'Kantite', 'Total'], pt: ['Produto', 'Qtd.', 'Total'], es: ['Producto', 'Cant.', 'Total'] } as Record<Locale, string[]>)[locale] ?? ['Producto', 'Cant.', 'Total'];
   const th = 'padding:6px 0;border-bottom:2px solid #e3e8f0;color:#475569;font-weight:600';
   const td = 'padding:8px 0;border-bottom:1px solid #eef1f6';
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:6px 0 18px;border-collapse:collapse;font-size:14px">

@@ -27,7 +27,7 @@ export interface AddressInput {
 }
 
 const clean = (v?: string | null) => (v && v.trim() ? v.trim() : null);
-export const LOCALES = ['es', 'en', 'fr', 'ht'] as const;
+export const LOCALES = ['es', 'en', 'fr', 'ht', 'pt'] as const;
 export type Locale = (typeof LOCALES)[number];
 
 interface WelcomeBadge {

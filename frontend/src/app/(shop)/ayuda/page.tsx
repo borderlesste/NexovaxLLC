@@ -22,9 +22,9 @@ const TOPICS = [
 ] as const;
 
 type Help = {
-  faq: { q: string; a: string; qEn?: string; aEn?: string; qFr?: string; aFr?: string; qHt?: string; aHt?: string }[];
-  sellers: { title: string; body: string; titleEn?: string; bodyEn?: string; titleFr?: string; bodyFr?: string; titleHt?: string; bodyHt?: string }[];
-  commissions: { body: string; bodyEn?: string | null; bodyFr?: string | null; bodyHt?: string | null; rate: number | null; payoutMinimum: string | null; holdDays: number | null; currency: string };
+  faq: { q: string; a: string; qEn?: string; aEn?: string; qFr?: string; aFr?: string; qHt?: string; aHt?: string; qPt?: string; aPt?: string }[];
+  sellers: { title: string; body: string; titleEn?: string; bodyEn?: string; titleFr?: string; bodyFr?: string; titleHt?: string; bodyHt?: string; titlePt?: string; bodyPt?: string }[];
+  commissions: { body: string; bodyEn?: string | null; bodyFr?: string | null; bodyHt?: string | null; bodyPt?: string | null; rate: number | null; payoutMinimum: string | null; holdDays: number | null; currency: string };
 };
 
 export default async function HelpPage() {
@@ -38,8 +38,8 @@ export default async function HelpPage() {
   // English: the admin's own translation, else the automatic one.
   // French / Creole: our translation when the text is the stock one, else the English version, else Spanish.
   const tr = (es: string, eng?: string | null, own?: string | null) => (locale === 'es' ? es : en ? eng || t(es) : own || (has(es) ? t(es) : eng || es));
-  const L = locale === 'fr' ? 'Fr' : locale === 'ht' ? 'Ht' : 'En';
-  const numLocale = ({ es: 'es-US', en: 'en-US', fr: 'fr-FR', ht: 'fr-HT' } as const)[locale];
+  const L = ({ es: 'En', en: 'En', fr: 'Fr', ht: 'Ht', pt: 'Pt' } as const)[locale];
+  const numLocale = ({ es: 'es-US', en: 'en-US', fr: 'fr-FR', ht: 'fr-HT', pt: 'pt-BR' } as const)[locale];
   const fmt = (v: string, cur: string) => new Intl.NumberFormat(numLocale, { style: 'currency', currency: cur }).format(Number(v));
   return (
     <div className="mx-auto max-w-[1100px] px-4 py-6 lg:px-8">

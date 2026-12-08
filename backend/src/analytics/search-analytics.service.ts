@@ -42,7 +42,7 @@ export class SearchAnalyticsService {
     if (!this.limiter.allowed(ip, term)) return { id: null };
     const results = Math.min(Math.max(Math.round(Number(input.results) || 0), 0), 1_000_000);
     const source = (SEARCH_SOURCES as readonly string[]).includes(input.source) ? input.source : 'CATALOG';
-    const locale = ['es', 'en', 'fr', 'ht'].includes(ctx.locale ?? '') ? ctx.locale : null;
+    const locale = ['es', 'en', 'fr', 'ht', 'pt'].includes(ctx.locale ?? '') ? ctx.locale : null;
     const country = /^[A-Z]{2}$/.test(ctx.country ?? '') && !['XX', 'T1'].includes(ctx.country!) ? ctx.country : null;
     const r = await this.db
       .one<{ id: string }>(

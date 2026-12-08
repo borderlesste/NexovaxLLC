@@ -2,10 +2,11 @@ import { createHash } from 'node:crypto';
 import { en } from './en';
 import { frDict } from './fr';
 import { htDict } from './ht';
+import { ptDict } from './pt';
 import type { Dict, Locale } from './core';
 
 /** Fallback order per language (Spanish is the source and needs none). */
-const CHAIN: Record<Exclude<Locale, 'es'>, Record<string, string>[]> = { en: [en], fr: [frDict, en], ht: [htDict, frDict, en] };
+const CHAIN: Record<Exclude<Locale, 'es'>, Record<string, string>[]> = { en: [en], fr: [frDict, en], ht: [htDict, frDict, en], pt: [ptDict, en] };
 
 function build(chain: Record<string, string>[]): Dict {
   const [own, ...rest] = chain;
@@ -15,7 +16,7 @@ function build(chain: Record<string, string>[]): Dict {
 }
 
 /** Every language's dictionary. Server only: the browser gets just its own through /i18n/<locale>.<version>.js. */
-export const DICTS: Record<Locale, Dict> = { es: { own: {}, extra: {} }, en: build(CHAIN.en), fr: build(CHAIN.fr), ht: build(CHAIN.ht) };
+export const DICTS: Record<Locale, Dict> = { es: { own: {}, extra: {} }, en: build(CHAIN.en), fr: build(CHAIN.fr), ht: build(CHAIN.ht), pt: build(CHAIN.pt) };
 
 /** Content hash per language, so the browser can cache each file for a year and refetch only when it changes. */
 export const DICT_VERSION: Record<Locale, string> = Object.fromEntries(

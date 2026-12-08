@@ -1044,7 +1044,7 @@ export class AdminService {
     // The current currency stays valid even if it left the list (it can't be chosen again once changed).
     if (cur != null && !MARKETPLACE_CURRENCIES.includes(cur) && cur !== (await this.settings.currency())) throw badRequest('CURRENCY_INVALID', 'Moneda no soportada.');
     const loc = s['marketplace.locale'];
-    if (loc != null && !['es', 'en', 'fr', 'ht'].includes(loc)) throw badRequest('LOCALE_INVALID', 'Idioma no soportado.');
+    if (loc != null && !['es', 'en', 'fr', 'ht', 'pt'].includes(loc)) throw badRequest('LOCALE_INVALID', 'Idioma no soportado.');
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices',
@@ -1555,7 +1555,7 @@ function validateSeo(s: Record<string, any>) {
     if (!/^@\w{1,15}$/.test(out.twitterHandle)) throw badRequest('SEO_INVALID', 'Usuario de X inválido (ej.: @nexovax).');
   }
   for (const k of ['googleVerification', 'bingVerification']) if (out[k] && !/^[\w\-.=+/]+$/.test(out[k])) throw badRequest('SEO_INVALID', 'El código de verificación solo admite letras, números y - _ . = + /');
-  for (const l of ['', 'En', 'Fr', 'Ht']) {
+  for (const l of ['', 'En', 'Fr', 'Ht', 'Pt']) {
     const t = str(`title${l}`, 70, 'Título de la portada');
     const d = str(`description${l}`, 300, 'Descripción');
     if (!l || t) out[`title${l}`] = t;
@@ -1575,7 +1575,7 @@ function validateCompany(s: Record<string, any>) {
   };
   const out: Record<string, string> = {};
   for (const [k, [max, label]] of Object.entries(LIMITS))
-    for (const l of k === 'supportHours' || k === 'footerText' ? ['', 'En', 'Fr', 'Ht'] : ['']) {
+    for (const l of k === 'supportHours' || k === 'footerText' ? ['', 'En', 'Fr', 'Ht', 'Pt'] : ['']) {
       const x = v[`${k}${l}`] == null ? '' : v[`${k}${l}`];
       if (typeof x !== 'string' || x.trim().length > max || /[\u0000-\u001f<>]/.test(x)) throw badRequest('COMPANY_INVALID', `${label}: máximo ${max} caracteres, sin etiquetas.`);
       if (!l || x.trim()) out[`${k}${l}`] = x.trim();
@@ -1593,25 +1593,25 @@ function validateHelpAndSocial(s: Record<string, any>) {
   if (faq != null) {
     if (!Array.isArray(faq) || faq.length > 40) throw badRequest('HELP_INVALID', 'Máximo 40 preguntas frecuentes.');
     faq.forEach((f: any, i: number) => {
-      if (!f || !multi(f.q, 5, 200) || !multi(f.a, 5, 2000) || ['En', 'Fr', 'Ht'].some((l) => !optional(f[`q${l}`], 5, 200) || !optional(f[`a${l}`], 5, 2000)))
+      if (!f || !multi(f.q, 5, 200) || !multi(f.a, 5, 2000) || ['En', 'Fr', 'Ht', 'Pt'].some((l) => !optional(f[`q${l}`], 5, 200) || !optional(f[`a${l}`], 5, 2000)))
         throw badRequest('HELP_INVALID', `Revisa la pregunta ${i + 1}: pregunta de 5 a 200 caracteres y respuesta de 5 a 2.000, sin etiquetas.`);
     });
-    s['help.faq'] = faq.map((f: any) => clean(f, ['q', 'a', 'qEn', 'aEn', 'qFr', 'aFr', 'qHt', 'aHt']));
+    s['help.faq'] = faq.map((f: any) => clean(f, ['q', 'a', 'qEn', 'aEn', 'qFr', 'aFr', 'qHt', 'aHt', 'qPt', 'aPt']));
   }
   const sellers = s['help.sellers'];
   if (sellers != null) {
     if (typeof sellers !== 'object' || !Array.isArray(sellers.sections) || sellers.sections.length > 12) throw badRequest('HELP_INVALID', 'Máximo 12 secciones de ayuda para vendedores.');
     sellers.sections.forEach((x: any, i: number) => {
-      if (!x || !multi(x.title, 3, 120) || !multi(x.body, 5, 3000) || ['En', 'Fr', 'Ht'].some((l) => !optional(x[`title${l}`], 3, 120) || !optional(x[`body${l}`], 5, 3000)))
+      if (!x || !multi(x.title, 3, 120) || !multi(x.body, 5, 3000) || ['En', 'Fr', 'Ht', 'Pt'].some((l) => !optional(x[`title${l}`], 3, 120) || !optional(x[`body${l}`], 5, 3000)))
         throw badRequest('HELP_INVALID', `Revisa la sección ${i + 1} de vendedores: título de 3 a 120 caracteres y texto de 5 a 3.000.`);
     });
-    s['help.sellers'] = { sections: sellers.sections.map((x: any) => clean(x, ['title', 'body', 'titleEn', 'bodyEn', 'titleFr', 'bodyFr', 'titleHt', 'bodyHt'])) };
+    s['help.sellers'] = { sections: sellers.sections.map((x: any) => clean(x, ['title', 'body', 'titleEn', 'bodyEn', 'titleFr', 'bodyFr', 'titleHt', 'bodyHt', 'titlePt', 'bodyPt'])) };
   }
   const com = s['help.commissions'];
   if (com != null) {
-    if (typeof com !== 'object' || !multi(com.body, 5, 3000) || ['En', 'Fr', 'Ht'].some((l) => !optional(com[`body${l}`], 5, 3000)) || typeof com.showRate !== 'boolean' || typeof com.showPayoutMinimum !== 'boolean')
+    if (typeof com !== 'object' || !multi(com.body, 5, 3000) || ['En', 'Fr', 'Ht', 'Pt'].some((l) => !optional(com[`body${l}`], 5, 3000)) || typeof com.showRate !== 'boolean' || typeof com.showPayoutMinimum !== 'boolean')
       throw badRequest('HELP_INVALID', 'Revisa el texto de comisiones (5 a 3.000 caracteres).');
-    s['help.commissions'] = { ...clean(com, ['body', 'bodyEn', 'bodyFr', 'bodyHt']), showRate: com.showRate, showPayoutMinimum: com.showPayoutMinimum };
+    s['help.commissions'] = { ...clean(com, ['body', 'bodyEn', 'bodyFr', 'bodyHt', 'bodyPt']), showRate: com.showRate, showPayoutMinimum: com.showPayoutMinimum };
   }
   const social = s['social.links'];
   if (social != null) {

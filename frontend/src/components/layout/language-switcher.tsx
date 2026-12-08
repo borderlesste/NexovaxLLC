@@ -11,6 +11,7 @@ const OPTIONS: { code: Locale; label: string }[] = [
   { code: 'en', label: 'English' },
   { code: 'fr', label: 'Français' },
   { code: 'ht', label: 'Kreyòl ayisyen' },
+  { code: 'pt', label: 'Português (Brasil)' },
 ];
 
 export function LanguageSwitcher({ className }: { className?: string }) {

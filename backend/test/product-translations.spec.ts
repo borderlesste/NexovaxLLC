@@ -89,11 +89,11 @@ describe('product translations', () => {
     const full = (l: string) => ({ title: `T-${l}`, shortDescription: `S-${l}`, description: `D-${l}`, sizeGuide: null, metaTitle: null, metaDescription: null });
 
     it('detects missing languages and missing texts', () => {
-      expect(missingLocales(src, { sourceLocale: 'es', translations: { en: full('en'), fr: full('fr'), ht: full('ht') } })).toEqual([]);
-      expect(missingLocales(src, { sourceLocale: 'es', translations: { en: full('en') } })).toEqual(['fr', 'ht']);
-      expect(missingLocales(src, { sourceLocale: 'es', translations: { en: full('en'), fr: { ...full('fr'), description: null }, ht: full('ht') } })).toEqual(['fr']);
+      expect(missingLocales(src, { sourceLocale: 'es', translations: { en: full('en'), fr: full('fr'), ht: full('ht'), pt: full('pt') } })).toEqual([]);
+      expect(missingLocales(src, { sourceLocale: 'es', translations: { en: full('en') } })).toEqual(['fr', 'ht', 'pt']);
+      expect(missingLocales(src, { sourceLocale: 'es', translations: { en: full('en'), fr: { ...full('fr'), description: null }, ht: full('ht'), pt: full('pt') } })).toEqual(['fr']);
       // Unknown original language → all four are expected.
-      expect(missingLocales(src, { sourceLocale: null, translations: { en: full('en'), fr: full('fr'), ht: full('ht') } })).toEqual(['es']);
+      expect(missingLocales(src, { sourceLocale: null, translations: { en: full('en'), fr: full('fr'), ht: full('ht'), pt: full('pt') } })).toEqual(['es']);
     });
 
     function jobDb(hash = 'h1') {
@@ -115,19 +115,19 @@ describe('product translations', () => {
       expect(inserts.map((c) => c[1][1])).toEqual(['en']);
       expect(sqls().some((q) => /status = 'DONE'/.test(q))).toBe(false);
       const retry = exec.mock.calls.find((c) => /attempts = attempts \+ 1/.test(String(c[0])))!;
-      expect(retry[1][1]).toMatch(/missing fr, ht/);
+      expect(retry[1][1]).toMatch(/missing fr, ht, pt/);
     });
 
     it('marks the job DONE only when every language came back', async () => {
       const { svc, sqls } = jobDb();
-      (svc as any).claudeTranslate = jest.fn(async () => ({ sourceLocale: 'es', translations: { en: full('en'), fr: full('fr'), ht: full('ht') } }));
+      (svc as any).claudeTranslate = jest.fn(async () => ({ sourceLocale: 'es', translations: { en: full('en'), fr: full('fr'), ht: full('ht'), pt: full('pt') } }));
       expect(await svc.processDue()).toBe('Product translations: 1 translated, 0 failed');
       expect(sqls().filter((q) => /status = 'DONE'/.test(q))).toHaveLength(1);
     });
 
     it('Claude: a text left out is reported missing, never replaced by the original', async () => {
       const { svc } = jobDb();
-      const reply = { sourceLocale: 'es', translations: ['en', 'fr', 'ht'].map((l) => ({ locale: l, ...full(l), ...(l === 'ht' ? { description: '' } : {}) })) };
+      const reply = { sourceLocale: 'es', translations: ['en', 'fr', 'ht', 'pt'].map((l) => ({ locale: l, ...full(l), ...(l === 'ht' ? { description: '' } : {}) })) };
       (svc as any).anthropic = { key: 'key', client: { messages: { create: async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(reply) }] }) } } };
       const res = await (svc as any).claudeTranslate(src, 'm', 'key');
       expect(res.translations.ht.description).toBeNull();
@@ -159,10 +159,10 @@ describe('product translations', () => {
       const exec = jest.fn(async (..._a: any[]) => 1);
       const db = { one: jest.fn(async () => row), exec, tx: async (fn: any) => fn({}) };
       const svc = new ProductTranslationsService(db as any, { get: async () => DEFAULT_PRODUCT_TRANSLATION } as any);
-      (svc as any).claudeTranslate = jest.fn(async () => ({ sourceLocale: 'es', translations: Object.fromEntries(['en', 'fr', 'ht'].map((l) => [l, { title: l, shortDescription: null, description: null, sizeGuide: null, metaTitle: null, metaDescription: null }])) }));
+      (svc as any).claudeTranslate = jest.fn(async () => ({ sourceLocale: 'es', translations: Object.fromEntries(['en', 'fr', 'ht', 'pt'].map((l) => [l, { title: l, shortDescription: null, description: null, sizeGuide: null, metaTitle: null, metaDescription: null }])) }));
       await (svc as any).translateOne(ID, { ...DEFAULT_PRODUCT_TRANSLATION, provider: 'CLAUDE' }, 'key');
       const upserts = exec.mock.calls.filter((c) => /insert into public\.nx_product_translations/.test(String(c[0])));
-      expect(upserts).toHaveLength(3);
+      expect(upserts).toHaveLength(4);
       for (const u of upserts) expect(String(u[0])).toMatch(/where nx_product_translations\.is_manual = false/);
     });
   });

@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { isLocale, LOCALE_COOKIE, type Locale } from '@/lib/i18n/core';
+import { htmlLang, isLocale, LOCALE_COOKIE, type Locale } from '@/lib/i18n/core';
 
 /** The root layout (and with it the dictionaries) failed, so this screen carries its own few strings. */
 const COPY: Record<Locale, [title: string, body: string, retry: string]> = {
@@ -8,6 +8,7 @@ const COPY: Record<Locale, [title: string, body: string, retry: string]> = {
   en: ['Something went wrong', 'We were notified of the error. Please try again.', 'Retry'],
   fr: ['Une erreur s’est produite', 'Nous avons été informés de l’erreur. Veuillez réessayer.', 'Réessayer'],
   ht: ['Yon bagay pa mache', 'Nou resevwa avi erè a. Eseye ankò.', 'Eseye ankò'],
+  pt: ['Algo deu errado', 'Fomos notificados do erro. Tente novamente.', 'Tentar novamente'],
 };
 
 function cookieLocale(): Locale {
@@ -26,7 +27,7 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
     import('@sentry/nextjs').then((Sentry) => Sentry.captureException(error)).catch(() => {});
   }, [error]);
   return (
-    <html lang={locale}>
+    <html lang={htmlLang(locale)}>
       <body style={{ fontFamily: 'system-ui, sans-serif', display: 'grid', placeItems: 'center', minHeight: '100vh', margin: 0, background: '#f6f8fb', color: '#0b1324' }}>
         <div style={{ textAlign: 'center', padding: 24, maxWidth: 420 }}>
           <h1 style={{ fontSize: 22, marginBottom: 8 }}>{title}</h1>

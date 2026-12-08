@@ -15,7 +15,7 @@ import { HeroProductPicker } from '@/components/shop/hero-product-picker';
 export interface HomeSection {
   key: string;
   enabled: boolean;
-  title: string; titleEn?: string; titleFr?: string; titleHt?: string;
+  title: string; titleEn?: string; titleFr?: string; titleHt?: string; titlePt?: string;
   limit: number;
   days?: number;
   rows?: number;
@@ -29,9 +29,9 @@ export interface HomeSection {
 /** Landing hero; empty texts show the default wording, translated (the API keeps the shape in catalog/hero.ts). */
 export interface LandingHero {
   enabled: boolean;
-  badge: string; badgeEn: string; badgeFr: string; badgeHt: string;
-  title: string; titleEn: string; titleFr: string; titleHt: string;
-  subtitle: string; subtitleEn: string; subtitleFr: string; subtitleHt: string;
+  badge: string; badgeEn: string; badgeFr: string; badgeHt: string; badgePt: string;
+  title: string; titleEn: string; titleFr: string; titleHt: string; titlePt: string;
+  subtitle: string; subtitleEn: string; subtitleFr: string; subtitleHt: string; subtitlePt: string;
   productIds: string[];
 }
 export interface HomeLayout { hero?: LandingHero; avoidRepeats: boolean; sections: HomeSection[] }
@@ -47,12 +47,13 @@ const HERO_LANGS = [
   ['En', 'Inglés'],
   ['Fr', 'Francés'],
   ['Ht', 'Criollo haitiano'],
+  ['Pt', 'Portugués (Brasil)'],
 ] as const;
 const EMPTY_HERO: LandingHero = {
   enabled: true,
-  badge: '', badgeEn: '', badgeFr: '', badgeHt: '',
-  title: '', titleEn: '', titleFr: '', titleHt: '',
-  subtitle: '', subtitleEn: '', subtitleFr: '', subtitleHt: '',
+  badge: '', badgeEn: '', badgeFr: '', badgeHt: '', badgePt: '',
+  title: '', titleEn: '', titleFr: '', titleHt: '', titlePt: '',
+  subtitle: '', subtitleEn: '', subtitleFr: '', subtitleHt: '', subtitlePt: '',
   productIds: [],
 };
 
@@ -159,6 +160,7 @@ function SectionOptions({ s, set }: { s: HomeSection; set: (patch: Partial<HomeS
       <Field label={t('Título (inglés)')}><Input value={s.titleEn ?? ''} maxLength={80} onChange={(e) => set({ titleEn: e.target.value })} /></Field>
       <Field label={t('Título (francés)')}><Input value={s.titleFr ?? ''} maxLength={80} onChange={(e) => set({ titleFr: e.target.value })} /></Field>
       <Field label={t('Título (criollo haitiano)')}><Input value={s.titleHt ?? ''} maxLength={80} onChange={(e) => set({ titleHt: e.target.value })} /></Field>
+      <Field label={t('Título (portugués de Brasil)')}><Input value={s.titlePt ?? ''} maxLength={80} onChange={(e) => set({ titlePt: e.target.value })} /></Field>
       {m?.limit && (
         <Field label={t(m.limit[0])} hint={t('Entre {a} y {b}', { a: m.limit[1], b: m.limit[2] })}>
           <Input inputMode="numeric" value={String(s.limit)} onChange={(e) => set({ limit: num(e.target.value) })} data-home-limit={s.key} />

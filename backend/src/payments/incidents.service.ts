@@ -316,8 +316,9 @@ export class PaymentIncidentsService {
       en: { DISPUTE: 'Dispute', PROVIDER_REVERSAL: 'Reversal', EXTERNAL_REFUND: 'External refund' },
       fr: { DISPUTE: 'Litige', PROVIDER_REVERSAL: 'Annulation', EXTERNAL_REFUND: 'Remboursement externe' },
       ht: { DISPUTE: 'Diskisyon', PROVIDER_REVERSAL: 'Ranvèsman', EXTERNAL_REFUND: 'Ranbousman deyò' },
+      pt: { DISPUTE: 'Disputa', PROVIDER_REVERSAL: 'Estorno', EXTERNAL_REFUND: 'Reembolso externo' },
     };
-    const text = (l: 'es' | 'en' | 'fr' | 'ht') => {
+    const text = (l: 'es' | 'en' | 'fr' | 'ht' | 'pt') => {
       const what = W[l][inc.kind];
       const T = {
         es: { OPENED: [`${what} en ${p}: ${ref}`, inc.kind === 'DISPUTE' ? `El cliente abrió una disputa por ${amt}. El pago a la tienda de este pedido queda retenido. Responde la disputa desde NEXOVAX o en ${p} con la prueba de entrega.` : `Se devolvieron ${amt} desde ${p}, fuera de NEXOVAX. El pago a la tienda queda retenido hasta que lo registres.`],
@@ -328,10 +329,12 @@ export class PaymentIncidentsService {
               CLOSED: [`${what} clôturé (${won ? 'gagné' : 'perdu'}) : ${ref}`, `Résultat comptabilisé pour ${amt}.`], FAILED: [`${what} : comptabilisation impossible (${ref})`, 'Consultez le détail et réessayez.'] },
         ht: { OPENED: [`${what} nan ${p}: ${ref}`, inc.kind === 'DISPUTE' ? `Kliyan an louvri yon diskisyon pou ${amt}. Peman boutik la pou kòmand sa a bloke. Reponn diskisyon an depi NEXOVAX oswa nan ${p} ak prèv livrezon.` : `Yo ranbouse ${amt} depi ${p}, andeyò NEXOVAX. Peman boutik la bloke jiskaske w anrejistre l.`],
               CLOSED: [`${what} fèmen (${won ? 'genyen' : 'pèdi'}): ${ref}`, `Rezilta a anrejistre pou ${amt}.`], FAILED: [`${what}: nou pa t ka anrejistre l (${ref})`, 'Gade detay la epi eseye ankò.'] },
+        pt: { OPENED: [`${what} em ${p}: ${ref}`, inc.kind === 'DISPUTE' ? `O cliente abriu uma disputa de ${amt}. O repasse à loja deste pedido fica retido. Responda à disputa pela NEXOVAX ou em ${p} com o comprovante de entrega.` : `${amt} foram devolvidos por ${p}, fora da NEXOVAX. O repasse à loja fica retido até você registrá-lo.`],
+              CLOSED: [`${what} encerrado(a) (${won ? 'ganha' : 'perdida'}): ${ref}`, `Resultado contabilizado por ${amt}.`], FAILED: [`${what}: não foi possível contabilizar (${ref})`, 'Confira os detalhes e tente novamente.'] },
       }[l][event];
       return { title: T[0], body: T[1] };
     };
-    const localized = { es: text('es'), en: text('en'), fr: text('fr'), ht: text('ht') };
+    const localized = { es: text('es'), en: text('en'), fr: text('fr'), ht: text('ht'), pt: text('pt') };
     const admins = await this.db.many<{ id: string; locale: string | null }>(
       `select distinct u.id, u.locale from public.users u join public.user_roles ur on ur.user_id = u.id and ur.revoked_at is null and (ur.expires_at is null or ur.expires_at > now())
          join public.roles r on r.id = ur.role_id where r.code in ('ADMIN','SUPER_ADMIN') and u.status = 'ACTIVE'`,
@@ -341,7 +344,7 @@ export class PaymentIncidentsService {
         category: 'PAYMENTS', eventType: `PAYMENT_INCIDENT_${event}`, title: localized.es.title, body: localized.es.body, url: '/admin/incidencias-pago', localized,
         entityType: 'PAYMENT_INCIDENT', entityId: inc.id, dedupeKey: `payment-incident:${inc.id}:${event}:${event === 'FAILED' ? Date.now() : ''}`,
       });
-      const mine = localized[(['es', 'en', 'fr', 'ht'].includes(a.locale ?? '') ? a.locale : 'es') as 'es'];
+      const mine = localized[(['es', 'en', 'fr', 'ht', 'pt'].includes(a.locale ?? '') ? a.locale : 'es') as 'es'];
       if (event !== 'CLOSED') this.mail.fire(() => this.mail.paymentIncidentAdmin(a.id, { title: mine.title, body: mine.body, dedupeKey: `payment-incident:${inc.id}:${event}:${a.id}` }));
     }
   }
@@ -359,18 +362,21 @@ export class PaymentIncidentsService {
           en: [`Dispute opened on order ${ref}`, 'The customer opened a dispute with their bank or PayPal. The payout for this order is on hold until it’s resolved; NEXOVAX will contact you if it needs proof of delivery.'],
           fr: [`Litige ouvert sur la commande ${ref}`, 'Le client a ouvert un litige auprès de sa banque ou de PayPal. Le versement de cette commande est suspendu jusqu’à sa résolution ; NEXOVAX vous contactera s’il faut une preuve de livraison.'],
           ht: [`Diskisyon louvri sou kòmand ${ref}`, 'Kliyan an louvri yon diskisyon ak bank li oswa PayPal. Peman kòmand sa a bloke jiskaske l rezoud; NEXOVAX ap kontakte w si l bezwen prèv livrezon.'],
+          pt: [`Disputa aberta no pedido ${ref}`, 'O cliente abriu uma disputa com o banco ou o PayPal. O repasse deste pedido fica retido até a resolução; a NEXOVAX entrará em contato se precisar do comprovante de entrega.'],
         },
         DISPUTE_WON: {
           es: [`Disputa ganada en el pedido ${ref}`, 'La disputa se resolvió a favor de la tienda. El pago de este pedido sigue su curso normal.'],
           en: [`Dispute won on order ${ref}`, 'The dispute was resolved in the store’s favor. The payout for this order continues as usual.'],
           fr: [`Litige gagné sur la commande ${ref}`, 'Le litige a été résolu en faveur de la boutique. Le versement de cette commande suit son cours normal.'],
           ht: [`Diskisyon genyen sou kòmand ${ref}`, 'Diskisyon an rezoud an favè boutik la. Peman kòmand sa a kontinye nòmalman.'],
+          pt: [`Disputa ganha no pedido ${ref}`, 'A disputa foi resolvida a favor da loja. O repasse deste pedido segue normalmente.'],
         },
         DISPUTE_LOST: {
           es: [`Disputa perdida en el pedido ${ref}`, 'La disputa se resolvió a favor del cliente. La pérdida se aplicó a tu saldo según la política de disputas.'],
           en: [`Dispute lost on order ${ref}`, 'The dispute was resolved in the customer’s favor. The loss was applied to your balance under the dispute policy.'],
           fr: [`Litige perdu sur la commande ${ref}`, 'Le litige a été résolu en faveur du client. La perte a été appliquée à votre solde selon la politique des litiges.'],
           ht: [`Diskisyon pèdi sou kòmand ${ref}`, 'Diskisyon an rezoud an favè kliyan an. Pèt la aplike sou balans ou selon règ diskisyon yo.'],
+          pt: [`Disputa perdida no pedido ${ref}`, 'A disputa foi resolvida a favor do cliente. A perda foi aplicada ao seu saldo conforme a política de disputas.'],
         },
       }[event];
       const localized = Object.fromEntries(Object.entries(M).map(([l, [title, body]]) => [l, { title, body }]));

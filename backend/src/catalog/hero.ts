@@ -16,9 +16,9 @@ export const heroProductIds = (v: unknown): string[] =>
 /** Landing hero. Empty texts use the default wording, translated; no products listed = the most viewed ones. */
 export interface LandingHero {
   enabled: boolean;
-  badge: string; badgeEn: string; badgeFr: string; badgeHt: string;
-  title: string; titleEn: string; titleFr: string; titleHt: string;
-  subtitle: string; subtitleEn: string; subtitleFr: string; subtitleHt: string;
+  badge: string; badgeEn: string; badgeFr: string; badgeHt: string; badgePt: string;
+  title: string; titleEn: string; titleFr: string; titleHt: string; titlePt: string;
+  subtitle: string; subtitleEn: string; subtitleFr: string; subtitleHt: string; subtitlePt: string;
   productIds: string[];
 }
 
@@ -32,7 +32,7 @@ export function normalizeLandingHero(raw: unknown): LandingHero {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const out: Record<string, unknown> = { enabled: r.enabled !== false };
   for (const [field, max] of Object.entries(LANDING_HERO_LIMITS))
-    for (const lang of ['', 'En', 'Fr', 'Ht']) out[field + lang] = text(r[field + lang], max);
+    for (const lang of ['', 'En', 'Fr', 'Ht', 'Pt']) out[field + lang] = text(r[field + lang], max);
   out.productIds = heroProductIds(r.productIds);
   return out as unknown as LandingHero;
 }

@@ -34,7 +34,7 @@ async function Hero({ hero, fallback }: { hero?: any; fallback: any[] }) {
   const t = await getT();
   const locale = await getServerLocale();
   const pick = (field: keyof typeof HERO_DEFAULTS) =>
-    ({ es: hero?.[field], en: hero?.[`${field}En`], fr: hero?.[`${field}Fr`], ht: hero?.[`${field}Ht`] } as Record<string, string | undefined>)[locale]?.trim() ||
+    ({ es: hero?.[field], en: hero?.[`${field}En`], fr: hero?.[`${field}Fr`], ht: hero?.[`${field}Ht`], pt: hero?.[`${field}Pt`] } as Record<string, string | undefined>)[locale]?.trim() ||
     t(HERO_DEFAULTS[field]);
   const items: any[] = hero ? hero.items ?? [] : fallback;
   return (
@@ -128,7 +128,7 @@ export default async function HomePage() {
   const sections: any[] = withSearch(data?.sections ?? legacySections(data), typeof data?.searchSection === 'boolean');
   /** Admin title for the visitor's language, else the default title translated. */
   const titleOf = (s: any, vars?: Record<string, string>) => {
-    const custom = { es: s.title, en: s.titleEn, fr: s.titleFr, ht: s.titleHt }[locale]?.trim();
+    const custom = { es: s.title, en: s.titleEn, fr: s.titleFr, ht: s.titleHt, pt: s.titlePt }[locale]?.trim();
     const raw = custom || t(DEFAULT_TITLES[s.key] ?? '', vars);
     return vars ? raw.replace(/\{(\w+)\}/g, (m: string, k: string) => vars[k] ?? m) : raw;
   };
@@ -169,7 +169,7 @@ export default async function HomePage() {
           </section>
         ) : null;
       case 'recommended': {
-        const custom = { es: s.title, en: s.titleEn, fr: s.titleFr, ht: s.titleHt }[locale]?.trim();
+        const custom = { es: s.title, en: s.titleEn, fr: s.titleFr, ht: s.titleHt, pt: s.titlePt }[locale]?.trim();
         return <Recommendations key={s.key} context="home" limit={s.limit ?? 12} title={custom || undefined} className={SECTION} reserveSpace showAddToCart gridClassName={HOME_GRID} />;
       }
       case 'flash_deals':
@@ -181,7 +181,7 @@ export default async function HomePage() {
       case 'new_arrivals':
         return productRow(s, { subtitle: t('Recién publicados por las tiendas'), href: '/catalogo?sort=newest', link: t('Ver todo') });
       case 'recently_viewed': {
-        const custom = { es: s.title, en: s.titleEn, fr: s.titleFr, ht: s.titleHt }[locale]?.trim();
+        const custom = { es: s.title, en: s.titleEn, fr: s.titleFr, ht: s.titleHt, pt: s.titlePt }[locale]?.trim();
         return <RecentlyViewed key={s.key} title={custom || undefined} limit={s.limit ?? 12} gap={HOME_GAP} className={SECTION} />;
       }
       case 'deals':
@@ -207,7 +207,7 @@ export default async function HomePage() {
       case 'preorders':
         return productRow(s, { subtitle: t('Resérvalos antes de que lleguen'), href: '/catalogo?preorder=true', link: t('Ver todo') });
       case 'price_ranges': {
-        const custom = { es: s.title, en: s.titleEn, fr: s.titleFr, ht: s.titleHt }[locale]?.trim();
+        const custom = { es: s.title, en: s.titleEn, fr: s.titleFr, ht: s.titleHt, pt: s.titlePt }[locale]?.trim();
         return s.ranges?.length ? <PriceRanges key={s.key} title={custom || undefined} ranges={s.ranges} gap={HOME_GAP} className={SECTION} /> : null;
       }
       case 'seller_banner':
@@ -235,7 +235,7 @@ export default async function HomePage() {
                 [Truck, 'Costos claros sin sorpresas', 'Visualiza el costo de envío e impuestos antes de pagar, con seguimiento por USPS, UPS, DHL, entre otros.'],
                 [ShieldCheck, 'Protección al comprador', 'Si tu pedido no llega o es distinto a lo descrito, nuestro equipo interviene para reembolsar tu dinero.'],
                 [Store, 'Tiendas registradas', 'Cada tienda se registra en el marketplace, sus reseñas son públicas y verificamos su cuenta de cobro antes de pagarle. Sus insignias indican solo lo que comprobamos.'],
-                [Headphones, 'Atención cercana en tu idioma', '¿Tienes dudas con un pedido o una devolución? Te acompañamos en 4 idiomas en cada paso.'],
+                [Headphones, 'Atención cercana en tu idioma', '¿Tienes dudas con un pedido o una devolución? Te acompañamos en 5 idiomas en cada paso.'],
               ].map(([Icon, title, d]: any) => (
                 <div key={title} className="flex items-start gap-3">
                   <Icon className="size-9 shrink-0 text-brand-600" strokeWidth={1.6} />

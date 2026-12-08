@@ -13,9 +13,9 @@ import { SOCIAL_ICONS, SOCIAL_NAMES } from '@/components/layout/social-icons';
 
 type Faq = { q: string; a: string; [k: string]: string | undefined };
 type Section = { title: string; body: string; [k: string]: string | undefined };
-type Commissions = { body: string; bodyEn?: string; bodyFr?: string; bodyHt?: string; showRate: boolean; showPayoutMinimum: boolean };
-type Lang = 'En' | 'Fr' | 'Ht';
-const LANGS: [Lang, string][] = [['En', 'English'], ['Fr', 'Français'], ['Ht', 'Kreyòl ayisyen']];
+type Commissions = { body: string; bodyEn?: string; bodyFr?: string; bodyHt?: string; bodyPt?: string; showRate: boolean; showPayoutMinimum: boolean };
+type Lang = 'En' | 'Fr' | 'Ht' | 'Pt';
+const LANGS: [Lang, string][] = [['En', 'English'], ['Fr', 'Français'], ['Ht', 'Kreyòl ayisyen'], ['Pt', 'Português (Brasil)']];
 type Social = { network: string; url: string };
 type Company = { legalName: string; jurisdiction: string; address: string; registrationNumber: string; taxId?: string; legalRepresentative?: string; phone: string; supportHours: string; footerText: string; [k: string]: string | undefined };
 const EMPTY_COMPANY: Company = { legalName: '', jurisdiction: '', address: '', registrationNumber: '', phone: '', supportHours: '', footerText: '' };

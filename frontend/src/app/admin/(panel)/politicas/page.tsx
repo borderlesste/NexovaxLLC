@@ -14,10 +14,10 @@ import { Field, Input, Textarea } from '@/components/ui/input';
 import { Dialog, PageLoader } from '@/components/ui/misc';
 import { t } from '@/lib/i18n';
 
-type Loc = 'es' | 'en' | 'fr' | 'ht';
+type Loc = 'es' | 'en' | 'fr' | 'ht' | 'pt';
 type Texts = Record<Loc, { title: string; text: string }>;
-const LANGS: [Loc, string][] = [['es', 'Español'], ['en', 'English'], ['fr', 'Français'], ['ht', 'Kreyòl ayisyen']];
-const empty = (): Texts => ({ es: { title: '', text: '' }, en: { title: '', text: '' }, fr: { title: '', text: '' }, ht: { title: '', text: '' } });
+const LANGS: [Loc, string][] = [['es', 'Español'], ['en', 'English'], ['fr', 'Français'], ['ht', 'Kreyòl ayisyen'], ['pt', 'Português (Brasil)']];
+const empty = (): Texts => ({ es: { title: '', text: '' }, en: { title: '', text: '' }, fr: { title: '', text: '' }, ht: { title: '', text: '' }, pt: { title: '', text: '' } });
 const AUDIENCE: Record<string, string> = { BOTH: 'Todas las cuentas', SELLER: 'Tiendas', CUSTOMER: 'Clientes', PUBLIC: 'Público' };
 
 /** Admin: edit the legal texts. Each save publishes a new, audited version that becomes current at once. */

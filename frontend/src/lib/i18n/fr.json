@@ -2965,7 +2965,7 @@
 "Vendedores identificados": "Vendeurs identifiés",
 "Cada tienda se registra con su identificación fiscal, sus reseñas son públicas y verificamos su cuenta de cobro antes de pagarle.": "Chaque boutique s’inscrit avec son identifiant fiscal, ses avis sont publics et nous vérifions son compte de versement avant de la payer.",
 "Atención cercana en tu idioma": "Un accompagnement proche dans votre langue",
-"¿Tienes dudas con un pedido o una devolución? Te acompañamos en 4 idiomas en cada paso.": "Une question sur une commande ou un retour ? Nous vous accompagnons en 4 langues à chaque étape.",
+"¿Tienes dudas con un pedido o una devolución? Te acompañamos en 5 idiomas en cada paso.": "Une question sur une commande ou un retour ? Nous vous accompagnons en 5 langues à chaque étape.",
 "{n} días desde la entrega. El cliente paga el envío de vuelta. Reembolso tras la inspección.": "{n} jours à compter de la livraison. Le client paie les frais de retour. Remboursement après inspection.",
 "{n} días desde la entrega. Cómo devolver un producto y reembolsos.": "{n} jours à compter de la livraison. Comment retourner un produit et remboursements.",
 "El cliente envía el producto y paga el envío de vuelta": "Le client renvoie le produit et paie les frais de retour",
@@ -3149,7 +3149,7 @@
 "Leer el documento completo": "Lire le document complet",
 "El uso de cookies y del país de entrega se explica en": "L’utilisation des cookies et du pays de livraison est expliquée dans",
 "Idioma del navegador": "Langue du navigateur",
-"En la primera visita, muestra el sitio en el idioma del navegador si es uno de los cuatro disponibles. La elección del visitante en el selector siempre tiene prioridad.": "Lors de la première visite, affiche le site dans la langue du navigateur si elle fait partie des quatre disponibles. Le choix du visiteur dans le sélecteur de langue est toujours prioritaire.",
+"En la primera visita, muestra el sitio en el idioma del navegador si es uno de los cinco disponibles. La elección del visitante en el selector siempre tiene prioridad.": "Lors de la première visite, affiche le site dans la langue du navigateur si c’est l’une des cinq disponibles. Le choix du visiteur dans le sélecteur est toujours prioritaire.",
 "Envío gratis": "Livraison gratuite",
 "El envío gratis depende del subtotal de esta tienda.": "La livraison gratuite dépend du sous-total de cette boutique.",
 "La tienda paga el envío y registra su propia guía.": "Votre boutique paie la livraison et renseigne son propre numéro de suivi.",
@@ -3675,7 +3675,7 @@
 "Traducción automática desactivada": "Traduction automatique désactivée",
 "Traducción de productos": "Traduction des produits",
 "Traducción guardada.": "Traduction enregistrée.",
-"Traduce el título, las descripciones, la guía de tallas y el SEO de cada producto a español, inglés, francés y criollo haitiano. El vendedor puede corregir cualquier idioma.": "Traduit le titre, les descriptions, le guide des tailles et le SEO de chaque produit en espagnol, anglais, français et créole haïtien. Le vendeur peut corriger n’importe quelle langue.",
+"Traduce el título, las descripciones, la guía de tallas y el SEO de cada producto a español, inglés, francés, criollo haitiano y portugués de Brasil. El vendedor puede corregir cualquier idioma.": "Traduit le titre, les descriptions, le guide des tailles et le SEO de chaque produit en espagnol, anglais, français, créole haïtien et portugais du Brésil. Le vendeur peut corriger n’importe quelle langue.",
 "Traducido": "Traduit",
 "Traducido automáticamente": "Traduit automatiquement",
 "Traducidos: {a} · En cola: {b} · Fallidos: {c} · Sin traducir: {d}": "Traduits : {a} · En file : {b} · Échoués : {c} · Non traduits : {d}",
@@ -3926,5 +3926,7 @@
 "Tras este número de consultas sin éxito, el cobro pasa a revisión manual en Finanzas.": "Après ce nombre de consultations sans succès, le paiement passe en revue manuelle dans Finances.",
 "Depósitos de Stripe: días hacia atrás": "Virements Stripe : jours en arrière",
 "Cada hora se registran en contabilidad los depósitos de Stripe a tu banco (y los devueltos) de estos últimos días.": "Chaque heure, les virements Stripe vers votre banque (et ceux retournés) de ces derniers jours sont enregistrés en comptabilité.",
-"Depositado por Stripe en tu banco en el período: {a}": "Versé par Stripe sur votre banque pendant la période : {a}"
+"Depositado por Stripe en tu banco en el período: {a}": "Versé par Stripe sur votre banque pendant la période : {a}",
+"Portugués (Brasil)": "Portugais (Brésil)",
+"Título (portugués de Brasil)": "Titre (portugais du Brésil)"
 }

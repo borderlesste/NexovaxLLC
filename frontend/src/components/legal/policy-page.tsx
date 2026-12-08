@@ -73,7 +73,7 @@ export async function PolicyPage({ code }: { code: PublicPolicyCode }) {
     : [null, null];
   const Icon = ({ RETURN_POLICY: RotateCcw, ABOUT_US: Building2, BUYER_PROTECTION: ShieldCheck, SHIPPING_POLICY: Truck, TERMS_OF_SERVICE: FileText, PRIVACY_POLICY: Lock, SELLER_TERMS: Store } as const)[code];
   // Who operates the site, on every legal page: company data from Admin → Configuración → Ayuda y redes → Empresa.
-  const L = locale === 'fr' ? 'Fr' : locale === 'ht' ? 'Ht' : locale === 'en' ? 'En' : '';
+  const L = ({ es: '', en: 'En', fr: 'Fr', ht: 'Ht', pt: 'Pt' } as const)[locale];
   const co = cfg?.company ?? {};
   const hours = (L && co[`supportHours${L}`]) || co.supportHours;
   const about = code === 'ABOUT_US';

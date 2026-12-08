@@ -22,7 +22,7 @@ export class RegisterDto {
   @IsPersonName(3, 120) fullName: string;
   @IsEmailAddress() email: string;
   @IsString() @MinLength(8) @MaxLength(72) password: string;
-  @IsOptional() @IsIn(['es', 'en', 'fr', 'ht']) locale?: string;
+  @IsOptional() @IsIn(['es', 'en', 'fr', 'ht', 'pt']) locale?: string;
   @IsOptional() @IsString() @MaxLength(1024) next?: string;
   /** The Terms and the Privacy policy shown next to the checkbox (current versions). */
   @IsBoolean() acceptTerms: boolean;
@@ -37,7 +37,7 @@ export class DeliveryCountryDto {
 }
 
 export class LocaleDto {
-  @IsIn(['es', 'en', 'fr', 'ht']) locale: string;
+  @IsIn(['es', 'en', 'fr', 'ht', 'pt']) locale: string;
 }
 
 export class RecoveryDto {

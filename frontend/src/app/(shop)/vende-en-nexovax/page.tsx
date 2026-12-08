@@ -16,8 +16,8 @@ export async function generateMetadata() {
 }
 
 type Help = {
-  sellers: { title: string; body: string; titleEn?: string; bodyEn?: string; titleFr?: string; bodyFr?: string; titleHt?: string; bodyHt?: string }[];
-  commissions: { body: string; bodyEn?: string | null; bodyFr?: string | null; bodyHt?: string | null; rate: number | null; payoutMinimum: string | null; holdDays: number | null; currency: string };
+  sellers: { title: string; body: string; titleEn?: string; bodyEn?: string; titleFr?: string; bodyFr?: string; titleHt?: string; bodyHt?: string; titlePt?: string; bodyPt?: string }[];
+  commissions: { body: string; bodyEn?: string | null; bodyFr?: string | null; bodyHt?: string | null; bodyPt?: string | null; rate: number | null; payoutMinimum: string | null; holdDays: number | null; currency: string };
 };
 
 const STEPS = [
@@ -45,8 +45,8 @@ export default async function SellOnNexovaxPage() {
   const en = locale === 'en';
   const [help, cfg] = await Promise.all([serverGet<Help>('/help', 30), serverGet<{ sellerRegistration?: boolean }>('/config/public', 60)]);
   const tr = (es: string, eng?: string | null, own?: string | null) => (locale === 'es' ? es : en ? eng || t(es) : own || (has(es) ? t(es) : eng || es));
-  const L = locale === 'fr' ? 'Fr' : locale === 'ht' ? 'Ht' : 'En';
-  const numLocale = ({ es: 'es-US', en: 'en-US', fr: 'fr-FR', ht: 'fr-HT' } as const)[locale];
+  const L = ({ es: 'En', en: 'En', fr: 'Fr', ht: 'Ht', pt: 'Pt' } as const)[locale];
+  const numLocale = ({ es: 'es-US', en: 'en-US', fr: 'fr-FR', ht: 'fr-HT', pt: 'pt-BR' } as const)[locale];
   const fmt = (v: string, cur: string) => new Intl.NumberFormat(numLocale, { style: 'currency', currency: cur }).format(Number(v));
   const c = help?.commissions;
   const closed = cfg?.sellerRegistration === false;

@@ -1,6 +1,7 @@
 import { localizeMessage } from '../src/common/i18n-errors';
 import { EXTRA } from '../src/common/i18n-extra';
 import { notFound } from '../src/common/errors';
+import { PT } from '../src/common/i18n-pt';
 
 describe('API messages in every UI language', () => {
   it('translates every message of the extra catalog', () => {
@@ -23,6 +24,19 @@ describe('API messages in every UI language', () => {
     expect(notFound('Producto').message).toBe('Producto no encontrado.');
     expect(localizeMessage('Devolución no encontrada.', 'en')).toBe('Return not found.');
     expect(localizeMessage('Tarjeta no encontrada.', 'fr')).toBe('Carte introuvable.');
+  });
+
+  it('translates every message of the extra catalog to Brazilian Portuguese', () => {
+    for (const es of Object.keys(EXTRA)) {
+      expect(PT[es]).toBeTruthy();
+      expect(localizeMessage(es, 'pt')).toBe(PT[es]);
+    }
+  });
+
+  it('Brazilian Portuguese keeps values and translates the noun', () => {
+    expect(localizeMessage('Devolución no encontrada.', 'pt')).not.toBe('Devolución no encontrada.');
+    expect(localizeMessage('Solo hay 3 unidades disponibles.', 'pt')).toContain('3');
+    expect(localizeMessage('Solo hay 3 unidades disponibles.', 'pt')).not.toBe('Solo hay 3 unidades disponibles.');
   });
 
   it('leaves Spanish untouched', () => {

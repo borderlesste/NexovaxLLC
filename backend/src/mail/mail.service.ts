@@ -27,9 +27,9 @@ interface Contact {
 }
 
 const RESEND_URL = 'https://api.resend.com/emails';
-/** E-mails are written in Spanish, English, French and Haitian Creole. */
+/** E-mails are written in Spanish, English, French, Haitian Creole and Brazilian Portuguese. */
 /** User language; users who never chose one get the marketplace default language. */
-const loc = (v: unknown): Locale => (v === 'es' || v === 'en' || v === 'fr' || v === 'ht' ? v : mailRuntime.locale);
+const loc = (v: unknown): Locale => (v === 'es' || v === 'en' || v === 'fr' || v === 'ht' || v === 'pt' ? v : mailRuntime.locale);
 /** Picks the Spanish or English variant. */
 /** Sent even with "Notificaciones por email" off: account access, bank details to pay, account deletion. */
 const ESSENTIAL = /^(EMAIL_VERIFICATION|PASSWORD_RECOVERY|BANK_TRANSFER_PENDING|ACCOUNT_DELET|SELLER_TEAM_INVITATION|SUPPORT_GUEST_REQUEST)/;
@@ -55,15 +55,15 @@ const remember = (l: Locale, text: string, v: Variants) => {
   else if (VARIANTS.size >= VARIANTS_MAX) VARIANTS.delete(VARIANTS.keys().next().value as string);
   VARIANTS.set(k, v);
 };
-/** The four language versions of a text produced by `tr`, if it was one. */
+/** The language versions of a text produced by `tr`, if it was one. */
 export const variantsOf = (l: Locale, text: string | undefined | null): Variants | undefined => (text ? VARIANTS.get(`${l}\u0000${text}`) : undefined);
-const tr = (l: Locale) => (es: string, en: string, fr?: string, ht?: string) => {
-  const v: Variants = { es, en, fr: fr ?? en, ht: ht ?? fr ?? en };
+const tr = (l: Locale) => (es: string, en: string, fr?: string, ht?: string, pt?: string) => {
+  const v: Variants = { es, en, fr: fr ?? en, ht: ht ?? fr ?? en, pt: pt ?? es };
   remember(l, v[l], v);
   return v[l];
 };
 
-/** Bell notice of an e-mail in the four languages (title must be a translated text; body falls back per language). */
+/** Bell notice of an e-mail in every language (title must be a translated text; body falls back per language). */
 const noticeVariants = (m: Rendered) => {
   const l = m.locale;
   const n = m.notice;
@@ -71,7 +71,7 @@ const noticeVariants = (m: Rendered) => {
   const title = variantsOf(l, n.title);
   if (!title) return undefined;
   const body = variantsOf(l, n.preheader);
-  return Object.fromEntries((['es', 'en', 'fr', 'ht'] as Locale[]).map((x) => [x, { title: title[x], body: body ? body[x] : x === l ? n.preheader : null }]));
+  return Object.fromEntries((['es', 'en', 'fr', 'ht', 'pt'] as Locale[]).map((x) => [x, { title: title[x], body: body ? body[x] : x === l ? n.preheader : null }]));
 };
 
 /**
@@ -208,15 +208,15 @@ export class MailService {
       entityId: userId,
       message: layout({
         locale: u.locale,
-        subject: t(`¡Bienvenido a ${brand()}!`, `Welcome to ${brand()}!`, `Bienvenue sur ${brand()} !`, `Byenvini sou ${brand()}!`),
-        preheader: t('Tu cuenta está lista. Descubre tiendas de todo el mundo.', 'Your account is ready. Discover stores from around the world.', 'Votre compte est prêt. Découvrez des boutiques du monde entier.', 'Kont ou pare. Dekouvri boutik toupatou nan mond lan.'),
-        title: t(`¡Hola, ${u.name}!`, `Hi ${u.name}!`, `Bonjour ${u.name} !`, `Bonjou ${u.name}!`),
+        subject: t(`¡Bienvenido a ${brand()}!`, `Welcome to ${brand()}!`, `Bienvenue sur ${brand()} !`, `Byenvini sou ${brand()}!`, `Bem-vindo(a) à ${brand()}!`),
+        preheader: t('Tu cuenta está lista. Descubre tiendas de todo el mundo.', 'Your account is ready. Discover stores from around the world.', 'Votre compte est prêt. Découvrez des boutiques du monde entier.', 'Kont ou pare. Dekouvri boutik toupatou nan mond lan.', 'Sua conta está pronta. Descubra lojas do mundo todo.'),
+        title: t(`¡Hola, ${u.name}!`, `Hi ${u.name}!`, `Bonjour ${u.name} !`, `Bonjou ${u.name}!`, `Olá, ${u.name}!`),
         body:
           p(t(`Tu cuenta en <b>${brandHtml()}</b> fue creada con éxito. Ya puedes comprar en múltiples tiendas con un solo carrito, guardar favoritos y seguir tus pedidos.`,
-              `Your <b>${brandHtml()}</b> account is ready. Shop from multiple stores with a single cart, save favorites and track your orders.`, `Votre compte <b>${brandHtml()}</b> est prêt. Achetez dans plusieurs boutiques avec un seul panier, enregistrez vos favoris et suivez vos commandes.`, `Kont <b>${brandHtml()}</b> ou pare. Achte nan plizyè boutik ak yon sèl panye, sere favori ou epi swiv kòmand ou yo.`)) +
-          p(t('¿Tienes un negocio? También puedes abrir tu tienda y vender a clientes de todo el mundo.', 'Own a business? Open your store and sell to customers worldwide.', 'Vous avez une entreprise ? Ouvrez votre boutique et vendez à des clients du monde entier.', 'Ou gen yon biznis? Louvri boutik ou epi vann bay kliyan toupatou nan mond lan.')),
-        cta: { label: t('Explorar productos', 'Browse products', 'Parcourir les produits', 'Gade pwodwi yo'), url: `${webUrl()}/catalogo` },
-        text: t(`Tu cuenta en ${brand()} fue creada con éxito.`, `Your ${brand()} account is ready.`, `Votre compte ${brand()} est prêt.`, `Kont ${brand()} ou pare.`),
+              `Your <b>${brandHtml()}</b> account is ready. Shop from multiple stores with a single cart, save favorites and track your orders.`, `Votre compte <b>${brandHtml()}</b> est prêt. Achetez dans plusieurs boutiques avec un seul panier, enregistrez vos favoris et suivez vos commandes.`, `Kont <b>${brandHtml()}</b> ou pare. Achte nan plizyè boutik ak yon sèl panye, sere favori ou epi swiv kòmand ou yo.`, `Sua conta na <b>${brandHtml()}</b> foi criada com sucesso. Agora você pode comprar em várias lojas com um só carrinho, salvar favoritos e acompanhar seus pedidos.`)) +
+          p(t('¿Tienes un negocio? También puedes abrir tu tienda y vender a clientes de todo el mundo.', 'Own a business? Open your store and sell to customers worldwide.', 'Vous avez une entreprise ? Ouvrez votre boutique et vendez à des clients du monde entier.', 'Ou gen yon biznis? Louvri boutik ou epi vann bay kliyan toupatou nan mond lan.', 'Tem um negócio? Você também pode abrir sua loja e vender para clientes do mundo todo.')),
+        cta: { label: t('Explorar productos', 'Browse products', 'Parcourir les produits', 'Gade pwodwi yo', 'Explorar produtos'), url: `${webUrl()}/catalogo` },
+        text: t(`Tu cuenta en ${brand()} fue creada con éxito.`, `Your ${brand()} account is ready.`, `Votre compte ${brand()} est prêt.`, `Kont ${brand()} ou pare.`, `Sua conta na ${brand()} foi criada com sucesso.`),
       }),
     });
   }
@@ -234,15 +234,15 @@ export class MailService {
       entityId: userId,
       message: layout({
         locale: l,
-        subject: t(`Confirma tu correo en ${brand()}`, `Confirm your ${brand()} e-mail`, `Confirmez votre e-mail ${brand()}`, `Konfime imèl ${brand()} ou`),
-        preheader: t('Un paso más para activar tu cuenta.', 'One more step to activate your account.', 'Plus qu’une étape pour activer votre compte.', 'Yon sèl etap ki rete pou aktive kont ou.'),
-        title: t(`¡Hola${u?.name ? `, ${u.name}` : ''}!`, `Hi${u?.name ? ` ${u.name}` : ''}!`, `Bonjour${u?.name ? ` ${u.name}` : ''} !`, `Bonjou${u?.name ? ` ${u.name}` : ''}!`),
+        subject: t(`Confirma tu correo en ${brand()}`, `Confirm your ${brand()} e-mail`, `Confirmez votre e-mail ${brand()}`, `Konfime imèl ${brand()} ou`, `Confirme seu e-mail na ${brand()}`),
+        preheader: t('Un paso más para activar tu cuenta.', 'One more step to activate your account.', 'Plus qu’une étape pour activer votre compte.', 'Yon sèl etap ki rete pou aktive kont ou.', 'Só mais um passo para ativar sua conta.'),
+        title: t(`¡Hola${u?.name ? `, ${u.name}` : ''}!`, `Hi${u?.name ? ` ${u.name}` : ''}!`, `Bonjour${u?.name ? ` ${u.name}` : ''} !`, `Bonjou${u?.name ? ` ${u.name}` : ''}!`, `Olá${u?.name ? `, ${u.name}` : ''}!`),
         body:
           p(t(`Gracias por registrarte en <b>${brandHtml()}</b>. Confirma que este correo te pertenece para activar tu cuenta.`,
-              `Thanks for signing up to <b>${brandHtml()}</b>. Confirm this e-mail belongs to you to activate your account.`, `Merci de vous être inscrit sur <b>${brandHtml()}</b>. Confirmez que cet e-mail vous appartient pour activer votre compte.`, `Mèsi paske w enskri sou <b>${brandHtml()}</b>. Konfime imèl sa a se pou ou pou aktive kont ou.`)) +
-          p(`<span style="color:#64748b;font-size:13px">${t('El enlace solo puede usarse una vez y vence pronto. Si no creaste esta cuenta, ignora este correo.', 'The link can be used once and expires soon. If you didn’t create this account, ignore this e-mail.', 'Le lien ne peut être utilisé qu’une fois et expire bientôt. Si vous n’avez pas créé ce compte, ignorez cet e-mail.', 'Ou ka itilize lyen an yon sèl fwa epi l ap ekspire talè. Si se pa ou ki kreye kont sa a, inyore imèl sa a.')}</span>`),
-        cta: { label: t('Confirmar correo', 'Confirm e-mail', 'Confirmer l’e-mail', 'Konfime imèl'), url: link },
-        text: t(`Confirma tu correo para activar tu cuenta de ${brand()}.`, `Confirm your e-mail to activate your ${brand()} account.`, `Confirmez votre e-mail pour activer votre compte ${brand()}.`, `Konfime imèl ou pou aktive kont ${brand()} ou.`),
+              `Thanks for signing up to <b>${brandHtml()}</b>. Confirm this e-mail belongs to you to activate your account.`, `Merci de vous être inscrit sur <b>${brandHtml()}</b>. Confirmez que cet e-mail vous appartient pour activer votre compte.`, `Mèsi paske w enskri sou <b>${brandHtml()}</b>. Konfime imèl sa a se pou ou pou aktive kont ou.`, `Obrigado por se cadastrar na <b>${brandHtml()}</b>. Confirme que este e-mail é seu para ativar sua conta.`)) +
+          p(`<span style="color:#64748b;font-size:13px">${t('El enlace solo puede usarse una vez y vence pronto. Si no creaste esta cuenta, ignora este correo.', 'The link can be used once and expires soon. If you didn’t create this account, ignore this e-mail.', 'Le lien ne peut être utilisé qu’une fois et expire bientôt. Si vous n’avez pas créé ce compte, ignorez cet e-mail.', 'Ou ka itilize lyen an yon sèl fwa epi l ap ekspire talè. Si se pa ou ki kreye kont sa a, inyore imèl sa a.', 'O link só pode ser usado uma vez e expira em breve. Se você não criou esta conta, ignore este e-mail.')}</span>`),
+        cta: { label: t('Confirmar correo', 'Confirm e-mail', 'Confirmer l’e-mail', 'Konfime imèl', 'Confirmar e-mail'), url: link },
+        text: t(`Confirma tu correo para activar tu cuenta de ${brand()}.`, `Confirm your e-mail to activate your ${brand()} account.`, `Confirmez votre e-mail pour activer votre compte ${brand()}.`, `Konfime imèl ou pou aktive kont ${brand()} ou.`, `Confirme seu e-mail para ativar sua conta na ${brand()}.`),
       }),
     });
   }
@@ -260,14 +260,14 @@ export class MailService {
       entityId: userId,
       message: layout({
         locale: l,
-        subject: t(`Restablece tu contraseña de ${brand()}`, `Reset your ${brand()} password`, `Réinitialisez votre mot de passe ${brand()}`, `Chanje modpas ${brand()} ou`),
-        preheader: t('Usa este enlace para crear una nueva contraseña.', 'Use this link to create a new password.', 'Utilisez ce lien pour créer un nouveau mot de passe.', 'Itilize lyen sa a pou kreye yon nouvo modpas.'),
-        title: t('Restablecer contraseña', 'Reset your password', 'Réinitialisez votre mot de passe', 'Chanje modpas ou'),
+        subject: t(`Restablece tu contraseña de ${brand()}`, `Reset your ${brand()} password`, `Réinitialisez votre mot de passe ${brand()}`, `Chanje modpas ${brand()} ou`, `Redefina sua senha da ${brand()}`),
+        preheader: t('Usa este enlace para crear una nueva contraseña.', 'Use this link to create a new password.', 'Utilisez ce lien pour créer un nouveau mot de passe.', 'Itilize lyen sa a pou kreye yon nouvo modpas.', 'Use este link para criar uma nova senha.'),
+        title: t('Restablecer contraseña', 'Reset your password', 'Réinitialisez votre mot de passe', 'Chanje modpas ou', 'Redefinir senha'),
         body:
-          p(t('Recibimos una solicitud para restablecer la contraseña de tu cuenta. Haz clic en el botón para crear una nueva.', 'We received a request to reset your password. Click the button to create a new one.', 'Nous avons reçu une demande de réinitialisation de votre mot de passe. Cliquez sur le bouton pour en créer un nouveau.', 'Nou resevwa yon demann pou chanje modpas ou. Klike sou bouton an pou kreye yon nouvo.')) +
-          p(`<span style="color:#64748b;font-size:13px">${t('El enlace vence en 1 hora y solo puede usarse una vez. Si no fuiste tú, ignora este correo: tu contraseña no cambiará.', 'The link expires in 1 hour and can be used once. If this wasn’t you, ignore this e-mail: your password won’t change.', 'Le lien expire dans 1 heure et ne peut être utilisé qu’une fois. Si ce n’était pas vous, ignorez cet e-mail : votre mot de passe ne changera pas.', 'Lyen an ekspire nan 1 èdtan epi ou ka itilize l yon sèl fwa. Si se pa ou, inyore imèl sa a: modpas ou p ap chanje.')}</span>`),
-        cta: { label: t('Crear nueva contraseña', 'Create a new password', 'Créer un nouveau mot de passe', 'Kreye yon nouvo modpas'), url: link },
-        text: t('Recibimos una solicitud para restablecer tu contraseña. El enlace vence en 1 hora.', 'We received a request to reset your password. The link expires in 1 hour.', 'Nous avons reçu une demande de réinitialisation de votre mot de passe. Le lien expire dans 1 heure.', 'Nou resevwa yon demann pou chanje modpas ou. Lyen an ekspire nan 1 èdtan.'),
+          p(t('Recibimos una solicitud para restablecer la contraseña de tu cuenta. Haz clic en el botón para crear una nueva.', 'We received a request to reset your password. Click the button to create a new one.', 'Nous avons reçu une demande de réinitialisation de votre mot de passe. Cliquez sur le bouton pour en créer un nouveau.', 'Nou resevwa yon demann pou chanje modpas ou. Klike sou bouton an pou kreye yon nouvo.', 'Recebemos uma solicitação para redefinir a senha da sua conta. Clique no botão para criar uma nova.')) +
+          p(`<span style="color:#64748b;font-size:13px">${t('El enlace vence en 1 hora y solo puede usarse una vez. Si no fuiste tú, ignora este correo: tu contraseña no cambiará.', 'The link expires in 1 hour and can be used once. If this wasn’t you, ignore this e-mail: your password won’t change.', 'Le lien expire dans 1 heure et ne peut être utilisé qu’une fois. Si ce n’était pas vous, ignorez cet e-mail : votre mot de passe ne changera pas.', 'Lyen an ekspire nan 1 èdtan epi ou ka itilize l yon sèl fwa. Si se pa ou, inyore imèl sa a: modpas ou p ap chanje.', 'O link expira em 1 hora e só pode ser usado uma vez. Se não foi você, ignore este e-mail: sua senha não será alterada.')}</span>`),
+        cta: { label: t('Crear nueva contraseña', 'Create a new password', 'Créer un nouveau mot de passe', 'Kreye yon nouvo modpas', 'Criar nova senha'), url: link },
+        text: t('Recibimos una solicitud para restablecer tu contraseña. El enlace vence en 1 hora.', 'We received a request to reset your password. The link expires in 1 hour.', 'Nous avons reçu une demande de réinitialisation de votre mot de passe. Le lien expire dans 1 heure.', 'Nou resevwa yon demann pou chanje modpas ou. Lyen an ekspire nan 1 èdtan.', 'Recebemos uma solicitação para redefinir sua senha. O link expira em 1 hora.'),
       }),
     });
   }
@@ -281,14 +281,14 @@ export class MailService {
     ]);
     const l = invitee ? (await this.userContact(invitee.id))?.locale ?? inviter?.locale ?? 'es' : inviter?.locale ?? 'es';
     const t = tr(l);
-    const label: Record<string, [string, string, string, string]> = {
-      PRODUCTS: ['Productos e inventario', 'Products and inventory', 'Produits et stock', 'Pwodwi ak envantè'],
-      ORDERS: ['Pedidos, envíos y devoluciones', 'Orders, shipping and returns', 'Commandes, expéditions et retours', 'Kòmand, livrezon ak retou'],
-      MESSAGES: ['Mensajes con compradores', 'Messages with buyers', 'Messages avec les acheteurs', 'Mesaj ak achtè'],
-      MARKETING: ['Cupones, ofertas y afiliados', 'Coupons, offers and affiliates', 'Coupons, offres et affiliés', 'Kupon, òf ak afilye'],
-      FINANCE: ['Finanzas (solo consulta)', 'Finance (view only)', 'Finances (consultation)', 'Finans (gade sèlman)'],
-      STATS: ['Estadísticas', 'Statistics', 'Statistiques', 'Estatistik'],
-      SETTINGS: ['Configuración de la tienda', 'Store settings', 'Paramètres de la boutique', 'Paramèt boutik la'],
+    const label: Record<string, [string, string, string, string, string]> = {
+      PRODUCTS: ['Productos e inventario', 'Products and inventory', 'Produits et stock', 'Pwodwi ak envantè', 'Produtos e estoque'],
+      ORDERS: ['Pedidos, envíos y devoluciones', 'Orders, shipping and returns', 'Commandes, expéditions et retours', 'Kòmand, livrezon ak retou', 'Pedidos, envios e devoluções'],
+      MESSAGES: ['Mensajes con compradores', 'Messages with buyers', 'Messages avec les acheteurs', 'Mesaj ak achtè', 'Mensagens com compradores'],
+      MARKETING: ['Cupones, ofertas y afiliados', 'Coupons, offers and affiliates', 'Coupons, offres et affiliés', 'Kupon, òf ak afilye', 'Cupons, ofertas e afiliados'],
+      FINANCE: ['Finanzas (solo consulta)', 'Finance (view only)', 'Finances (consultation)', 'Finans (gade sèlman)', 'Finanças (somente consulta)'],
+      STATS: ['Estadísticas', 'Statistics', 'Statistiques', 'Estatistik', 'Estatísticas'],
+      SETTINGS: ['Configuración de la tienda', 'Store settings', 'Paramètres de la boutique', 'Paramèt boutik la', 'Configurações da loja'],
     };
     const list = areas.map((a) => `<li>${esc(t(...(label[a] ?? [a, a, a, a])))}</li>`).join('');
     const storeName = store?.store ?? mailRuntime.name;
@@ -302,18 +302,18 @@ export class MailService {
       entityId: sellerId,
       message: layout({
         locale: l,
-        subject: t(`Te invitaron al equipo de ${storeName}`, `You're invited to the ${storeName} team`, `Invitation à rejoindre l’équipe de ${storeName}`, `Yo envite w nan ekip ${storeName}`),
-        preheader: t(`${who} quiere que le ayudes a gestionar su tienda.`, `${who} wants you to help run their store.`, `${who} souhaite que vous l’aidiez à gérer sa boutique.`, `${who} vle ou ede l jere boutik li.`),
-        title: t('Invitación al equipo', 'Team invitation', 'Invitation à l’équipe', 'Envitasyon nan ekip la'),
+        subject: t(`Te invitaron al equipo de ${storeName}`, `You're invited to the ${storeName} team`, `Invitation à rejoindre l’équipe de ${storeName}`, `Yo envite w nan ekip ${storeName}`, `Você foi convidado(a) para a equipe de ${storeName}`),
+        preheader: t(`${who} quiere que le ayudes a gestionar su tienda.`, `${who} wants you to help run their store.`, `${who} souhaite que vous l’aidiez à gérer sa boutique.`, `${who} vle ou ede l jere boutik li.`, `${who} quer que você ajude a gerenciar a loja.`),
+        title: t('Invitación al equipo', 'Team invitation', 'Invitation à l’équipe', 'Envitasyon nan ekip la', 'Convite para a equipe'),
         body:
           p(t(`<b>${esc(who)}</b> te invitó a unirte al equipo de la tienda <b>${esc(storeName)}</b> en ${brandHtml()}. Podrás trabajar en:`,
               `<b>${esc(who)}</b> invited you to join the <b>${esc(storeName)}</b> store team on ${brandHtml()}. You'll be able to work on:`,
               `<b>${esc(who)}</b> vous a invité à rejoindre l’équipe de la boutique <b>${esc(storeName)}</b> sur ${brandHtml()}. Vous pourrez gérer :`,
-              `<b>${esc(who)}</b> envite w antre nan ekip boutik <b>${esc(storeName)}</b> sou ${brandHtml()}. W ap ka travay sou:`)) +
+              `<b>${esc(who)}</b> envite w antre nan ekip boutik <b>${esc(storeName)}</b> sou ${brandHtml()}. W ap ka travay sou:`, `<b>${esc(who)}</b> convidou você para fazer parte da equipe da loja <b>${esc(storeName)}</b> na ${brandHtml()}. Você poderá trabalhar em:`)) +
           `<ul style="margin:0 0 14px;padding-left:20px">${list}</ul>` +
-          p(`<span style="color:#64748b;font-size:13px">${t(`Inicia sesión o crea tu cuenta con este mismo correo (${esc(email)}) para aceptar. La invitación vence en 7 días.`, `Sign in or create your account with this same e-mail (${esc(email)}) to accept. The invitation expires in 7 days.`, `Connectez-vous ou créez votre compte avec cet e-mail (${esc(email)}) pour accepter. L’invitation expire dans 7 jours.`, `Konekte oswa kreye kont ou ak menm imèl sa a (${esc(email)}) pou aksepte. Envitasyon an ekspire nan 7 jou.`)}</span>`),
-        cta: { label: t('Aceptar invitación', 'Accept invitation', 'Accepter l’invitation', 'Aksepte envitasyon an'), url: link },
-        text: t(`${who} te invitó al equipo de ${storeName} en ${brand()}. Acepta aquí: ${link}`, `${who} invited you to the ${storeName} team on ${brand()}. Accept here: ${link}`, `${who} vous a invité dans l’équipe de ${storeName} sur ${brand()}. Acceptez ici : ${link}`, `${who} envite w nan ekip ${storeName} sou ${brand()}. Aksepte la a: ${link}`),
+          p(`<span style="color:#64748b;font-size:13px">${t(`Inicia sesión o crea tu cuenta con este mismo correo (${esc(email)}) para aceptar. La invitación vence en 7 días.`, `Sign in or create your account with this same e-mail (${esc(email)}) to accept. The invitation expires in 7 days.`, `Connectez-vous ou créez votre compte avec cet e-mail (${esc(email)}) pour accepter. L’invitation expire dans 7 jours.`, `Konekte oswa kreye kont ou ak menm imèl sa a (${esc(email)}) pou aksepte. Envitasyon an ekspire nan 7 jou.`, `Entre ou crie sua conta com este mesmo e-mail (${esc(email)}) para aceitar. O convite expira em 7 dias.`)}</span>`),
+        cta: { label: t('Aceptar invitación', 'Accept invitation', 'Accepter l’invitation', 'Aksepte envitasyon an', 'Aceitar convite'), url: link },
+        text: t(`${who} te invitó al equipo de ${storeName} en ${brand()}. Acepta aquí: ${link}`, `${who} invited you to the ${storeName} team on ${brand()}. Accept here: ${link}`, `${who} vous a invité dans l’équipe de ${storeName} sur ${brand()}. Acceptez ici : ${link}`, `${who} envite w nan ekip ${storeName} sou ${brand()}. Aksepte la a: ${link}`, `${who} convidou você para a equipe de ${storeName} na ${brand()}. Aceite aqui: ${link}`),
       }),
     });
   }
@@ -355,12 +355,12 @@ export class MailService {
       const one = names.length === 1;
       const storesNotified = !names.length
         ? { es: 'Las tiendas ya fueron notificadas y te avisaremos cuando tus productos vayan en camino.', en: 'The stores have been notified and we’ll let you know when your items ship.',
-            fr: 'Les boutiques ont été prévenues et nous vous avertirons quand vos articles seront expédiés.', ht: 'Boutik yo resevwa avi epi n ap fè w konnen lè atik ou yo pati.' }
+            fr: 'Les boutiques ont été prévenues et nous vous avertirons quand vos articles seront expédiés.', ht: 'Boutik yo resevwa avi epi n ap fè w konnen lè atik ou yo pati.', pt: 'As lojas já foram notificadas e avisaremos você quando seus produtos estiverem a caminho.' }
         : {
             es: one ? `La tienda ${join('y')} ya fue notificada y te avisaremos cuando tus productos vayan en camino.` : `Las tiendas ${join('y')} ya fueron notificadas y te avisaremos cuando tus productos vayan en camino.`,
             en: one ? `The store ${join('and')} has been notified and we’ll let you know when your items ship.` : `The stores ${join('and')} have been notified and we’ll let you know when your items ship.`,
             fr: one ? `La boutique ${join('et')} a été prévenue et nous vous avertirons quand vos articles seront expédiés.` : `Les boutiques ${join('et')} ont été prévenues et nous vous avertirons quand vos articles seront expédiés.`,
-            ht: one ? `Boutik ${join('ak')} resevwa avi epi n ap fè w konnen lè atik ou yo pati.` : `Boutik ${join('ak')} resevwa avi epi n ap fè w konnen lè atik ou yo pati.`,
+            ht: one ? `Boutik ${join('ak')} resevwa avi epi n ap fè w konnen lè atik ou yo pati.` : `Boutik ${join('ak')} resevwa avi epi n ap fè w konnen lè atik ou yo pati.`, pt: one ? `A loja ${join('e')} já foi notificada e avisaremos você quando seus produtos estiverem a caminho.` : `As lojas ${join('e')} já foram notificadas e avisaremos você quando seus produtos estiverem a caminho.`,
           };
       const discount = Number(o.discount ?? 0);
       const fx = await orderFxSnapshot(this.db, orderId);
@@ -370,7 +370,7 @@ export class MailService {
             `Cobrado en ${cur}. Equivale a ≈ ${money(fx.localTotal, fx.currency, l)} con la tasa del día (1 ${cur} = ${fxRate} ${fx.currency}). Tu banco puede usar su propia tasa.`,
             `Charged in ${cur}. That’s about ${money(fx.localTotal, fx.currency, l)} at the day’s rate (1 ${cur} = ${fxRate} ${fx.currency}). Your bank may use its own rate.`,
             `Débité en ${cur}. Cela équivaut à environ ${money(fx.localTotal, fx.currency, l)} au taux du jour (1 ${cur} = ${fxRate} ${fx.currency}). Votre banque peut appliquer son propre taux.`,
-            `Peye an ${cur}. Sa vo apeprè ${money(fx.localTotal, fx.currency, l)} ak to jodi a (1 ${cur} = ${fxRate} ${fx.currency}). Bank ou ka itilize pwòp to li.`,
+            `Peye an ${cur}. Sa vo apeprè ${money(fx.localTotal, fx.currency, l)} ak to jodi a (1 ${cur} = ${fxRate} ${fx.currency}). Bank ou ka itilize pwòp to li.`, `Cobrado em ${cur}. Equivale a ≈ ${money(fx.localTotal, fx.currency, l)} pela cotação do dia (1 ${cur} = ${fxRate} ${fx.currency}). Seu banco pode usar a própria cotação.`,
           ))}</span>`)
         : '';
       const taxRate = o.tax_rate != null && o.tax_rate !== '' && Number(o.tax_rate) > 0 ? +(Number(o.tax_rate) * 100).toFixed(2) : null;
@@ -383,28 +383,28 @@ export class MailService {
         entityId: orderId,
         message: layout({
           locale: l,
-          subject: t(`Confirmamos tu pedido ${ref}`, `Your order ${ref} is confirmed`, `Votre commande ${ref} est confirmée`, `Kòmand ou ${ref} konfime`),
-          preheader: t(`Total pagado ${money(o.total, cur, l)}. Te avisaremos cuando se envíe.`, `Total paid ${money(o.total, cur, l)}. We’ll let you know when it ships.`, `Total payé ${money(o.total, cur, l)}. Nous vous préviendrons de son expédition.`, `Total peye ${money(o.total, cur, l)}. N ap fè w konnen lè l pati.`),
-          title: t('¡Gracias por tu compra!', 'Thanks for your order!', 'Merci pour votre commande !', 'Mèsi pou kòmand ou!'),
+          subject: t(`Confirmamos tu pedido ${ref}`, `Your order ${ref} is confirmed`, `Votre commande ${ref} est confirmée`, `Kòmand ou ${ref} konfime`, `Confirmamos seu pedido ${ref}`),
+          preheader: t(`Total pagado ${money(o.total, cur, l)}. Te avisaremos cuando se envíe.`, `Total paid ${money(o.total, cur, l)}. We’ll let you know when it ships.`, `Total payé ${money(o.total, cur, l)}. Nous vous préviendrons de son expédition.`, `Total peye ${money(o.total, cur, l)}. N ap fè w konnen lè l pati.`, `Total pago ${money(o.total, cur, l)}. Avisaremos quando for enviado.`),
+          title: t('¡Gracias por tu compra!', 'Thanks for your order!', 'Merci pour votre commande !', 'Mèsi pou kòmand ou!', 'Obrigado pela sua compra!'),
           body:
             p(t(`Hola ${esc(u.name)}, recibimos el pago de tu pedido <b>${ref}</b>. ${storesNotified.es}`,
-                `Hi ${esc(u.name)}, we received the payment for order <b>${ref}</b>. ${storesNotified.en}`, `Bonjour ${esc(u.name)}, nous avons reçu le paiement de la commande <b>${ref}</b>. ${storesNotified.fr}`, `Bonjou ${esc(u.name)}, nou resevwa peman kòmand <b>${ref}</b>. ${storesNotified.ht}`)) +
+                `Hi ${esc(u.name)}, we received the payment for order <b>${ref}</b>. ${storesNotified.en}`, `Bonjour ${esc(u.name)}, nous avons reçu le paiement de la commande <b>${ref}</b>. ${storesNotified.fr}`, `Bonjou ${esc(u.name)}, nou resevwa peman kòmand <b>${ref}</b>. ${storesNotified.ht}`, `Olá ${esc(u.name)}, recebemos o pagamento do seu pedido <b>${ref}</b>. ${storesNotified.pt}`)) +
             itemsTable(items, cur, l) +
             rows(
               [
-                [t('Productos', 'Products', 'Produits', 'Pwodwi'), esc(money(discount > 0 ? o.gross_subtotal ?? o.subtotal : o.subtotal, cur, l))],
-                ...(discount > 0 ? [[t('Descuento por cupón', 'Coupon discount', 'Remise du coupon', 'Rabè koupon'), esc(money(-discount, cur, l))] as [string, string]] : []),
-                [t('Envío', 'Shipping', 'Livraison', 'Livrezon'), esc(money(o.shipping, cur, l))],
-                [`${o.tax_name || t('Impuestos', 'Tax', 'Taxes', 'Taks')}${taxRate ? ` (${taxRate} %)` : ''}`, esc(money(o.tax, cur, l))],
-                [t('Total pagado', 'Total paid', 'Total payé', 'Total peye'), esc(money(o.total, cur, l))],
+                [t('Productos', 'Products', 'Produits', 'Pwodwi', 'Produtos'), esc(money(discount > 0 ? o.gross_subtotal ?? o.subtotal : o.subtotal, cur, l))],
+                ...(discount > 0 ? [[t('Descuento por cupón', 'Coupon discount', 'Remise du coupon', 'Rabè koupon', 'Desconto do cupom'), esc(money(-discount, cur, l))] as [string, string]] : []),
+                [t('Envío', 'Shipping', 'Livraison', 'Livrezon', 'Frete'), esc(money(o.shipping, cur, l))],
+                [`${o.tax_name || t('Impuestos', 'Tax', 'Taxes', 'Taks', 'Impostos')}${taxRate ? ` (${taxRate} %)` : ''}`, esc(money(o.tax, cur, l))],
+                [t('Total pagado', 'Total paid', 'Total payé', 'Total peye', 'Total pago'), esc(money(o.total, cur, l))],
               ],
               { boldLast: true },
             ) +
             fxLine +
-            (address.length ? p(`<b>${t('Dirección de entrega', 'Shipping address', 'Adresse de livraison', 'Adrès livrezon')}</b><br>${address.map(esc).join('<br>')}`) : '') +
-            p(`<a href="${esc(receiptUrl)}" style="color:#0a6cf5">${t('Ver o descargar el recibo de compra', 'View or download your receipt', 'Voir ou télécharger le reçu', 'Wè oswa telechaje resi a')}</a>`),
-          cta: { label: t('Ver mi pedido', 'View my order', 'Voir ma commande', 'Wè kòmand mwen'), url: `${webUrl()}/cuenta/pedidos/${orderId}` },
-          text: `${t('Pedido', 'Order', 'Commande', 'Kòmand')} ${ref}\n\n${itemsText(items, cur, l)}\n\n${t('Total pagado', 'Total paid', 'Total payé', 'Total peye')}: ${money(o.total, cur, l)}\n\n${t('Recibo', 'Receipt', 'Reçu', 'Resi')}: ${receiptUrl}`,
+            (address.length ? p(`<b>${t('Dirección de entrega', 'Shipping address', 'Adresse de livraison', 'Adrès livrezon', 'Endereço de entrega')}</b><br>${address.map(esc).join('<br>')}`) : '') +
+            p(`<a href="${esc(receiptUrl)}" style="color:#0a6cf5">${t('Ver o descargar el recibo de compra', 'View or download your receipt', 'Voir ou télécharger le reçu', 'Wè oswa telechaje resi a', 'Ver ou baixar o recibo de compra')}</a>`),
+          cta: { label: t('Ver mi pedido', 'View my order', 'Voir ma commande', 'Wè kòmand mwen', 'Ver meu pedido'), url: `${webUrl()}/cuenta/pedidos/${orderId}` },
+          text: `${t('Pedido', 'Order', 'Commande', 'Kòmand', 'Pedido')} ${ref}\n\n${itemsText(items, cur, l)}\n\n${t('Total pagado', 'Total paid', 'Total payé', 'Total peye', 'Total pago')}: ${money(o.total, cur, l)}\n\n${t('Recibo', 'Receipt', 'Reçu', 'Resi', 'Recibo')}: ${receiptUrl}`,
         }),
       });
     }
@@ -436,7 +436,7 @@ export class MailService {
             es: { title: `Se usó tu cupón ${so.coupon}`, body: `En el pedido ${ref} se aplicó un descuento de ${d('es')}.` },
             en: { title: `Your coupon ${so.coupon} was used`, body: `A discount of ${d('en')} was applied on order ${ref}.` },
             fr: { title: `Votre coupon ${so.coupon} a été utilisé`, body: `Une remise de ${d('fr')} a été appliquée à la commande ${ref}.` },
-            ht: { title: `Yo itilize koupon ou ${so.coupon}`, body: `Yo aplike yon rabè ${d('ht')} sou kòmand ${ref}.` },
+            ht: { title: `Yo itilize koupon ou ${so.coupon}`, body: `Yo aplike yon rabè ${d('ht')} sou kòmand ${ref}.` }, pt: { title: `Seu cupom ${so.coupon} foi usado`, body: `Um desconto de ${d('pt')} foi aplicado no pedido ${ref}.` },
           },
           url: `/vendedor/pedidos/${orderId}`, entityType: 'SELLER_ORDER', entityId: so.id, dedupeKey: `seller-coupon-used:${so.id}`,
         });
@@ -450,24 +450,24 @@ export class MailService {
         entityId: so.id,
         message: layout({
           locale: l,
-          subject: t(`Nueva venta en ${s.store}: pedido ${ref}`, `New sale at ${s.store}: order ${ref}`, `Nouvelle vente chez ${s.store} : commande ${ref}`, `Nouvo vant nan ${s.store}: kòmand ${ref}`),
-          preheader: t('Prepara el pedido para enviarlo lo antes posible.', 'Prepare the order so it ships as soon as possible.', 'Préparez la commande pour qu’elle parte au plus vite.', 'Prepare kòmand lan pou l pati pi vit posib.'),
-          title: t('¡Tienes una nueva venta!', 'You have a new sale!', 'Vous avez une nouvelle vente !', 'Ou gen yon nouvo vant!'),
+          subject: t(`Nueva venta en ${s.store}: pedido ${ref}`, `New sale at ${s.store}: order ${ref}`, `Nouvelle vente chez ${s.store} : commande ${ref}`, `Nouvo vant nan ${s.store}: kòmand ${ref}`, `Nova venda em ${s.store}: pedido ${ref}`),
+          preheader: t('Prepara el pedido para enviarlo lo antes posible.', 'Prepare the order so it ships as soon as possible.', 'Préparez la commande pour qu’elle parte au plus vite.', 'Prepare kòmand lan pou l pati pi vit posib.', 'Prepare o pedido para enviá-lo o quanto antes.'),
+          title: t('¡Tienes una nueva venta!', 'You have a new sale!', 'Vous avez une nouvelle vente !', 'Ou gen yon nouvo vant!', 'Você tem uma nova venda!'),
           body:
-            p(t(`El pedido <b>${ref}</b> fue pagado y está listo para que lo prepares.`, `Order <b>${ref}</b> has been paid and is ready to be prepared.`, `La commande <b>${ref}</b> a été payée et est prête à être préparée.`, `Kòmand <b>${ref}</b> peye epi li pare pou prepare.`)) +
+            p(t(`El pedido <b>${ref}</b> fue pagado y está listo para que lo prepares.`, `Order <b>${ref}</b> has been paid and is ready to be prepared.`, `La commande <b>${ref}</b> a été payée et est prête à être préparée.`, `Kòmand <b>${ref}</b> peye epi li pare pou prepare.`, `O pedido <b>${ref}</b> foi pago e está pronto para você preparar.`)) +
             itemsTable(soItems, cur, l) +
             rows(
               [
-                [t('Venta de productos', 'Product sales', 'Ventes de produits', 'Vant pwodwi'), esc(money(so.subtotal, cur, l))],
-                ...(couponUsed ? [[t(`Cupón ${so.coupon} (ya descontado de la venta)`, `Coupon ${so.coupon} (already deducted from sales)`, `Coupon ${so.coupon} (déjà déduit des ventes)`, `Koupon ${so.coupon} (deja retire nan vant lan)`), esc(`− ${money(so.discount, cur, l)}`)] as [string, string]] : []),
-                [t('Comisión de la plataforma', 'Platform commission', 'Commission de la plateforme', 'Komisyon platfòm lan'), esc(`− ${money(so.commission, cur, l)}`)],
-                [t('Ingreso estimado', 'Estimated earnings', 'Gains estimés', 'Benefis estime'), esc(money(so.net, cur, l))],
+                [t('Venta de productos', 'Product sales', 'Ventes de produits', 'Vant pwodwi', 'Venda de produtos'), esc(money(so.subtotal, cur, l))],
+                ...(couponUsed ? [[t(`Cupón ${so.coupon} (ya descontado de la venta)`, `Coupon ${so.coupon} (already deducted from sales)`, `Coupon ${so.coupon} (déjà déduit des ventes)`, `Koupon ${so.coupon} (deja retire nan vant lan)`, `Cupom ${so.coupon} (já descontado da venda)`), esc(`− ${money(so.discount, cur, l)}`)] as [string, string]] : []),
+                [t('Comisión de la plataforma', 'Platform commission', 'Commission de la plateforme', 'Komisyon platfòm lan', 'Comissão da plataforma'), esc(`− ${money(so.commission, cur, l)}`)],
+                [t('Ingreso estimado', 'Estimated earnings', 'Gains estimés', 'Benefis estime', 'Receita estimada'), esc(money(so.net, cur, l))],
               ],
               { boldLast: true },
             ) +
-            p(t('El dinero queda disponible para retiro cuando el pedido sea entregado.', 'Funds become available for payout once the order is delivered.', 'Les fonds deviennent disponibles pour versement une fois la commande livrée.', 'Lajan an vin disponib pou peman lè kòmand lan livre.')),
-          cta: { label: t('Gestionar pedido', 'Manage order', 'Gérer la commande', 'Jere kòmand lan'), url: `${webUrl()}/vendedor/pedidos/${orderId}` },
-          text: `${t('Pedido', 'Order', 'Commande', 'Kòmand')} ${ref}\n\n${itemsText(soItems, cur, l)}\n\n${t('Ingreso estimado', 'Estimated earnings', 'Gains estimés', 'Benefis estime')}: ${money(so.net, cur, l)}`,
+            p(t('El dinero queda disponible para retiro cuando el pedido sea entregado.', 'Funds become available for payout once the order is delivered.', 'Les fonds deviennent disponibles pour versement une fois la commande livrée.', 'Lajan an vin disponib pou peman lè kòmand lan livre.', 'O dinheiro fica disponível para saque quando o pedido for entregue.')),
+          cta: { label: t('Gestionar pedido', 'Manage order', 'Gérer la commande', 'Jere kòmand lan', 'Gerenciar pedido'), url: `${webUrl()}/vendedor/pedidos/${orderId}` },
+          text: `${t('Pedido', 'Order', 'Commande', 'Kòmand', 'Pedido')} ${ref}\n\n${itemsText(soItems, cur, l)}\n\n${t('Ingreso estimado', 'Estimated earnings', 'Gains estimés', 'Benefis estime', 'Receita estimada')}: ${money(so.net, cur, l)}`,
         }),
       });
     }
@@ -483,11 +483,11 @@ export class MailService {
     const t = tr(l);
     const amount = money(pay.amount, pay.currency_code, l);
     const details: Array<[string, string]> = [
-      [t('Monto', 'Amount', 'Montant', 'Montan'), `<b>${esc(amount)}</b>`],
-      [t('Referencia', 'Reference', 'Référence', 'Referans'), `<b>${esc(bt.reference)}</b>`],
-      [t('Banco', 'Bank', 'Banque', 'Bank'), esc(bt.bank)],
-      [t('Titular', 'Account holder', 'Titulaire', 'Titilè'), esc(bt.accountName)],
-      [t('Cuenta', 'Account', 'Compte', 'Kont'), esc(bt.accountNumber)],
+      [t('Monto', 'Amount', 'Montant', 'Montan', 'Valor'), `<b>${esc(amount)}</b>`],
+      [t('Referencia', 'Reference', 'Référence', 'Referans', 'Referência'), `<b>${esc(bt.reference)}</b>`],
+      [t('Banco', 'Bank', 'Banque', 'Bank', 'Banco'), esc(bt.bank)],
+      [t('Titular', 'Account holder', 'Titulaire', 'Titilè', 'Titular'), esc(bt.accountName)],
+      [t('Cuenta', 'Account', 'Compte', 'Kont', 'Conta'), esc(bt.accountNumber)],
     ];
     if (bt.routingOrSwift) details.push(['Routing / SWIFT', esc(bt.routingOrSwift)]);
     if (bt.iban) details.push(['IBAN', esc(bt.iban)]);
@@ -500,16 +500,16 @@ export class MailService {
       entityId: paymentId,
       message: layout({
         locale: l,
-        subject: t(`Completa tu pago por transferencia (${bt.reference})`, `Complete your bank transfer (${bt.reference})`, `Effectuez votre virement bancaire (${bt.reference})`, `Fè transfè labank ou (${bt.reference})`),
-        preheader: t(`Transfiere ${amount} con la referencia ${bt.reference}.`, `Transfer ${amount} using reference ${bt.reference}.`, `Virez ${amount} avec la référence ${bt.reference}.`, `Voye ${amount} ak referans ${bt.reference}.`),
-        title: t('Tu pedido está reservado', 'Your order is reserved', 'Votre commande est réservée', 'Kòmand ou rezève'),
+        subject: t(`Completa tu pago por transferencia (${bt.reference})`, `Complete your bank transfer (${bt.reference})`, `Effectuez votre virement bancaire (${bt.reference})`, `Fè transfè labank ou (${bt.reference})`, `Conclua seu pagamento por transferência (${bt.reference})`),
+        preheader: t(`Transfiere ${amount} con la referencia ${bt.reference}.`, `Transfer ${amount} using reference ${bt.reference}.`, `Virez ${amount} avec la référence ${bt.reference}.`, `Voye ${amount} ak referans ${bt.reference}.`, `Transfira ${amount} com a referência ${bt.reference}.`),
+        title: t('Tu pedido está reservado', 'Your order is reserved', 'Votre commande est réservée', 'Kòmand ou rezève', 'Seu pedido está reservado'),
         body:
           p(t(`Hola ${esc(u.name)}, para confirmar tu compra realiza una transferencia por el monto exacto e incluye la referencia.`,
-              `Hi ${esc(u.name)}, to confirm your purchase send a bank transfer for the exact amount and include the reference.`, `Bonjour ${esc(u.name)}, pour confirmer votre achat, effectuez un virement bancaire du montant exact en indiquant la référence.`, `Bonjou ${esc(u.name)}, pou konfime acha ou fè yon transfè labank pou montan egzak la epi mete referans lan.`)) +
+              `Hi ${esc(u.name)}, to confirm your purchase send a bank transfer for the exact amount and include the reference.`, `Bonjour ${esc(u.name)}, pour confirmer votre achat, effectuez un virement bancaire du montant exact en indiquant la référence.`, `Bonjou ${esc(u.name)}, pou konfime acha ou fè yon transfè labank pou montan egzak la epi mete referans lan.`, `Olá ${esc(u.name)}, para confirmar sua compra faça uma transferência do valor exato e inclua a referência.`)) +
           rows(details) +
           p(esc(bt.instructions)),
-        cta: { label: t('Ver mis pedidos', 'View my orders', 'Voir mes commandes', 'Wè kòmand mwen yo'), url: `${webUrl()}/cuenta/pedidos` },
-        text: `${t('Transfiere', 'Transfer', 'Virement', 'Transfè')} ${amount} → ${bt.bank}, ${bt.accountNumber} (${bt.accountName}). ${t('Referencia', 'Reference', 'Référence', 'Referans')}: ${bt.reference}. ${bt.instructions}`,
+        cta: { label: t('Ver mis pedidos', 'View my orders', 'Voir mes commandes', 'Wè kòmand mwen yo', 'Ver meus pedidos'), url: `${webUrl()}/cuenta/pedidos` },
+        text: `${t('Transfiere', 'Transfer', 'Virement', 'Transfè', 'Transfira')} ${amount} → ${bt.bank}, ${bt.accountNumber} (${bt.accountName}). ${t('Referencia', 'Reference', 'Référence', 'Referans', 'Referência')}: ${bt.reference}. ${bt.instructions}`,
       }),
     });
   }
@@ -531,14 +531,14 @@ export class MailService {
       entityId: paymentId,
       message: layout({
         locale: l,
-        subject: t(`No pudimos validar tu transferencia ${ref}`, `We couldn’t verify your transfer ${ref}`, `Nous n’avons pas pu vérifier votre virement ${ref}`, `Nou pa t ka verifye transfè ou ${ref}`),
-        preheader: t('Tu compra fue cancelada.', 'Your purchase was cancelled.', 'Votre achat a été annulé.', 'Acha ou anile.'),
-        title: t('Transferencia no validada', 'Transfer not verified', 'Virement non vérifié', 'Transfè pa verifye'),
+        subject: t(`No pudimos validar tu transferencia ${ref}`, `We couldn’t verify your transfer ${ref}`, `Nous n’avons pas pu vérifier votre virement ${ref}`, `Nou pa t ka verifye transfè ou ${ref}`, `Não conseguimos validar sua transferência ${ref}`),
+        preheader: t('Tu compra fue cancelada.', 'Your purchase was cancelled.', 'Votre achat a été annulé.', 'Acha ou anile.', 'Sua compra foi cancelada.'),
+        title: t('Transferencia no validada', 'Transfer not verified', 'Virement non vérifié', 'Transfè pa verifye', 'Transferência não validada'),
         body:
           p(t(`Hola ${esc(u.name)}, no pudimos validar la transferencia de <b>${esc(money(pay.amount, pay.currency_code, l))}</b> (referencia ${ref}), por lo que la compra fue cancelada.`,
-              `Hi ${esc(u.name)}, we couldn’t verify the transfer of <b>${esc(money(pay.amount, pay.currency_code, l))}</b> (reference ${ref}), so the purchase was cancelled.`, `Bonjour ${esc(u.name)}, nous n’avons pas pu vérifier le virement de <b>${esc(money(pay.amount, pay.currency_code, l))}</b> (référence ${ref}), l’achat a donc été annulé.`, `Bonjou ${esc(u.name)}, nou pa t ka verifye transfè <b>${esc(money(pay.amount, pay.currency_code, l))}</b> (referans ${ref}), kidonk acha a anile.`)) +
-          p(`<b>${t('Motivo', 'Reason', 'Motif', 'Rezon')}:</b> ${esc(reason || t('No especificado', 'Not specified', 'Non précisé', 'Pa presize'))}`),
-        cta: { label: t('Contactar soporte', 'Contact support', 'Contacter le support', 'Kontakte sipò'), url: `${webUrl()}/ayuda/reportar` },
+              `Hi ${esc(u.name)}, we couldn’t verify the transfer of <b>${esc(money(pay.amount, pay.currency_code, l))}</b> (reference ${ref}), so the purchase was cancelled.`, `Bonjour ${esc(u.name)}, nous n’avons pas pu vérifier le virement de <b>${esc(money(pay.amount, pay.currency_code, l))}</b> (référence ${ref}), l’achat a donc été annulé.`, `Bonjou ${esc(u.name)}, nou pa t ka verifye transfè <b>${esc(money(pay.amount, pay.currency_code, l))}</b> (referans ${ref}), kidonk acha a anile.`, `Olá ${esc(u.name)}, não conseguimos validar a transferência de <b>${esc(money(pay.amount, pay.currency_code, l))}</b> (referência ${ref}), por isso a compra foi cancelada.`)) +
+          p(`<b>${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}:</b> ${esc(reason || t('No especificado', 'Not specified', 'Non précisé', 'Pa presize', 'Não informado'))}`),
+        cta: { label: t('Contactar soporte', 'Contact support', 'Contacter le support', 'Kontakte sipò', 'Falar com o suporte'), url: `${webUrl()}/ayuda/reportar` },
         text: `${ref}: ${reason || ''}`,
       }),
     });
@@ -564,7 +564,7 @@ export class MailService {
       const items = await this.orderItems(r.order_id, sellerOrderId);
       const link = trackingLink(r);
       const tracking = link.url
-        ? `<a href="${esc(link.url)}" style="color:#0a6cf5">${esc(r.tracking_number)}</a>${link.external ? ` <span style="color:#64748b;font-size:12px">(${esc(t('enlace externo', 'external link', 'lien externe', 'lyen deyò'))}: ${esc(link.host)})</span>` : ''}`
+        ? `<a href="${esc(link.url)}" style="color:#0a6cf5">${esc(r.tracking_number)}</a>${link.external ? ` <span style="color:#64748b;font-size:12px">(${esc(t('enlace externo', 'external link', 'lien externe', 'lyen deyò', 'link externo'))}: ${esc(link.host)})</span>` : ''}`
         : `<b>${esc(r.tracking_number ?? '—')}</b>`;
       await this.send({
         template: 'ORDER_SHIPPED',
@@ -575,17 +575,17 @@ export class MailService {
         entityId: r.shipment_id,
         message: layout({
           locale: l,
-          subject: t(`Tu pedido ${ref} va en camino`, `Your order ${ref} is on its way`, `Votre commande ${ref} est en route`, `Kòmand ou ${ref} sou wout`),
-          preheader: t(`${r.store} despachó tu paquete con ${r.carrier}.`, `${r.store} shipped your package with ${r.carrier}.`, `${r.store} a expédié votre colis avec ${r.carrier}.`, `${r.store} voye koli ou ak ${r.carrier}.`),
-          title: t('¡Tu paquete va en camino!', 'Your package is on its way!', 'Votre colis est en route !', 'Koli ou sou wout!'),
+          subject: t(`Tu pedido ${ref} va en camino`, `Your order ${ref} is on its way`, `Votre commande ${ref} est en route`, `Kòmand ou ${ref} sou wout`, `Seu pedido ${ref} está a caminho`),
+          preheader: t(`${r.store} despachó tu paquete con ${r.carrier}.`, `${r.store} shipped your package with ${r.carrier}.`, `${r.store} a expédié votre colis avec ${r.carrier}.`, `${r.store} voye koli ou ak ${r.carrier}.`, `${r.store} despachou seu pacote com ${r.carrier}.`),
+          title: t('¡Tu paquete va en camino!', 'Your package is on its way!', 'Votre colis est en route !', 'Koli ou sou wout!', 'Seu pacote está a caminho!'),
           body:
-            p(t(`Hola ${esc(u.name)}, <b>${esc(r.store)}</b> despachó tu paquete del pedido <b>${ref}</b>.`, `Hi ${esc(u.name)}, <b>${esc(r.store)}</b> shipped your package for order <b>${ref}</b>.`, `Bonjour ${esc(u.name)}, <b>${esc(r.store)}</b> a expédié votre colis de la commande <b>${ref}</b>.`, `Bonjou ${esc(u.name)}, <b>${esc(r.store)}</b> voye koli kòmand <b>${ref}</b> ou.`)) +
+            p(t(`Hola ${esc(u.name)}, <b>${esc(r.store)}</b> despachó tu paquete del pedido <b>${ref}</b>.`, `Hi ${esc(u.name)}, <b>${esc(r.store)}</b> shipped your package for order <b>${ref}</b>.`, `Bonjour ${esc(u.name)}, <b>${esc(r.store)}</b> a expédié votre colis de la commande <b>${ref}</b>.`, `Bonjou ${esc(u.name)}, <b>${esc(r.store)}</b> voye koli kòmand <b>${ref}</b> ou.`, `Olá ${esc(u.name)}, <b>${esc(r.store)}</b> despachou o pacote do seu pedido <b>${ref}</b>.`)) +
             rows([
-              [t('Transportadora', 'Carrier', 'Transporteur', 'Transpòtè'), esc(r.service || r.carrier || '—')],
-              [t('Número de rastreo', 'Tracking number', 'Numéro de suivi', 'Nimewo swivi'), tracking],
+              [t('Transportadora', 'Carrier', 'Transporteur', 'Transpòtè', 'Transportadora'), esc(r.service || r.carrier || '—')],
+              [t('Número de rastreo', 'Tracking number', 'Numéro de suivi', 'Nimewo swivi', 'Código de rastreio'), tracking],
             ]) +
             itemsTable(items, r.currency_code, l),
-          cta: { label: t('Seguir mi pedido', 'Track my order', 'Suivre ma commande', 'Swiv kòmand mwen'), url: `${webUrl()}/cuenta/pedidos/${r.order_id}` },
+          cta: { label: t('Seguir mi pedido', 'Track my order', 'Suivre ma commande', 'Swiv kòmand mwen', 'Acompanhar meu pedido'), url: `${webUrl()}/cuenta/pedidos/${r.order_id}` },
           text: `${ref}: ${r.carrier} ${r.tracking_number ?? ''}`,
         }),
       });
@@ -614,14 +614,14 @@ export class MailService {
         entityId: shipmentId,
         message: layout({
           locale: u.locale,
-          subject: t(`Entregamos tu pedido ${ref}`, `Your order ${ref} was delivered`, `Votre commande ${ref} a été livrée`, `Kòmand ou ${ref} livre`),
-          preheader: t('Cuéntanos qué te parecieron tus productos.', 'Tell us what you think of your products.', 'Dites-nous ce que vous pensez de vos produits.', 'Di nou sa w panse de pwodwi ou yo.'),
-          title: t('¡Pedido entregado!', 'Order delivered!', 'Commande livrée !', 'Kòmand livre!'),
+          subject: t(`Entregamos tu pedido ${ref}`, `Your order ${ref} was delivered`, `Votre commande ${ref} a été livrée`, `Kòmand ou ${ref} livre`, `Entregamos seu pedido ${ref}`),
+          preheader: t('Cuéntanos qué te parecieron tus productos.', 'Tell us what you think of your products.', 'Dites-nous ce que vous pensez de vos produits.', 'Di nou sa w panse de pwodwi ou yo.', 'Conte o que achou dos seus produtos.'),
+          title: t('¡Pedido entregado!', 'Order delivered!', 'Commande livrée !', 'Kòmand livre!', 'Pedido entregue!'),
           body:
-            p(t(`Hola ${esc(u.name)}, tu paquete de <b>${esc(r.store)}</b> (pedido ${ref}) fue entregado.`, `Hi ${esc(u.name)}, your package from <b>${esc(r.store)}</b> (order ${ref}) was delivered.`, `Bonjour ${esc(u.name)}, votre colis de <b>${esc(r.store)}</b> (commande ${ref}) a été livré.`, `Bonjou ${esc(u.name)}, koli ou soti nan <b>${esc(r.store)}</b> (kòmand ${ref}) livre.`)) +
-            p(t('Tu opinión ayuda a otros compradores: deja una reseña de los productos que recibiste.', 'Your feedback helps other shoppers: leave a review of the products you received.', 'Votre avis aide les autres acheteurs : laissez un avis sur les produits reçus.', 'Avi ou ede lòt achtè: kite yon avi sou pwodwi ou resevwa yo.')),
-          cta: { label: t('Calificar productos', 'Review products', 'Donner mon avis', 'Bay avi sou pwodwi yo'), url: `${webUrl()}/cuenta/pedidos/${r.order_id}` },
-          text: `${ref}: ${t('entregado', 'delivered', 'livré', 'livre')}`,
+            p(t(`Hola ${esc(u.name)}, tu paquete de <b>${esc(r.store)}</b> (pedido ${ref}) fue entregado.`, `Hi ${esc(u.name)}, your package from <b>${esc(r.store)}</b> (order ${ref}) was delivered.`, `Bonjour ${esc(u.name)}, votre colis de <b>${esc(r.store)}</b> (commande ${ref}) a été livré.`, `Bonjou ${esc(u.name)}, koli ou soti nan <b>${esc(r.store)}</b> (kòmand ${ref}) livre.`, `Olá ${esc(u.name)}, seu pacote de <b>${esc(r.store)}</b> (pedido ${ref}) foi entregue.`)) +
+            p(t('Tu opinión ayuda a otros compradores: deja una reseña de los productos que recibiste.', 'Your feedback helps other shoppers: leave a review of the products you received.', 'Votre avis aide les autres acheteurs : laissez un avis sur les produits reçus.', 'Avi ou ede lòt achtè: kite yon avi sou pwodwi ou resevwa yo.', 'Sua opinião ajuda outros compradores: deixe uma avaliação dos produtos que você recebeu.')),
+          cta: { label: t('Calificar productos', 'Review products', 'Donner mon avis', 'Bay avi sou pwodwi yo', 'Avaliar produtos'), url: `${webUrl()}/cuenta/pedidos/${r.order_id}` },
+          text: `${ref}: ${t('entregado', 'delivered', 'livré', 'livre', 'entregue')}`,
         }),
       });
     }
@@ -637,13 +637,13 @@ export class MailService {
         entityId: shipmentId,
         message: layout({
           locale: s.locale,
-          subject: t(`Pedido ${ref} entregado`, `Order ${ref} delivered`, `Commande ${ref} livrée`, `Kòmand ${ref} livre`),
-          preheader: t('Los fondos de esta venta pasan a tu balance disponible.', 'Funds from this sale move to your available balance.', 'Les fonds de cette vente passent sur votre solde disponible.', 'Lajan vant sa a pase sou balans disponib ou.'),
-          title: t('Pedido entregado', 'Order delivered', 'Commande livrée', 'Kòmand livre'),
+          subject: t(`Pedido ${ref} entregado`, `Order ${ref} delivered`, `Commande ${ref} livrée`, `Kòmand ${ref} livre`, `Pedido ${ref} entregue`),
+          preheader: t('Los fondos de esta venta pasan a tu balance disponible.', 'Funds from this sale move to your available balance.', 'Les fonds de cette vente passent sur votre solde disponible.', 'Lajan vant sa a pase sou balans disponib ou.', 'O valor desta venda passa para o seu saldo disponível.'),
+          title: t('Pedido entregado', 'Order delivered', 'Commande livrée', 'Kòmand livre', 'Pedido entregue'),
           body: p(t(`El pedido <b>${ref}</b> fue entregado al cliente. Los fondos de esta venta pasan a tu balance disponible según la política de pagos.`,
-                    `Order <b>${ref}</b> was delivered to the customer. Funds from this sale move to your available balance according to the payout policy.`, `La commande <b>${ref}</b> a été livrée au client. Les fonds de cette vente passent sur votre solde disponible selon la politique de versement.`, `Kòmand <b>${ref}</b> livre bay kliyan an. Lajan vant sa a pase sou balans disponib ou selon règ peman an.`)),
-          cta: { label: t('Ver mis finanzas', 'View my finances', 'Voir mes finances', 'Wè finans mwen'), url: `${webUrl()}/vendedor/finanzas` },
-          text: `${ref}: ${t('entregado', 'delivered', 'livré', 'livre')}`,
+                    `Order <b>${ref}</b> was delivered to the customer. Funds from this sale move to your available balance according to the payout policy.`, `La commande <b>${ref}</b> a été livrée au client. Les fonds de cette vente passent sur votre solde disponible selon la politique de versement.`, `Kòmand <b>${ref}</b> livre bay kliyan an. Lajan vant sa a pase sou balans disponib ou selon règ peman an.`, `O pedido <b>${ref}</b> foi entregue ao cliente. O valor desta venda passa para o seu saldo disponível conforme a política de pagamentos.`)),
+          cta: { label: t('Ver mis finanzas', 'View my finances', 'Voir mes finances', 'Wè finans mwen', 'Ver minhas finanças'), url: `${webUrl()}/vendedor/finanzas` },
+          text: `${ref}: ${t('entregado', 'delivered', 'livré', 'livre', 'entregue')}`,
         }),
       });
     }
@@ -664,13 +664,13 @@ export class MailService {
       entityId: sellerId,
       message: layout({
         locale: s.locale,
-        subject: t(`¡${s.store} ya está activa en ${brand()}!`, `${s.store} is now live on ${brand()}!`, `${s.store} est maintenant en ligne sur ${brand()} !`, `${s.store} an liy sou ${brand()} kounye a!`),
-        preheader: t('Ya puedes publicar tus productos.', 'You can start publishing your products.', 'Vous pouvez dès maintenant publier vos produits.', 'Ou ka kòmanse pibliye pwodwi ou yo.'),
-        title: t('¡Tu tienda está activa!', 'Your store is live!', 'Votre boutique est en ligne !', 'Boutik ou an liy!'),
+        subject: t(`¡${s.store} ya está activa en ${brand()}!`, `${s.store} is now live on ${brand()}!`, `${s.store} est maintenant en ligne sur ${brand()} !`, `${s.store} an liy sou ${brand()} kounye a!`, `${s.store} já está ativa na ${brand()}!`),
+        preheader: t('Ya puedes publicar tus productos.', 'You can start publishing your products.', 'Vous pouvez dès maintenant publier vos produits.', 'Ou ka kòmanse pibliye pwodwi ou yo.', 'Você já pode publicar seus produtos.'),
+        title: t('¡Tu tienda está activa!', 'Your store is live!', 'Votre boutique est en ligne !', 'Boutik ou an liy!', 'Sua loja está ativa!'),
         body: p(t(`Hola ${esc(s.name)}, <b>${esc(s.store)}</b> ya está activa. Publica tus productos y aparecerán en el marketplace al instante. Para recibir tus ganancias, agrega una cuenta de cobro: la verificaremos antes de habilitar los retiros.`,
-                  `Hi ${esc(s.name)}, <b>${esc(s.store)}</b> is now live. Publish your products and they will appear on the marketplace right away. To receive your earnings, add a payout account: we’ll verify it before enabling withdrawals.`, `Bonjour ${esc(s.name)}, <b>${esc(s.store)}</b> est maintenant en ligne. Publiez vos produits et ils apparaîtront aussitôt sur la marketplace. Pour recevoir vos gains, ajoutez un compte de versement : nous le vérifierons avant d’activer les retraits.`, `Bonjou ${esc(s.name)}, <b>${esc(s.store)}</b> an liy kounye a. Pibliye pwodwi ou yo epi y ap parèt sou maketplas la touswit. Pou resevwa lajan ou, ajoute yon kont peman: n ap verifye l anvan nou aktive retrè yo.`)),
-        cta: { label: t('Ir a mi panel', 'Go to my dashboard', 'Aller à mon panneau', 'Ale nan panèl mwen'), url: `${webUrl()}/vendedor/dashboard` },
-        text: t(`${s.store} ya está activa en ${brand()}.`, `${s.store} is now live on ${brand()}.`, `${s.store} est maintenant en ligne sur ${brand()}.`, `${s.store} an liy sou ${brand()} kounye a.`),
+                  `Hi ${esc(s.name)}, <b>${esc(s.store)}</b> is now live. Publish your products and they will appear on the marketplace right away. To receive your earnings, add a payout account: we’ll verify it before enabling withdrawals.`, `Bonjour ${esc(s.name)}, <b>${esc(s.store)}</b> est maintenant en ligne. Publiez vos produits et ils apparaîtront aussitôt sur la marketplace. Pour recevoir vos gains, ajoutez un compte de versement : nous le vérifierons avant d’activer les retraits.`, `Bonjou ${esc(s.name)}, <b>${esc(s.store)}</b> an liy kounye a. Pibliye pwodwi ou yo epi y ap parèt sou maketplas la touswit. Pou resevwa lajan ou, ajoute yon kont peman: n ap verifye l anvan nou aktive retrè yo.`, `Olá ${esc(s.name)}, <b>${esc(s.store)}</b> já está ativa. Publique seus produtos e eles aparecerão no marketplace na hora. Para receber seus ganhos, adicione uma conta de recebimento: vamos verificá-la antes de liberar os saques.`)),
+        cta: { label: t('Ir a mi panel', 'Go to my dashboard', 'Aller à mon panneau', 'Ale nan panèl mwen', 'Ir para o meu painel'), url: `${webUrl()}/vendedor/dashboard` },
+        text: t(`${s.store} ya está activa en ${brand()}.`, `${s.store} is now live on ${brand()}.`, `${s.store} est maintenant en ligne sur ${brand()}.`, `${s.store} an liy sou ${brand()} kounye a.`, `${s.store} já está ativa na ${brand()}.`),
       }),
     });
   }
@@ -680,14 +680,14 @@ export class MailService {
     if (!s) return;
     const t = tr(s.locale);
     const copy = {
-      APPROVE: { subject: t(`¡${s.store} fue aprobada!`, `${s.store} has been approved!`, `${s.store} a été approuvée !`, `${s.store} apwouve!`), title: t('¡Tu tienda está activa!', 'Your store is live!', 'Votre boutique est en ligne !', 'Boutik ou an liy!'),
-        body: t('Tu tienda fue aprobada. Tus productos aprobados ya pueden verse en el marketplace.', 'Your store was approved. Your approved products are now visible on the marketplace.', 'Votre boutique a été approuvée. Vos produits approuvés sont désormais visibles sur la marketplace.', 'Boutik ou apwouve. Pwodwi ou ki apwouve yo parèt sou maketplas la kounye a.'), cta: t('Ir a mi panel', 'Go to my dashboard', 'Aller à mon panneau', 'Ale nan panèl mwen') },
-      REJECT: { subject: t(`Solicitud de ${s.store} no aprobada`, `${s.store}’s application was not approved`, `La demande de ${s.store} n’a pas été approuvée`, `Demann ${s.store} pa apwouve`), title: t('Solicitud no aprobada', 'Application not approved', 'Demande non approuvée', 'Demann pa apwouve'),
-        body: t('Revisamos tu solicitud y no pudimos aprobarla en este momento.', 'We reviewed your application and couldn’t approve it at this time.', 'Nous avons examiné votre demande et ne pouvons pas l’approuver pour le moment.', 'Nou revize demann ou epi nou pa ka apwouve l kounye a.'), cta: t('Revisar mi información', 'Review my information', 'Vérifier mes informations', 'Revize enfòmasyon mwen') },
-      SUSPEND: { subject: t(`${s.store} fue suspendida`, `${s.store} has been suspended`, `${s.store} a été suspendue`, `${s.store} sispann`), title: t('Tienda suspendida', 'Store suspended', 'Boutique suspendue', 'Boutik sispann'),
-        body: t('Tu tienda fue suspendida y tus productos dejaron de mostrarse temporalmente.', 'Your store was suspended and your products are temporarily hidden.', 'Votre boutique a été suspendue et vos produits sont temporairement masqués.', 'Boutik ou sispann epi pwodwi ou yo kache pou kounye a.'), cta: t('Contactar soporte', 'Contact support', 'Contacter le support', 'Kontakte sipò') },
-      REACTIVATE: { subject: t(`${s.store} fue reactivada`, `${s.store} has been reactivated`, `${s.store} a été réactivée`, `${s.store} reaktive`), title: t('Tienda reactivada', 'Store reactivated', 'Boutique réactivée', 'Boutik reaktive'),
-        body: t('Tu tienda fue reactivada. Ya puedes volver a publicar tus productos.', 'Your store was reactivated. You can publish your products again.', 'Votre boutique a été réactivée. Vous pouvez de nouveau publier vos produits.', 'Boutik ou reaktive. Ou ka pibliye pwodwi ou yo ankò.'), cta: t('Ir a mi panel', 'Go to my dashboard', 'Aller à mon panneau', 'Ale nan panèl mwen') },
+      APPROVE: { subject: t(`¡${s.store} fue aprobada!`, `${s.store} has been approved!`, `${s.store} a été approuvée !`, `${s.store} apwouve!`, `${s.store} foi aprovada!`), title: t('¡Tu tienda está activa!', 'Your store is live!', 'Votre boutique est en ligne !', 'Boutik ou an liy!', 'Sua loja está ativa!'),
+        body: t('Tu tienda fue aprobada. Tus productos aprobados ya pueden verse en el marketplace.', 'Your store was approved. Your approved products are now visible on the marketplace.', 'Votre boutique a été approuvée. Vos produits approuvés sont désormais visibles sur la marketplace.', 'Boutik ou apwouve. Pwodwi ou ki apwouve yo parèt sou maketplas la kounye a.', 'Sua loja foi aprovada. Seus produtos aprovados já podem ser vistos no marketplace.'), cta: t('Ir a mi panel', 'Go to my dashboard', 'Aller à mon panneau', 'Ale nan panèl mwen', 'Ir para o meu painel') },
+      REJECT: { subject: t(`Solicitud de ${s.store} no aprobada`, `${s.store}’s application was not approved`, `La demande de ${s.store} n’a pas été approuvée`, `Demann ${s.store} pa apwouve`, `Solicitação de ${s.store} não aprovada`), title: t('Solicitud no aprobada', 'Application not approved', 'Demande non approuvée', 'Demann pa apwouve', 'Solicitação não aprovada'),
+        body: t('Revisamos tu solicitud y no pudimos aprobarla en este momento.', 'We reviewed your application and couldn’t approve it at this time.', 'Nous avons examiné votre demande et ne pouvons pas l’approuver pour le moment.', 'Nou revize demann ou epi nou pa ka apwouve l kounye a.', 'Analisamos sua solicitação e não pudemos aprová-la neste momento.'), cta: t('Revisar mi información', 'Review my information', 'Vérifier mes informations', 'Revize enfòmasyon mwen', 'Revisar minhas informações') },
+      SUSPEND: { subject: t(`${s.store} fue suspendida`, `${s.store} has been suspended`, `${s.store} a été suspendue`, `${s.store} sispann`, `${s.store} foi suspensa`), title: t('Tienda suspendida', 'Store suspended', 'Boutique suspendue', 'Boutik sispann', 'Loja suspensa'),
+        body: t('Tu tienda fue suspendida y tus productos dejaron de mostrarse temporalmente.', 'Your store was suspended and your products are temporarily hidden.', 'Votre boutique a été suspendue et vos produits sont temporairement masqués.', 'Boutik ou sispann epi pwodwi ou yo kache pou kounye a.', 'Sua loja foi suspensa e seus produtos deixaram de ser exibidos temporariamente.'), cta: t('Contactar soporte', 'Contact support', 'Contacter le support', 'Kontakte sipò', 'Falar com o suporte') },
+      REACTIVATE: { subject: t(`${s.store} fue reactivada`, `${s.store} has been reactivated`, `${s.store} a été réactivée`, `${s.store} reaktive`, `${s.store} foi reativada`), title: t('Tienda reactivada', 'Store reactivated', 'Boutique réactivée', 'Boutik reaktive', 'Loja reativada'),
+        body: t('Tu tienda fue reactivada. Ya puedes volver a publicar tus productos.', 'Your store was reactivated. You can publish your products again.', 'Votre boutique a été réactivée. Vous pouvez de nouveau publier vos produits.', 'Boutik ou reaktive. Ou ka pibliye pwodwi ou yo ankò.', 'Sua loja foi reativada. Você já pode voltar a publicar seus produtos.'), cta: t('Ir a mi panel', 'Go to my dashboard', 'Aller à mon panneau', 'Ale nan panèl mwen', 'Ir para o meu painel') },
     }[action];
     await this.send({
       template: `SELLER_${action}`,
@@ -701,9 +701,9 @@ export class MailService {
         subject: copy.subject,
         preheader: copy.body,
         title: copy.title,
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(s.name)}, ${esc(copy.body.charAt(0).toLowerCase() + copy.body.slice(1))}`) + (reason?.trim() ? p(`<b>${t('Motivo', 'Reason', 'Motif', 'Rezon')}:</b> ${esc(reason.trim())}`) : ''),
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(copy.body.charAt(0).toLowerCase() + copy.body.slice(1))}`) + (reason?.trim() ? p(`<b>${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}:</b> ${esc(reason.trim())}`) : ''),
         cta: { label: copy.cta, url: action === 'SUSPEND' ? `${webUrl()}/ayuda/reportar` : `${webUrl()}/vendedor/dashboard` },
-        text: `${copy.body}${reason?.trim() ? `\n${t('Motivo', 'Reason', 'Motif', 'Rezon')}: ${reason.trim()}` : ''}`,
+        text: `${copy.body}${reason?.trim() ? `\n${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}: ${reason.trim()}` : ''}`,
       }),
     });
   }
@@ -714,18 +714,18 @@ export class MailService {
     if (!s) return;
     const t = tr(s.locale);
     const reasons: Record<string, string> = {
-      ILLEGIBLE: t('El documento no se puede leer bien.', 'The document can’t be read clearly.', 'Le document n’est pas lisible.', 'Dokiman an pa ka li byen.'),
-      EXPIRED: t('El documento está vencido.', 'The document has expired.', 'Le document est expiré.', 'Dokiman an ekspire.'),
-      MISMATCH: t('Los datos del documento no coinciden con los de la tienda.', 'The document’s details don’t match the store’s.', 'Les informations du document ne correspondent pas à celles de la boutique.', 'Enfòmasyon dokiman an pa koresponn ak pa boutik la.'),
-      INCOMPLETE: t('Falta una parte del documento (por ejemplo, el reverso).', 'Part of the document is missing (for example, the back).', 'Une partie du document manque (par exemple, le verso).', 'Gen yon pati dokiman an ki manke (pa egzanp, do a).'),
-      OTHER: t('Otro motivo.', 'Another reason.', 'Autre motif.', 'Lòt rezon.'),
+      ILLEGIBLE: t('El documento no se puede leer bien.', 'The document can’t be read clearly.', 'Le document n’est pas lisible.', 'Dokiman an pa ka li byen.', 'O documento não está legível.'),
+      EXPIRED: t('El documento está vencido.', 'The document has expired.', 'Le document est expiré.', 'Dokiman an ekspire.', 'O documento está vencido.'),
+      MISMATCH: t('Los datos del documento no coinciden con los de la tienda.', 'The document’s details don’t match the store’s.', 'Les informations du document ne correspondent pas à celles de la boutique.', 'Enfòmasyon dokiman an pa koresponn ak pa boutik la.', 'Os dados do documento não correspondem aos da loja.'),
+      INCOMPLETE: t('Falta una parte del documento (por ejemplo, el reverso).', 'Part of the document is missing (for example, the back).', 'Une partie du document manque (par exemple, le verso).', 'Gen yon pati dokiman an ki manke (pa egzanp, do a).', 'Falta uma parte do documento (por exemplo, o verso).'),
+      OTHER: t('Otro motivo.', 'Another reason.', 'Autre motif.', 'Lòt rezon.', 'Outro motivo.'),
     };
     const subject = approved
-      ? t(`${s.store}: identidad verificada`, `${s.store}: identity verified`, `${s.store} : identité vérifiée`, `${s.store}: idantite verifye`)
-      : t(`${s.store}: no pudimos verificar tu identidad`, `${s.store}: we couldn’t verify your identity`, `${s.store} : nous n’avons pas pu vérifier votre identité`, `${s.store}: nou pa t ka verifye idantite w`);
+      ? t(`${s.store}: identidad verificada`, `${s.store}: identity verified`, `${s.store} : identité vérifiée`, `${s.store}: idantite verifye`, `${s.store}: identidade verificada`)
+      : t(`${s.store}: no pudimos verificar tu identidad`, `${s.store}: we couldn’t verify your identity`, `${s.store} : nous n’avons pas pu vérifier votre identité`, `${s.store}: nou pa t ka verifye idantite w`, `${s.store}: não conseguimos verificar sua identidade`);
     const body = approved
-      ? t('Revisamos tus documentos y tu tienda ya muestra la insignia «Identidad verificada».', 'We reviewed your documents and your store now shows the “Identity verified” badge.', 'Nous avons examiné vos documents et votre boutique affiche désormais le badge « Identité vérifiée ».', 'Nou revize dokiman w yo epi boutik ou montre badj «Idantite verifye» a kounye a.')
-      : t('Revisamos tus documentos y no pudimos verificar tu identidad. Puedes enviar una nueva solicitud desde Configuración.', 'We reviewed your documents and couldn’t verify your identity. You can send a new request from Settings.', 'Nous avons examiné vos documents et n’avons pas pu vérifier votre identité. Vous pouvez envoyer une nouvelle demande depuis Paramètres.', 'Nou revize dokiman w yo epi nou pa t ka verifye idantite w. Ou ka voye yon nouvo demann nan Paramèt.');
+      ? t('Revisamos tus documentos y tu tienda ya muestra la insignia «Identidad verificada».', 'We reviewed your documents and your store now shows the “Identity verified” badge.', 'Nous avons examiné vos documents et votre boutique affiche désormais le badge « Identité vérifiée ».', 'Nou revize dokiman w yo epi boutik ou montre badj «Idantite verifye» a kounye a.', 'Analisamos seus documentos e sua loja já exibe o selo «Identidade verificada».')
+      : t('Revisamos tus documentos y no pudimos verificar tu identidad. Puedes enviar una nueva solicitud desde Configuración.', 'We reviewed your documents and couldn’t verify your identity. You can send a new request from Settings.', 'Nous avons examiné vos documents et n’avons pas pu vérifier votre identité. Vous pouvez envoyer une nouvelle demande depuis Paramètres.', 'Nou revize dokiman w yo epi nou pa t ka verifye idantite w. Ou ka voye yon nouvo demann nan Paramèt.', 'Analisamos seus documentos e não conseguimos verificar sua identidade. Você pode enviar uma nova solicitação em Configurações.');
     const why = !approved && reason ? `${reasons[reason] ?? ''}${note?.trim() ? ` ${note.trim()}` : ''}`.trim() : '';
     await this.send({
       template: approved ? 'SELLER_IDENTITY_VERIFIED' : 'SELLER_IDENTITY_REJECTED',
@@ -738,10 +738,10 @@ export class MailService {
         locale: s.locale,
         subject,
         preheader: body,
-        title: approved ? t('Identidad verificada', 'Identity verified', 'Identité vérifiée', 'Idantite verifye') : t('Identidad no verificada', 'Identity not verified', 'Identité non vérifiée', 'Idantite pa verifye'),
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(s.name)}, ${esc(body.charAt(0).toLowerCase() + body.slice(1))}`) + (why ? p(`<b>${t('Motivo', 'Reason', 'Motif', 'Rezon')}:</b> ${esc(why)}`) : ''),
-        cta: { label: t('Ir a Configuración', 'Go to Settings', 'Aller aux Paramètres', 'Ale nan Paramèt'), url: `${webUrl()}/vendedor/configuracion` },
-        text: `${body}${why ? `\n${t('Motivo', 'Reason', 'Motif', 'Rezon')}: ${why}` : ''}`,
+        title: approved ? t('Identidad verificada', 'Identity verified', 'Identité vérifiée', 'Idantite verifye', 'Identidade verificada') : t('Identidad no verificada', 'Identity not verified', 'Identité non vérifiée', 'Idantite pa verifye', 'Identidade não verificada'),
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(body.charAt(0).toLowerCase() + body.slice(1))}`) + (why ? p(`<b>${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}:</b> ${esc(why)}`) : ''),
+        cta: { label: t('Ir a Configuración', 'Go to Settings', 'Aller aux Paramètres', 'Ale nan Paramèt', 'Ir para Configurações'), url: `${webUrl()}/vendedor/configuracion` },
+        text: `${body}${why ? `\n${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}: ${why}` : ''}`,
       }),
     });
   }
@@ -753,9 +753,9 @@ export class MailService {
     if (!s) return;
     const t = tr(s.locale);
     const copy = {
-      APPROVE: [t('Producto aprobado', 'Product approved', 'Produit approuvé', 'Pwodwi apwouve'), t(`«${pr.title}» fue aprobado y ya está publicado en el marketplace.`, `“${pr.title}” was approved and is now live on the marketplace.`, `« ${pr.title} » a été approuvé et est maintenant en ligne sur la marketplace.`, `«${pr.title}» apwouve epi li an liy sou maketplas la kounye a.`)],
-      REJECT: [t('Producto rechazado', 'Product rejected', 'Produit refusé', 'Pwodwi refize'), t(`«${pr.title}» no cumple las políticas del marketplace y fue rechazado.`, `“${pr.title}” doesn’t meet the marketplace policies and was rejected.`, `« ${pr.title} » ne respecte pas les politiques de la marketplace et a été refusé.`, `«${pr.title}» pa respekte règ maketplas la epi li refize.`)],
-      REQUEST_CHANGES: [t('Tu producto requiere cambios', 'Your product needs changes', 'Votre produit doit être modifié', 'Pwodwi ou bezwen chanjman'), t(`«${pr.title}» necesita algunos ajustes antes de publicarse.`, `“${pr.title}” needs a few changes before it can be published.`, `« ${pr.title} » nécessite quelques modifications avant d’être publié.`, `«${pr.title}» bezwen kèk chanjman anvan li ka pibliye.`)],
+      APPROVE: [t('Producto aprobado', 'Product approved', 'Produit approuvé', 'Pwodwi apwouve', 'Produto aprovado'), t(`«${pr.title}» fue aprobado y ya está publicado en el marketplace.`, `“${pr.title}” was approved and is now live on the marketplace.`, `« ${pr.title} » a été approuvé et est maintenant en ligne sur la marketplace.`, `«${pr.title}» apwouve epi li an liy sou maketplas la kounye a.`, `«${pr.title}» foi aprovado e já está publicado no marketplace.`)],
+      REJECT: [t('Producto rechazado', 'Product rejected', 'Produit refusé', 'Pwodwi refize', 'Produto recusado'), t(`«${pr.title}» no cumple las políticas del marketplace y fue rechazado.`, `“${pr.title}” doesn’t meet the marketplace policies and was rejected.`, `« ${pr.title} » ne respecte pas les politiques de la marketplace et a été refusé.`, `«${pr.title}» pa respekte règ maketplas la epi li refize.`, `«${pr.title}» não cumpre as políticas do marketplace e foi recusado.`)],
+      REQUEST_CHANGES: [t('Tu producto requiere cambios', 'Your product needs changes', 'Votre produit doit être modifié', 'Pwodwi ou bezwen chanjman', 'Seu produto precisa de alterações'), t(`«${pr.title}» necesita algunos ajustes antes de publicarse.`, `“${pr.title}” needs a few changes before it can be published.`, `« ${pr.title} » nécessite quelques modifications avant d’être publié.`, `«${pr.title}» bezwen kèk chanjman anvan li ka pibliye.`, `«${pr.title}» precisa de alguns ajustes antes de ser publicado.`)],
     }[decision];
     await this.send({
       template: `PRODUCT_${decision}`,
@@ -769,8 +769,8 @@ export class MailService {
         subject: `${copy[0]}: ${pr.title}`,
         preheader: copy[1],
         title: copy[0],
-        body: p(esc(copy[1])) + (note?.trim() ? p(`<b>${t('Nota del moderador', 'Moderator note', 'Note du modérateur', 'Nòt moderatè a')}:</b> ${esc(note.trim())}`) : ''),
-        cta: { label: t('Ver mis productos', 'View my products', 'Voir mes produits', 'Wè pwodwi mwen yo'), url: `${webUrl()}/vendedor/productos` },
+        body: p(esc(copy[1])) + (note?.trim() ? p(`<b>${t('Nota del moderador', 'Moderator note', 'Note du modérateur', 'Nòt moderatè a', 'Nota do moderador')}:</b> ${esc(note.trim())}`) : ''),
+        cta: { label: t('Ver mis productos', 'View my products', 'Voir mes produits', 'Wè pwodwi mwen yo', 'Ver meus produtos'), url: `${webUrl()}/vendedor/productos` },
         text: `${copy[1]}${note?.trim() ? `\n${note.trim()}` : ''}`,
       }),
     });
@@ -785,8 +785,8 @@ export class MailService {
     const t = tr(s.locale);
     const amount = money(po.amount, po.currency_code, s.locale);
     const line = po.status === 'APPROVAL_REQUIRED'
-      ? t(`Solicitamos tu retiro programado de ${amount}. Finanzas lo revisará y te avisaremos cuando se transfiera.`, `We requested your scheduled payout of ${amount}. Finance will review it and we will let you know when it is sent.`, `Nous avons demandé votre versement programmé de ${amount}. La finance va l’examiner et nous vous préviendrons de son envoi.`, `Nou mande peman pwograme ou ${amount}. Finans ap revize l epi n ap fè w konnen lè l voye.`)
-      : t(`Solicitamos tu retiro programado de ${amount}. Te avisaremos cuando se transfiera.`, `We requested your scheduled payout of ${amount}. We will let you know when it is sent.`, `Nous avons demandé votre versement programmé de ${amount}. Nous vous préviendrons de son envoi.`, `Nou mande peman pwograme ou ${amount}. N ap fè w konnen lè l voye.`);
+      ? t(`Solicitamos tu retiro programado de ${amount}. Finanzas lo revisará y te avisaremos cuando se transfiera.`, `We requested your scheduled payout of ${amount}. Finance will review it and we will let you know when it is sent.`, `Nous avons demandé votre versement programmé de ${amount}. La finance va l’examiner et nous vous préviendrons de son envoi.`, `Nou mande peman pwograme ou ${amount}. Finans ap revize l epi n ap fè w konnen lè l voye.`, `Solicitamos seu saque programado de ${amount}. O financeiro vai analisá-lo e avisaremos quando for transferido.`)
+      : t(`Solicitamos tu retiro programado de ${amount}. Te avisaremos cuando se transfiera.`, `We requested your scheduled payout of ${amount}. We will let you know when it is sent.`, `Nous avons demandé votre versement programmé de ${amount}. Nous vous préviendrons de son envoi.`, `Nou mande peman pwograme ou ${amount}. N ap fè w konnen lè l voye.`, `Solicitamos seu saque programado de ${amount}. Avisaremos quando for transferido.`);
     await this.send({
       template: 'PAYOUT_SCHEDULED',
       dedupeKey: `payout:${payoutId}:SCHEDULED`,
@@ -796,11 +796,11 @@ export class MailService {
       entityId: payoutId,
       message: layout({
         locale: s.locale,
-        subject: `${t('Retiro programado solicitado', 'Scheduled payout requested', 'Versement programmé demandé', 'Peman pwograme mande')} (${payoutRef(po.public_number)})`,
+        subject: `${t('Retiro programado solicitado', 'Scheduled payout requested', 'Versement programmé demandé', 'Peman pwograme mande', 'Saque programado solicitado')} (${payoutRef(po.public_number)})`,
         preheader: line,
-        title: t('Retiro programado solicitado', 'Scheduled payout requested', 'Versement programmé demandé', 'Peman pwograme mande'),
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
-        cta: { label: t('Ver mis finanzas', 'View my finances', 'Voir mes finances', 'Wè finans mwen'), url: `${webUrl()}/vendedor/finanzas` },
+        title: t('Retiro programado solicitado', 'Scheduled payout requested', 'Versement programmé demandé', 'Peman pwograme mande', 'Saque programado solicitado'),
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: t('Ver mis finanzas', 'View my finances', 'Voir mes finances', 'Wè finans mwen', 'Ver minhas finanças'), url: `${webUrl()}/vendedor/finanzas` },
         text: line,
       }),
     });
@@ -814,11 +814,11 @@ export class MailService {
     const t = tr(s.locale);
     const amount = money(po.amount, po.currency_code, s.locale);
     const copy = {
-      MARK_PAID: [t('Retiro pagado', 'Payout sent', 'Versement envoyé', 'Peman voye'), t(`Transferimos ${amount} a tu cuenta de cobro.`, `We transferred ${amount} to your payout account.`, `Nous avons viré ${amount} sur votre compte de versement.`, `Nou transfere ${amount} sou kont peman ou.`)],
-      FAIL: [t('Retiro no completado', 'Payout failed', 'Échec du versement', 'Peman echwe'), t(`No pudimos completar la transferencia de ${amount}. El monto volvió a tu balance disponible.`, `We couldn’t complete the transfer of ${amount}. The amount is back in your available balance.`, `Nous n’avons pas pu effectuer le virement de ${amount}. Le montant est de retour sur votre solde disponible.`, `Nou pa t ka fini transfè ${amount} an. Montan an retounen sou balans disponib ou.`)],
-      CANCEL: [t('Retiro cancelado', 'Payout cancelled', 'Versement annulé', 'Peman anile'), t(`El retiro de ${amount} fue cancelado y el monto volvió a tu balance disponible.`, `The payout of ${amount} was cancelled and the amount is back in your available balance.`, `Le versement de ${amount} a été annulé et le montant est de retour sur votre solde disponible.`, `Peman ${amount} an anile epi montan an retounen sou balans disponib ou.`)],
+      MARK_PAID: [t('Retiro pagado', 'Payout sent', 'Versement envoyé', 'Peman voye', 'Saque pago'), t(`Transferimos ${amount} a tu cuenta de cobro.`, `We transferred ${amount} to your payout account.`, `Nous avons viré ${amount} sur votre compte de versement.`, `Nou transfere ${amount} sou kont peman ou.`, `Transferimos ${amount} para a sua conta de recebimento.`)],
+      FAIL: [t('Retiro no completado', 'Payout failed', 'Échec du versement', 'Peman echwe', 'Saque não concluído'), t(`No pudimos completar la transferencia de ${amount}. El monto volvió a tu balance disponible.`, `We couldn’t complete the transfer of ${amount}. The amount is back in your available balance.`, `Nous n’avons pas pu effectuer le virement de ${amount}. Le montant est de retour sur votre solde disponible.`, `Nou pa t ka fini transfè ${amount} an. Montan an retounen sou balans disponib ou.`, `Não conseguimos concluir a transferência de ${amount}. O valor voltou para o seu saldo disponível.`)],
+      CANCEL: [t('Retiro cancelado', 'Payout cancelled', 'Versement annulé', 'Peman anile', 'Saque cancelado'), t(`El retiro de ${amount} fue cancelado y el monto volvió a tu balance disponible.`, `The payout of ${amount} was cancelled and the amount is back in your available balance.`, `Le versement de ${amount} a été annulé et le montant est de retour sur votre solde disponible.`, `Peman ${amount} an anile epi montan an retounen sou balans disponib ou.`, `O saque de ${amount} foi cancelado e o valor voltou para o seu saldo disponível.`)],
     }[action];
-    const label = action === 'MARK_PAID' ? t('Referencia', 'Reference', 'Référence', 'Referans') : t('Motivo', 'Reason', 'Motif', 'Rezon');
+    const label = action === 'MARK_PAID' ? t('Referencia', 'Reference', 'Référence', 'Referans', 'Referência') : t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo');
     await this.send({
       template: `PAYOUT_${action}`,
       dedupeKey: `payout:${payoutId}:${action}`,
@@ -831,8 +831,8 @@ export class MailService {
         subject: `${copy[0]} (${payoutRef(po.public_number)})`,
         preheader: copy[1],
         title: copy[0],
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(s.name)}, ${esc(copy[1].charAt(0).toLowerCase() + copy[1].slice(1))}`) + (detail?.trim() ? p(`<b>${label}:</b> ${esc(detail.trim())}`) : ''),
-        cta: { label: t('Ver mis finanzas', 'View my finances', 'Voir mes finances', 'Wè finans mwen'), url: `${webUrl()}/vendedor/finanzas` },
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(copy[1].charAt(0).toLowerCase() + copy[1].slice(1))}`) + (detail?.trim() ? p(`<b>${label}:</b> ${esc(detail.trim())}`) : ''),
+        cta: { label: t('Ver mis finanzas', 'View my finances', 'Voir mes finances', 'Wè finans mwen', 'Ver minhas finanças'), url: `${webUrl()}/vendedor/finanzas` },
         text: `${copy[1]}${detail?.trim() ? `\n${label}: ${detail.trim()}` : ''}`,
       }),
     });
@@ -849,14 +849,14 @@ export class MailService {
     const now = money(prod.price, prod.currency, u.locale);
     const before = prod.previous ? money(prod.previous, prod.currency, u.locale) : '';
     const [title, line] = kind === 'STOCK'
-      ? [t('Volvió a estar disponible', 'Back in stock', 'De retour en stock', 'Tounen an stòk'), t(`«${prod.title}» de ${prod.store} ya está disponible de nuevo a ${now}. Las unidades pueden agotarse pronto.`, `“${prod.title}” from ${prod.store} is available again at ${now}. Units may sell out soon.`, `« ${prod.title} » de ${prod.store} est de nouveau disponible à ${now}. Les unités pourraient vite s’épuiser.`, `«${prod.title}» nan ${prod.store} disponib ankò a ${now}. Inite yo ka fini vit.`)]
-      : [t('Bajó de precio', 'Price drop', 'Baisse de prix', 'Pri a bese'), t(`«${prod.title}» de ${prod.store} bajó de ${before} a ${now}.`, `“${prod.title}” from ${prod.store} dropped from ${before} to ${now}.`, `« ${prod.title} » de ${prod.store} est passé de ${before} à ${now}.`, `«${prod.title}» nan ${prod.store} soti ${before} desann ${now}.`)];
+      ? [t('Volvió a estar disponible', 'Back in stock', 'De retour en stock', 'Tounen an stòk', 'Disponível novamente'), t(`«${prod.title}» de ${prod.store} ya está disponible de nuevo a ${now}. Las unidades pueden agotarse pronto.`, `“${prod.title}” from ${prod.store} is available again at ${now}. Units may sell out soon.`, `« ${prod.title} » de ${prod.store} est de nouveau disponible à ${now}. Les unités pourraient vite s’épuiser.`, `«${prod.title}» nan ${prod.store} disponib ankò a ${now}. Inite yo ka fini vit.`, `«${prod.title}» de ${prod.store} está disponível novamente por ${now}. As unidades podem esgotar logo.`)]
+      : [t('Bajó de precio', 'Price drop', 'Baisse de prix', 'Pri a bese', 'O preço baixou'), t(`«${prod.title}» de ${prod.store} bajó de ${before} a ${now}.`, `“${prod.title}” from ${prod.store} dropped from ${before} to ${now}.`, `« ${prod.title} » de ${prod.store} est passé de ${before} à ${now}.`, `«${prod.title}» nan ${prod.store} soti ${before} desann ${now}.`, `«${prod.title}» de ${prod.store} baixou de ${before} para ${now}.`)];
     await this.send({
       template: kind === 'STOCK' ? 'PRODUCT_ALERT_STOCK' : 'PRODUCT_ALERT_PRICE',
       dedupeKey, to: u.email, userId, entityType: 'PRODUCT', entityId: prod.id,
       message: layout({ locale: u.locale, subject: `${title}: ${prod.title}`, preheader: line, title,
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
-        cta: { label: t('Ver producto', 'View product', 'Voir le produit', 'Wè pwodwi a'), url: `${webUrl()}/producto/${prod.slug}` }, text: line }),
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: t('Ver producto', 'View product', 'Voir le produit', 'Wè pwodwi a', 'Ver produto'), url: `${webUrl()}/producto/${prod.slug}` }, text: line }),
     });
   }
 
@@ -867,19 +867,19 @@ export class MailService {
     const t = tr(s.locale);
     const list = items.map((x) => `«${x.variant ? `${x.title} (${x.variant})` : x.title}»: ${x.available}`).join(', ');
     const more = total - items.length;
-    const title = t('Productos con stock bajo', 'Products running low', 'Produits en stock faible', 'Pwodwi ki prèske fini');
+    const title = t('Productos con stock bajo', 'Products running low', 'Produits en stock faible', 'Pwodwi ki prèske fini', 'Produtos com estoque baixo');
     const line = t(
       `${total} variante(s) de ${s.store} están en su stock mínimo o por debajo: ${list}${more > 0 ? ` y ${more} más` : ''}. Repón el inventario para no perder ventas.`,
       `${total} variant(s) of ${s.store} are at or below their minimum stock: ${list}${more > 0 ? ` and ${more} more` : ''}. Restock to keep selling.`,
       `${total} variante(s) de ${s.store} sont à leur stock minimum ou en dessous : ${list}${more > 0 ? ` et ${more} de plus` : ''}. Réapprovisionnez pour ne pas perdre de ventes.`,
-      `${total} varyant nan ${s.store} rive nan stòk minimòm yo oswa pi ba: ${list}${more > 0 ? ` ak ${more} lòt` : ''}. Mete plis stòk pou w pa pèdi vant.`,
+      `${total} varyant nan ${s.store} rive nan stòk minimòm yo oswa pi ba: ${list}${more > 0 ? ` ak ${more} lòt` : ''}. Mete plis stòk pou w pa pèdi vant.`, `${total} variante(s) de ${s.store} estão no estoque mínimo ou abaixo dele: ${list}${more > 0 ? ` e mais ${more}` : ''}. Reponha o estoque para não perder vendas.`,
     );
     await this.send({
       template: 'PRODUCT_LOW_STOCK',
       dedupeKey, to: s.email, userId: s.ownerUserId, entityType: 'SELLER', entityId: sellerId,
       message: layout({ locale: s.locale, subject: title, preheader: line, title,
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
-        cta: { label: t('Ver inventario', 'View inventory', 'Voir l’inventaire', 'Wè envantè a'), url: `${webUrl()}/vendedor/inventario` }, text: line }),
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: t('Ver inventario', 'View inventory', 'Voir l’inventaire', 'Wè envantè a', 'Ver estoque'), url: `${webUrl()}/vendedor/inventario` }, text: line }),
     });
   }
 
@@ -889,20 +889,20 @@ export class MailService {
     if (!u) return;
     const t = tr(u.locale);
     const more = n.count - 1;
-    const title = t(`Novedad en ${n.store}`, `New at ${n.store}`, `Nouveauté chez ${n.store}`, `Nouvo bagay nan ${n.store}`);
+    const title = t(`Novedad en ${n.store}`, `New at ${n.store}`, `Nouveauté chez ${n.store}`, `Nouvo bagay nan ${n.store}`, `Novidade em ${n.store}`);
     const line = t(
       `${n.store}, una tienda que sigues, publicó «${n.productTitle}»${more > 0 ? ` y ${more} producto(s) más` : ''}.`,
       `${n.store}, a store you follow, listed “${n.productTitle}”${more > 0 ? ` and ${more} more product(s)` : ''}.`,
       `${n.store}, une boutique que vous suivez, a publié « ${n.productTitle} »${more > 0 ? ` et ${more} autre(s) produit(s)` : ''}.`,
-      `${n.store}, yon boutik ou swiv, pibliye «${n.productTitle}»${more > 0 ? ` ak ${more} lòt pwodwi` : ''}.`,
+      `${n.store}, yon boutik ou swiv, pibliye «${n.productTitle}»${more > 0 ? ` ak ${more} lòt pwodwi` : ''}.`, `${n.store}, uma loja que você segue, publicou «${n.productTitle}»${more > 0 ? ` e mais ${more} produto(s)` : ''}.`,
     );
     const url = more > 0 ? `${webUrl()}/tienda/${n.storeSlug}` : `${webUrl()}/producto/${n.productSlug}`;
     await this.send({
       template: 'PRODUCT_ALERT_FOLLOWED_STORE',
       dedupeKey, to: u.email, userId, entityType: 'SELLER', entityId: n.sellerId,
       message: layout({ locale: u.locale, subject: title, preheader: line, title,
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
-        cta: { label: more > 0 ? t('Ver tienda', 'View store', 'Voir la boutique', 'Wè boutik la') : t('Ver producto', 'View product', 'Voir le produit', 'Wè pwodwi a'), url }, text: line }),
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: more > 0 ? t('Ver tienda', 'View store', 'Voir la boutique', 'Wè boutik la', 'Ver loja') : t('Ver producto', 'View product', 'Voir le produit', 'Wè pwodwi a', 'Ver produto'), url }, text: line }),
     });
   }
 
@@ -912,19 +912,19 @@ export class MailService {
     if (!u || !terms.length) return;
     const t = tr(u.locale);
     const list = terms.map((x) => `«${x.term}» (${x.searches})`).join(', ');
-    const title = t('Lo que buscan en tu categoría', 'What buyers search for in your category', 'Ce que l’on recherche dans votre catégorie', 'Sa moun ap chèche nan kategori ou');
+    const title = t('Lo que buscan en tu categoría', 'What buyers search for in your category', 'Ce que l’on recherche dans votre catégorie', 'Sa moun ap chèche nan kategori ou', 'O que procuram na sua categoria');
     const line = t(
       `Esta semana los compradores buscaron ${list} en las categorías donde vendes. Publica o destaca productos que respondan a esas búsquedas.`,
       `This week buyers searched for ${list} in the categories you sell in. List or promote products that match those searches.`,
       `Cette semaine, les acheteurs ont recherché ${list} dans les catégories où vous vendez. Publiez ou mettez en avant des produits qui répondent à ces recherches.`,
-      `Semèn sa a achtè yo chèche ${list} nan kategori kote w ap vann yo. Pibliye oswa mete an avan pwodwi ki reponn rechèch sa yo.`,
+      `Semèn sa a achtè yo chèche ${list} nan kategori kote w ap vann yo. Pibliye oswa mete an avan pwodwi ki reponn rechèch sa yo.`, `Esta semana os compradores procuraram ${list} nas categorias em que você vende. Publique ou destaque produtos que respondam a essas buscas.`,
     );
     await this.send({
       template: 'PRODUCT_SEARCH_INSIGHTS',
       dedupeKey, to: u.email, userId, entityType: 'SELLER', entityId: sellerId,
       message: layout({ locale: u.locale, subject: title, preheader: line, title,
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
-        cta: { label: t('Ver estadísticas', 'View statistics', 'Voir les statistiques', 'Wè estatistik yo'), url: `${webUrl()}/vendedor/estadisticas` }, text: line }),
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: t('Ver estadísticas', 'View statistics', 'Voir les statistiques', 'Wè estatistik yo', 'Ver estatísticas'), url: `${webUrl()}/vendedor/estadisticas` }, text: line }),
     });
   }
 
@@ -950,22 +950,22 @@ export class MailService {
     const fmt = (timeZone: string) => new Date(r.arrival_at).toLocaleString(intlLocale(l), { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone, timeZoneName: 'short' });
     let arrival: string;
     try { arrival = fmt(r.timezone || 'UTC'); } catch { arrival = fmt('UTC'); }
-    const title = t('Nueva reserva de preorden', 'New preorder reservation', 'Nouvelle réservation en précommande', 'Nouvo rezèvasyon prekòmand');
+    const title = t('Nueva reserva de preorden', 'New preorder reservation', 'Nouvelle réservation en précommande', 'Nouvo rezèvasyon prekòmand', 'Nova reserva de pré-venda');
     const line = t(`Un cliente reservó ${r.quantity} u. de «${product}». Llevas ${r.reserved} de ${r.capacity} cupos reservados.`,
       `A customer reserved ${r.quantity} unit(s) of “${product}”. ${r.reserved} of ${r.capacity} slots are now reserved.`,
       `Un client a réservé ${r.quantity} unité(s) de « ${product} ». ${r.reserved} places sur ${r.capacity} sont réservées.`,
-      `Yon kliyan rezève ${r.quantity} inite «${product}». ${r.reserved} sou ${r.capacity} plas rezève.`);
+      `Yon kliyan rezève ${r.quantity} inite «${product}». ${r.reserved} sou ${r.capacity} plas rezève.`, `Um cliente reservou ${r.quantity} un. de «${product}». Você tem ${r.reserved} de ${r.capacity} vagas reservadas.`);
     await this.send({
       template: 'SELLER_PREORDER_RESERVED', dedupeKey, to: s.email, userId: s.ownerUserId, entityType: 'PRODUCT', entityId: r.product_id,
       message: layout({ locale: l, subject: `${title}: ${r.product_title}`, preheader: line, title,
         body: p(esc(line))
-          + rows([[t('Producto', 'Product', 'Produit', 'Pwodwi'), esc(product)], [t('Cantidad reservada', 'Reserved quantity', 'Quantité réservée', 'Kantite rezève'), String(r.quantity)],
-            [t('Cupos reservados', 'Reserved slots', 'Places réservées', 'Plas rezève'), `${r.reserved} / ${r.capacity}`], [t('Llegada estimada', 'Estimated arrival', 'Arrivée estimée', 'Arive estime'), esc(arrival)]])
+          + rows([[t('Producto', 'Product', 'Produit', 'Pwodwi', 'Produto'), esc(product)], [t('Cantidad reservada', 'Reserved quantity', 'Quantité réservée', 'Kantite rezève', 'Quantidade reservada'), String(r.quantity)],
+            [t('Cupos reservados', 'Reserved slots', 'Places réservées', 'Plas rezève', 'Vagas reservadas'), `${r.reserved} / ${r.capacity}`], [t('Llegada estimada', 'Estimated arrival', 'Arrivée estimée', 'Arive estime', 'Chegada prevista'), esc(arrival)]])
           + p(t('La reserva es gratuita: cuando registres el inventario avisaremos al cliente para que compre mientras haya stock disponible.',
             'The reservation is free: once you add the inventory we will tell the customer so they can buy while stock lasts.',
             'La réservation est gratuite : dès que vous ajoutez le stock, nous prévenons le client pour qu’il achète tant qu’il y a du stock.',
-            'Rezèvasyon an gratis: lè w ajoute envantè a n ap avèti kliyan an pou l achte pandan gen stòk.')),
-        cta: { label: t('Ver el producto', 'View the product', 'Voir le produit', 'Wè pwodwi a'), url: `${webUrl()}/vendedor/productos/${r.product_id}/editar` }, text: line }),
+            'Rezèvasyon an gratis: lè w ajoute envantè a n ap avèti kliyan an pou l achte pandan gen stòk.', 'A reserva é gratuita: quando você registrar o estoque, avisaremos o cliente para comprar enquanto houver estoque disponível.')),
+        cta: { label: t('Ver el producto', 'View the product', 'Voir le produit', 'Wè pwodwi a', 'Ver o produto'), url: `${webUrl()}/vendedor/productos/${r.product_id}/editar` }, text: line }),
     });
   }
 
@@ -975,16 +975,16 @@ export class MailService {
     if (!u) return;
     const t = tr(u.locale);
     const price = money(prod.price, prod.currency, u.locale);
-    const title = t('Tu reserva ya está disponible', 'Your reservation is now available', 'Votre réservation est disponible', 'Rezèvasyon ou disponib kounye a');
+    const title = t('Tu reserva ya está disponible', 'Your reservation is now available', 'Votre réservation est disponible', 'Rezèvasyon ou disponib kounye a', 'Sua reserva já está disponível');
     const line = t(`Llegó el inventario de «${prod.title}» de ${prod.store} y ya puedes comprarlo a ${price}. La reserva no aparta unidades: cómpralo mientras haya stock disponible.`,
       `The inventory for “${prod.title}” from ${prod.store} has arrived and you can buy it now at ${price}. The reservation does not hold units: buy it while stock lasts.`,
       `Le stock de « ${prod.title} » de ${prod.store} est arrivé ; vous pouvez l’acheter à ${price}. La réservation ne bloque pas d’unités : achetez-le tant qu’il y a du stock.`,
-      `Envantè «${prod.title}» nan ${prod.store} rive, ou ka achte l kounye a a ${price}. Rezèvasyon an pa kenbe inite: achte l pandan gen stòk.`);
+      `Envantè «${prod.title}» nan ${prod.store} rive, ou ka achte l kounye a a ${price}. Rezèvasyon an pa kenbe inite: achte l pandan gen stòk.`, `O estoque de «${prod.title}» de ${prod.store} chegou e você já pode comprá-lo por ${price}. A reserva não separa unidades: compre enquanto houver estoque disponível.`);
     await this.send({
       template: 'ORDER_PREORDER_AVAILABLE', dedupeKey, to: u.email, userId, entityType: 'PRODUCT', entityId: prod.id,
       message: layout({ locale: u.locale, subject: `${title}: ${prod.title}`, preheader: line, title,
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
-        cta: { label: t('Comprar ahora', 'Buy now', 'Acheter maintenant', 'Achte kounye a'), url: `${webUrl()}/producto/${prod.slug}` }, text: line }),
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: t('Comprar ahora', 'Buy now', 'Acheter maintenant', 'Achte kounye a', 'Comprar agora'), url: `${webUrl()}/producto/${prod.slug}` }, text: line }),
     });
   }
 
@@ -995,18 +995,18 @@ export class MailService {
     const t = tr(u.locale);
     const discount = o.type === 'PERCENT' ? `${o.value} %` : money(String(o.value), o.currency, u.locale);
     const until = o.endsAt ? new Date(o.endsAt).toLocaleDateString(intlLocale(u.locale), { day: 'numeric', month: 'long' }) : null;
-    const title = t(`${discount} de descuento en algo que te gustó`, `${discount} off something you liked`, `${discount} de remise sur un article qui vous plaît`, `${discount} rabè sou yon bagay ou renmen`);
+    const title = t(`${discount} de descuento en algo que te gustó`, `${discount} off something you liked`, `${discount} de remise sur un article qui vous plaît`, `${discount} rabè sou yon bagay ou renmen`, `${discount} de desconto em algo que você gostou`);
     const line = t(`${o.store} te ofrece ${discount} de descuento en «${o.title}» con el cupón ${o.code}${until ? ` hasta el ${until}` : ''}.`,
-      `${o.store} offers you ${discount} off “${o.title}” with coupon ${o.code}${until ? ` until ${until}` : ''}.`, `${o.store} vous offre ${discount} de remise sur « ${o.title} » avec le coupon ${o.code}${until ? ` jusqu’au ${until}` : ''}.`, `${o.store} ofri w ${discount} rabè sou «${o.title}» ak koupon ${o.code}${until ? ` jiska ${until}` : ''}.`);
+      `${o.store} offers you ${discount} off “${o.title}” with coupon ${o.code}${until ? ` until ${until}` : ''}.`, `${o.store} vous offre ${discount} de remise sur « ${o.title} » avec le coupon ${o.code}${until ? ` jusqu’au ${until}` : ''}.`, `${o.store} ofri w ${discount} rabè sou «${o.title}» ak koupon ${o.code}${until ? ` jiska ${until}` : ''}.`, `${o.store} oferece ${discount} de desconto em «${o.title}» com o cupom ${o.code}${until ? ` até ${until}` : ''}.`);
     await this.send({
       template: 'PRODUCT_ALERT_OFFER', dedupeKey, to: u.email, userId, entityType: 'PRODUCT', entityId: o.productId,
       message: layout({ locale: u.locale, subject: `${title}: ${o.title}`, preheader: line, title,
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`)
-          + (o.message ? p(`<b>${t('Mensaje de la tienda', 'Message from the store', 'Message de la boutique', 'Mesaj boutik la')}:</b> ${esc(o.message)}`) : '')
-          + rows([[t('Cupón', 'Coupon', 'Coupon', 'Koupon'), `<b>${esc(o.code)}</b>`], [t('Descuento', 'Discount', 'Remise', 'Rabè'), esc(discount)]])
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`)
+          + (o.message ? p(`<b>${t('Mensaje de la tienda', 'Message from the store', 'Message de la boutique', 'Mesaj boutik la', 'Mensagem da loja')}:</b> ${esc(o.message)}`) : '')
+          + rows([[t('Cupón', 'Coupon', 'Coupon', 'Koupon', 'Cupom'), `<b>${esc(o.code)}</b>`], [t('Descuento', 'Discount', 'Remise', 'Rabè', 'Desconto'), esc(discount)]])
           + p(t('Escribe el código al pagar. Recibes esta oferta porque tienes el producto en tus favoritos o en tu carrito; puedes desactivar estos avisos en tus preferencias de notificación.',
-                'Enter the code at checkout. You get this offer because the product is in your favorites or cart; you can turn these alerts off in your notification preferences.', 'Saisissez le code au paiement. Vous recevez cette offre car le produit est dans vos favoris ou votre panier ; vous pouvez désactiver ces alertes dans vos préférences de notification.', 'Antre kòd la lè w ap peye. Ou resevwa òf sa a paske pwodwi a nan favori oswa panye ou; ou ka dezaktive alèt sa yo nan preferans notifikasyon ou.')),
-        cta: { label: t('Ver producto', 'View product', 'Voir le produit', 'Wè pwodwi a'), url: `${webUrl()}/producto/${o.slug}` }, text: line }),
+                'Enter the code at checkout. You get this offer because the product is in your favorites or cart; you can turn these alerts off in your notification preferences.', 'Saisissez le code au paiement. Vous recevez cette offre car le produit est dans vos favoris ou votre panier ; vous pouvez désactiver ces alertes dans vos préférences de notification.', 'Antre kòd la lè w ap peye. Ou resevwa òf sa a paske pwodwi a nan favori oswa panye ou; ou ka dezaktive alèt sa yo nan preferans notifikasyon ou.', 'Digite o código ao pagar. Você recebe esta oferta porque tem o produto nos favoritos ou no carrinho; pode desativar estes avisos nas suas preferências de notificação.')),
+        cta: { label: t('Ver producto', 'View product', 'Voir le produit', 'Wè pwodwi a', 'Ver produto'), url: `${webUrl()}/producto/${o.slug}` }, text: line }),
     });
   }
 
@@ -1019,7 +1019,7 @@ export class MailService {
     await this.send({
       template: 'PAYMENT_INCIDENT_ADMIN', dedupeKey: n.dedupeKey, to: u.email, userId, entityType: 'PAYMENT_INCIDENT', entityId: null,
       message: layout({ locale: u.locale, subject: n.title, preheader: n.body, title: n.title, body: p(esc(n.body)),
-        cta: { label: t('Ver incidencias de pago', 'View payment incidents', 'Voir les incidents de paiement', 'Wè ensidan peman yo'), url: `${webUrl()}/admin/incidencias-pago` }, text: n.body }),
+        cta: { label: t('Ver incidencias de pago', 'View payment incidents', 'Voir les incidents de paiement', 'Wè ensidan peman yo', 'Ver ocorrências de pagamento'), url: `${webUrl()}/admin/incidencias-pago` }, text: n.body }),
     });
   }
 
@@ -1038,7 +1038,7 @@ export class MailService {
     const oref = orderRef(c.order_number);
     const sellerUrl = `${webUrl()}/vendedor/pedidos/${c.order_id}`;
     const customerUrl = `${webUrl()}/cuenta/pedidos/${c.order_id}`;
-    const toSeller = async (title: [string, string, string, string], line: [string, string, string, string], key: string) => {
+    const toSeller = async (title: [string, string, string, string, string], line: [string, string, string, string, string], key: string) => {
       const s = await this.sellerContact(c.seller_id);
       if (!s) return;
       const t = tr(s.locale);
@@ -1047,11 +1047,11 @@ export class MailService {
         template: `ORDER_CANCEL_${key}_SELLER`, dedupeKey: `cancel:${cancellationId}:${key}:seller`, to: s.email, userId: s.ownerUserId,
         entityType: 'ORDER', entityId: c.order_id,
         message: layout({ locale: s.locale, subject: `${t(...title)} (${oref})`, preheader: l, title: t(...title),
-          body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(s.name)}, ${esc(l.charAt(0).toLowerCase() + l.slice(1))}`),
-          cta: { label: t('Ver pedido', 'View order', 'Voir la commande', 'Wè kòmand lan'), url: sellerUrl }, text: l }),
+          body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(l.charAt(0).toLowerCase() + l.slice(1))}`),
+          cta: { label: t('Ver pedido', 'View order', 'Voir la commande', 'Wè kòmand lan', 'Ver pedido'), url: sellerUrl }, text: l }),
       });
     };
-    const toCustomer = async (title: [string, string, string, string], line: [string, string, string, string], key: string, extra?: (t: (es: string, en: string, fr?: string, ht?: string) => string, l: Locale) => string) => {
+    const toCustomer = async (title: [string, string, string, string, string], line: [string, string, string, string, string], key: string, extra?: (t: (es: string, en: string, fr?: string, ht?: string, pt?: string) => string, l: Locale) => string) => {
       const u = await this.userContact(c.customer_id);
       if (!u) return;
       const t = tr(u.locale);
@@ -1060,40 +1060,40 @@ export class MailService {
         template: key === 'REFUNDED' ? 'REFUND_COMPLETED' : `ORDER_CANCEL_${key}`, dedupeKey: `cancel:${cancellationId}:${key}`, to: u.email, userId: c.customer_id,
         entityType: 'ORDER', entityId: c.order_id,
         message: layout({ locale: u.locale, subject: `${t(...title)} (${oref})`, preheader: l, title: t(...title),
-          body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(u.name)}, ${esc(l.charAt(0).toLowerCase() + l.slice(1))}`) + (extra ? extra(t, u.locale) : ''),
-          cta: { label: t('Ver mi pedido', 'View my order', 'Voir ma commande', 'Wè kòmand mwen'), url: customerUrl }, text: l }),
+          body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(l.charAt(0).toLowerCase() + l.slice(1))}`) + (extra ? extra(t, u.locale) : ''),
+          cta: { label: t('Ver mi pedido', 'View my order', 'Voir ma commande', 'Wè kòmand mwen', 'Ver meu pedido'), url: customerUrl }, text: l }),
       });
     };
     if (event === 'REQUESTED') {
-      await toSeller(['Solicitud de cancelación', 'Cancellation request', 'Demande d’annulation', 'Demann anilasyon'],
+      await toSeller(['Solicitud de cancelación', 'Cancellation request', 'Demande d’annulation', 'Demann anilasyon', 'Solicitação de cancelamento'],
         [`El cliente pidió cancelar su compra del pedido ${oref} antes del envío. No lo prepares ni lo envíes: acéptala o recházala desde el pedido.`,
-         `The customer asked to cancel their purchase in order ${oref} before shipping. Don’t prepare or ship it: accept or reject the request from the order.`, `Le client a demandé l’annulation de son achat de la commande ${oref} avant l’expédition. Ne le préparez pas et ne l’expédiez pas : acceptez ou refusez la demande depuis la commande.`, `Kliyan an mande anile acha li nan kòmand ${oref} anvan li pati. Pa prepare l ni voye l: aksepte oswa refize demann lan nan kòmand lan.`], 'REQUESTED');
+         `The customer asked to cancel their purchase in order ${oref} before shipping. Don’t prepare or ship it: accept or reject the request from the order.`, `Le client a demandé l’annulation de son achat de la commande ${oref} avant l’expédition. Ne le préparez pas et ne l’expédiez pas : acceptez ou refusez la demande depuis la commande.`, `Kliyan an mande anile acha li nan kòmand ${oref} anvan li pati. Pa prepare l ni voye l: aksepte oswa refize demann lan nan kòmand lan.`, `O cliente pediu para cancelar a compra do pedido ${oref} antes do envio. Não prepare nem envie: aceite ou recuse a solicitação no pedido.`], 'REQUESTED');
       return;
     }
     if (event === 'REJECTED') {
-      await toCustomer(['Cancelación rechazada', 'Cancellation rejected', 'Annulation refusée', 'Anilasyon refize'],
+      await toCustomer(['Cancelación rechazada', 'Cancellation rejected', 'Annulation refusée', 'Anilasyon refize', 'Cancelamento recusado'],
         [`${c.store} no pudo cancelar tu compra del pedido ${oref}${c.decision_note ? `. Motivo: ${c.decision_note}` : ''}. Si ya lo recibes y no lo quieres, puedes pedir una devolución.`,
-         `${c.store} couldn’t cancel your purchase in order ${oref}${c.decision_note ? `. Reason: ${c.decision_note}` : ''}. If you receive it and don’t want it, you can request a return.`, `${c.store} n’a pas pu annuler votre achat de la commande ${oref}${c.decision_note ? `. Motif : ${c.decision_note}` : ''}. Si vous le recevez et n’en voulez pas, vous pouvez demander un retour.`, `${c.store} pa t ka anile acha ou nan kòmand ${oref}${c.decision_note ? `. Rezon: ${c.decision_note}` : ''}. Si w resevwa l epi ou pa vle l, ou ka mande yon retou.`], 'REJECTED');
+         `${c.store} couldn’t cancel your purchase in order ${oref}${c.decision_note ? `. Reason: ${c.decision_note}` : ''}. If you receive it and don’t want it, you can request a return.`, `${c.store} n’a pas pu annuler votre achat de la commande ${oref}${c.decision_note ? `. Motif : ${c.decision_note}` : ''}. Si vous le recevez et n’en voulez pas, vous pouvez demander un retour.`, `${c.store} pa t ka anile acha ou nan kòmand ${oref}${c.decision_note ? `. Rezon: ${c.decision_note}` : ''}. Si w resevwa l epi ou pa vle l, ou ka mande yon retou.`, `${c.store} não pôde cancelar sua compra do pedido ${oref}${c.decision_note ? `. Motivo: ${c.decision_note}` : ''}. Se você já recebeu e não quer o produto, pode pedir uma devolução.`], 'REJECTED');
       return;
     }
     if (event === 'APPROVED') {
-      await toCustomer(['Pedido cancelado', 'Order cancelled', 'Commande annulée', 'Kòmand anile'],
+      await toCustomer(['Pedido cancelado', 'Order cancelled', 'Commande annulée', 'Kòmand anile', 'Pedido cancelado'],
         [`Cancelamos tu compra de ${c.store} en el pedido ${oref}. Estamos procesando el reembolso completo al mismo medio de pago; te avisaremos cuando se emita.`,
-         `We cancelled your purchase from ${c.store} in order ${oref}. We’re processing the full refund to your original payment method and will let you know when it’s issued.`, `Nous avons annulé votre achat chez ${c.store} dans la commande ${oref}. Nous traitons le remboursement complet sur votre moyen de paiement d’origine et vous préviendrons quand il sera effectué.`, `Nou anile acha ou nan ${c.store} nan kòmand ${oref}. N ap trete ranbousman konplè a sou metòd peman orijinal ou epi n ap fè w konnen lè l fèt.`], 'APPROVED');
+         `We cancelled your purchase from ${c.store} in order ${oref}. We’re processing the full refund to your original payment method and will let you know when it’s issued.`, `Nous avons annulé votre achat chez ${c.store} dans la commande ${oref}. Nous traitons le remboursement complet sur votre moyen de paiement d’origine et vous préviendrons quand il sera effectué.`, `Nou anile acha ou nan ${c.store} nan kòmand ${oref}. N ap trete ranbousman konplè a sou metòd peman orijinal ou epi n ap fè w konnen lè l fèt.`, `Cancelamos sua compra de ${c.store} no pedido ${oref}. Estamos processando o reembolso total no mesmo meio de pagamento; avisaremos quando for emitido.`], 'APPROVED');
       if (c.requested_by_role !== 'SELLER')
-        await toSeller(['Pedido cancelado', 'Order cancelled', 'Commande annulée', 'Kòmand anile'],
+        await toSeller(['Pedido cancelado', 'Order cancelled', 'Commande annulée', 'Kòmand anile', 'Pedido cancelado'],
           [`La compra del pedido ${oref} fue cancelada antes del envío. No la prepares ni la envíes; el stock volvió a tu inventario.`,
-           `The purchase in order ${oref} was cancelled before shipping. Don’t prepare or ship it; the stock is back in your inventory.`, `L’achat de la commande ${oref} a été annulé avant l’expédition. Ne le préparez pas et ne l’expédiez pas ; le stock est de retour dans votre inventaire.`, `Acha nan kòmand ${oref} anile anvan li pati. Pa prepare l ni voye l; stòk la retounen nan envantè ou.`], 'APPROVED');
+           `The purchase in order ${oref} was cancelled before shipping. Don’t prepare or ship it; the stock is back in your inventory.`, `L’achat de la commande ${oref} a été annulé avant l’expédition. Ne le préparez pas et ne l’expédiez pas ; le stock est de retour dans votre inventaire.`, `Acha nan kòmand ${oref} anile anvan li pati. Pa prepare l ni voye l; stòk la retounen nan envantè ou.`, `A compra do pedido ${oref} foi cancelada antes do envio. Não prepare nem envie; o estoque voltou para o seu inventário.`], 'APPROVED');
       return;
     }
     const s = await this.sellerContact(c.seller_id);
-    await toCustomer(['Reembolso realizado', 'Refund issued', 'Remboursement effectué', 'Ranbousman fèt'],
+    await toCustomer(['Reembolso realizado', 'Refund issued', 'Remboursement effectué', 'Ranbousman fèt', 'Reembolso realizado'],
       [`Te devolvimos ${money(c.refunded ?? '0', c.currency_code, 'es')} por la cancelación de tu compra del pedido ${oref}, al mismo medio de pago. Según tu banco puede tardar de 5 a 10 días hábiles en verse.`,
-       `We refunded ${money(c.refunded ?? '0', c.currency_code, 'en')} for the cancelled purchase in order ${oref} to your original payment method. Depending on your bank it can take 5–10 business days to show.`, `Nous vous avons remboursé ${money(c.refunded ?? '0', c.currency_code, 'fr')} pour l’achat annulé de la commande ${oref}, sur votre moyen de paiement d’origine. Selon votre banque, cela peut prendre 5 à 10 jours ouvrés pour apparaître.`, `Nou ranbouse w ${money(c.refunded ?? '0', c.currency_code, 'ht')} pou acha anile nan kòmand ${oref}, sou metòd peman orijinal ou. Selon bank ou, li ka pran 5 a 10 jou travay pou parèt.`], 'REFUNDED',
-      (t, l) => (c.refund_number ? rows([[t('Reembolso', 'Refund', 'Remboursement', 'Ranbousman'), esc(refundRef(c.refund_number))], [t('Monto', 'Amount', 'Montant', 'Montan'), esc(money(c.refunded ?? '0', c.currency_code, l))], [t('Pedido', 'Order', 'Commande', 'Kòmand'), esc(oref)]]) : ''));
-    if (s) await toSeller(['Cancelación reembolsada', 'Cancellation refunded', 'Annulation remboursée', 'Anilasyon ranbouse'],
+       `We refunded ${money(c.refunded ?? '0', c.currency_code, 'en')} for the cancelled purchase in order ${oref} to your original payment method. Depending on your bank it can take 5–10 business days to show.`, `Nous vous avons remboursé ${money(c.refunded ?? '0', c.currency_code, 'fr')} pour l’achat annulé de la commande ${oref}, sur votre moyen de paiement d’origine. Selon votre banque, cela peut prendre 5 à 10 jours ouvrés pour apparaître.`, `Nou ranbouse w ${money(c.refunded ?? '0', c.currency_code, 'ht')} pou acha anile nan kòmand ${oref}, sou metòd peman orijinal ou. Selon bank ou, li ka pran 5 a 10 jou travay pou parèt.`, `Devolvemos ${money(c.refunded ?? '0', c.currency_code, 'pt')} pelo cancelamento da sua compra do pedido ${oref}, no mesmo meio de pagamento. Dependendo do seu banco, pode levar de 5 a 10 dias úteis para aparecer.`], 'REFUNDED',
+      (t, l) => (c.refund_number ? rows([[t('Reembolso', 'Refund', 'Remboursement', 'Ranbousman', 'Reembolso'), esc(refundRef(c.refund_number))], [t('Monto', 'Amount', 'Montant', 'Montan', 'Valor'), esc(money(c.refunded ?? '0', c.currency_code, l))], [t('Pedido', 'Order', 'Commande', 'Kòmand', 'Pedido'), esc(oref)]]) : ''));
+    if (s) await toSeller(['Cancelación reembolsada', 'Cancellation refunded', 'Annulation remboursée', 'Anilasyon ranbouse', 'Cancelamento reembolsado'],
       [`Se reembolsó al cliente la compra cancelada del pedido ${oref}; tu ingreso pendiente de ese pedido se anuló.`,
-       `The cancelled purchase in order ${oref} was refunded to the customer; your pending earnings from that order were voided.`, `L’achat annulé de la commande ${oref} a été remboursé au client ; vos gains en attente de cette commande ont été annulés.`, `Acha anile nan kòmand ${oref} ranbouse bay kliyan an; benefis an atant ou pou kòmand sa a anile.`], 'REFUNDED');
+       `The cancelled purchase in order ${oref} was refunded to the customer; your pending earnings from that order were voided.`, `L’achat annulé de la commande ${oref} a été remboursé au client ; vos gains en attente de cette commande ont été annulés.`, `Acha anile nan kòmand ${oref} ranbouse bay kliyan an; benefis an atant ou pou kòmand sa a anile.`, `A compra cancelada do pedido ${oref} foi reembolsada ao cliente; sua receita pendente desse pedido foi anulada.`], 'REFUNDED');
   }
 
   async returnEvent(returnId: string, event: 'REQUESTED' | 'IN_TRANSIT' | 'APPROVED' | 'REJECTED' | 'RECEIVED' | 'INSPECTED' | 'REFUNDED' | 'CLOSED_NO_REFUND' | 'LABEL_READY') {
@@ -1120,8 +1120,8 @@ export class MailService {
       const t = tr(s.locale);
       const [title, line] =
         event === 'REQUESTED'
-          ? [t('Nueva solicitud de devolución', 'New return request', 'Nouvelle demande de retour', 'Nouvo demann retou'), t(`Un cliente pidió devolver productos del pedido ${oref}: ${r.products}. Revísala y apruébala o recházala.`, `A customer asked to return items from order ${oref}: ${r.products}. Review it and approve or reject it.`, `Un client a demandé à retourner des articles de la commande ${oref} : ${r.products}. Examinez-la puis approuvez-la ou refusez-la.`, `Yon kliyan mande retounen atik nan kòmand ${oref}: ${r.products}. Revize l epi apwouve oswa refize l.`)]
-          : [t('El cliente envió la devolución', 'The customer shipped the return', 'Le client a expédié le retour', 'Kliyan an voye retou a'), t(`El cliente despachó la devolución ${ref} con ${r.carrier}${r.tracking_number ? ` (guía ${r.tracking_number})` : ''}. Márcala como recibida cuando llegue.`, `The customer shipped return ${ref} with ${r.carrier}${r.tracking_number ? ` (tracking ${r.tracking_number})` : ''}. Mark it as received when it arrives.`, `Le client a expédié le retour ${ref} avec ${r.carrier}${r.tracking_number ? ` (suivi ${r.tracking_number})` : ''}. Marquez-le comme reçu à son arrivée.`, `Kliyan an voye retou ${ref} ak ${r.carrier}${r.tracking_number ? ` (swivi ${r.tracking_number})` : ''}. Make l resevwa lè l rive.`)];
+          ? [t('Nueva solicitud de devolución', 'New return request', 'Nouvelle demande de retour', 'Nouvo demann retou', 'Nova solicitação de devolução'), t(`Un cliente pidió devolver productos del pedido ${oref}: ${r.products}. Revísala y apruébala o recházala.`, `A customer asked to return items from order ${oref}: ${r.products}. Review it and approve or reject it.`, `Un client a demandé à retourner des articles de la commande ${oref} : ${r.products}. Examinez-la puis approuvez-la ou refusez-la.`, `Yon kliyan mande retounen atik nan kòmand ${oref}: ${r.products}. Revize l epi apwouve oswa refize l.`, `Um cliente pediu para devolver produtos do pedido ${oref}: ${r.products}. Analise e aprove ou recuse.`)]
+          : [t('El cliente envió la devolución', 'The customer shipped the return', 'Le client a expédié le retour', 'Kliyan an voye retou a', 'O cliente enviou a devolução'), t(`El cliente despachó la devolución ${ref} con ${r.carrier}${r.tracking_number ? ` (guía ${r.tracking_number})` : ''}. Márcala como recibida cuando llegue.`, `The customer shipped return ${ref} with ${r.carrier}${r.tracking_number ? ` (tracking ${r.tracking_number})` : ''}. Mark it as received when it arrives.`, `Le client a expédié le retour ${ref} avec ${r.carrier}${r.tracking_number ? ` (suivi ${r.tracking_number})` : ''}. Marquez-le comme reçu à son arrivée.`, `Kliyan an voye retou ${ref} ak ${r.carrier}${r.tracking_number ? ` (swivi ${r.tracking_number})` : ''}. Make l resevwa lè l rive.`, `O cliente despachou a devolução ${ref} com ${r.carrier}${r.tracking_number ? ` (rastreio ${r.tracking_number})` : ''}. Marque como recebida quando chegar.`)];
       await this.send({
         template: `RETURN_${event}_SELLER`,
         dedupeKey: `return:${returnId}:${event}:seller`,
@@ -1134,8 +1134,8 @@ export class MailService {
           subject: `${title} (${ref})`,
           preheader: line,
           title,
-          body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
-          cta: { label: t('Ver devolución', 'View return', 'Voir le retour', 'Wè retou a'), url: `${webUrl()}/vendedor/devoluciones/${returnId}` },
+          body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+          cta: { label: t('Ver devolución', 'View return', 'Voir le retour', 'Wè retou a', 'Ver devolução'), url: `${webUrl()}/vendedor/devoluciones/${returnId}` },
           text: line,
         }),
       });
@@ -1146,13 +1146,13 @@ export class MailService {
     const t = tr(u.locale);
     const amount = money(r.refunded, r.currency_code, u.locale);
     const copy: Record<string, [string, string]> = {
-      APPROVED: [t('Devolución aprobada', 'Return approved', 'Retour approuvé', 'Retou apwouve'), t(`${r.store} aprobó tu devolución ${ref}. Envía el paquete a la dirección que verás en la solicitud y registra la guía.`, `${r.store} approved your return ${ref}. Ship the package to the address shown in the request and add the tracking number.`, `${r.store} a approuvé votre retour ${ref}. Expédiez le colis à l’adresse indiquée dans la demande et ajoutez le numéro de suivi.`, `${r.store} apwouve retou ${ref} ou. Voye koli a nan adrès ki nan demann lan epi ajoute nimewo swivi a.`)],
-      REJECTED: [t('Devolución rechazada', 'Return rejected', 'Retour refusé', 'Retou refize'), t(`${r.store} rechazó tu devolución ${ref}.${r.rejection_detail ? ` Motivo: ${r.rejection_detail}` : ''} Si no estás de acuerdo, abre un reporte en el centro de ayuda.`, `${r.store} rejected your return ${ref}.${r.rejection_detail ? ` Reason: ${r.rejection_detail}` : ''} If you disagree, open a report in the help center.`, `${r.store} a refusé votre retour ${ref}.${r.rejection_detail ? ` Motif : ${r.rejection_detail}` : ''} Si vous n’êtes pas d’accord, ouvrez un signalement dans le centre d’aide.`, `${r.store} refize retou ${ref} ou.${r.rejection_detail ? ` Rezon: ${r.rejection_detail}` : ''} Si w pa dakò, louvri yon rapò nan sant èd la.`)],
-      RECEIVED: [t('La tienda recibió tu devolución', 'The store received your return', 'La boutique a reçu votre retour', 'Boutik la resevwa retou ou'), t(`${r.store} recibió el paquete de la devolución ${ref} y lo está revisando.`, `${r.store} received the package for return ${ref} and is checking it.`, `${r.store} a reçu le colis du retour ${ref} et le vérifie.`, `${r.store} resevwa koli retou ${ref} a epi l ap verifye l.`)],
-      INSPECTED: [t('Devolución revisada', 'Return checked', 'Retour vérifié', 'Retou verifye'), t(`${r.store} revisó los productos de la devolución ${ref}. Procesaremos tu reembolso en breve.`, `${r.store} checked the items of return ${ref}. We will process your refund shortly.`, `${r.store} a vérifié les articles du retour ${ref}. Nous allons traiter votre remboursement sous peu.`, `${r.store} verifye atik retou ${ref} yo. N ap trete ranbousman ou talè.`)],
-      REFUNDED: [t('Reembolso realizado', 'Refund issued', 'Remboursement effectué', 'Ranbousman fèt'), t(`Te devolvimos ${amount} por la devolución ${ref} al mismo medio de pago. Según tu banco puede tardar de 5 a 10 días hábiles en verse.`, `We refunded ${amount} for return ${ref} to your original payment method. Depending on your bank it can take 5–10 business days to show.`, `Nous vous avons remboursé ${amount} pour le retour ${ref}, sur votre moyen de paiement d’origine. Selon votre banque, cela peut prendre 5 à 10 jours ouvrés pour apparaître.`, `Nou ranbouse w ${amount} pou retou ${ref}, sou metòd peman orijinal ou. Selon bank ou, li ka pran 5 a 10 jou travay pou parèt.`)],
-      LABEL_READY: [t('Tu etiqueta de devolución está lista', 'Your return label is ready', 'Votre étiquette de retour est prête', 'Etikèt retou ou pare'), t(`Descarga la etiqueta prepagada de la devolución ${ref}, pégala en el paquete y entrégalo a la transportadora. No tienes que pagar el envío.`, `Download the prepaid label for return ${ref}, stick it on the package and hand it to the carrier. You don’t pay for shipping.`, `Téléchargez l’étiquette prépayée du retour ${ref}, collez-la sur le colis et remettez-le au transporteur. Vous ne payez pas l’envoi.`, `Telechaje etikèt prepeye retou ${ref} a, kole l sou koli a epi remèt li bay transpòtè a. Ou pa peye livrezon an.`)],
-      CLOSED_NO_REFUND: [t('Devolución cerrada', 'Return closed', 'Retour clôturé', 'Retou fèmen'), t(`La revisión de la devolución ${ref} no aceptó unidades para reembolso. Si tienes dudas, abre un reporte en el centro de ayuda.`, `The inspection of return ${ref} accepted no units for a refund. If you have questions, open a report in the help center.`, `L’inspection du retour ${ref} n’a accepté aucune unité pour remboursement. Pour toute question, ouvrez un signalement dans le centre d’aide.`, `Enspeksyon retou ${ref} a pa aksepte okenn inite pou ranbouse. Si w gen kesyon, louvri yon rapò nan sant èd la.`)],
+      APPROVED: [t('Devolución aprobada', 'Return approved', 'Retour approuvé', 'Retou apwouve', 'Devolução aprovada'), t(`${r.store} aprobó tu devolución ${ref}. Envía el paquete a la dirección que verás en la solicitud y registra la guía.`, `${r.store} approved your return ${ref}. Ship the package to the address shown in the request and add the tracking number.`, `${r.store} a approuvé votre retour ${ref}. Expédiez le colis à l’adresse indiquée dans la demande et ajoutez le numéro de suivi.`, `${r.store} apwouve retou ${ref} ou. Voye koli a nan adrès ki nan demann lan epi ajoute nimewo swivi a.`, `${r.store} aprovou sua devolução ${ref}. Envie o pacote para o endereço que aparece na solicitação e registre o código de rastreio.`)],
+      REJECTED: [t('Devolución rechazada', 'Return rejected', 'Retour refusé', 'Retou refize', 'Devolução recusada'), t(`${r.store} rechazó tu devolución ${ref}.${r.rejection_detail ? ` Motivo: ${r.rejection_detail}` : ''} Si no estás de acuerdo, abre un reporte en el centro de ayuda.`, `${r.store} rejected your return ${ref}.${r.rejection_detail ? ` Reason: ${r.rejection_detail}` : ''} If you disagree, open a report in the help center.`, `${r.store} a refusé votre retour ${ref}.${r.rejection_detail ? ` Motif : ${r.rejection_detail}` : ''} Si vous n’êtes pas d’accord, ouvrez un signalement dans le centre d’aide.`, `${r.store} refize retou ${ref} ou.${r.rejection_detail ? ` Rezon: ${r.rejection_detail}` : ''} Si w pa dakò, louvri yon rapò nan sant èd la.`, `${r.store} recusou sua devolução ${ref}.${r.rejection_detail ? ` Motivo: ${r.rejection_detail}` : ''} Se não concordar, abra um chamado na central de ajuda.`)],
+      RECEIVED: [t('La tienda recibió tu devolución', 'The store received your return', 'La boutique a reçu votre retour', 'Boutik la resevwa retou ou', 'A loja recebeu sua devolução'), t(`${r.store} recibió el paquete de la devolución ${ref} y lo está revisando.`, `${r.store} received the package for return ${ref} and is checking it.`, `${r.store} a reçu le colis du retour ${ref} et le vérifie.`, `${r.store} resevwa koli retou ${ref} a epi l ap verifye l.`, `${r.store} recebeu o pacote da devolução ${ref} e está conferindo.`)],
+      INSPECTED: [t('Devolución revisada', 'Return checked', 'Retour vérifié', 'Retou verifye', 'Devolução conferida'), t(`${r.store} revisó los productos de la devolución ${ref}. Procesaremos tu reembolso en breve.`, `${r.store} checked the items of return ${ref}. We will process your refund shortly.`, `${r.store} a vérifié les articles du retour ${ref}. Nous allons traiter votre remboursement sous peu.`, `${r.store} verifye atik retou ${ref} yo. N ap trete ranbousman ou talè.`, `${r.store} conferiu os produtos da devolução ${ref}. Processaremos seu reembolso em breve.`)],
+      REFUNDED: [t('Reembolso realizado', 'Refund issued', 'Remboursement effectué', 'Ranbousman fèt', 'Reembolso realizado'), t(`Te devolvimos ${amount} por la devolución ${ref} al mismo medio de pago. Según tu banco puede tardar de 5 a 10 días hábiles en verse.`, `We refunded ${amount} for return ${ref} to your original payment method. Depending on your bank it can take 5–10 business days to show.`, `Nous vous avons remboursé ${amount} pour le retour ${ref}, sur votre moyen de paiement d’origine. Selon votre banque, cela peut prendre 5 à 10 jours ouvrés pour apparaître.`, `Nou ranbouse w ${amount} pou retou ${ref}, sou metòd peman orijinal ou. Selon bank ou, li ka pran 5 a 10 jou travay pou parèt.`, `Devolvemos ${amount} pela devolução ${ref} no mesmo meio de pagamento. Dependendo do seu banco, pode levar de 5 a 10 dias úteis para aparecer.`)],
+      LABEL_READY: [t('Tu etiqueta de devolución está lista', 'Your return label is ready', 'Votre étiquette de retour est prête', 'Etikèt retou ou pare', 'Sua etiqueta de devolução está pronta'), t(`Descarga la etiqueta prepagada de la devolución ${ref}, pégala en el paquete y entrégalo a la transportadora. No tienes que pagar el envío.`, `Download the prepaid label for return ${ref}, stick it on the package and hand it to the carrier. You don’t pay for shipping.`, `Téléchargez l’étiquette prépayée du retour ${ref}, collez-la sur le colis et remettez-le au transporteur. Vous ne payez pas l’envoi.`, `Telechaje etikèt prepeye retou ${ref} a, kole l sou koli a epi remèt li bay transpòtè a. Ou pa peye livrezon an.`, `Baixe a etiqueta pré-paga da devolução ${ref}, cole no pacote e entregue à transportadora. Você não precisa pagar o frete.`)],
+      CLOSED_NO_REFUND: [t('Devolución cerrada', 'Return closed', 'Retour clôturé', 'Retou fèmen', 'Devolução encerrada'), t(`La revisión de la devolución ${ref} no aceptó unidades para reembolso. Si tienes dudas, abre un reporte en el centro de ayuda.`, `The inspection of return ${ref} accepted no units for a refund. If you have questions, open a report in the help center.`, `L’inspection du retour ${ref} n’a accepté aucune unité pour remboursement. Pour toute question, ouvrez un signalement dans le centre d’aide.`, `Enspeksyon retou ${ref} a pa aksepte okenn inite pou ranbouse. Si w gen kesyon, louvri yon rapò nan sant èd la.`, `A conferência da devolução ${ref} não aceitou unidades para reembolso. Se tiver dúvidas, abra um chamado na central de ajuda.`)],
     };
     const [title, line] = copy[event];
     await this.send({
@@ -1167,9 +1167,9 @@ export class MailService {
         subject: `${title} (${ref})`,
         preheader: line,
         title,
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`) +
-          (event === 'REFUNDED' && r.refund_number ? rows([[t('Reembolso', 'Refund', 'Remboursement', 'Ranbousman'), esc(refundRef(r.refund_number))], [t('Monto', 'Amount', 'Montant', 'Montan'), esc(amount)], [t('Pedido', 'Order', 'Commande', 'Kòmand'), esc(oref)]]) : ''),
-        cta: { label: event === 'LABEL_READY' ? t('Descargar etiqueta', 'Download label', 'Télécharger l’étiquette', 'Telechaje etikèt') : t('Ver mi devolución', 'View my return', 'Voir mon retour', 'Wè retou mwen'), url: `${webUrl()}/cuenta/devoluciones/${returnId}` },
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`) +
+          (event === 'REFUNDED' && r.refund_number ? rows([[t('Reembolso', 'Refund', 'Remboursement', 'Ranbousman', 'Reembolso'), esc(refundRef(r.refund_number))], [t('Monto', 'Amount', 'Montant', 'Montan', 'Valor'), esc(amount)], [t('Pedido', 'Order', 'Commande', 'Kòmand', 'Pedido'), esc(oref)]]) : ''),
+        cta: { label: event === 'LABEL_READY' ? t('Descargar etiqueta', 'Download label', 'Télécharger l’étiquette', 'Telechaje etikèt', 'Baixar etiqueta') : t('Ver mi devolución', 'View my return', 'Voir mon retour', 'Wè retou mwen', 'Ver minha devolução'), url: `${webUrl()}/cuenta/devoluciones/${returnId}` },
         text: line,
       }),
     });
@@ -1209,10 +1209,10 @@ export class MailService {
     const t = tr(u.locale);
     const [title, line] =
       event === 'REQUESTED'
-        ? [t('Recibimos tu solicitud para eliminar la cuenta', 'We received your account deletion request', 'Nous avons reçu votre demande de suppression de compte', 'Nou resevwa demann ou pou efase kont ou'),
-           t('Nuestro equipo la revisará en un máximo de 3 días hábiles. Mientras tanto puedes cancelarla desde Seguridad.', 'Our team will review it within 3 business days. Meanwhile you can cancel it from Security.', 'Notre équipe l’examinera sous 3 jours ouvrés. En attendant, vous pouvez l’annuler depuis Sécurité.', 'Ekip nou an ap revize l nan 3 jou travay. Pandan tan sa a ou ka anile l nan Sekirite.')]
-        : [t('No pudimos eliminar tu cuenta', 'We could not delete your account', 'Nous n’avons pas pu supprimer votre compte', 'Nou pa t ka efase kont ou'),
-           t(`Tu solicitud de eliminación fue rechazada.${r.decision_note ? ` Motivo: ${r.decision_note}` : ''}`, `Your deletion request was rejected.${r.decision_note ? ` Reason: ${r.decision_note}` : ''}`, `Votre demande de suppression a été refusée.${r.decision_note ? ` Motif : ${r.decision_note}` : ''}`, `Demann efasman ou refize.${r.decision_note ? ` Rezon: ${r.decision_note}` : ''}`)];
+        ? [t('Recibimos tu solicitud para eliminar la cuenta', 'We received your account deletion request', 'Nous avons reçu votre demande de suppression de compte', 'Nou resevwa demann ou pou efase kont ou', 'Recebemos sua solicitação para excluir a conta'),
+           t('Nuestro equipo la revisará en un máximo de 3 días hábiles. Mientras tanto puedes cancelarla desde Seguridad.', 'Our team will review it within 3 business days. Meanwhile you can cancel it from Security.', 'Notre équipe l’examinera sous 3 jours ouvrés. En attendant, vous pouvez l’annuler depuis Sécurité.', 'Ekip nou an ap revize l nan 3 jou travay. Pandan tan sa a ou ka anile l nan Sekirite.', 'Nossa equipe vai analisá-la em até 3 dias úteis. Enquanto isso, você pode cancelá-la em Segurança.')]
+        : [t('No pudimos eliminar tu cuenta', 'We could not delete your account', 'Nous n’avons pas pu supprimer votre compte', 'Nou pa t ka efase kont ou', 'Não conseguimos excluir sua conta'),
+           t(`Tu solicitud de eliminación fue rechazada.${r.decision_note ? ` Motivo: ${r.decision_note}` : ''}`, `Your deletion request was rejected.${r.decision_note ? ` Reason: ${r.decision_note}` : ''}`, `Votre demande de suppression a été refusée.${r.decision_note ? ` Motif : ${r.decision_note}` : ''}`, `Demann efasman ou refize.${r.decision_note ? ` Rezon: ${r.decision_note}` : ''}`, `Sua solicitação de exclusão foi recusada.${r.decision_note ? ` Motivo: ${r.decision_note}` : ''}`)];
     await this.send({
       template: `ACCOUNT_DELETION_${event}`,
       dedupeKey: `account-deletion:${requestId}:${event}`,
@@ -1225,8 +1225,8 @@ export class MailService {
         subject: title,
         preheader: line,
         title,
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
-        cta: { label: t('Ir a Seguridad', 'Go to Security', 'Aller à Sécurité', 'Ale nan Sekirite'), url: `${webUrl()}/cuenta/seguridad` },
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: t('Ir a Seguridad', 'Go to Security', 'Aller à Sécurité', 'Ale nan Sekirite', 'Ir para Segurança'), url: `${webUrl()}/cuenta/seguridad` },
         text: line,
       }),
     });
@@ -1236,7 +1236,7 @@ export class MailService {
   async accountDeleted(email: string, name: string | null, locale: Locale, requestId: string) {
     const t = tr(locale);
     const line = t(`Eliminamos tu cuenta de ${brand()} y tus datos personales. Los registros de compras que la ley nos obliga a conservar quedaron anónimos.`,
-                   `We deleted your ${brand()} account and your personal data. Purchase records we are legally required to keep are now anonymous.`, `Nous avons supprimé votre compte ${brand()} et vos données personnelles. Les traces d’achat que la loi nous oblige à conserver sont désormais anonymes.`, `Nou efase kont ${brand()} ou ak done pèsonèl ou. Dosye acha lalwa oblije nou kenbe yo vin san non kounye a.`);
+                   `We deleted your ${brand()} account and your personal data. Purchase records we are legally required to keep are now anonymous.`, `Nous avons supprimé votre compte ${brand()} et vos données personnelles. Les traces d’achat que la loi nous oblige à conserver sont désormais anonymes.`, `Nou efase kont ${brand()} ou ak done pèsonèl ou. Dosye acha lalwa oblije nou kenbe yo vin san non kounye a.`, `Excluímos sua conta da ${brand()} e seus dados pessoais. Os registros de compras que a lei nos obriga a manter ficaram anônimos.`);
     await this.send({
       template: 'ACCOUNT_DELETED',
       dedupeKey: `account-deletion:${requestId}:DELETED`,
@@ -1246,11 +1246,11 @@ export class MailService {
       entityId: requestId,
       message: layout({
         locale,
-        subject: t('Tu cuenta fue eliminada', 'Your account was deleted', 'Votre compte a été supprimé', 'Kont ou efase'),
+        subject: t('Tu cuenta fue eliminada', 'Your account was deleted', 'Votre compte a été supprimé', 'Kont ou efase', 'Sua conta foi excluída'),
         preheader: line,
-        title: t('Cuenta eliminada', 'Account deleted', 'Compte supprimé', 'Kont efase'),
-        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou')}${name ? ` ${esc(name)}` : ''}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`) +
-          p(t(`Gracias por haber sido parte de ${brandHtml()}. Si cambias de opinión, puedes crear una cuenta nueva cuando quieras.`, `Thank you for being part of ${brandHtml()}. If you change your mind, you can create a new account at any time.`, `Merci d’avoir fait partie de ${brandHtml()}. Si vous changez d’avis, vous pouvez créer un nouveau compte à tout moment.`, `Mèsi paske w te fè pati ${brandHtml()}. Si w chanje lide, ou ka kreye yon nouvo kont nenpòt lè.`)),
+        title: t('Cuenta eliminada', 'Account deleted', 'Compte supprimé', 'Kont efase', 'Conta excluída'),
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')}${name ? ` ${esc(name)}` : ''}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`) +
+          p(t(`Gracias por haber sido parte de ${brandHtml()}. Si cambias de opinión, puedes crear una cuenta nueva cuando quieras.`, `Thank you for being part of ${brandHtml()}. If you change your mind, you can create a new account at any time.`, `Merci d’avoir fait partie de ${brandHtml()}. Si vous changez d’avis, vous pouvez créer un nouveau compte à tout moment.`, `Mèsi paske w te fè pati ${brandHtml()}. Si w chanje lide, ou ka kreye yon nouvo kont nenpòt lè.`, `Obrigado por ter feito parte da ${brandHtml()}. Se mudar de ideia, pode criar uma nova conta quando quiser.`)),
         text: line,
       }),
     });
@@ -1315,12 +1315,12 @@ export class MailService {
       entityId: ticketId,
       message: layout({
         locale: x.u.locale,
-        subject: t(`Recibimos tu reporte ${x.code}`, `We received your report ${x.code}`, `Nous avons reçu votre signalement ${x.code}`, `Nou resevwa rapò ou ${x.code}`),
-        preheader: t('Nuestro equipo lo revisará pronto.', 'Our team will review it shortly.', 'Notre équipe l’examinera sous peu.', 'Ekip nou an ap revize l talè.'),
-        title: t('Reporte recibido', 'Report received', 'Signalement reçu', 'Rapò resevwa'),
+        subject: t(`Recibimos tu reporte ${x.code}`, `We received your report ${x.code}`, `Nous avons reçu votre signalement ${x.code}`, `Nou resevwa rapò ou ${x.code}`, `Recebemos seu chamado ${x.code}`),
+        preheader: t('Nuestro equipo lo revisará pronto.', 'Our team will review it shortly.', 'Notre équipe l’examinera sous peu.', 'Ekip nou an ap revize l talè.', 'Nossa equipe vai analisá-lo em breve.'),
+        title: t('Reporte recibido', 'Report received', 'Signalement reçu', 'Rapò resevwa', 'Chamado recebido'),
         body: p(t(`Hola ${esc(x.u.name)}, recibimos tu reporte <b>«${esc(x.tk.subject)}»</b>. Tu código de seguimiento es <b>${x.code}</b>. Te escribiremos cuando tengamos novedades.`,
-                  `Hi ${esc(x.u.name)}, we received your report <b>“${esc(x.tk.subject)}”</b>. Your tracking code is <b>${x.code}</b>. We’ll write back when we have news.`, `Bonjour ${esc(x.u.name)}, nous avons reçu votre signalement <b>« ${esc(x.tk.subject)} »</b>. Votre code de suivi est <b>${x.code}</b>. Nous vous écrirons dès que nous aurons du nouveau.`, `Bonjou ${esc(x.u.name)}, nou resevwa rapò ou <b>«${esc(x.tk.subject)}»</b>. Kòd swivi ou se <b>${x.code}</b>. N ap ekri w lè nou gen nouvèl.`)),
-        cta: { label: t('Ver mis reportes', 'View my reports', 'Voir mes signalements', 'Wè rapò mwen yo'), url: `${webUrl()}/cuenta/reportes` },
+                  `Hi ${esc(x.u.name)}, we received your report <b>“${esc(x.tk.subject)}”</b>. Your tracking code is <b>${x.code}</b>. We’ll write back when we have news.`, `Bonjour ${esc(x.u.name)}, nous avons reçu votre signalement <b>« ${esc(x.tk.subject)} »</b>. Votre code de suivi est <b>${x.code}</b>. Nous vous écrirons dès que nous aurons du nouveau.`, `Bonjou ${esc(x.u.name)}, nou resevwa rapò ou <b>«${esc(x.tk.subject)}»</b>. Kòd swivi ou se <b>${x.code}</b>. N ap ekri w lè nou gen nouvèl.`, `Olá ${esc(x.u.name)}, recebemos seu chamado <b>«${esc(x.tk.subject)}»</b>. Seu código de acompanhamento é <b>${x.code}</b>. Escreveremos quando houver novidades.`)),
+        cta: { label: t('Ver mis reportes', 'View my reports', 'Voir mes signalements', 'Wè rapò mwen yo', 'Ver meus chamados'), url: `${webUrl()}/cuenta/reportes` },
         text: `${x.code}: ${x.tk.subject}`,
       }),
     });
@@ -1339,13 +1339,13 @@ export class MailService {
       entityId: ticketId,
       message: layout({
         locale: x.u.locale,
-        subject: t(`Respuesta a tu reporte ${x.code}`, `Reply to your report ${x.code}`, `Réponse à votre signalement ${x.code}`, `Repons pou rapò ou ${x.code}`),
+        subject: t(`Respuesta a tu reporte ${x.code}`, `Reply to your report ${x.code}`, `Réponse à votre signalement ${x.code}`, `Repons pou rapò ou ${x.code}`, `Resposta ao seu chamado ${x.code}`),
         preheader: body.slice(0, 120),
-        title: t('Tienes una respuesta de soporte', 'You have a reply from support', 'Vous avez une réponse du support', 'Ou gen yon repons sipò'),
+        title: t('Tienes una respuesta de soporte', 'You have a reply from support', 'Vous avez une réponse du support', 'Ou gen yon repons sipò', 'Você tem uma resposta do suporte'),
         body:
-          p(t(`Hola ${esc(x.u.name)}, nuestro equipo respondió tu reporte <b>«${esc(x.tk.subject)}»</b>:`, `Hi ${esc(x.u.name)}, our team replied to your report <b>“${esc(x.tk.subject)}”</b>:`, `Bonjour ${esc(x.u.name)}, notre équipe a répondu à votre signalement <b>« ${esc(x.tk.subject)} »</b> :`, `Bonjou ${esc(x.u.name)}, ekip nou an reponn rapò ou <b>«${esc(x.tk.subject)}»</b>:`)) +
+          p(t(`Hola ${esc(x.u.name)}, nuestro equipo respondió tu reporte <b>«${esc(x.tk.subject)}»</b>:`, `Hi ${esc(x.u.name)}, our team replied to your report <b>“${esc(x.tk.subject)}”</b>:`, `Bonjour ${esc(x.u.name)}, notre équipe a répondu à votre signalement <b>« ${esc(x.tk.subject)} »</b> :`, `Bonjou ${esc(x.u.name)}, ekip nou an reponn rapò ou <b>«${esc(x.tk.subject)}»</b>:`, `Olá ${esc(x.u.name)}, nossa equipe respondeu seu chamado <b>«${esc(x.tk.subject)}»</b>:`)) +
           `<div style="margin:0 0 16px;padding:14px 16px;background:#f1f6ff;border-left:4px solid #0a6cf5;border-radius:8px;white-space:pre-wrap">${esc(body.trim())}</div>`,
-        cta: { label: t('Responder', 'Reply', 'Réponse', 'Repons'), url: `${webUrl()}/cuenta/reportes` },
+        cta: { label: t('Responder', 'Reply', 'Réponse', 'Repons', 'Responder'), url: `${webUrl()}/cuenta/reportes` },
         text: `${x.code}:\n\n${body.trim()}`,
       }),
     });
@@ -1357,7 +1357,7 @@ export class MailService {
     if (!x) return;
     const t = tr(x.u.locale);
     const resolved = status === 'RESOLVED';
-    const word = resolved ? t('resuelto', 'resolved', 'résolu', 'rezoud') : t('cerrado', 'closed', 'clôturé', 'fèmen');
+    const word = resolved ? t('resuelto', 'resolved', 'résolu', 'rezoud', 'resolvido') : t('cerrado', 'closed', 'clôturé', 'fèmen', 'encerrado');
     await this.send({
       template: `SUPPORT_${status}`,
       dedupeKey: `ticket-status:${ticketId}:${status}`,
@@ -1367,14 +1367,14 @@ export class MailService {
       entityId: ticketId,
       message: layout({
         locale: x.u.locale,
-        subject: t(`Tu reporte ${x.code} fue ${word}`, `Your report ${x.code} was ${word}`, `Votre signalement ${x.code} a été ${word}`, `Rapò ou ${x.code} ${word}`),
-        preheader: t('Gracias por ayudarnos a mejorar.', 'Thanks for helping us improve.', 'Merci de nous aider à nous améliorer.', 'Mèsi paske w ede nou amelyore.'),
-        title: resolved ? t('Reporte resuelto', 'Report resolved', 'Signalement résolu', 'Rapò rezoud') : t('Reporte cerrado', 'Report closed', 'Signalement clôturé', 'Rapò fèmen'),
+        subject: t(`Tu reporte ${x.code} fue ${word}`, `Your report ${x.code} was ${word}`, `Votre signalement ${x.code} a été ${word}`, `Rapò ou ${x.code} ${word}`, `Seu chamado ${x.code} foi ${word}`),
+        preheader: t('Gracias por ayudarnos a mejorar.', 'Thanks for helping us improve.', 'Merci de nous aider à nous améliorer.', 'Mèsi paske w ede nou amelyore.', 'Obrigado por nos ajudar a melhorar.'),
+        title: resolved ? t('Reporte resuelto', 'Report resolved', 'Signalement résolu', 'Rapò rezoud', 'Chamado resolvido') : t('Reporte cerrado', 'Report closed', 'Signalement clôturé', 'Rapò fèmen', 'Chamado encerrado'),
         body: p(t(`Hola ${esc(x.u.name)}, marcamos tu reporte <b>«${esc(x.tk.subject)}»</b> (${x.code}) como ${word}. Si el problema continúa, puedes responder desde tus reportes.${resolved ? ' Cuéntanos cómo te atendimos: puedes calificar la atención en el reporte.' : ''}`,
-                  `Hi ${esc(x.u.name)}, we marked your report <b>“${esc(x.tk.subject)}”</b> (${x.code}) as ${word}. If the problem continues, you can reply from your reports.${resolved ? ' Tell us how we did: you can rate the help on the report.' : ''}`, `Bonjour ${esc(x.u.name)}, nous avons marqué votre signalement <b>« ${esc(x.tk.subject)} »</b> (${x.code}) comme ${word}. Si le problème persiste, vous pouvez répondre depuis vos signalements.${resolved ? ' Dites-nous comment nous vous avons aidé : vous pouvez noter l’assistance dans le signalement.' : ''}`, `Bonjou ${esc(x.u.name)}, nou make rapò ou <b>«${esc(x.tk.subject)}»</b> (${x.code}) kòm ${word}. Si pwoblèm nan kontinye, ou ka reponn nan rapò ou yo.${resolved ? ' Di nou kijan nou te ede w: ou ka bay nòt sèvis la nan rapò a.' : ''}`)),
+                  `Hi ${esc(x.u.name)}, we marked your report <b>“${esc(x.tk.subject)}”</b> (${x.code}) as ${word}. If the problem continues, you can reply from your reports.${resolved ? ' Tell us how we did: you can rate the help on the report.' : ''}`, `Bonjour ${esc(x.u.name)}, nous avons marqué votre signalement <b>« ${esc(x.tk.subject)} »</b> (${x.code}) comme ${word}. Si le problème persiste, vous pouvez répondre depuis vos signalements.${resolved ? ' Dites-nous comment nous vous avons aidé : vous pouvez noter l’assistance dans le signalement.' : ''}`, `Bonjou ${esc(x.u.name)}, nou make rapò ou <b>«${esc(x.tk.subject)}»</b> (${x.code}) kòm ${word}. Si pwoblèm nan kontinye, ou ka reponn nan rapò ou yo.${resolved ? ' Di nou kijan nou te ede w: ou ka bay nòt sèvis la nan rapò a.' : ''}`, `Olá ${esc(x.u.name)}, marcamos seu chamado <b>«${esc(x.tk.subject)}»</b> (${x.code}) como ${word}. Se o problema continuar, você pode responder em seus chamados.${resolved ? ' Conte como foi o atendimento: você pode avaliá-lo no chamado.' : ''}`)),
         cta: resolved
-          ? { label: t('Calificar la atención', 'Rate the help', 'Noter l’assistance', 'Bay nòt sèvis la'), url: `${webUrl()}/cuenta/reportes?r=${ticketId}` }
-          : { label: t('Ver mis reportes', 'View my reports', 'Voir mes signalements', 'Wè rapò mwen yo'), url: `${webUrl()}/cuenta/reportes` },
+          ? { label: t('Calificar la atención', 'Rate the help', 'Noter l’assistance', 'Bay nòt sèvis la', 'Avaliar o atendimento'), url: `${webUrl()}/cuenta/reportes?r=${ticketId}` }
+          : { label: t('Ver mis reportes', 'View my reports', 'Voir mes signalements', 'Wè rapò mwen yo', 'Ver meus chamados'), url: `${webUrl()}/cuenta/reportes` },
         text: `${x.code}: ${word}`,
       }),
     });

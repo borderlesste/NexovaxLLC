@@ -18,7 +18,7 @@ export interface NoticeInput {
   entityId?: string | null;
   dedupeKey?: string | null;
   /** Same notice in each language; the recipient's language is used (title/body above = fallback). */
-  localized?: Partial<Record<'es' | 'en' | 'fr' | 'ht', { title: string; body?: string | null }>>;
+  localized?: Partial<Record<'es' | 'en' | 'fr' | 'ht' | 'pt', { title: string; body?: string | null }>>;
 }
 
 /** E-mail template → notification category (anything not listed is ACCOUNT, always delivered). */
@@ -34,13 +34,13 @@ const TEMPLATE_CATEGORY: [RegExp, NotificationCategory][] = [
 /** Security mail that never becomes a bell notice (links must stay in the inbox only). */
 const NO_IN_APP = new Set(['EMAIL_VERIFICATION', 'PASSWORD_RECOVERY', 'PAYMENT_INCIDENT_ADMIN']);
 
-const LOCALES = ['es', 'en', 'fr', 'ht'] as const;
+const LOCALES = ['es', 'en', 'fr', 'ht', 'pt'] as const;
 type Lang = (typeof LOCALES)[number];
 type Localized = Record<Lang, { title: string; body: string | null }>;
 const asLocale = (v: unknown): Lang => (LOCALES.includes(v as Lang) ? (v as Lang) : (mailRuntime.locale as Lang));
 const clip = (t: { title: string; body?: string | null }) => ({ title: t.title.slice(0, 200), body: t.body?.trim() ? t.body.trim().slice(0, 600) : null });
 
-/** The notice in all four languages (missing ones fall back ht→fr→en→es); undefined when it has no translations. */
+/** The notice in every language (missing ones fall back ht→fr→en→es, pt→es); undefined when it has no translations. */
 function fullLocalized(n: NoticeInput): Localized | undefined {
   const m = n.localized;
   if (!m || !Object.keys(m).length) return undefined;
@@ -48,7 +48,8 @@ function fullLocalized(n: NoticeInput): Localized | undefined {
   const en = m.en ?? es;
   const fr = m.fr ?? en;
   const ht = m.ht ?? fr;
-  return { es: clip(es), en: clip(en), fr: clip(fr), ht: clip(ht) };
+  const pt = m.pt ?? es;
+  return { es: clip(es), en: clip(en), fr: clip(fr), ht: clip(ht), pt: clip(pt) };
 }
 
 export const categoryForTemplate = (template: string): NotificationCategory =>

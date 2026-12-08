@@ -40,7 +40,7 @@ export function ProductTranslationEditor({ value, onChange }: { value?: Partial<
   return (
     <Card>
       <CardHeader icon={<Languages />} title={t('Traducción de productos')}
-        subtitle={t('Traduce el título, las descripciones, la guía de tallas y el SEO de cada producto a español, inglés, francés y criollo haitiano. El vendedor puede corregir cualquier idioma.')} />
+        subtitle={t('Traduce el título, las descripciones, la guía de tallas y el SEO de cada producto a español, inglés, francés, criollo haitiano y portugués de Brasil. El vendedor puede corregir cualquier idioma.')} />
       <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
         <div className="flex items-start gap-3 rounded-xl border border-line p-4 sm:col-span-2">
           <span className="flex-1"><b className="block text-sm">{t('Traducción automática')}</b><span className="text-xs text-muted">{t('Al guardar un producto se traduce en segundo plano a los otros idiomas. Si falta una traducción, el comprador ve el texto original.')}</span></span>

@@ -344,7 +344,7 @@
 "Vendedores identificados": "Identified sellers",
 "Cada tienda se registra con su identificación fiscal, sus reseñas son públicas y verificamos su cuenta de cobro antes de pagarle.": "Every store signs up with its tax ID, its reviews are public, and we verify its payout account before paying it.",
 "Atención cercana en tu idioma": "Friendly support in your language",
-"¿Tienes dudas con un pedido o una devolución? Te acompañamos en 4 idiomas en cada paso.": "Questions about an order or a return? We’re with you in 4 languages at every step.",
+"¿Tienes dudas con un pedido o una devolución? Te acompañamos en 5 idiomas en cada paso.": "Questions about an order or a return? We're with you in 5 languages every step of the way.",
 "{n} días desde la entrega. El cliente paga el envío de vuelta. Reembolso tras la inspección.": "{n} days from delivery. The customer pays return shipping. Refund after inspection.",
 "{n} días desde la entrega. Cómo devolver un producto y reembolsos.": "{n} days from delivery. How to return a product and refunds.",
 "El cliente envía el producto y paga el envío de vuelta": "The customer ships the item and pays return shipping",
@@ -528,7 +528,7 @@
 "Leer el documento completo": "Read the full document",
 "El uso de cookies y del país de entrega se explica en": "How we use cookies and your delivery country is explained in",
 "Idioma del navegador": "Browser language",
-"En la primera visita, muestra el sitio en el idioma del navegador si es uno de los cuatro disponibles. La elección del visitante en el selector siempre tiene prioridad.": "On a first visit, show the site in the browser's language when it is one of the four available. The visitor's choice in the language selector always takes priority.",
+"En la primera visita, muestra el sitio en el idioma del navegador si es uno de los cinco disponibles. La elección del visitante en el selector siempre tiene prioridad.": "On the first visit, shows the site in the browser's language if it is one of the five available. The visitor's choice in the selector always takes priority.",
 "Envío gratis": "Free shipping",
 "El envío gratis depende del subtotal de esta tienda.": "Free shipping depends on your subtotal from this store.",
 "La tienda paga el envío y registra su propia guía.": "Your store pays for shipping and provides its own tracking number.",
@@ -1014,7 +1014,7 @@
 "Traducción automática desactivada": "Automatic translation turned off",
 "Traducción de productos": "Product translation",
 "Traducción guardada.": "Translation saved.",
-"Traduce el título, las descripciones, la guía de tallas y el SEO de cada producto a español, inglés, francés y criollo haitiano. El vendedor puede corregir cualquier idioma.": "Translates each product’s title, descriptions, size guide and SEO into Spanish, English, French and Haitian Creole. The seller can correct any language.",
+"Traduce el título, las descripciones, la guía de tallas y el SEO de cada producto a español, inglés, francés, criollo haitiano y portugués de Brasil. El vendedor puede corregir cualquier idioma.": "Translates each product's title, descriptions, size guide and SEO into Spanish, English, French, Haitian Creole and Brazilian Portuguese. The seller can correct any language.",
 "Traducido": "Translated",
 "Traducido automáticamente": "Automatically translated",
 "Traducidos: {a} · En cola: {b} · Fallidos: {c} · Sin traducir: {d}": "Translated: {a} · Queued: {b} · Failed: {c} · Not translated: {d}",
@@ -1267,5 +1267,7 @@
 "Tras este número de consultas sin éxito, el cobro pasa a revisión manual en Finanzas.": "After this many unsuccessful lookups, the charge goes to manual review in Finance.",
 "Depósitos de Stripe: días hacia atrás": "Stripe payouts: days back",
 "Cada hora se registran en contabilidad los depósitos de Stripe a tu banco (y los devueltos) de estos últimos días.": "Every hour, Stripe payouts to your bank (and returned ones) from these last days are recorded in the books.",
-"Depositado por Stripe en tu banco en el período: {a}": "Deposited by Stripe in your bank in the period: {a}"
+"Depositado por Stripe en tu banco en el período: {a}": "Deposited by Stripe in your bank in the period: {a}",
+"Portugués (Brasil)": "Portuguese (Brazil)",
+"Título (portugués de Brasil)": "Title (Brazilian Portuguese)"
 }

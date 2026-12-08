@@ -57,8 +57,8 @@ function TurnstileWidget({ siteKey, action, onToken, resetSignal }: { siteKey: s
           sitekey: siteKey,
           action,
           theme: 'auto',
-          // Cloudflare has no Haitian Creole: show the widget in French for 'ht'.
-          language: getLocale() === 'ht' ? 'fr' : getLocale(),
+          // Cloudflare has no Haitian Creole: show the widget in French for 'ht'; Brazilian Portuguese is 'pt-br'.
+          language: ({ ht: 'fr', pt: 'pt-br' } as Record<string, string>)[getLocale()] ?? getLocale(),
           callback: (t: string) => cb.current(t),
           'expired-callback': () => cb.current(null),
           'error-callback': () => cb.current(null),

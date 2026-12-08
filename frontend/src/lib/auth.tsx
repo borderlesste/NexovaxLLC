@@ -26,7 +26,7 @@ export interface Me {
   firstName?: string;
   lastName?: string;
   phone?: string;
-  locale?: 'es' | 'en' | 'fr' | 'ht';
+  locale?: 'es' | 'en' | 'fr' | 'ht' | 'pt';
   /** Saved browsing destination (ISO alpha-2), or null. */
   deliveryCountry?: string | null;
   avatarUrl?: string | null;

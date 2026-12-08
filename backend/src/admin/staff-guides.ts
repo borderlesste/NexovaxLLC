@@ -331,7 +331,7 @@ export const GUIDES: Guide[] = [
 ];
 
 
-const CHAIN: Record<Exclude<ApiLocale, 'es'>, ('en' | 'fr' | 'ht')[]> = { en: ['en'], fr: ['fr', 'en'], ht: ['ht', 'fr', 'en'] };
+const CHAIN: Record<Exclude<ApiLocale, 'es'>, ('en' | 'fr' | 'ht' | 'pt')[]> = { en: ['en'], fr: ['fr', 'en'], ht: ['ht', 'fr', 'en'], pt: ['pt'] };
 
 /** The guides the given staff roles may read, translated to the request language. */
 export function staffGuides(roles: string[], locale: ApiLocale): Guide[] {

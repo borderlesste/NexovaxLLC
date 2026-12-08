@@ -104,6 +104,7 @@ export class CatalogController {
         bodyEn: c.bodyEn ?? null,
         bodyFr: c.bodyFr ?? null,
         bodyHt: c.bodyHt ?? null,
+        bodyPt: c.bodyPt ?? null,
         rate: c.showRate && rate ? Number(rate.rate) : null,
         payoutMinimum: c.showPayoutMinimum && payout ? payout.minimum : null,
         // Funds wait for the longer of the payout policy's hold and the dispute window (Admin → Configuración →

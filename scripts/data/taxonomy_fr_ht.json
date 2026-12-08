@@ -1,4806 +1,6007 @@
 {
 "Figuras de acción": {
 "fr": "Figurines d’action",
-"ht": "Figi aksyon"
+"ht": "Figi aksyon",
+"pt": "Bonecos de ação"
 },
 "Ropa deportiva": {
 "fr": "Vêtements de sport",
-"ht": "Rad espò"
+"ht": "Rad espò",
+"pt": "Roupas esportivas"
 },
 "Ambientadores": {
 "fr": "Désodorisants",
-"ht": "Dezodoran lè"
+"ht": "Dezodoran lè",
+"pt": "Aromatizadores"
 },
 "Materiales de arte": {
 "fr": "Fournitures d’art",
-"ht": "Materyèl atistik"
+"ht": "Materyèl atistik",
+"pt": "Materiais de arte"
 },
 "Artes y manualidades": {
 "fr": "Arts et loisirs créatifs",
-"ht": "Atizana"
+"ht": "Atizana",
+"pt": "Artes e artesanato"
 },
 "Arte y manualidades": {
 "fr": "Arts, loisirs créatifs et fournitures",
-"ht": "Atizana ak materyèl kreyatif"
+"ht": "Atizana ak materyèl kreyatif",
+"pt": "Arte e artesanato"
 },
 "Ropa atlética": {
 "fr": "Vêtements de sport",
-"ht": "Rad espò"
+"ht": "Rad espò",
+"pt": "Roupas de ginástica"
 },
 "Calzado deportivo": {
 "fr": "Chaussures de sport",
-"ht": "Soulye espò"
+"ht": "Soulye espò",
+"pt": "Calçados esportivos"
 },
 "Audio y sonido": {
 "fr": "Audio et systèmes de son",
-"ht": "Odyo ak sistèm son"
+"ht": "Odyo ak sistèm son",
+"pt": "Áudio e som"
 },
 "Repuestos de auto": {
 "fr": "Pièces auto",
-"ht": "Pyès machin"
+"ht": "Pyès machin",
+"pt": "Peças automotivas"
 },
 "Automotriz": {
 "fr": "Automobile et industrie",
-"ht": "Machin ak endistri"
+"ht": "Machin ak endistri",
+"pt": "Automotivo"
 },
 "Herramientas automotrices": {
 "fr": "Outils automobiles",
-"ht": "Zouti machin"
+"ht": "Zouti machin",
+"pt": "Ferramentas automotivas"
 },
 "Bebés y maternidad": {
 "fr": "Bébé et maternité",
-"ht": "Tibebe ak matènite"
+"ht": "Tibebe ak matènite",
+"pt": "Bebês e maternidade"
 },
 "Biberones y accesorios": {
 "fr": "Biberons et accessoires",
-"ht": "Bibwon ak akseswa"
+"ht": "Bibwon ak akseswa",
+"pt": "Mamadeiras e acessórios"
 },
 "Portabebés": {
 "fr": "Porte-bébés",
-"ht": "Pòtè tibebe"
+"ht": "Pòtè tibebe",
+"pt": "Cangurus e slings"
 },
 "Ropa de bebé": {
 "fr": "Vêtements pour bébé",
-"ht": "Rad tibebe"
+"ht": "Rad tibebe",
+"pt": "Roupas de bebê"
 },
 "Equipo para bebé": {
 "fr": "Équipement pour bébé",
-"ht": "Ekipman tibebe"
+"ht": "Ekipman tibebe",
+"pt": "Equipamentos para bebê"
 },
 "Seguridad infantil": {
 "fr": "Sécurité bébé",
-"ht": "Sekirite tibebe"
+"ht": "Sekirite tibebe",
+"pt": "Segurança infantil"
 },
 "Juguetes para bebé": {
 "fr": "Jouets pour bébé",
-"ht": "Jwèt tibebe"
+"ht": "Jwèt tibebe",
+"pt": "Brinquedos para bebê"
 },
 "Mochilas": {
 "fr": "Sacs à dos",
-"ht": "Sakado"
+"ht": "Sakado",
+"pt": "Mochilas"
 },
 "Utensilios para hornear": {
 "fr": "Moules et ustensiles de pâtisserie",
-"ht": "Zouti pou fè gato"
+"ht": "Zouti pou fè gato",
+"pt": "Utensílios para assar"
 },
 "Repostería": {
 "fr": "Fournitures de pâtisserie",
-"ht": "Materyèl pou fè gato"
+"ht": "Materyèl pou fè gato",
+"pt": "Confeitaria"
 },
 "Globos": {
 "fr": "Ballons",
-"ht": "Blad"
+"ht": "Blad",
+"pt": "Balões"
 },
 "Béisbol": {
 "fr": "Baseball",
-"ht": "Bezbòl"
+"ht": "Bezbòl",
+"pt": "Beisebol"
 },
 "Baloncesto": {
 "fr": "Basketball",
-"ht": "Baskètbòl"
+"ht": "Baskètbòl",
+"pt": "Basquete"
 },
 "Baño y cuerpo": {
 "fr": "Bain et corps",
-"ht": "Beny ak kò"
+"ht": "Beny ak kò",
+"pt": "Banho e corpo"
 },
 "Artículos de baño": {
 "fr": "Articles de bain",
-"ht": "Atik pou beny"
+"ht": "Atik pou beny",
+"pt": "Artigos de banheiro"
 },
 "Baño del bebé": {
 "fr": "Toilette de bébé",
-"ht": "Beny tibebe"
+"ht": "Beny tibebe",
+"pt": "Banho do bebê"
 },
 "Belleza": {
 "fr": "Beauté et soins personnels",
-"ht": "Bote ak swen pèsonèl"
+"ht": "Bote ak swen pèsonèl",
+"pt": "Beleza"
 },
 "Herramientas de belleza": {
 "fr": "Outils et accessoires de beauté",
-"ht": "Zouti ak akseswa bote"
+"ht": "Zouti ak akseswa bote",
+"pt": "Ferramentas de beleza"
 },
 "Ropa de cama": {
 "fr": "Literie",
-"ht": "Dra ak kouvèti"
+"ht": "Dra ak kouvèti",
+"pt": "Roupa de cama"
 },
 "Artículos para aves": {
 "fr": "Articles pour oiseaux",
-"ht": "Atik pou zwazo"
+"ht": "Atik pou zwazo",
+"pt": "Artigos para aves"
 },
 "Decoración de cumpleaños": {
 "fr": "Décorations d’anniversaire",
-"ht": "Dekorasyon fèt"
+"ht": "Dekorasyon fèt",
+"pt": "Decoração de aniversário"
 },
 "Juegos de mesa": {
 "fr": "Jeux de société",
-"ht": "Jwèt sou tab"
+"ht": "Jwèt sou tab",
+"pt": "Jogos de tabuleiro"
 },
 "Libros": {
 "fr": "Livres",
-"ht": "Liv"
+"ht": "Liv",
+"pt": "Livros"
 },
 "Libros y entretenimiento": {
 "fr": "Livres, médias et divertissement",
-"ht": "Liv, medya ak divètisman"
+"ht": "Liv, medya ak divètisman",
+"pt": "Livros e entretenimento"
 },
 "Boxeo y artes marciales": {
 "fr": "Boxe et arts martiaux",
-"ht": "Bòks ak ar masyal"
+"ht": "Bòks ak ar masyal",
+"pt": "Boxe e artes marciais"
 },
 "Desayunos": {
 "fr": "Petit-déjeuner",
-"ht": "Manje maten"
+"ht": "Manje maten",
+"pt": "Café da manhã"
 },
 "Escobas y trapeadores": {
 "fr": "Balais et serpillières",
-"ht": "Bale ak mòp"
+"ht": "Bale ak mòp",
+"pt": "Vassouras e esfregões"
 },
 "Materiales de construcción": {
 "fr": "Matériaux de construction",
-"ht": "Materyèl konstriksyon"
+"ht": "Materyèl konstriksyon",
+"pt": "Materiais de construção"
 },
 "Juguetes de construcción": {
 "fr": "Jeux de construction",
-"ht": "Jwèt konstriksyon"
+"ht": "Jwèt konstriksyon",
+"pt": "Brinquedos de montar"
 },
 "Negocios y profesionales": {
 "fr": "Fournitures professionnelles",
-"ht": "Materyèl biznis"
+"ht": "Materyèl biznis",
+"pt": "Negócios e profissionais"
 },
 "Almacenamiento empresarial": {
 "fr": "Rangement et organisation professionnels",
-"ht": "Ranjman ak òganizasyon biznis"
+"ht": "Ranjman ak òganizasyon biznis",
+"pt": "Armazenamento empresarial"
 },
 "Calculadoras": {
 "fr": "Calculatrices",
-"ht": "Kalkilatris"
+"ht": "Kalkilatris",
+"pt": "Calculadoras"
 },
 "Cámaras y fotografía": {
 "fr": "Appareils photo et photographie",
-"ht": "Kamera ak fotografi"
+"ht": "Kamera ak fotografi",
+"pt": "Câmeras e fotografia"
 },
 "Camping y senderismo": {
 "fr": "Camping et randonnée",
-"ht": "Kan ak randone"
+"ht": "Kan ak randone",
+"pt": "Camping e trilhas"
 },
 "Dulces y chocolates": {
 "fr": "Bonbons et chocolat",
-"ht": "Bonbon ak chokola"
+"ht": "Bonbon ak chokola",
+"pt": "Doces e chocolates"
 },
 "Accesorios para auto": {
 "fr": "Accessoires auto",
-"ht": "Akseswa machin"
+"ht": "Akseswa machin",
+"pt": "Acessórios para carro"
 },
 "Cuidado del auto": {
 "fr": "Entretien et nettoyage auto",
-"ht": "Netwayaj machin"
+"ht": "Netwayaj machin",
+"pt": "Cuidados com o carro"
 },
 "Electrónica para auto": {
 "fr": "Électronique auto",
-"ht": "Elektwonik machin"
+"ht": "Elektwonik machin",
+"pt": "Eletrônicos para carro"
 },
 "Asientos para auto": {
 "fr": "Sièges auto",
-"ht": "Chèz machin pou timoun"
+"ht": "Chèz machin pou timoun",
+"pt": "Cadeirinhas para carro"
 },
 "Juegos de cartas": {
 "fr": "Jeux de cartes",
-"ht": "Jwèt kat"
+"ht": "Jwèt kat",
+"pt": "Jogos de cartas"
 },
 "Equipaje de mano": {
 "fr": "Bagages cabine",
-"ht": "Valiz kabin"
+"ht": "Valiz kabin",
+"pt": "Bagagem de mão"
 },
 "Artículos para gatos": {
 "fr": "Articles pour chats",
-"ht": "Atik pou chat"
+"ht": "Atik pou chat",
+"pt": "Artigos para gatos"
 },
 "Cargadores, cables y baterías": {
 "fr": "Chargeurs, câbles et batteries externes",
-"ht": "Chajè, kab ak batri ekstèn"
+"ht": "Chajè, kab ak batri ekstèn",
+"pt": "Carregadores, cabos e baterias"
 },
 "Navidad": {
 "fr": "Noël",
-"ht": "Nwèl"
+"ht": "Nwèl",
+"pt": "Natal"
 },
 "Utensilios de limpieza": {
 "fr": "Outils de nettoyage",
-"ht": "Zouti netwayaj"
+"ht": "Zouti netwayaj",
+"pt": "Utensílios de limpeza"
 },
 "Café": {
 "fr": "Café",
-"ht": "Kafe"
+"ht": "Kafe",
+"pt": "Café"
 },
 "Collares, correas y arneses": {
 "fr": "Colliers, laisses et harnais",
-"ht": "Kolye, lès ak ekipay pou bèt"
+"ht": "Kolye, lès ak ekipay pou bèt",
+"pt": "Coleiras, guias e peitorais"
 },
 "Coleccionables": {
 "fr": "Objets de collection",
-"ht": "Bagay pou koleksyon"
+"ht": "Bagay pou koleksyon",
+"pt": "Colecionáveis"
 },
 "Cómics y novelas gráficas": {
 "fr": "BD et romans graphiques",
-"ht": "Komik ak woman grafik"
+"ht": "Komik ak woman grafik",
+"pt": "Quadrinhos e graphic novels"
 },
 "Limpieza comercial": {
 "fr": "Produits d’entretien professionnels",
-"ht": "Pwodwi netwayaj pwofesyonèl"
+"ht": "Pwodwi netwayaj pwofesyonèl",
+"pt": "Limpeza comercial"
 },
 "Componentes de computadora": {
 "fr": "Composants et pièces d’ordinateur",
-"ht": "Pyès ak eleman òdinatè"
+"ht": "Pyès ak eleman òdinatè",
+"pt": "Componentes de computador"
 },
 "Computadoras y laptops": {
 "fr": "Ordinateurs, portables et accessoires",
-"ht": "Òdinatè, laptop ak akseswa"
+"ht": "Òdinatè, laptop ak akseswa",
+"pt": "Computadores e notebooks"
 },
 "Ollas y sartenes": {
 "fr": "Batterie de cuisine",
-"ht": "Chodyè ak kasròl"
+"ht": "Chodyè ak kasròl",
+"pt": "Panelas e frigideiras"
 },
 "Disfraces": {
 "fr": "Déguisements",
-"ht": "Kostim"
+"ht": "Kostim",
+"pt": "Fantasias"
 },
 "Suministros para manualidades": {
 "fr": "Fournitures pour loisirs créatifs",
-"ht": "Materyèl atizana"
+"ht": "Materyèl atizana",
+"pt": "Suprimentos para artesanato"
 },
 "Ciclismo": {
 "fr": "Cyclisme",
-"ht": "Bisiklèt"
+"ht": "Bisiklèt",
+"pt": "Ciclismo"
 },
 "Pañales": {
 "fr": "Change",
-"ht": "Kouchèt"
+"ht": "Kouchèt",
+"pt": "Fraldas"
 },
 "Vajillas y cristalería": {
 "fr": "Vaisselle et verrerie",
-"ht": "Asyèt ak vè"
+"ht": "Asyèt ak vè",
+"pt": "Louças e cristais"
 },
 "Lavado de platos": {
 "fr": "Produits pour la vaisselle",
-"ht": "Pwodwi pou lave asyèt"
+"ht": "Pwodwi pou lave asyèt",
+"pt": "Lavagem de louça"
 },
 "Kits de manualidades": {
 "fr": "Kits de bricolage créatif",
-"ht": "Twous atizana"
+"ht": "Twous atizana",
+"pt": "Kits de artesanato"
 },
 "Equipos de DJ": {
 "fr": "Équipement de DJ",
-"ht": "Ekipman DJ"
+"ht": "Ekipman DJ",
+"pt": "Equipamentos de DJ"
 },
 "Artículos para perros": {
 "fr": "Articles pour chiens",
-"ht": "Atik pou chen"
+"ht": "Atik pou chen",
+"pt": "Artigos para cães"
 },
 "Muñecas y accesorios": {
 "fr": "Poupées et accessoires",
-"ht": "Poupe ak akseswa"
+"ht": "Poupe ak akseswa",
+"pt": "Bonecas e acessórios"
 },
 "Dibujo y pintura": {
 "fr": "Dessin et peinture",
-"ht": "Desen ak penti"
+"ht": "Desen ak penti",
+"pt": "Desenho e pintura"
 },
 "Drones y accesorios": {
 "fr": "Drones et accessoires",
-"ht": "Dwòn ak akseswa"
+"ht": "Dwòn ak akseswa",
+"pt": "Drones e acessórios"
 },
 "Batería y percusión": {
 "fr": "Batteries et percussions",
-"ht": "Tanbou ak pèkisyon"
+"ht": "Tanbou ak pèkisyon",
+"pt": "Bateria e percussão"
 },
 "Bolsos de viaje": {
 "fr": "Sacs de voyage",
-"ht": "Sak vwayaj"
+"ht": "Sak vwayaj",
+"pt": "Bolsas de viagem"
 },
 "Semana Santa": {
 "fr": "Pâques",
-"ht": "Pak"
+"ht": "Pak",
+"pt": "Páscoa"
 },
 "Material educativo": {
 "fr": "Matériel éducatif",
-"ht": "Materyèl edikatif"
+"ht": "Materyèl edikatif",
+"pt": "Material educativo"
 },
 "Juguetes educativos": {
 "fr": "Jouets éducatifs",
-"ht": "Jwèt edikatif"
+"ht": "Jwèt edikatif",
+"pt": "Brinquedos educativos"
 },
 "Material eléctrico": {
 "fr": "Matériel électrique",
-"ht": "Materyèl elektrik"
+"ht": "Materyèl elektrik",
+"pt": "Material elétrico"
 },
 "Electrónica": {
 "fr": "Électronique et technologie",
-"ht": "Elektwonik ak teknoloji"
+"ht": "Elektwonik ak teknoloji",
+"pt": "Eletrônicos"
 },
 "Bebidas energéticas": {
 "fr": "Boissons énergisantes",
-"ht": "Bwason enèji"
+"ht": "Bwason enèji",
+"pt": "Energéticos"
 },
 "Accesorios ergonómicos": {
 "fr": "Accessoires ergonomiques",
-"ht": "Akseswa ègonomik"
+"ht": "Akseswa ègonomik",
+"pt": "Acessórios ergonômicos"
 },
 "Decoración de eventos": {
 "fr": "Décorations d’événements",
-"ht": "Dekorasyon evènman"
+"ht": "Dekorasyon evènman",
+"pt": "Decoração de eventos"
 },
 "Equipos de gimnasio": {
 "fr": "Fitness et équipement de gym",
-"ht": "Ekipman egzèsis ak jim"
+"ht": "Ekipman egzèsis ak jim",
+"pt": "Equipamentos de academia"
 },
 "Accesorios exteriores": {
 "fr": "Accessoires extérieurs",
-"ht": "Akseswa deyò machin"
+"ht": "Akseswa deyò machin",
+"pt": "Acessórios externos"
 },
 "Telas": {
 "fr": "Tissu",
-"ht": "Twal"
+"ht": "Twal",
+"pt": "Tecidos"
 },
 "Ropa": {
 "fr": "Mode et vêtements",
-"ht": "Mòd ak rad"
+"ht": "Mòd ak rad",
+"pt": "Roupas"
 },
 "Accesorios de moda": {
 "fr": "Accessoires de mode",
-"ht": "Akseswa mòd"
+"ht": "Akseswa mòd",
+"pt": "Acessórios de moda"
 },
 "Archivo y organización": {
 "fr": "Classement et organisation",
-"ht": "Klasman ak òganizasyon"
+"ht": "Klasman ak òganizasyon",
+"pt": "Arquivo e organização"
 },
 "Primeros auxilios": {
 "fr": "Fournitures de premiers secours",
-"ht": "Materyèl premye swen"
+"ht": "Materyèl premye swen",
+"pt": "Primeiros socorros"
 },
 "Peces y acuarios": {
 "fr": "Articles pour poissons et aquariums",
-"ht": "Atik pou pwason ak akwaryòm"
+"ht": "Atik pou pwason ak akwaryòm",
+"pt": "Peixes e aquários"
 },
 "Pesca": {
 "fr": "Pêche",
-"ht": "Lapèch"
+"ht": "Lapèch",
+"pt": "Pesca"
 },
 "Accesorios de fitness": {
 "fr": "Accessoires de fitness",
-"ht": "Akseswa egzèsis"
+"ht": "Akseswa egzèsis",
+"pt": "Acessórios de fitness"
 },
 "Recuperación deportiva": {
 "fr": "Équipement de récupération",
-"ht": "Ekipman rekiperasyon"
+"ht": "Ekipman rekiperasyon",
+"pt": "Recuperação esportiva"
 },
 "Alimentos y gourmet": {
 "fr": "Alimentation et épicerie fine",
-"ht": "Manje ak epis fen"
+"ht": "Manje ak epis fen",
+"pt": "Alimentos e gourmet"
 },
 "Fragancias y perfumes": {
 "fr": "Parfums",
-"ht": "Pafen"
+"ht": "Pafen",
+"pt": "Fragrâncias e perfumes"
 },
 "Muebles": {
 "fr": "Meubles",
-"ht": "Mèb"
+"ht": "Mèb",
+"pt": "Móveis"
 },
 "Accesorios gaming": {
 "fr": "Accessoires de jeux vidéo",
-"ht": "Akseswa jwèt videyo"
+"ht": "Akseswa jwèt videyo",
+"pt": "Acessórios gamer"
 },
 "PCs y laptops gaming": {
 "fr": "PC et portables gaming",
-"ht": "PC ak laptop gaming"
+"ht": "PC ak laptop gaming",
+"pt": "PCs e notebooks gamer"
 },
 "Jardín y exteriores": {
 "fr": "Jardin et vie extérieure",
-"ht": "Jaden ak lavi deyò"
+"ht": "Jaden ak lavi deyò",
+"pt": "Jardim e área externa"
 },
 "Suministros de jardín": {
 "fr": "Fournitures de jardin",
-"ht": "Materyèl jaden"
+"ht": "Materyèl jaden",
+"pt": "Suprimentos de jardim"
 },
 "Herramientas de jardinería": {
 "fr": "Outils de jardinage",
-"ht": "Zouti jaden"
+"ht": "Zouti jaden",
+"pt": "Ferramentas de jardinagem"
 },
 "Canastas de regalo": {
 "fr": "Paniers garnis",
-"ht": "Panye kado"
+"ht": "Panye kado",
+"pt": "Cestas de presente"
 },
 "Envoltura de regalos": {
 "fr": "Emballage cadeau",
-"ht": "Anbalaj kado"
+"ht": "Anbalaj kado",
+"pt": "Embalagens para presente"
 },
 "Alimentos gourmet": {
 "fr": "Épicerie fine",
-"ht": "Manje fen"
+"ht": "Manje fen",
+"pt": "Alimentos gourmet"
 },
 "GPS y navegación": {
 "fr": "GPS et navigation",
-"ht": "GPS ak navigasyon"
+"ht": "GPS ak navigasyon",
+"pt": "GPS e navegação"
 },
 "Parrillas y BBQ": {
 "fr": "Grills et barbecue",
-"ht": "Gri ak babekyou"
+"ht": "Gri ak babekyou",
+"pt": "Churrasqueiras e churrasco"
 },
 "Aseo de mascotas": {
 "fr": "Produits de toilettage",
-"ht": "Pwodwi toilèt"
+"ht": "Pwodwi toilèt",
+"pt": "Higiene de pets"
 },
 "Guitarras": {
 "fr": "Guitares",
-"ht": "Gita"
+"ht": "Gita",
+"pt": "Guitarras e violões"
 },
 "Cuidado del cabello": {
 "fr": "Soins capillaires",
-"ht": "Swen cheve"
+"ht": "Swen cheve",
+"pt": "Cuidados com o cabelo"
 },
 "Herramientas de peinado": {
 "fr": "Appareils de coiffure",
-"ht": "Aparèy pou cheve"
+"ht": "Aparèy pou cheve",
+"pt": "Ferramentas para penteado"
 },
 "Halloween": {
 "fr": "Halloween",
-"ht": "Halloween"
+"ht": "Halloween",
+"pt": "Halloween"
 },
 "Herramientas manuales": {
 "fr": "Outils à main",
-"ht": "Zouti alamen"
+"ht": "Zouti alamen",
+"pt": "Ferramentas manuais"
 },
 "Carteras y bolsos": {
 "fr": "Sacs à main",
-"ht": "Sakamen"
+"ht": "Sakamen",
+"pt": "Carteiras e bolsas"
 },
 "Ferretería": {
 "fr": "Quincaillerie",
-"ht": "Kenkayri"
+"ht": "Kenkayri",
+"pt": "Ferragens"
 },
 "Audífonos": {
 "fr": "Casques et écouteurs",
-"ht": "Kas ak ekoutè"
+"ht": "Kas ak ekoutè",
+"pt": "Fones de ouvido"
 },
 "Monitores de salud": {
 "fr": "Appareils de suivi de santé",
-"ht": "Aparèy pou swiv sante"
+"ht": "Aparèy pou swiv sante",
+"pt": "Monitores de saúde"
 },
 "Salud y bienestar": {
 "fr": "Santé, bien-être et médical",
-"ht": "Sante, byennèt ak medikal"
+"ht": "Sante, byennèt ak medikal",
+"pt": "Saúde e bem-estar"
 },
 "Accesorios de pasatiempos": {
 "fr": "Accessoires de loisirs",
-"ht": "Akseswa lwazi"
+"ht": "Akseswa lwazi",
+"pt": "Acessórios para hobbies"
 },
 "Decoración del hogar": {
 "fr": "Décoration intérieure",
-"ht": "Dekorasyon lakay"
+"ht": "Dekorasyon lakay",
+"pt": "Decoração da casa"
 },
 "Mejoras del hogar": {
 "fr": "Accessoires d’amélioration de l’habitat",
-"ht": "Akseswa amelyorasyon lakay"
+"ht": "Akseswa amelyorasyon lakay",
+"pt": "Reformas da casa"
 },
 "Oficina en casa": {
 "fr": "Bureau à domicile",
-"ht": "Biwo lakay"
+"ht": "Biwo lakay",
+"pt": "Home office"
 },
 "Reparaciones del hogar": {
 "fr": "Réparation de la maison",
-"ht": "Reparasyon lakay"
+"ht": "Reparasyon lakay",
+"pt": "Reparos domésticos"
 },
 "Hogar": {
 "fr": "Maison, cuisine et vie quotidienne",
-"ht": "Kay, kizin ak lavi"
+"ht": "Kay, kizin ak lavi",
+"pt": "Casa"
 },
 "Limpieza del hogar": {
 "fr": "Entretien de la maison",
-"ht": "Pwodwi menaj ak netwayaj"
+"ht": "Pwodwi menaj ak netwayaj",
+"pt": "Limpeza da casa"
 },
 "Productos de limpieza": {
 "fr": "Nettoyage de la maison",
-"ht": "Netwayaj lakay"
+"ht": "Netwayaj lakay",
+"pt": "Produtos de limpeza"
 },
 "Esenciales del hogar": {
 "fr": "Essentiels de la maison",
-"ht": "Bagay esansyèl lakay"
+"ht": "Bagay esansyèl lakay",
+"pt": "Essenciais para casa"
 },
 "Almacenamiento del hogar": {
 "fr": "Rangement de la maison",
-"ht": "Ranjman lakay"
+"ht": "Ranjman lakay",
+"pt": "Organização da casa"
 },
 "Equipos industriales": {
 "fr": "Équipement industriel",
-"ht": "Ekipman endistriyèl"
+"ht": "Ekipman endistriyèl",
+"pt": "Equipamentos industriais"
 },
 "Seguridad industrial": {
 "fr": "Sécurité industrielle",
-"ht": "Sekirite endistriyèl"
+"ht": "Sekirite endistriyèl",
+"pt": "Segurança industrial"
 },
 "Herramientas industriales": {
 "fr": "Outils industriels",
-"ht": "Zouti endistriyèl"
+"ht": "Zouti endistriyèl",
+"pt": "Ferramentas industriais"
 },
 "Tinta y tóner": {
 "fr": "Encre et toner",
-"ht": "Lank ak tonè"
+"ht": "Lank ak tonè",
+"pt": "Tinta e toner"
 },
 "Accesorios para instrumentos": {
 "fr": "Accessoires pour instruments",
-"ht": "Akseswa enstriman"
+"ht": "Akseswa enstriman",
+"pt": "Acessórios para instrumentos"
 },
 "Accesorios interiores": {
 "fr": "Accessoires intérieurs",
-"ht": "Akseswa anndan machin"
+"ht": "Akseswa anndan machin",
+"pt": "Acessórios internos"
 },
 "Comida internacional": {
 "fr": "Produits du monde",
-"ht": "Manje entènasyonal"
+"ht": "Manje entènasyonal",
+"pt": "Comida internacional"
 },
 "Riego": {
 "fr": "Irrigation",
-"ht": "Irigasyon"
+"ht": "Irigasyon",
+"pt": "Irrigação"
 },
 "Joyería": {
 "fr": "Bijoux",
-"ht": "Bijou"
+"ht": "Bijou",
+"pt": "Joias"
 },
 "Bisutería": {
 "fr": "Création de bijoux",
-"ht": "Fè bijou"
+"ht": "Fè bijou",
+"pt": "Bijuterias"
 },
 "Teclados y pianos": {
 "fr": "Claviers et pianos",
-"ht": "Klavye ak pyano"
+"ht": "Klavye ak pyano",
+"pt": "Teclados e pianos"
 },
 "Ropa infantil": {
 "fr": "Vêtements pour enfants",
-"ht": "Rad timoun"
+"ht": "Rad timoun",
+"pt": "Roupas infantis"
 },
 "Electrodomésticos de cocina": {
 "fr": "Électroménager de cuisine",
-"ht": "Aparèy kizin"
+"ht": "Aparèy kizin",
+"pt": "Eletroportáteis de cozinha"
 },
 "Utensilios de cocina": {
 "fr": "Ustensiles de cuisine",
-"ht": "Istansil kizin"
+"ht": "Istansil kizin",
+"pt": "Utensílios de cozinha"
 },
 "Tejido y crochet": {
 "fr": "Tricot et crochet",
-"ht": "Trikote ak kwochè"
+"ht": "Trikote ak kwochè",
+"pt": "Tricô e crochê"
 },
 "Etiquetas": {
 "fr": "Étiquettes",
-"ht": "Etikèt"
+"ht": "Etikèt",
+"pt": "Etiquetas"
 },
 "Accesorios de lavandería": {
 "fr": "Accessoires de lessive",
-"ht": "Akseswa lesiv"
+"ht": "Akseswa lesiv",
+"pt": "Acessórios de lavanderia"
 },
 "Lavandería": {
 "fr": "Produits de lessive",
-"ht": "Pwodwi lesiv"
+"ht": "Pwodwi lesiv",
+"pt": "Lavanderia"
 },
 "Herramientas de césped": {
 "fr": "Outils de jardin et pelouse",
-"ht": "Zouti gazon ak jaden"
+"ht": "Zouti gazon ak jaden",
+"pt": "Ferramentas para gramado"
 },
 "Cuidado del césped": {
 "fr": "Entretien de la pelouse",
-"ht": "Swen gazon"
+"ht": "Swen gazon",
+"pt": "Cuidados com o gramado"
 },
 "Iluminación": {
 "fr": "Éclairage",
-"ht": "Ekleraj"
+"ht": "Ekleraj",
+"pt": "Iluminação"
 },
 "Maletas y bolsos de viaje": {
 "fr": "Bagages et sacs de voyage",
-"ht": "Valiz ak sak vwayaj"
+"ht": "Valiz ak sak vwayaj",
+"pt": "Malas e bolsas de viagem"
 },
 "Accesorios de equipaje": {
 "fr": "Accessoires de bagages",
-"ht": "Akseswa valiz"
+"ht": "Akseswa valiz",
+"pt": "Acessórios de bagagem"
 },
 "Revistas": {
 "fr": "Magazines",
-"ht": "Magazin"
+"ht": "Magazin",
+"pt": "Revistas"
 },
 "Electrodomésticos": {
 "fr": "Gros électroménager",
-"ht": "Gwo aparèy menaj"
+"ht": "Gwo aparèy menaj",
+"pt": "Eletrodomésticos"
 },
 "Maquillaje y cosméticos": {
 "fr": "Maquillage et cosmétiques",
-"ht": "Makiyaj ak kosmetik"
+"ht": "Makiyaj ak kosmetik",
+"pt": "Maquiagem e cosméticos"
 },
 "Masaje y recuperación": {
 "fr": "Massage et récupération",
-"ht": "Masaj ak rekiperasyon"
+"ht": "Masaj ak rekiperasyon",
+"pt": "Massagem e recuperação"
 },
 "Manejo de materiales": {
 "fr": "Manutention",
-"ht": "Manutansyon"
+"ht": "Manutansyon",
+"pt": "Movimentação de materiais"
 },
 "Productos de maternidad": {
 "fr": "Produits de maternité",
-"ht": "Pwodwi matènite"
+"ht": "Pwodwi matènite",
+"pt": "Produtos de maternidade"
 },
 "Herramientas de medición": {
 "fr": "Outils de mesure",
-"ht": "Zouti pou mezire"
+"ht": "Zouti pou mezire",
+"pt": "Ferramentas de medição"
 },
 "Dispositivos médicos": {
 "fr": "Dispositifs médicaux",
-"ht": "Aparèy medikal"
+"ht": "Aparèy medikal",
+"pt": "Dispositivos médicos"
 },
 "Ropa de hombre": {
 "fr": "Vêtements pour homme",
-"ht": "Rad gason"
+"ht": "Rad gason",
+"pt": "Roupas masculinas"
 },
 "Cuidado masculino": {
 "fr": "Soins pour homme",
-"ht": "Swen pou gason"
+"ht": "Swen pou gason",
+"pt": "Cuidados masculinos"
 },
 "Calzado de hombre": {
 "fr": "Chaussures pour homme",
-"ht": "Soulye gason"
+"ht": "Soulye gason",
+"pt": "Calçados masculinos"
 },
 "Micrófonos": {
 "fr": "Microphones",
-"ht": "Mikwo"
+"ht": "Mikwo",
+"pt": "Microfones"
 },
 "Ayudas de movilidad": {
 "fr": "Aides à la mobilité et au quotidien",
-"ht": "Èd pou mobilite ak lavi chak jou"
+"ht": "Èd pou mobilite ak lavi chak jou",
+"pt": "Auxílio à mobilidade"
 },
 "Maquetas": {
 "fr": "Maquettes",
-"ht": "Twous modèl"
+"ht": "Twous modèl",
+"pt": "Maquetes"
 },
 "Monitores y pantallas": {
 "fr": "Écrans et moniteurs",
-"ht": "Ekran ak monitè"
+"ht": "Ekran ak monitè",
+"pt": "Monitores e telas"
 },
 "Repuestos de motocicleta": {
 "fr": "Pièces moto",
-"ht": "Pyès moto"
+"ht": "Pyès moto",
+"pt": "Peças de moto"
 },
 "Películas": {
 "fr": "Films et supports physiques",
-"ht": "Fim ak sipò fizik"
+"ht": "Fim ak sipò fizik",
+"pt": "Filmes"
 },
 "Música y vinilos": {
 "fr": "Musique et vinyles",
-"ht": "Mizik ak vinil"
+"ht": "Mizik ak vinil",
+"pt": "Música e vinis"
 },
 "Instrumentos musicales": {
 "fr": "Instruments de musique",
-"ht": "Enstriman mizik"
+"ht": "Enstriman mizik",
+"pt": "Instrumentos musicais"
 },
 "Cuidado de uñas": {
 "fr": "Soins des ongles",
-"ht": "Swen zong"
+"ht": "Swen zong",
+"pt": "Cuidados com as unhas"
 },
 "Redes y Wi-Fi": {
 "fr": "Réseaux et Wi-Fi",
-"ht": "Rezo ak Wi-Fi"
+"ht": "Rezo ak Wi-Fi",
+"pt": "Redes e Wi-Fi"
 },
 "Bebidas sin alcohol": {
 "fr": "Boissons sans alcool",
-"ht": "Bwason san alkòl"
+"ht": "Bwason san alkòl",
+"pt": "Bebidas sem álcool"
 },
 "Cuadernos y papel": {
 "fr": "Cahiers et papier",
-"ht": "Kaye ak papye"
+"ht": "Kaye ak papye",
+"pt": "Cadernos e papel"
 },
 "Decoración infantil": {
 "fr": "Décoration de chambre de bébé",
-"ht": "Dekorasyon chanm tibebe"
+"ht": "Dekorasyon chanm tibebe",
+"pt": "Decoração infantil"
 },
 "Muebles infantiles": {
 "fr": "Meubles de chambre de bébé",
-"ht": "Mèb chanm tibebe"
+"ht": "Mèb chanm tibebe",
+"pt": "Móveis infantis"
 },
 "Lactancia y alimentación": {
 "fr": "Allaitement et alimentation",
-"ht": "Tete ak manje tibebe"
+"ht": "Tete ak manje tibebe",
+"pt": "Amamentação e alimentação"
 },
 "Oficina y escolar": {
 "fr": "Fournitures de bureau et scolaires",
-"ht": "Materyèl biwo ak lekòl"
+"ht": "Materyèl biwo ak lekòl",
+"pt": "Escritório e escola"
 },
 "Electrónica de oficina": {
 "fr": "Électronique de bureau",
-"ht": "Elektwonik biwo"
+"ht": "Elektwonik biwo",
+"pt": "Eletrônicos de escritório"
 },
 "Muebles de oficina": {
 "fr": "Mobilier de bureau",
-"ht": "Mèb biwo"
+"ht": "Mèb biwo",
+"pt": "Móveis de escritório"
 },
 "Cuidado bucal": {
 "fr": "Hygiène bucco-dentaire",
-"ht": "Swen bouch"
+"ht": "Swen bouch",
+"pt": "Higiene bucal"
 },
 "Muebles de exterior": {
 "fr": "Mobilier d’extérieur",
-"ht": "Mèb deyò"
+"ht": "Mèb deyò",
+"pt": "Móveis para área externa"
 },
 "Iluminación exterior": {
 "fr": "Éclairage extérieur",
-"ht": "Ekleraj deyò"
+"ht": "Ekleraj deyò",
+"pt": "Iluminação externa"
 },
 "Recreación al aire libre": {
 "fr": "Loisirs de plein air",
-"ht": "Lwazi deyò"
+"ht": "Lwazi deyò",
+"pt": "Lazer ao ar livre"
 },
 "Almacenamiento exterior": {
 "fr": "Rangement extérieur",
-"ht": "Ranjman deyò"
+"ht": "Ranjman deyò",
+"pt": "Armazenamento externo"
 },
 "Snacks": {
 "fr": "Snacks emballés",
-"ht": "Ti goute anbale"
+"ht": "Ti goute anbale",
+"pt": "Snacks"
 },
 "Materiales de empaque": {
 "fr": "Matériaux d’emballage",
-"ht": "Materyèl anbalaj"
+"ht": "Materyèl anbalaj",
+"pt": "Materiais de embalagem"
 },
 "Pintura y suministros": {
 "fr": "Peinture et fournitures",
-"ht": "Penti ak materyèl"
+"ht": "Penti ak materyèl",
+"pt": "Tintas e suprimentos"
 },
 "Despensa": {
 "fr": "Produits d’épicerie de base",
-"ht": "Pwovizyon debaz"
+"ht": "Pwovizyon debaz",
+"pt": "Despensa"
 },
 "Papel y desechables": {
 "fr": "Papier et produits jetables",
-"ht": "Papye ak pwodwi jetab"
+"ht": "Papye ak pwodwi jetab",
+"pt": "Papel e descartáveis"
 },
 "Artículos de fiesta": {
 "fr": "Articles de fête",
-"ht": "Materyèl fèt"
+"ht": "Materyèl fèt",
+"pt": "Artigos de festa"
 },
 "Fiestas y temporadas": {
 "fr": "Fêtes, événements et saisons",
-"ht": "Fèt, evènman ak sezon"
+"ht": "Fèt, evènman ak sezon",
+"pt": "Festas e datas comemorativas"
 },
 "Porta pasaportes": {
 "fr": "Porte-passeports",
-"ht": "Pòt paspò"
+"ht": "Pòt paspò",
+"pt": "Porta-passaportes"
 },
 "Patio y terraza": {
 "fr": "Terrasse et vie extérieure",
-"ht": "Galri ak lavi deyò"
+"ht": "Galri ak lavi deyò",
+"pt": "Pátio e varanda"
 },
 "Accesorios de patio": {
 "fr": "Accessoires de terrasse",
-"ht": "Akseswa galri"
+"ht": "Akseswa galri",
+"pt": "Acessórios para pátio"
 },
 "Bolígrafos y lápices": {
 "fr": "Stylos, crayons et écriture",
-"ht": "Plim, kreyon ak zouti pou ekri"
+"ht": "Plim, kreyon ak zouti pou ekri",
+"pt": "Canetas e lápis"
 },
 "Higiene personal": {
 "fr": "Hygiène personnelle",
-"ht": "Ijyèn pèsonèl"
+"ht": "Ijyèn pèsonèl",
+"pt": "Higiene pessoal"
 },
 "Equipo de protección personal": {
 "fr": "Équipements de protection individuelle",
-"ht": "Ekipman pwoteksyon pèsonèl"
+"ht": "Ekipman pwoteksyon pèsonèl",
+"pt": "Equipamento de proteção individual"
 },
 "Control de plagas": {
 "fr": "Lutte antiparasitaire",
-"ht": "Kontwòl ensèk"
+"ht": "Kontwòl ensèk",
+"pt": "Controle de pragas"
 },
 "Camas para mascotas": {
 "fr": "Lits et meubles pour animaux",
-"ht": "Kabann ak mèb pou bèt"
+"ht": "Kabann ak mèb pou bèt",
+"pt": "Camas para pets"
 },
 "Alimento para mascotas": {
 "fr": "Nourriture pour animaux",
-"ht": "Manje bèt"
+"ht": "Manje bèt",
+"pt": "Ração para pets"
 },
 "Salud de mascotas": {
 "fr": "Santé et bien-être des animaux",
-"ht": "Sante ak byennèt bèt"
+"ht": "Sante ak byennèt bèt",
+"pt": "Saúde pet"
 },
 "Mascotas": {
 "fr": "Articles pour animaux",
-"ht": "Atik pou bèt"
+"ht": "Atik pou bèt",
+"pt": "Pets"
 },
 "Juguetes para mascotas": {
 "fr": "Jouets pour animaux",
-"ht": "Jwèt pou bèt"
+"ht": "Jwèt pou bèt",
+"pt": "Brinquedos para pets"
 },
 "Premios para mascotas": {
 "fr": "Friandises pour animaux",
-"ht": "Ti goute pou bèt"
+"ht": "Ti goute pou bèt",
+"pt": "Petiscos para pets"
 },
 "Plantas y macetas": {
 "fr": "Plantes et jardinières",
-"ht": "Plant ak po flè"
+"ht": "Plant ak po flè",
+"pt": "Plantas e vasos"
 },
 "Plomería": {
 "fr": "Plomberie",
-"ht": "Plonbri"
+"ht": "Plonbri",
+"pt": "Encanamento"
 },
 "Accesorios punto de venta": {
 "fr": "Accessoires de point de vente",
-"ht": "Akseswa pou kès"
+"ht": "Akseswa pou kès",
+"pt": "Acessórios para ponto de venda"
 },
 "Piscinas y accesorios": {
 "fr": "Piscines et accessoires",
-"ht": "Pisin ak akseswa"
+"ht": "Pisin ak akseswa",
+"pt": "Piscinas e acessórios"
 },
 "Herramientas eléctricas": {
 "fr": "Outils électriques",
-"ht": "Zouti elektrik"
+"ht": "Zouti elektrik",
+"pt": "Ferramentas elétricas"
 },
 "Equipos de presentación": {
 "fr": "Matériel de présentation",
-"ht": "Ekipman prezantasyon"
+"ht": "Ekipman prezantasyon",
+"pt": "Equipamentos de apresentação"
 },
 "Impresoras": {
 "fr": "Imprimantes",
-"ht": "Enprimant"
+"ht": "Enprimant",
+"pt": "Impressoras"
 },
 "Impresión y grabado": {
 "fr": "Impression et gravure",
-"ht": "Enpresyon ak gravi"
+"ht": "Enpresyon ak gravi",
+"pt": "Impressão e gravação"
 },
 "Audio profesional": {
 "fr": "Matériel audio professionnel",
-"ht": "Ekipman odyo pwofesyonèl"
+"ht": "Ekipman odyo pwofesyonèl",
+"pt": "Áudio profissional"
 },
 "Herramientas profesionales": {
 "fr": "Outils professionnels",
-"ht": "Zouti pwofesyonèl"
+"ht": "Zouti pwofesyonèl",
+"pt": "Ferramentas profissionais"
 },
 "Rompecabezas": {
 "fr": "Puzzles",
-"ht": "Pezèl"
+"ht": "Pezèl",
+"pt": "Quebra-cabeças"
 },
 "Juguetes a control remoto": {
 "fr": "Jouets radiocommandés",
-"ht": "Jwèt telekomand"
+"ht": "Jwèt telekomand",
+"pt": "Brinquedos de controle remoto"
 },
 "Piezas de repuesto": {
 "fr": "Pièces de rechange",
-"ht": "Pyès rechanj"
+"ht": "Pyès rechanj",
+"pt": "Peças de reposição"
 },
 "Artículos para reptiles": {
 "fr": "Articles pour reptiles",
-"ht": "Atik pou reptil"
+"ht": "Atik pou reptil",
+"pt": "Artigos para répteis"
 },
 "Suministros de restaurante": {
 "fr": "Fournitures de restauration",
-"ht": "Materyèl restoran"
+"ht": "Materyèl restoran",
+"pt": "Suprimentos para restaurante"
 },
 "Suministros de tienda": {
 "fr": "Fournitures de commerce",
-"ht": "Materyèl komès"
+"ht": "Materyèl komès",
+"pt": "Suprimentos para loja"
 },
 "Alfombras": {
 "fr": "Tapis et moquettes",
-"ht": "Tapi"
+"ht": "Tapi",
+"pt": "Tapetes"
 },
 "Running": {
 "fr": "Course à pied",
-"ht": "Kous apye"
+"ht": "Kous apye",
+"pt": "Corrida"
 },
 "Equipos de seguridad": {
 "fr": "Équipement de sécurité",
-"ht": "Ekipman sekirite"
+"ht": "Ekipman sekirite",
+"pt": "Equipamentos de segurança"
 },
 "Salsas y condimentos": {
 "fr": "Sauces et condiments",
-"ht": "Sòs ak kondiman"
+"ht": "Sòs ak kondiman",
+"pt": "Molhos e condimentos"
 },
 "Escáneres": {
 "fr": "Scanners",
-"ht": "Eskanè"
+"ht": "Eskanè",
+"pt": "Scanners"
 },
 "Útiles escolares": {
 "fr": "Fournitures scolaires",
-"ht": "Materyèl lekòl"
+"ht": "Materyèl lekòl",
+"pt": "Material escolar"
 },
 "Scrapbooking": {
 "fr": "Scrapbooking",
-"ht": "Scrapbooking"
+"ht": "Scrapbooking",
+"pt": "Scrapbooking"
 },
 "Escultura y modelado": {
 "fr": "Sculpture et modelage",
-"ht": "Eskilti ak modlaj"
+"ht": "Eskilti ak modlaj",
+"pt": "Escultura e modelagem"
 },
 "Decoración de temporada": {
 "fr": "Décorations saisonnières",
-"ht": "Dekorasyon sezon"
+"ht": "Dekorasyon sezon",
+"pt": "Decoração sazonal"
 },
 "Cámaras de seguridad": {
 "fr": "Caméras et systèmes de sécurité",
-"ht": "Kamera ak sistèm sekirite"
+"ht": "Kamera ak sistèm sekirite",
+"pt": "Câmeras de segurança"
 },
 "Costura": {
 "fr": "Couture",
-"ht": "Koud"
+"ht": "Koud",
+"pt": "Costura"
 },
 "Costura y telas": {
 "fr": "Couture et tissus",
-"ht": "Koud ak twal"
+"ht": "Koud ak twal",
+"pt": "Costura e tecidos"
 },
 "Afeitado y depilación": {
 "fr": "Rasage et épilation",
-"ht": "Raze ak retire pwal"
+"ht": "Raze ak retire pwal",
+"pt": "Barbear e depilação"
 },
 "Envíos y empaques": {
 "fr": "Fournitures d’expédition et d’emballage",
-"ht": "Materyèl pou voye ak anbale"
+"ht": "Materyèl pou voye ak anbale",
+"pt": "Envios e embalagens"
 },
 "Cuidado de la piel": {
 "fr": "Soins de la peau",
-"ht": "Swen po"
+"ht": "Swen po",
+"pt": "Cuidados com a pele"
 },
 "Descanso y relajación": {
 "fr": "Sommeil et relaxation",
-"ht": "Dòmi ak detant"
+"ht": "Dòmi ak detant",
+"pt": "Descanso e relaxamento"
 },
 "Pequeños animales": {
 "fr": "Articles pour petits animaux",
-"ht": "Atik pou ti bèt"
+"ht": "Atik pou ti bèt",
+"pt": "Pequenos animais"
 },
 "Hogar inteligente": {
 "fr": "Maison connectée",
-"ht": "Aparèy kay entelijan"
+"ht": "Aparèy kay entelijan",
+"pt": "Casa inteligente"
 },
 "Celulares": {
 "fr": "Smartphones et téléphones mobiles",
-"ht": "Telefòn entelijan ak selilè"
+"ht": "Telefòn entelijan ak selilè",
+"pt": "Celulares"
 },
 "Smartwatches y wearables": {
 "fr": "Montres connectées et objets connectés",
-"ht": "Mont entelijan ak aparèy pote"
+"ht": "Mont entelijan ak aparèy pote",
+"pt": "Smartwatches e wearables"
 },
 "Fútbol": {
 "fr": "Football",
-"ht": "Foutbòl"
+"ht": "Foutbòl",
+"pt": "Futebol"
 },
 "Alimentos especiales": {
 "fr": "Alimentation de spécialité",
-"ht": "Manje espesyal"
+"ht": "Manje espesyal",
+"pt": "Alimentos especiais"
 },
 "Deportes": {
 "fr": "Sports et plein air",
-"ht": "Espò ak deyò"
+"ht": "Espò ak deyò",
+"pt": "Esportes"
 },
 "Accesorios deportivos": {
 "fr": "Accessoires de sport",
-"ht": "Akseswa espò"
+"ht": "Akseswa espò",
+"pt": "Acessórios esportivos"
 },
 "Papelería": {
 "fr": "Papeterie",
-"ht": "Papetri"
+"ht": "Papetri",
+"pt": "Papelaria"
 },
 "Almacenamiento y organización": {
 "fr": "Rangement et organisation",
-"ht": "Ranjman ak òganizasyon"
+"ht": "Ranjman ak òganizasyon",
+"pt": "Armazenamento e organização"
 },
 "Coches de bebé": {
 "fr": "Poussettes",
-"ht": "Pousèt"
+"ht": "Pousèt",
+"pt": "Carrinhos de bebê"
 },
 "Grabación de estudio": {
 "fr": "Matériel d’enregistrement studio",
-"ht": "Ekipman anrejistreman estidyo"
+"ht": "Ekipman anrejistreman estidyo",
+"pt": "Gravação de estúdio"
 },
 "Maletas": {
 "fr": "Valises",
-"ht": "Valiz"
+"ht": "Valiz",
+"pt": "Malas"
 },
 "Gafas y lentes de sol": {
 "fr": "Lunettes de soleil et lunettes",
-"ht": "Linèt solèy ak linèt"
+"ht": "Linèt solèy ak linèt",
+"pt": "Óculos e óculos de sol"
 },
 "Natación": {
 "fr": "Natation",
-"ht": "Naje"
+"ht": "Naje",
+"pt": "Natação"
 },
 "Trajes de baño": {
 "fr": "Maillots de bain",
-"ht": "Kostim de ben"
+"ht": "Kostim de ben",
+"pt": "Moda praia"
 },
 "Tablets y lectores": {
 "fr": "Tablettes et liseuses",
-"ht": "Tablèt ak liseuz"
+"ht": "Tablèt ak liseuz",
+"pt": "Tablets e leitores digitais"
 },
 "Té": {
 "fr": "Thé",
-"ht": "Te"
+"ht": "Te",
+"pt": "Chá"
 },
 "Tenis y raqueta": {
 "fr": "Tennis et sports de raquette",
-"ht": "Tenis ak espò rakèt"
+"ht": "Tenis ak espò rakèt",
+"pt": "Tênis e raquete"
 },
 "Libros de texto": {
 "fr": "Manuels scolaires",
-"ht": "Liv lekòl"
+"ht": "Liv lekòl",
+"pt": "Livros didáticos"
 },
 "Neumáticos y aros": {
 "fr": "Pneus et jantes",
-"ht": "Kawotchou ak wou"
+"ht": "Kawotchou ak wou",
+"pt": "Pneus e rodas"
 },
 "Neceseres": {
 "fr": "Trousses de toilette",
-"ht": "Sak twalèt"
+"ht": "Sak twalèt",
+"pt": "Nécessaires"
 },
 "Organizadores de herramientas": {
 "fr": "Rangement d’outils",
-"ht": "Ranjman zouti"
+"ht": "Ranjman zouti",
+"pt": "Organizadores de ferramentas"
 },
 "Herramientas y ferretería": {
 "fr": "Outils, quincaillerie et bricolage",
-"ht": "Zouti, kenkayri ak amelyorasyon lakay"
+"ht": "Zouti, kenkayri ak amelyorasyon lakay",
+"pt": "Ferramentas e ferragens"
 },
 "Juguetes": {
 "fr": "Jouets",
-"ht": "Jwèt"
+"ht": "Jwèt",
+"pt": "Brinquedos"
 },
 "Cartas coleccionables": {
 "fr": "Cartes à collectionner",
-"ht": "Kat pou koleksyon"
+"ht": "Kat pou koleksyon",
+"pt": "Cartas colecionáveis"
 },
 "Bolsas de basura": {
 "fr": "Sacs poubelle",
-"ht": "Sak fatra"
+"ht": "Sak fatra",
+"pt": "Sacos de lixo"
 },
 "Transportadoras de viaje": {
 "fr": "Voyage et porte-bébés",
-"ht": "Vwayaj ak pòtè"
+"ht": "Vwayaj ak pòtè",
+"pt": "Caixas de transporte"
 },
 "Viajes y equipaje": {
 "fr": "Voyage et bagages",
-"ht": "Vwayaj ak valiz"
+"ht": "Vwayaj ak valiz",
+"pt": "Viagem e bagagem"
 },
 "Accesorios de viaje": {
 "fr": "Accessoires de voyage",
-"ht": "Akseswa vwayaj"
+"ht": "Akseswa vwayaj",
+"pt": "Acessórios de viagem"
 },
 "Mochilas de viaje": {
 "fr": "Sacs à dos de voyage",
-"ht": "Sakado vwayaj"
+"ht": "Sakado vwayaj",
+"pt": "Mochilas de viagem"
 },
 "Organizadores de viaje": {
 "fr": "Organisateurs de voyage",
-"ht": "Òganizatè vwayaj"
+"ht": "Òganizatè vwayaj",
+"pt": "Organizadores de viagem"
 },
 "Almohadas de viaje": {
 "fr": "Oreillers de voyage",
-"ht": "Zòrye vwayaj"
+"ht": "Zòrye vwayaj",
+"pt": "Travesseiros de viagem"
 },
 "TV y cine en casa": {
 "fr": "TV et home cinéma",
-"ht": "Televizyon ak sinema lakay"
+"ht": "Televizyon ak sinema lakay",
+"pt": "TV e home theater"
 },
 "Ropa interior y pijamas": {
 "fr": "Sous-vêtements et vêtements de nuit",
-"ht": "Kalson ak rad pou dòmi"
+"ht": "Kalson ak rad pou dòmi",
+"pt": "Roupas íntimas e pijamas"
 },
 "San Valentín": {
 "fr": "Saint-Valentin",
-"ht": "Jou Sen Valanten"
+"ht": "Jou Sen Valanten",
+"pt": "Dia dos Namorados"
 },
 "Consolas de videojuegos": {
 "fr": "Consoles de jeux vidéo",
-"ht": "Konsòl jwèt videyo"
+"ht": "Konsòl jwèt videyo",
+"pt": "Consoles de videogame"
 },
 "Vitaminas y suplementos": {
 "fr": "Vitamines et compléments",
-"ht": "Vitamin ak sipleman"
+"ht": "Vitamin ak sipleman",
+"pt": "Vitaminas e suplementos"
 },
 "Suministros de almacén": {
 "fr": "Fournitures d’entrepôt",
-"ht": "Materyèl depo"
+"ht": "Materyèl depo",
+"pt": "Suprimentos para armazém"
 },
 "Relojes": {
 "fr": "Montres",
-"ht": "Mont"
+"ht": "Mont",
+"pt": "Relógios"
 },
 "Deportes acuáticos": {
 "fr": "Sports nautiques",
-"ht": "Espò dlo"
+"ht": "Espò dlo",
+"pt": "Esportes aquáticos"
 },
 "Artículos de boda": {
 "fr": "Articles de mariage",
-"ht": "Materyèl maryaj"
+"ht": "Materyèl maryaj",
+"pt": "Artigos para casamento"
 },
 "Accesorios de bienestar": {
 "fr": "Accessoires de bien-être",
-"ht": "Akseswa byennèt"
+"ht": "Akseswa byennèt",
+"pt": "Acessórios de bem-estar"
 },
 "Ropa de mujer": {
 "fr": "Vêtements pour femme",
-"ht": "Rad fanm"
+"ht": "Rad fanm",
+"pt": "Roupas femininas"
 },
 "Calzado de mujer": {
 "fr": "Chaussures pour femme",
-"ht": "Soulye fanm"
+"ht": "Soulye fanm",
+"pt": "Calçados femininos"
 },
 "Equipos de taller": {
 "fr": "Équipement d’atelier",
-"ht": "Ekipman atelye"
+"ht": "Ekipman atelye",
+"pt": "Equipamentos de oficina"
 },
 "Precisión": {
 "fr": "Précision",
-"ht": "Presizyon"
+"ht": "Presizyon",
+"pt": "Precisão"
 },
 "Ingredientes activos": {
 "fr": "Principes actifs",
-"ht": "Engredyan aktif"
+"ht": "Engredyan aktif",
+"pt": "Princípios ativos"
 },
 "Cancelación activa de ruido": {
 "fr": "Réduction de bruit active",
-"ht": "Anile bri aktif"
+"ht": "Anile bri aktif",
+"pt": "Cancelamento ativo de ruído"
 },
 "Ajustable": {
 "fr": "Réglable",
-"ht": "Ajistab"
+"ht": "Ajistab",
+"pt": "Ajustável"
 },
 "Grupo de edad": {
 "fr": "Tranche d’âge",
-"ht": "Gwoup laj"
+"ht": "Gwoup laj",
+"pt": "Faixa etária"
 },
 "Alérgenos": {
 "fr": "Informations sur les allergènes",
-"ht": "Enfòmasyon sou alèjen"
+"ht": "Enfòmasyon sou alèjen",
+"pt": "Alérgenos"
 },
 "Animal": {
 "fr": "Animal",
-"ht": "Bèt"
+"ht": "Bèt",
+"pt": "Animal"
 },
 "Artista": {
 "fr": "Artiste",
-"ht": "Atis"
+"ht": "Atis",
+"pt": "Artista"
 },
 "Requiere ensamblaje": {
 "fr": "Montage requis",
-"ht": "Bezwen monte l"
+"ht": "Bezwen monte l",
+"pt": "Requer montagem"
 },
 "Canales de audio": {
 "fr": "Canaux audio",
-"ht": "Kanal odyo"
+"ht": "Kanal odyo",
+"pt": "Canais de áudio"
 },
 "Autor": {
 "fr": "Auteur",
-"ht": "Otè"
+"ht": "Otè",
+"pt": "Autor"
 },
 "Solo B": {
 "fr": "B uniquement",
-"ht": "B sèlman"
+"ht": "B sèlman",
+"pt": "Somente B"
 },
 "Tipo de bolso": {
 "fr": "Type de sac",
-"ht": "Kalite sak"
+"ht": "Kalite sak",
+"pt": "Tipo de bolsa"
 },
 "Material de la correa": {
 "fr": "Matériau du bracelet",
-"ht": "Materyèl braslè a"
+"ht": "Materyèl braslè a",
+"pt": "Material da pulseira"
 },
 "Tipo de base": {
 "fr": "Type de base",
-"ht": "Kalite baz"
+"ht": "Kalite baz",
+"pt": "Tipo de base"
 },
 "Contenido de la canasta": {
 "fr": "Contenu du panier",
-"ht": "Sa ki nan panye a"
+"ht": "Sa ki nan panye a",
+"pt": "Conteúdo da cesta"
 },
 "Capacidad de batería": {
 "fr": "Capacité de la batterie",
-"ht": "Kapasite batri"
+"ht": "Kapasite batri",
+"pt": "Capacidade da bateria"
 },
 "Batería incluida": {
 "fr": "Batterie incluse",
-"ht": "Batri ladan l"
+"ht": "Batri ladan l",
+"pt": "Bateria inclusa"
 },
 "Duración de batería": {
 "fr": "Autonomie de la batterie",
-"ht": "Dire batri"
+"ht": "Dire batri",
+"pt": "Duração da bateria"
 },
 "Origen del grano": {
 "fr": "Origine du grain",
-"ht": "Orijin grenn nan"
+"ht": "Orijin grenn nan",
+"pt": "Origem do grão"
 },
 "Libre de BPA": {
 "fr": "Sans BPA",
-"ht": "San BPA"
+"ht": "San BPA",
+"pt": "Livre de BPA"
 },
 "Brillo": {
 "fr": "Luminosité",
-"ht": "Klète"
+"ht": "Klète",
+"pt": "Brilho"
 },
 "Micrófono integrado": {
 "fr": "Microphone intégré",
-"ht": "Mikwo entegre"
+"ht": "Mikwo entegre",
+"pt": "Microfone embutido"
 },
 "Largo del cable": {
 "fr": "Longueur du câble",
-"ht": "Longè kab la"
+"ht": "Longè kab la",
+"pt": "Comprimento do cabo"
 },
 "Contenido de cafeína": {
 "fr": "Teneur en caféine",
-"ht": "Kantite kafeyin"
+"ht": "Kantite kafeyin",
+"pt": "Teor de cafeína"
 },
 "Cafeína por porción": {
 "fr": "Caféine par portion",
-"ht": "Kafeyin pa pòsyon"
+"ht": "Kafeyin pa pòsyon",
+"pt": "Cafeína por porção"
 },
 "Resolución de cámara": {
 "fr": "Résolution de la caméra",
-"ht": "Rezolisyon kamera"
+"ht": "Rezolisyon kamera",
+"pt": "Resolução da câmera"
 },
 "Capacidad": {
 "fr": "Capacité",
-"ht": "Kapasite"
+"ht": "Kapasite",
+"pt": "Capacidade"
 },
 "Capacidad (personas)": {
 "fr": "Capacité (personnes)",
-"ht": "Kapasite (moun)"
+"ht": "Kapasite (moun)",
+"pt": "Capacidade (pessoas)"
 },
 "Instrucciones de cuidado": {
 "fr": "Instructions d’entretien",
-"ht": "Enstriksyon pou swen"
+"ht": "Enstriksyon pou swen",
+"pt": "Instruções de cuidado"
 },
 "Bloqueo de operador": {
 "fr": "Statut de verrouillage opérateur",
-"ht": "Eta bloke operatè"
+"ht": "Eta bloke operatè",
+"pt": "Bloqueio de operadora"
 },
 "Diámetro de la caja": {
 "fr": "Diamètre du boîtier",
-"ht": "Dyamèt bwatye a"
+"ht": "Dyamèt bwatye a",
+"pt": "Diâmetro da caixa"
 },
 "Red celular": {
 "fr": "Réseau cellulaire",
-"ht": "Rezo selilè"
+"ht": "Rezo selilè",
+"pt": "Rede celular"
 },
 "Personaje / franquicia": {
 "fr": "Personnage / franchise",
-"ht": "Pèsonaj / franchiz"
+"ht": "Pèsonaj / franchiz",
+"pt": "Personagem / franquia"
 },
 "Rango de edad infantil": {
 "fr": "Tranche d’âge de l’enfant",
-"ht": "Laj timoun nan"
+"ht": "Laj timoun nan",
+"pt": "Faixa etária infantil"
 },
 "Rango de peso infantil": {
 "fr": "Plage de poids de l’enfant",
-"ht": "Pwa timoun nan"
+"ht": "Pwa timoun nan",
+"pt": "Faixa de peso infantil"
 },
 "Tipo de cierre": {
 "fr": "Type de fermeture",
-"ht": "Kalite fèmen"
+"ht": "Kalite fèmen",
+"pt": "Tipo de fecho"
 },
 "Impresión a color": {
 "fr": "Impression couleur",
-"ht": "Enpresyon an koulè"
+"ht": "Enpresyon an koulè",
+"pt": "Impressão colorida"
 },
 "Temperatura de color": {
 "fr": "Température de couleur",
-"ht": "Tanperati koulè"
+"ht": "Tanperati koulè",
+"pt": "Temperatura de cor"
 },
 "Estufas compatibles": {
 "fr": "Plaques compatibles",
-"ht": "Recho ki konpatib"
+"ht": "Recho ki konpatib",
+"pt": "Fogões compatíveis"
 },
 "Compatible con": {
 "fr": "Compatible avec",
-"ht": "Konpatib ak"
+"ht": "Konpatib ak",
+"pt": "Compatível com"
 },
 "Tamaño de conexión": {
 "fr": "Taille de raccord",
-"ht": "Gwosè koneksyon"
+"ht": "Gwosè koneksyon",
+"pt": "Tamanho da conexão"
 },
 "Conectividad": {
 "fr": "Connectivité",
-"ht": "Koneksyon"
+"ht": "Koneksyon",
+"pt": "Conectividade"
 },
 "Tipo de conector": {
 "fr": "Type de connecteur",
-"ht": "Kalite konektè"
+"ht": "Kalite konektè",
+"pt": "Tipo de conector"
 },
 "Clasificación de contenido": {
 "fr": "Classification du contenu",
-"ht": "Klasifikasyon kontni"
+"ht": "Klasifikasyon kontni",
+"pt": "Classificação indicativa"
 },
 "Convertible": {
 "fr": "Convertible",
-"ht": "Konvètib"
+"ht": "Konvètib",
+"pt": "Conversível"
 },
 "Área de cobertura": {
 "fr": "Surface couverte",
-"ht": "Zòn ki kouvri"
+"ht": "Zòn ki kouvri",
+"pt": "Área de cobertura"
 },
 "Cocina": {
 "fr": "Cuisine",
-"ht": "Kizin"
+"ht": "Kizin",
+"pt": "Cozinha"
 },
 "Corriente nominal": {
 "fr": "Intensité nominale",
-"ht": "Kouran nominal"
+"ht": "Kouran nominal",
+"pt": "Corrente nominal"
 },
 "Pantalla curva": {
 "fr": "Écran incurvé",
-"ht": "Ekran koube"
+"ht": "Ekran koube",
+"pt": "Tela curva"
 },
 "Ancho de corte": {
 "fr": "Largeur de coupe",
-"ht": "Lajè koupe"
+"ht": "Lajè koupe",
+"pt": "Largura de corte"
 },
 "Preferencias dietéticas": {
 "fr": "Préférences alimentaires",
-"ht": "Preferans manje"
+"ht": "Preferans manje",
+"pt": "Preferências alimentares"
 },
 "Regulable": {
 "fr": "Variateur compatible",
-"ht": "Ka ajiste limyè"
+"ht": "Ka ajiste limyè",
+"pt": "Regulável"
 },
 "Apto para lavavajillas": {
 "fr": "Passe au lave-vaisselle",
-"ht": "Ka lave nan machin asyèt"
+"ht": "Ka lave nan machin asyèt",
+"pt": "Pode ir à lava-louças"
 },
 "Resolución de pantalla": {
 "fr": "Résolution d’écran",
-"ht": "Rezolisyon ekran"
+"ht": "Rezolisyon ekran",
+"pt": "Resolução da tela"
 },
 "Edición": {
 "fr": "Édition",
-"ht": "Edisyon"
+"ht": "Edisyon",
+"pt": "Edição"
 },
 "Nivel educativo": {
 "fr": "Niveau scolaire",
-"ht": "Nivo lekòl"
+"ht": "Nivo lekòl",
+"pt": "Nível de ensino"
 },
 "Enfoque educativo": {
 "fr": "Objectif éducatif",
-"ht": "Objektif edikatif"
+"ht": "Objektif edikatif",
+"pt": "Foco educacional"
 },
 "Eficiencia energética": {
 "fr": "Classe d’efficacité énergétique",
-"ht": "Klas efikasite enèji"
+"ht": "Klas efikasite enèji",
+"pt": "Eficiência energética"
 },
 "Expandible": {
 "fr": "Extensible",
-"ht": "Ka elaji"
+"ht": "Ka elaji",
+"pt": "Expansível"
 },
 "Ancho de la tela": {
 "fr": "Largeur du tissu",
-"ht": "Lajè twal"
+"ht": "Lajè twal",
+"pt": "Largura do tecido"
 },
 "Acabado": {
 "fr": "Finition",
-"ht": "Fini"
+"ht": "Fini",
+"pt": "Acabamento"
 },
 "Ajuste": {
 "fr": "Coupe",
-"ht": "Fòm sou kò"
+"ht": "Fòm sou kò",
+"pt": "Caimento"
 },
 "Tiempo de vuelo": {
 "fr": "Temps de vol",
-"ht": "Tan vòl"
+"ht": "Tan vòl",
+"pt": "Tempo de voo"
 },
 "Plegable": {
 "fr": "Pliable",
-"ht": "Ka pliye"
+"ht": "Ka pliye",
+"pt": "Dobrável"
 },
 "Presentación": {
 "fr": "Forme",
-"ht": "Fòm"
+"ht": "Fòm",
+"pt": "Apresentação"
 },
 "Factor de forma": {
 "fr": "Format physique",
-"ht": "Fòma"
+"ht": "Fòma",
+"pt": "Formato"
 },
 "Formato del libro": {
 "fr": "Format",
-"ht": "Fòma"
+"ht": "Fòma",
+"pt": "Formato do livro"
 },
 "Concentración de fragancia": {
 "fr": "Concentration du parfum",
-"ht": "Konsantrasyon pafen"
+"ht": "Konsantrasyon pafen",
+"pt": "Concentração da fragrância"
 },
 "Material del marco": {
 "fr": "Matériau du cadre",
-"ht": "Materyèl ankadreman"
+"ht": "Materyèl ankadreman",
+"pt": "Material da armação"
 },
 "Tipo de combustible": {
 "fr": "Type de carburant",
-"ht": "Kalite gaz"
+"ht": "Kalite gaz",
+"pt": "Tipo de combustível"
 },
 "Funciones": {
 "fr": "Fonctions",
-"ht": "Fonksyon"
+"ht": "Fonksyon",
+"pt": "Funções"
 },
 "Plataforma de juego": {
 "fr": "Plateforme de jeu",
-"ht": "Platfòm jwèt"
+"ht": "Platfòm jwèt",
+"pt": "Plataforma de jogo"
 },
 "Tipo de prenda": {
 "fr": "Type de vêtement",
-"ht": "Kalite rad"
+"ht": "Kalite rad",
+"pt": "Tipo de peça"
 },
 "Piedra preciosa": {
 "fr": "Pierre précieuse",
-"ht": "Pyè presye"
+"ht": "Pyè presye",
+"pt": "Pedra preciosa"
 },
 "Dirigido a": {
 "fr": "Genre",
-"ht": "Sèks"
+"ht": "Sèks",
+"pt": "Destinado a"
 },
 "Género": {
 "fr": "Genre",
-"ht": "Jan"
+"ht": "Jan",
+"pt": "Gênero"
 },
 "Gráficos (GPU)": {
 "fr": "Carte graphique (GPU)",
-"ht": "Kat grafik (GPU)"
+"ht": "Kat grafik (GPU)",
+"pt": "Gráficos (GPU)"
 },
 "Tipo de cabello": {
 "fr": "Type de cheveux",
-"ht": "Kalite cheve"
+"ht": "Kalite cheve",
+"pt": "Tipo de cabelo"
 },
 "Lateralidad": {
 "fr": "Latéralité",
-"ht": "Men dwat / goch"
+"ht": "Men dwat / goch",
+"pt": "Lateralidade"
 },
 "Sensores de salud": {
 "fr": "Capteurs de santé",
-"ht": "Detektè sante"
+"ht": "Detektè sante",
+"pt": "Sensores de saúde"
 },
 "Atributo inactivo": {
 "fr": "Attribut inactif",
-"ht": "Atribi inaktif"
+"ht": "Atribi inaktif",
+"pt": "Atributo inativo"
 },
 "Uso interior / exterior": {
 "fr": "Usage intérieur / extérieur",
-"ht": "Itilize anndan / deyò"
+"ht": "Itilize anndan / deyò",
+"pt": "Uso interno / externo"
 },
 "Inflable": {
 "fr": "Gonflable",
-"ht": "Gonfle"
+"ht": "Gonfle",
+"pt": "Inflável"
 },
 "Ingredientes": {
 "fr": "Ingrédients",
-"ht": "Engredyan"
+"ht": "Engredyan",
+"pt": "Ingredientes"
 },
 "Tipo de instalación": {
 "fr": "Type d’installation",
-"ht": "Kalite enstalasyon"
+"ht": "Kalite enstalasyon",
+"pt": "Tipo de instalação"
 },
 "Niveles de intensidad": {
 "fr": "Niveaux d’intensité",
-"ht": "Nivo entansite"
+"ht": "Nivo entansite",
+"pt": "Níveis de intensidade"
 },
 "Interfaz / socket": {
 "fr": "Interface / socket",
-"ht": "Entèfas / soket"
+"ht": "Entèfas / soket",
+"pt": "Interface / soquete"
 },
 "ISBN": {
 "fr": "ISBN",
-"ht": "ISBN"
+"ht": "ISBN",
+"pt": "ISBN"
 },
 "Peso del artículo (sin empaque)": {
 "fr": "Poids de l’article (sans emballage)",
-"ht": "Pwa atik la (san anbalaj)"
+"ht": "Pwa atik la (san anbalaj)",
+"pt": "Peso do item (sem embalagem)"
 },
 "Tipo de joya": {
 "fr": "Type de bijou",
-"ht": "Kalite bijou"
+"ht": "Kalite bijou",
+"pt": "Tipo de joia"
 },
 "Idioma": {
 "fr": "Langue",
-"ht": "Lang"
+"ht": "Lang",
+"pt": "Idioma"
 },
 "Compartimento para laptop": {
 "fr": "Compartiment pour ordinateur portable",
-"ht": "Konpatiman laptop"
+"ht": "Konpatiman laptop",
+"pt": "Compartimento para notebook"
 },
 "Largo": {
 "fr": "Longueur",
-"ht": "Longè"
+"ht": "Longè",
+"pt": "Comprimento"
 },
 "Características del lente": {
 "fr": "Caractéristiques de l’objectif",
-"ht": "Karakteristik lantiy"
+"ht": "Karakteristik lantiy",
+"pt": "Características da lente"
 },
 "Montura del lente": {
 "fr": "Monture d’objectif",
-"ht": "Monti lantiy"
+"ht": "Monti lantiy",
+"pt": "Encaixe da lente"
 },
 "Etapa de vida": {
 "fr": "Étape de vie",
-"ht": "Etap lavi"
+"ht": "Etap lavi",
+"pt": "Fase da vida"
 },
 "Fuente de luz": {
 "fr": "Source lumineuse",
-"ht": "Sous limyè"
+"ht": "Sous limyè",
+"pt": "Fonte de luz"
 },
 "Índice de carga": {
 "fr": "Indice de charge",
-"ht": "Endis chaj"
+"ht": "Endis chaj",
+"pt": "Índice de carga"
 },
 "Lavable a máquina": {
 "fr": "Lavable en machine",
-"ht": "Ka lave nan machin"
+"ht": "Ka lave nan machin",
+"pt": "Lavável na máquina"
 },
 "Garantía del fabricante": {
 "fr": "Garantie du fabricant",
-"ht": "Garanti fabrikan"
+"ht": "Garanti fabrikan",
+"pt": "Garantia do fabricante"
 },
 "Cobertura de mapas": {
 "fr": "Couverture cartographique",
-"ht": "Kouvèti kat"
+"ht": "Kouvèti kat",
+"pt": "Cobertura de mapas"
 },
 "Material": {
 "fr": "Matériau",
-"ht": "Materyèl"
+"ht": "Materyèl",
+"pt": "Material"
 },
 "Velocidad máxima": {
 "fr": "Vitesse maximale",
-"ht": "Vitès maksimòm"
+"ht": "Vitès maksimòm",
+"pt": "Velocidade máxima"
 },
 "Temperatura máxima": {
 "fr": "Température maximale",
-"ht": "Tanperati maksimòm"
+"ht": "Tanperati maksimòm",
+"pt": "Temperatura máxima"
 },
 "Tipo de medición": {
 "fr": "Type de mesure",
-"ht": "Kalite mezi"
+"ht": "Kalite mezi",
+"pt": "Tipo de medição"
 },
 "Rango de medición": {
 "fr": "Plage de mesure",
-"ht": "Pòte mezi"
+"ht": "Pòte mezi",
+"pt": "Faixa de medição"
 },
 "Formato del soporte": {
 "fr": "Format du support",
-"ht": "Fòma sipò"
+"ht": "Fòma sipò",
+"pt": "Formato da mídia"
 },
 "Técnica": {
 "fr": "Médium",
-"ht": "Mwayen"
+"ht": "Mwayen",
+"pt": "Técnica"
 },
 "Metal": {
 "fr": "Métal",
-"ht": "Metal"
+"ht": "Metal",
+"pt": "Metal"
 },
 "Apto para microondas": {
 "fr": "Passe au micro-ondes",
-"ht": "Ka mete nan mikwo-ond"
+"ht": "Ka mete nan mikwo-ond",
+"pt": "Pode ir ao micro-ondas"
 },
 "Edad mínima recomendada": {
 "fr": "Âge minimum recommandé",
-"ht": "Laj minimòm rekòmande"
+"ht": "Laj minimòm rekòmande",
+"pt": "Idade mínima recomendada"
 },
 "Número de modelo": {
 "fr": "Numéro de modèle",
-"ht": "Nimewo modèl"
+"ht": "Nimewo modèl",
+"pt": "Número do modelo"
 },
 "Contenido neto": {
 "fr": "Quantité nette",
-"ht": "Kantite nèt"
+"ht": "Kantite nèt",
+"pt": "Conteúdo líquido"
 },
 "Visión nocturna": {
 "fr": "Vision nocturne",
-"ht": "Vizyon lannwit"
+"ht": "Vizyon lannwit",
+"pt": "Visão noturna"
 },
 "Velocidad en vacío": {
 "fr": "Vitesse à vide",
-"ht": "Vitès san chaj"
+"ht": "Vitès san chaj",
+"pt": "Velocidade em vazio"
 },
 "Antiadherente": {
 "fr": "Antiadhésif",
-"ht": "Pa kole"
+"ht": "Pa kole",
+"pt": "Antiaderente"
 },
 "Número de hornillas": {
 "fr": "Nombre de brûleurs",
-"ht": "Kantite recho"
+"ht": "Kantite recho",
+"pt": "Número de bocas"
 },
 "Número de canales": {
 "fr": "Nombre de canaux",
-"ht": "Kantite kanal"
+"ht": "Kantite kanal",
+"pt": "Número de canais"
 },
 "Número de compartimentos": {
 "fr": "Nombre de compartiments",
-"ht": "Kantite konpatiman"
+"ht": "Kantite konpatiman",
+"pt": "Número de compartimentos"
 },
 "Número de teclas": {
 "fr": "Nombre de touches",
-"ht": "Kantite touch"
+"ht": "Kantite touch",
+"pt": "Número de teclas"
 },
 "Número de lavados": {
 "fr": "Nombre de lavages",
-"ht": "Kantite lesiv"
+"ht": "Kantite lesiv",
+"pt": "Número de lavagens"
 },
 "Número de páginas": {
 "fr": "Nombre de pages",
-"ht": "Kantite paj"
+"ht": "Kantite paj",
+"pt": "Número de páginas"
 },
 "Número de piezas": {
 "fr": "Nombre de pièces",
-"ht": "Kantite pyès"
+"ht": "Kantite pyès",
+"pt": "Número de peças"
 },
 "Número de jugadores": {
 "fr": "Nombre de joueurs",
-"ht": "Kantite jwè"
+"ht": "Kantite jwè",
+"pt": "Número de jogadores"
 },
 "Número de hojas": {
 "fr": "Nombre de feuilles",
-"ht": "Kantite fèy"
+"ht": "Kantite fèy",
+"pt": "Número de folhas"
 },
 "Número de velocidades": {
 "fr": "Nombre de vitesses",
-"ht": "Kantite vitès"
+"ht": "Kantite vitès",
+"pt": "Número de velocidades"
 },
 "Número de cuerdas": {
 "fr": "Nombre de cordes",
-"ht": "Kantite kòd"
+"ht": "Kantite kòd",
+"pt": "Número de cordas"
 },
 "Número de ruedas": {
 "fr": "Nombre de roues",
-"ht": "Kantite wou"
+"ht": "Kantite wou",
+"pt": "Número de rodas"
 },
 "Ocasión": {
 "fr": "Occasion",
-"ht": "Okazyon"
+"ht": "Okazyon",
+"pt": "Ocasião"
 },
 "Sistema operativo": {
 "fr": "Système d’exploitation",
-"ht": "Sistèm operasyon"
+"ht": "Sistèm operasyon",
+"pt": "Sistema operacional"
 },
 "Apto para horno": {
 "fr": "Passe au four",
-"ht": "Ka mete nan fou"
+"ht": "Ka mete nan fou",
+"pt": "Pode ir ao forno"
 },
 "Rendimiento de páginas": {
 "fr": "Rendement en pages",
-"ht": "Kantite paj li enprime"
+"ht": "Kantite paj li enprime",
+"pt": "Rendimento de páginas"
 },
 "Tipo de panel": {
 "fr": "Type de dalle",
-"ht": "Kalite panèl"
+"ht": "Kalite panèl",
+"pt": "Tipo de painel"
 },
 "Tamaño de papel": {
 "fr": "Format de papier",
-"ht": "Gwosè papye"
+"ht": "Gwosè papye",
+"pt": "Tamanho do papel"
 },
 "Número de parte (OEM/MPN)": {
 "fr": "Référence de pièce (OEM/MPN)",
-"ht": "Nimewo pyès (OEM/MPN)"
+"ht": "Nimewo pyès (OEM/MPN)",
+"pt": "Número da peça (OEM/MPN)"
 },
 "Estampado": {
 "fr": "Motif",
-"ht": "Desen"
+"ht": "Desen",
+"pt": "Estampa"
 },
 "Altura del pelo": {
 "fr": "Hauteur des poils",
-"ht": "Wotè pwal"
+"ht": "Wotè pwal",
+"pt": "Altura do pelo"
 },
 "Ubicación en el vehículo": {
 "fr": "Emplacement sur le véhicule",
-"ht": "Kote sou machin nan"
+"ht": "Kote sou machin nan",
+"pt": "Posição no veículo"
 },
 "Tiempo de juego": {
 "fr": "Durée de jeu",
-"ht": "Tan jwe"
+"ht": "Tan jwe",
+"pt": "Tempo de jogo"
 },
 "Capas": {
 "fr": "Épaisseur (plis)",
-"ht": "Epesè (kouch)"
+"ht": "Epesè (kouch)",
+"pt": "Camadas"
 },
 "Grosor de punta": {
 "fr": "Taille de pointe",
-"ht": "Gwosè pwent"
+"ht": "Gwosè pwent",
+"pt": "Espessura da ponta"
 },
 "Patrón polar": {
 "fr": "Directivité",
-"ht": "Direksyon mikwo"
+"ht": "Direksyon mikwo",
+"pt": "Padrão polar"
 },
 "Diámetro de la maceta": {
 "fr": "Diamètre du pot",
-"ht": "Dyamèt po a"
+"ht": "Dyamèt po a",
+"pt": "Diâmetro do vaso"
 },
 "Potencia": {
 "fr": "Puissance",
-"ht": "Pisans"
+"ht": "Pisans",
+"pt": "Potência"
 },
 "Fuente de energía": {
 "fr": "Alimentation",
-"ht": "Sous kouran"
+"ht": "Sous kouran",
+"pt": "Fonte de energia"
 },
 "Velocidad de impresión": {
 "fr": "Vitesse d’impression",
-"ht": "Vitès enpresyon"
+"ht": "Vitès enpresyon",
+"pt": "Velocidade de impressão"
 },
 "Tecnología de impresión": {
 "fr": "Technologie d’impression",
-"ht": "Teknoloji enpresyon"
+"ht": "Teknoloji enpresyon",
+"pt": "Tecnologia de impressão"
 },
 "Procesador (CPU)": {
 "fr": "Processeur (CPU)",
-"ht": "Processeur (CPU)"
+"ht": "Processeur (CPU)",
+"pt": "Processador (CPU)"
 },
 "Certificación profesional": {
 "fr": "Classement professionnel",
-"ht": "Klasman pwofesyonèl"
+"ht": "Klasman pwofesyonèl",
+"pt": "Certificação profissional"
 },
 "Editorial": {
 "fr": "Éditeur",
-"ht": "Editè"
+"ht": "Editè",
+"pt": "Editora"
 },
 "RAM": {
 "fr": "RAM",
-"ht": "RAM"
+"ht": "RAM",
+"pt": "RAM"
 },
 "Alcance": {
 "fr": "Portée",
-"ht": "Distans"
+"ht": "Distans",
+"pt": "Alcance"
 },
 "Tamaño de mascota recomendado": {
 "fr": "Taille d’animal recommandée",
-"ht": "Gwosè bèt rekòmande"
+"ht": "Gwosè bèt rekòmande",
+"pt": "Porte de pet recomendado"
 },
 "Superficie recomendada": {
 "fr": "Surface recommandée",
-"ht": "Sifas rekòmande"
+"ht": "Sifas rekòmande",
+"pt": "Superfície recomendada"
 },
 "Sello discográfico": {
 "fr": "Label",
-"ht": "Konpayi disk"
+"ht": "Konpayi disk",
+"pt": "Gravadora"
 },
 "Almacenamiento de grabación": {
 "fr": "Stockage de l’enregistrement",
-"ht": "Kote anrejistreman sere"
+"ht": "Kote anrejistreman sere",
+"pt": "Armazenamento de gravação"
 },
 "Recargable": {
 "fr": "Rechargeable",
-"ht": "Ka ranpli ankò"
+"ht": "Ka ranpli ankò",
+"pt": "Recarregável"
 },
 "Frecuencia de actualización": {
 "fr": "Taux de rafraîchissement",
-"ht": "To rafrechisman"
+"ht": "To rafrechisman",
+"pt": "Taxa de atualização"
 },
 "Código de región": {
 "fr": "Code de région",
-"ht": "Kòd rejyon"
+"ht": "Kòd rejyon",
+"pt": "Código de região"
 },
 "Año de lanzamiento / publicación": {
 "fr": "Année de sortie / publication",
-"ht": "Ane sòti / piblikasyon"
+"ht": "Ane sòti / piblikasyon",
+"pt": "Ano de lançamento / publicação"
 },
 "Bloqueo RFID": {
 "fr": "Blocage RFID",
-"ht": "Bloke RFID"
+"ht": "Bloke RFID",
+"pt": "Bloqueio RFID"
 },
 "Nivel de tueste": {
 "fr": "Niveau de torréfaction",
-"ht": "Nivo griye"
+"ht": "Nivo griye",
+"pt": "Nível de torra"
 },
 "Habitación": {
 "fr": "Pièce",
-"ht": "Pyès kay"
+"ht": "Pyès kay",
+"pt": "Cômodo"
 },
 "Rayado": {
 "fr": "Réglure",
-"ht": "Liy kaye"
+"ht": "Liy kaye",
+"pt": "Pautado"
 },
 "Norma / certificación de seguridad": {
 "fr": "Norme / certification de sécurité",
-"ht": "Nòm / sètifikasyon sekirite"
+"ht": "Nòm / sètifikasyon sekirite",
+"pt": "Norma / certificação de segurança"
 },
 "Escala": {
 "fr": "Échelle",
-"ht": "Echèl"
+"ht": "Echèl",
+"pt": "Escala"
 },
 "Resolución de escaneo": {
 "fr": "Résolution de numérisation",
-"ht": "Rezolisyon eskanè"
+"ht": "Rezolisyon eskanè",
+"pt": "Resolução de digitalização"
 },
 "Familia olfativa": {
 "fr": "Famille olfactive",
-"ht": "Fanmi odè"
+"ht": "Fanmi odè",
+"pt": "Família olfativa"
 },
 "Tamaño de pantalla": {
 "fr": "Taille de l’écran",
-"ht": "Gwosè ekran"
+"ht": "Gwosè ekran",
+"pt": "Tamanho da tela"
 },
 "Temporada": {
 "fr": "Saison",
-"ht": "Sezon"
+"ht": "Sezon",
+"pt": "Temporada"
 },
 "Tamaño del sensor": {
 "fr": "Taille du capteur",
-"ht": "Gwosè detektè"
+"ht": "Gwosè detektè",
+"pt": "Tamanho do sensor"
 },
 "Serie / colección": {
 "fr": "Série / ensemble",
-"ht": "Seri / ansanm"
+"ht": "Seri / ansanm",
+"pt": "Série / coleção"
 },
 "Porciones por envase": {
 "fr": "Portions par contenant",
-"ht": "Pòsyon pa bwat"
+"ht": "Pòsyon pa bwat",
+"pt": "Porções por embalagem"
 },
 "Forma": {
 "fr": "Forme",
-"ht": "Fòm"
+"ht": "Fòm",
+"pt": "Formato"
 },
 "Tipo de carcasa": {
 "fr": "Type de coque",
-"ht": "Kalite kokiy"
+"ht": "Kalite kokiy",
+"pt": "Tipo de capa"
 },
 "Tipo de calzado": {
 "fr": "Type de chaussure",
-"ht": "Kalite soulye"
+"ht": "Kalite soulye",
+"pt": "Tipo de calçado"
 },
 "Tipo de SIM": {
 "fr": "Type de SIM",
-"ht": "Kalite SIM"
+"ht": "Kalite SIM",
+"pt": "Tipo de SIM"
 },
 "Tamaño / especificación": {
 "fr": "Taille / spécification",
-"ht": "Gwosè / espesifikasyon"
+"ht": "Gwosè / espesifikasyon",
+"pt": "Tamanho / especificação"
 },
 "Nivel de habilidad": {
 "fr": "Niveau",
-"ht": "Nivo"
+"ht": "Nivo",
+"pt": "Nível de habilidade"
 },
 "Tipo de piel": {
 "fr": "Type de peau",
-"ht": "Kalite po"
+"ht": "Kalite po",
+"pt": "Tipo de pele"
 },
 "Largo de manga": {
 "fr": "Longueur des manches",
-"ht": "Longè manch"
+"ht": "Longè manch",
+"pt": "Comprimento da manga"
 },
 "Ecosistema de hogar inteligente": {
 "fr": "Écosystème de maison connectée",
-"ht": "Ekosistèm kay entelijan"
+"ht": "Ekosistèm kay entelijan",
+"pt": "Ecossistema de casa inteligente"
 },
 "Plataforma Smart TV": {
 "fr": "Plateforme Smart TV",
-"ht": "Platfòm Smart TV"
+"ht": "Platfòm Smart TV",
+"pt": "Plataforma Smart TV"
 },
 "Especificación": {
 "fr": "Spécification",
-"ht": "Espesifikasyon"
+"ht": "Espesifikasyon",
+"pt": "Especificação"
 },
 "Índice de velocidad": {
 "fr": "Indice de vitesse",
-"ht": "Endis vitès"
+"ht": "Endis vitès",
+"pt": "Índice de velocidade"
 },
 "FPS": {
 "fr": "SPF",
-"ht": "SPF"
+"ht": "SPF",
+"pt": "FPS"
 },
 "Deporte": {
 "fr": "Sport",
-"ht": "Espò"
+"ht": "Espò",
+"pt": "Esporte"
 },
 "Apilable": {
 "fr": "Empilable",
-"ht": "Ka anpile"
+"ht": "Ka anpile",
+"pt": "Empilhável"
 },
 "Capacidad de almacenamiento": {
 "fr": "Capacité de stockage",
-"ht": "Kapasite depo"
+"ht": "Kapasite depo",
+"pt": "Capacidade de armazenamento"
 },
 "Instrucciones de almacenamiento": {
 "fr": "Instructions de conservation",
-"ht": "Enstriksyon pou konsève"
+"ht": "Enstriksyon pou konsève",
+"pt": "Instruções de armazenamento"
 },
 "Tipo de almacenamiento": {
 "fr": "Type de stockage",
-"ht": "Kalite depo"
+"ht": "Kalite depo",
+"pt": "Tipo de armazenamento"
 },
 "Estilo": {
 "fr": "Style",
-"ht": "Stil"
+"ht": "Stil",
+"pt": "Estilo"
 },
 "Materia": {
 "fr": "Matière",
-"ht": "Matyè"
+"ht": "Matyè",
+"pt": "Matéria"
 },
 "Requerimiento de sol": {
 "fr": "Besoin d’ensoleillement",
-"ht": "Bezwen solèy"
+"ht": "Bezwen solèy",
+"pt": "Necessidade de sol"
 },
 "Plagas objetivo": {
 "fr": "Nuisibles ciblés",
-"ht": "Ensèk ki vize"
+"ht": "Ensèk ki vize",
+"pt": "Pragas-alvo"
 },
 "Tipo de té": {
 "fr": "Type de thé",
-"ht": "Kalite te"
+"ht": "Kalite te",
+"pt": "Tipo de chá"
 },
 "Temática": {
 "fr": "Thème",
-"ht": "Tèm"
+"ht": "Tèm",
+"pt": "Tema"
 },
 "Número de hilos": {
 "fr": "Nombre de fils",
-"ht": "Kantite fil"
+"ht": "Kantite fil",
+"pt": "Número de fios"
 },
 "Candado TSA": {
 "fr": "Cadenas TSA",
-"ht": "Kadna TSA"
+"ht": "Kadna TSA",
+"pt": "Cadeado TSA"
 },
 "Tipo": {
 "fr": "Type",
-"ht": "Kalite"
+"ht": "Kalite",
+"pt": "Tipo"
 },
 "Unidades por paquete": {
 "fr": "Unités par paquet",
-"ht": "Inite pa pake"
+"ht": "Inite pa pake",
+"pt": "Unidades por pacote"
 },
 "Compatibilidad (marca / modelo / año)": {
 "fr": "Compatibilité véhicule (marque / modèle / année)",
-"ht": "Konpatib ak machin (mak / modèl / ane)"
+"ht": "Konpatib ak machin (mak / modèl / ane)",
+"pt": "Compatibilidade (marca / modelo / ano)"
 },
 "Resolución de video": {
 "fr": "Résolution vidéo",
-"ht": "Rezolisyon videyo"
+"ht": "Rezolisyon videyo",
+"pt": "Resolução de vídeo"
 },
 "Voltaje": {
 "fr": "Tension",
-"ht": "Vòltaj"
+"ht": "Vòltaj",
+"pt": "Voltagem"
 },
 "Volumen": {
 "fr": "Volume",
-"ht": "Volim"
+"ht": "Volim",
+"pt": "Volume"
 },
 "Tipo de movimiento": {
 "fr": "Mouvement de montre",
-"ht": "Mouvman mont"
+"ht": "Mouvman mont",
+"pt": "Tipo de movimento"
 },
 "Resistencia al agua": {
 "fr": "Résistance à l’eau",
-"ht": "Reziste dlo"
+"ht": "Reziste dlo",
+"pt": "Resistência à água"
 },
 "Tipo de agua": {
 "fr": "Type d’eau",
-"ht": "Kalite dlo"
+"ht": "Kalite dlo",
+"pt": "Tipo de água"
 },
 "Impermeable": {
 "fr": "Étanche",
-"ht": "Enpèmeyab"
+"ht": "Enpèmeyab",
+"pt": "Impermeável"
 },
 "Resistente a la intemperie": {
 "fr": "Résistant aux intempéries",
-"ht": "Reziste move tan"
+"ht": "Reziste move tan",
+"pt": "Resistente às intempéries"
 },
 "Gramaje (g/m²)": {
 "fr": "Grammage (g/m²)",
-"ht": "Pwa (g/m²)"
+"ht": "Pwa (g/m²)",
+"pt": "Gramatura (g/m²)"
 },
 "Capacidad de peso": {
 "fr": "Charge maximale",
-"ht": "Kapasite pwa"
+"ht": "Kapasite pwa",
+"pt": "Capacidade de peso"
 },
 "Teclas contrapesadas": {
 "fr": "Touches lestées",
-"ht": "Touch lou"
+"ht": "Touch lou",
+"pt": "Teclas com peso"
 },
 "Uso en mojado y seco": {
 "fr": "Usage humide et sec",
-"ht": "Itilize mouye ak sèk"
+"ht": "Itilize mouye ak sèk",
+"pt": "Uso molhado e seco"
 },
 "Tamaño de rueda": {
 "fr": "Taille des roues",
-"ht": "Gwosè wou"
+"ht": "Gwosè wou",
+"pt": "Tamanho da roda"
 },
 "Estándar Wi-Fi": {
 "fr": "Norme Wi-Fi",
-"ht": "Estanda Wi-Fi"
+"ht": "Estanda Wi-Fi",
+"pt": "Padrão Wi-Fi"
 },
 "Calibre del cable": {
 "fr": "Calibre du fil",
-"ht": "Kalib fil"
+"ht": "Kalib fil",
+"pt": "Bitola do cabo"
 },
 "Inalámbrico": {
 "fr": "Sans fil",
-"ht": "San fil"
+"ht": "San fil",
+"pt": "Sem fio"
 },
 "Grosor del hilo": {
 "fr": "Grosseur du fil",
-"ht": "Epesè fil"
+"ht": "Epesè fil",
+"pt": "Espessura do fio"
 },
 "Camiseta": {
 "fr": "T-shirt",
-"ht": "Mayo"
+"ht": "Mayo",
+"pt": "Camiseta"
 },
 "Camisa": {
 "fr": "Chemise",
-"ht": "Chemiz"
+"ht": "Chemiz",
+"pt": "Camisa"
 },
 "Polo": {
 "fr": "Polo",
-"ht": "Polo"
+"ht": "Polo",
+"pt": "Polo"
 },
 "Blusa": {
 "fr": "Chemisier",
-"ht": "Kòsaj"
+"ht": "Kòsaj",
+"pt": "Blusa"
 },
 "Suéter": {
 "fr": "Pull",
-"ht": "Swetè"
+"ht": "Swetè",
+"pt": "Suéter"
 },
 "Sudadera": {
 "fr": "Sweat à capuche",
-"ht": "Swetè kapuchon"
+"ht": "Swetè kapuchon",
+"pt": "Moletom"
 },
 "Chaqueta": {
 "fr": "Veste",
-"ht": "Jakèt"
+"ht": "Jakèt",
+"pt": "Jaqueta"
 },
 "Abrigo": {
 "fr": "Manteau",
-"ht": "Manto"
+"ht": "Manto",
+"pt": "Casaco"
 },
 "Chaleco": {
 "fr": "Gilet",
-"ht": "Jile"
+"ht": "Jile",
+"pt": "Colete"
 },
 "Vestido": {
 "fr": "Robe",
-"ht": "Wòb"
+"ht": "Wòb",
+"pt": "Vestido"
 },
 "Falda": {
 "fr": "Jupe",
-"ht": "Jip"
+"ht": "Jip",
+"pt": "Saia"
 },
 "Pantalón": {
 "fr": "Pantalon",
-"ht": "Pantalon"
+"ht": "Pantalon",
+"pt": "Calça"
 },
 "Jeans": {
 "fr": "Jean",
-"ht": "Djin"
+"ht": "Djin",
+"pt": "Jeans"
 },
 "Pantalón corto": {
 "fr": "Short",
-"ht": "Bout pantalon"
+"ht": "Bout pantalon",
+"pt": "Short"
 },
 "Leggings": {
 "fr": "Legging",
-"ht": "Legin"
+"ht": "Legin",
+"pt": "Legging"
 },
 "Enterizo": {
 "fr": "Combinaison",
-"ht": "Konbinezon"
+"ht": "Konbinezon",
+"pt": "Macacão"
 },
 "Traje": {
 "fr": "Costume",
-"ht": "Kostim"
+"ht": "Kostim",
+"pt": "Terno"
 },
 "Traje de baño": {
 "fr": "Maillot de bain",
-"ht": "Kostim de ben"
+"ht": "Kostim de ben",
+"pt": "Roupa de banho"
 },
 "Ropa interior": {
 "fr": "Sous-vêtements",
-"ht": "Kalson"
+"ht": "Kalson",
+"pt": "Roupa íntima"
 },
 "Pijama": {
 "fr": "Vêtements de nuit",
-"ht": "Rad pou dòmi"
+"ht": "Rad pou dòmi",
+"pt": "Pijama"
 },
 "Medias": {
 "fr": "Chaussettes",
-"ht": "Chosèt"
+"ht": "Chosèt",
+"pt": "Meias"
 },
 "Sin mangas": {
 "fr": "Sans manches",
-"ht": "San manch"
+"ht": "San manch",
+"pt": "Sem mangas"
 },
 "Manga casquillo": {
 "fr": "Mancherons",
-"ht": "Ti manch zepòl"
+"ht": "Ti manch zepòl",
+"pt": "Manga cavada"
 },
 "Manga corta": {
 "fr": "Manches courtes",
-"ht": "Manch kout"
+"ht": "Manch kout",
+"pt": "Manga curta"
 },
 "Manga 3/4": {
 "fr": "Manches 3/4",
-"ht": "Manch 3/4"
+"ht": "Manch 3/4",
+"pt": "Manga 3/4"
 },
 "Manga larga": {
 "fr": "Manches longues",
-"ht": "Manch long"
+"ht": "Manch long",
+"pt": "Manga longa"
 },
 "Ajustado (slim)": {
 "fr": "Ajustée",
-"ht": "Sere"
+"ht": "Sere",
+"pt": "Justo (slim)"
 },
 "Pitillo (skinny)": {
 "fr": "Skinny",
-"ht": "Skinny"
+"ht": "Skinny",
+"pt": "Skinny"
 },
 "Regular": {
 "fr": "Normale",
-"ht": "Nòmal"
+"ht": "Nòmal",
+"pt": "Regular"
 },
 "Entallado": {
 "fr": "Cintrée",
-"ht": "Byen koupe"
+"ht": "Byen koupe",
+"pt": "Acinturado"
 },
 "Holgado": {
 "fr": "Décontractée",
-"ht": "Alèz"
+"ht": "Alèz",
+"pt": "Largo"
 },
 "Suelto": {
 "fr": "Ample",
-"ht": "Laj"
+"ht": "Laj",
+"pt": "Solto"
 },
 "Oversize": {
 "fr": "Oversize",
-"ht": "Twò gwo"
+"ht": "Twò gwo",
+"pt": "Oversized"
 },
 "Liso": {
 "fr": "Uni",
-"ht": "Inifòm"
+"ht": "Inifòm",
+"pt": "Liso"
 },
 "Rayas": {
 "fr": "Rayé",
-"ht": "Bann"
+"ht": "Bann",
+"pt": "Listras"
 },
 "Cuadros": {
 "fr": "Carreaux",
-"ht": "Kawo"
+"ht": "Kawo",
+"pt": "Xadrez"
 },
 "Floral": {
 "fr": "Fleuri",
-"ht": "Flè"
+"ht": "Flè",
+"pt": "Floral"
 },
 "Lunares": {
 "fr": "À pois",
-"ht": "Pwen"
+"ht": "Pwen",
+"pt": "Poá"
 },
 "Animal print": {
 "fr": "Imprimé animal",
-"ht": "Po bèt"
+"ht": "Po bèt",
+"pt": "Animal print"
 },
 "Camuflaje": {
 "fr": "Camouflage",
-"ht": "Kamouflaj"
+"ht": "Kamouflaj",
+"pt": "Camuflado"
 },
 "Geométrico": {
 "fr": "Géométrique",
-"ht": "Jewometrik"
+"ht": "Jewometrik",
+"pt": "Geométrico"
 },
 "Estampado gráfico": {
 "fr": "Imprimé graphique",
-"ht": "Enprime grafik"
+"ht": "Enprime grafik",
+"pt": "Estampa gráfica"
 },
 "Tie-dye": {
 "fr": "Tie-dye",
-"ht": "Tie-dye"
+"ht": "Tie-dye",
+"pt": "Tie-dye"
 },
 "Abstracto": {
 "fr": "Abstrait",
-"ht": "Abstrè"
+"ht": "Abstrè",
+"pt": "Abstrato"
 },
 "Con logo": {
 "fr": "Logo",
-"ht": "Logo"
+"ht": "Logo",
+"pt": "Com logo"
 },
 "Casual": {
 "fr": "Décontracté",
-"ht": "Kazyèl"
+"ht": "Kazyèl",
+"pt": "Casual"
 },
 "Formal": {
 "fr": "Habillé",
-"ht": "Fòmèl"
+"ht": "Fòmèl",
+"pt": "Formal"
 },
 "Deportivo": {
 "fr": "Sportif",
-"ht": "Espòtif"
+"ht": "Espòtif",
+"pt": "Esportivo"
 },
 "Urbano": {
 "fr": "Streetwear",
-"ht": "Streetwear"
+"ht": "Streetwear",
+"pt": "Urbano"
 },
 "Clásico": {
 "fr": "Classique",
-"ht": "Klasik"
+"ht": "Klasik",
+"pt": "Clássico"
 },
 "Moderno": {
 "fr": "Moderne",
-"ht": "Modèn"
+"ht": "Modèn",
+"pt": "Moderno"
 },
 "Vintage": {
 "fr": "Vintage",
-"ht": "Ansyen mòd"
+"ht": "Ansyen mòd",
+"pt": "Vintage"
 },
 "Elegante": {
 "fr": "Élégant",
-"ht": "Elegan"
+"ht": "Elegan",
+"pt": "Elegante"
 },
 "Bohemio": {
 "fr": "Bohème",
-"ht": "Boyèm"
+"ht": "Boyèm",
+"pt": "Boho"
 },
 "Minimalista": {
 "fr": "Minimaliste",
-"ht": "Minimalis"
+"ht": "Minimalis",
+"pt": "Minimalista"
 },
 "Rústico": {
 "fr": "Rustique",
-"ht": "Riral"
+"ht": "Riral",
+"pt": "Rústico"
 },
 "Industrial": {
 "fr": "Industriel",
-"ht": "Endistriyèl"
+"ht": "Endistriyèl",
+"pt": "Industrial"
 },
 "Uso diario": {
 "fr": "Quotidien",
-"ht": "Chak jou"
+"ht": "Chak jou",
+"pt": "Uso diário"
 },
 "Trabajo": {
 "fr": "Travail",
-"ht": "Travay"
+"ht": "Travay",
+"pt": "Trabalho"
 },
 "Fiesta": {
 "fr": "Fête",
-"ht": "Fèt"
+"ht": "Fèt",
+"pt": "Festa"
 },
 "Boda": {
 "fr": "Mariage",
-"ht": "Maryaj"
+"ht": "Maryaj",
+"pt": "Casamento"
 },
 "Playa": {
 "fr": "Plage",
-"ht": "Plaj"
+"ht": "Plaj",
+"pt": "Praia"
 },
 "Viaje": {
 "fr": "Voyage",
-"ht": "Vwayaj"
+"ht": "Vwayaj",
+"pt": "Viagem"
 },
 "Todas las estaciones": {
 "fr": "Toutes saisons",
-"ht": "Tout sezon"
+"ht": "Tout sezon",
+"pt": "Todas as estações"
 },
 "Primavera": {
 "fr": "Printemps",
-"ht": "Prentan"
+"ht": "Prentan",
+"pt": "Primavera"
 },
 "Verano": {
 "fr": "Été",
-"ht": "Ete"
+"ht": "Ete",
+"pt": "Verão"
 },
 "Otoño": {
 "fr": "Automne",
-"ht": "Otòn"
+"ht": "Otòn",
+"pt": "Outono"
 },
 "Invierno": {
 "fr": "Hiver",
-"ht": "Ivè"
+"ht": "Ivè",
+"pt": "Inverno"
 },
 "Cremallera": {
 "fr": "Fermeture éclair",
-"ht": "Zip"
+"ht": "Zip",
+"pt": "Zíper"
 },
 "Botones": {
 "fr": "Boutons",
-"ht": "Bouton"
+"ht": "Bouton",
+"pt": "Botões"
 },
 "Broches": {
 "fr": "Pression",
-"ht": "Pres"
+"ht": "Pres",
+"pt": "Colchetes"
 },
 "Velcro": {
 "fr": "Scratch",
-"ht": "Velkwo"
+"ht": "Velkwo",
+"pt": "Velcro"
 },
 "Cordones": {
 "fr": "Lacets",
-"ht": "Lasèt"
+"ht": "Lasèt",
+"pt": "Cadarços"
 },
 "Hebilla": {
 "fr": "Boucle",
-"ht": "Bouk"
+"ht": "Bouk",
+"pt": "Fivela"
 },
 "Magnético": {
 "fr": "Magnétique",
-"ht": "Mayetik"
+"ht": "Mayetik",
+"pt": "Magnético"
 },
 "Cordón ajustable": {
 "fr": "Cordon de serrage",
-"ht": "Kòdon"
+"ht": "Kòdon",
+"pt": "Cordão ajustável"
 },
 "Elástico": {
 "fr": "Élastique",
-"ht": "Elastik"
+"ht": "Elastik",
+"pt": "Elástico"
 },
 "Sin cierre": {
 "fr": "Sans lacets",
-"ht": "San lasèt"
+"ht": "San lasèt",
+"pt": "Sem fecho"
 },
 "Tenis": {
 "fr": "Baskets",
-"ht": "Tenis"
+"ht": "Tenis",
+"pt": "Tênis"
 },
 "Botas": {
 "fr": "Bottes",
-"ht": "Bòt"
+"ht": "Bòt",
+"pt": "Botas"
 },
 "Sandalias": {
 "fr": "Sandales",
-"ht": "Sandal"
+"ht": "Sandal",
+"pt": "Sandálias"
 },
 "Tacones": {
 "fr": "Talons",
-"ht": "Talon"
+"ht": "Talon",
+"pt": "Saltos"
 },
 "Bailarinas": {
 "fr": "Ballerines",
-"ht": "Soulye plat"
+"ht": "Soulye plat",
+"pt": "Sapatilhas"
 },
 "Mocasines": {
 "fr": "Mocassins",
-"ht": "Mokasen"
+"ht": "Mokasen",
+"pt": "Mocassins"
 },
 "De vestir": {
 "fr": "Chaussures habillées",
-"ht": "Soulye abiye"
+"ht": "Soulye abiye",
+"pt": "Social"
 },
 "Pantuflas": {
 "fr": "Chaussons",
-"ht": "Pantouf"
+"ht": "Pantouf",
+"pt": "Pantufas"
 },
 "Tacos (fútbol)": {
 "fr": "Chaussures à crampons",
-"ht": "Krampon"
+"ht": "Krampon",
+"pt": "Chuteiras"
 },
 "Mochila": {
 "fr": "Sac à dos",
-"ht": "Sakado"
+"ht": "Sakado",
+"pt": "Mochila"
 },
 "Bolso tote": {
 "fr": "Cabas",
-"ht": "Sak tòt"
+"ht": "Sak tòt",
+"pt": "Bolsa tote"
 },
 "Bandolera": {
 "fr": "Sac bandoulière",
-"ht": "Sak an bandoulyè"
+"ht": "Sak an bandoulyè",
+"pt": "Bolsa transversal"
 },
 "Bolso de hombro": {
 "fr": "Sac porté épaule",
-"ht": "Sak zepòl"
+"ht": "Sak zepòl",
+"pt": "Bolsa de ombro"
 },
 "Cartera de mano": {
 "fr": "Sac à main",
-"ht": "Sakamen"
+"ht": "Sakamen",
+"pt": "Bolsa de mão"
 },
 "Clutch": {
 "fr": "Pochette",
-"ht": "Ti sakamen"
+"ht": "Ti sakamen",
+"pt": "Clutch"
 },
 "Bolso de viaje": {
 "fr": "Sac de sport",
-"ht": "Sak espò"
+"ht": "Sak espò",
+"pt": "Bolsa de viagem"
 },
 "Riñonera": {
 "fr": "Sac banane",
-"ht": "Sak senti"
+"ht": "Sak senti",
+"pt": "Pochete"
 },
 "Bolso mensajero": {
 "fr": "Sac besace",
-"ht": "Sak mesaje"
+"ht": "Sak mesaje",
+"pt": "Bolsa carteiro"
 },
 "Billetera": {
 "fr": "Portefeuille",
-"ht": "Bous"
+"ht": "Bous",
+"pt": "Carteira"
 },
 "Mujer": {
 "fr": "Femme",
-"ht": "Fanm"
+"ht": "Fanm",
+"pt": "Feminino"
 },
 "Hombre": {
 "fr": "Homme",
-"ht": "Gason"
+"ht": "Gason",
+"pt": "Masculino"
 },
 "Unisex": {
 "fr": "Unisexe",
-"ht": "Initè"
+"ht": "Initè",
+"pt": "Unissex"
 },
 "Niña": {
 "fr": "Fille",
-"ht": "Tifi"
+"ht": "Tifi",
+"pt": "Menina"
 },
 "Niño": {
 "fr": "Garçon",
-"ht": "Tigason"
+"ht": "Tigason",
+"pt": "Menino"
 },
 "Niños (unisex)": {
 "fr": "Enfant (unisexe)",
-"ht": "Timoun (initè)"
+"ht": "Timoun (initè)",
+"pt": "Infantil (unissex)"
 },
 "Bebé": {
 "fr": "Bébé",
-"ht": "Tibebe"
+"ht": "Tibebe",
+"pt": "Bebê"
 },
 "Adulto": {
 "fr": "Adulte",
-"ht": "Granmoun"
+"ht": "Granmoun",
+"pt": "Adulto"
 },
 "Adolescente": {
 "fr": "Adolescent",
-"ht": "Adolesan"
+"ht": "Adolesan",
+"pt": "Adolescente"
 },
 "Niños": {
 "fr": "Enfants",
-"ht": "Timoun"
+"ht": "Timoun",
+"pt": "Crianças"
 },
 "Niños pequeños": {
 "fr": "Tout-petit",
-"ht": "Ti piti"
+"ht": "Ti piti",
+"pt": "Crianças pequenas"
 },
 "Todas las edades": {
 "fr": "Tous âges",
-"ht": "Tout laj"
+"ht": "Tout laj",
+"pt": "Todas as idades"
 },
 "Algodón": {
 "fr": "Coton",
-"ht": "Koton"
+"ht": "Koton",
+"pt": "Algodão"
 },
 "Poliéster": {
 "fr": "Polyester",
-"ht": "Polyestè"
+"ht": "Polyestè",
+"pt": "Poliéster"
 },
 "Nailon": {
 "fr": "Nylon",
-"ht": "Nayilon"
+"ht": "Nayilon",
+"pt": "Náilon"
 },
 "Lana": {
 "fr": "Laine",
-"ht": "Lenn"
+"ht": "Lenn",
+"pt": "Lã"
 },
 "Lino": {
 "fr": "Lin",
-"ht": "Len"
+"ht": "Len",
+"pt": "Linho"
 },
 "Seda": {
 "fr": "Soie",
-"ht": "Swa"
+"ht": "Swa",
+"pt": "Seda"
 },
 "Mezclilla": {
 "fr": "Denim",
-"ht": "Djin"
+"ht": "Djin",
+"pt": "Jeans (denim)"
 },
 "Elastano": {
 "fr": "Élasthanne",
-"ht": "Elastàn"
+"ht": "Elastàn",
+"pt": "Elastano"
 },
 "Polar": {
 "fr": "Polaire",
-"ht": "Polè"
+"ht": "Polè",
+"pt": "Fleece"
 },
 "Cuero": {
 "fr": "Cuir",
-"ht": "Kwi"
+"ht": "Kwi",
+"pt": "Couro"
 },
 "Cuero sintético": {
 "fr": "Similicuir",
-"ht": "Fo kwi"
+"ht": "Fo kwi",
+"pt": "Couro sintético"
 },
 "Tela": {
 "fr": "Tissu",
-"ht": "Twal"
+"ht": "Twal",
+"pt": "Tecido"
 },
 "Madera": {
 "fr": "Bois",
-"ht": "Bwa"
+"ht": "Bwa",
+"pt": "Madeira"
 },
 "Bambú": {
 "fr": "Bambou",
-"ht": "Banbou"
+"ht": "Banbou",
+"pt": "Bambu"
 },
 "Acero inoxidable": {
 "fr": "Acier inoxydable",
-"ht": "Asye pwòp"
+"ht": "Asye pwòp",
+"pt": "Aço inoxidável"
 },
 "Aluminio": {
 "fr": "Aluminium",
-"ht": "Aliminyòm"
+"ht": "Aliminyòm",
+"pt": "Alumínio"
 },
 "Hierro": {
 "fr": "Fer",
-"ht": "Fè"
+"ht": "Fè",
+"pt": "Ferro"
 },
 "Plástico": {
 "fr": "Plastique",
-"ht": "Plastik"
+"ht": "Plastik",
+"pt": "Plástico"
 },
 "Vidrio": {
 "fr": "Verre",
-"ht": "Vè"
+"ht": "Vè",
+"pt": "Vidro"
 },
 "Cerámica": {
 "fr": "Céramique",
-"ht": "Seramik"
+"ht": "Seramik",
+"pt": "Cerâmica"
 },
 "Silicona": {
 "fr": "Silicone",
-"ht": "Silikòn"
+"ht": "Silikòn",
+"pt": "Silicone"
 },
 "Caucho": {
 "fr": "Caoutchouc",
-"ht": "Kawotchou"
+"ht": "Kawotchou",
+"pt": "Borracha"
 },
 "Papel": {
 "fr": "Papier",
-"ht": "Papye"
+"ht": "Papye",
+"pt": "Papel"
 },
 "Piedra": {
 "fr": "Pierre",
-"ht": "Wòch"
+"ht": "Wòch",
+"pt": "Pedra"
 },
 "Mármol": {
 "fr": "Marbre",
-"ht": "Mab"
+"ht": "Mab",
+"pt": "Mármore"
 },
 "Lavar a mano": {
 "fr": "Lavage à la main",
-"ht": "Lave alamen"
+"ht": "Lave alamen",
+"pt": "Lavar à mão"
 },
 "Limpieza en seco": {
 "fr": "Nettoyage à sec uniquement",
-"ht": "Netwayaj sèk sèlman"
+"ht": "Netwayaj sèk sèlman",
+"pt": "Lavagem a seco"
 },
 "Lavar en frío, no usar secadora": {
 "fr": "Lavage en machine à froid, séchage doux",
-"ht": "Lave nan machin ak dlo frèt, seche dousman"
+"ht": "Lave nan machin ak dlo frèt, seche dousman",
+"pt": "Lavar a frio, não usar secadora"
 },
 "Limpiar con paño húmedo": {
 "fr": "Nettoyer avec un chiffon",
-"ht": "Siye ak twal"
+"ht": "Siye ak twal",
+"pt": "Limpar com pano úmido"
 },
 "Anillo": {
 "fr": "Bague",
-"ht": "Bag"
+"ht": "Bag",
+"pt": "Anel"
 },
 "Collar": {
 "fr": "Collier",
-"ht": "Kolye"
+"ht": "Kolye",
+"pt": "Colar"
 },
 "Aretes": {
 "fr": "Boucles d’oreilles",
-"ht": "Zanno"
+"ht": "Zanno",
+"pt": "Brincos"
 },
 "Pulsera": {
 "fr": "Bracelet",
-"ht": "Braslè"
+"ht": "Braslè",
+"pt": "Pulseira"
 },
 "Colgante": {
 "fr": "Pendentif",
-"ht": "Pandantif"
+"ht": "Pandantif",
+"pt": "Pingente"
 },
 "Broche": {
 "fr": "Broche",
-"ht": "Bwòch"
+"ht": "Bwòch",
+"pt": "Broche"
 },
 "Tobillera": {
 "fr": "Chaîne de cheville",
-"ht": "Chèn pye"
+"ht": "Chèn pye",
+"pt": "Tornozeleira"
 },
 "Juego": {
 "fr": "Parure",
-"ht": "Ansanm"
+"ht": "Ansanm",
+"pt": "Conjunto"
 },
 "Oro 18k": {
 "fr": "Or 18 carats",
-"ht": "Lò 18 kara"
+"ht": "Lò 18 kara",
+"pt": "Ouro 18k"
 },
 "Oro 14k": {
 "fr": "Or 14 carats",
-"ht": "Lò 14 kara"
+"ht": "Lò 14 kara",
+"pt": "Ouro 14k"
 },
 "Oro 10k": {
 "fr": "Or 10 carats",
-"ht": "Lò 10 kara"
+"ht": "Lò 10 kara",
+"pt": "Ouro 10k"
 },
 "Oro blanco": {
 "fr": "Or blanc",
-"ht": "Lò blan"
+"ht": "Lò blan",
+"pt": "Ouro branco"
 },
 "Oro rosa": {
 "fr": "Or rose",
-"ht": "Lò woz"
+"ht": "Lò woz",
+"pt": "Ouro rosé"
 },
 "Chapado en oro": {
 "fr": "Plaqué or",
-"ht": "Plake lò"
+"ht": "Plake lò",
+"pt": "Banhado a ouro"
 },
 "Plata 925": {
 "fr": "Argent sterling",
-"ht": "Ajan"
+"ht": "Ajan",
+"pt": "Prata 925"
 },
 "Platino": {
 "fr": "Platine",
-"ht": "Platin"
+"ht": "Platin",
+"pt": "Platina"
 },
 "Titanio": {
 "fr": "Titane",
-"ht": "Titàn"
+"ht": "Titàn",
+"pt": "Titânio"
 },
 "Latón": {
 "fr": "Laiton",
-"ht": "Kwiv jòn"
+"ht": "Kwiv jòn",
+"pt": "Latão"
 },
 "Sin piedra": {
 "fr": "Aucune",
-"ht": "Okenn"
+"ht": "Okenn",
+"pt": "Sem pedra"
 },
 "Diamante": {
 "fr": "Diamant",
-"ht": "Dyaman"
+"ht": "Dyaman",
+"pt": "Diamante"
 },
 "Rubí": {
 "fr": "Rubis",
-"ht": "Rubi"
+"ht": "Rubi",
+"pt": "Rubi"
 },
 "Zafiro": {
 "fr": "Saphir",
-"ht": "Safi"
+"ht": "Safi",
+"pt": "Safira"
 },
 "Esmeralda": {
 "fr": "Émeraude",
-"ht": "Emwòd"
+"ht": "Emwòd",
+"pt": "Esmeralda"
 },
 "Amatista": {
 "fr": "Améthyste",
-"ht": "Ametis"
+"ht": "Ametis",
+"pt": "Ametista"
 },
 "Topacio": {
 "fr": "Topaze",
-"ht": "Topaz"
+"ht": "Topaz",
+"pt": "Topázio"
 },
 "Perla": {
 "fr": "Perle",
-"ht": "Pèl"
+"ht": "Pèl",
+"pt": "Pérola"
 },
 "Zirconia": {
 "fr": "Zircon cubique",
-"ht": "Zikon"
+"ht": "Zikon",
+"pt": "Zircônia"
 },
 "Ámbar": {
 "fr": "Ambre",
-"ht": "Anb"
+"ht": "Anb",
+"pt": "Âmbar"
 },
 "Larimar": {
 "fr": "Larimar",
-"ht": "Larimar"
+"ht": "Larimar",
+"pt": "Larimar"
 },
 "Cuarzo": {
 "fr": "Quartz",
-"ht": "Kwats"
+"ht": "Kwats",
+"pt": "Quartzo"
 },
 "Automático": {
 "fr": "Automatique",
-"ht": "Otomatik"
+"ht": "Otomatik",
+"pt": "Automático"
 },
 "Mecánico (cuerda manual)": {
 "fr": "Mécanique (remontage manuel)",
-"ht": "Mekanik (remonte alamen)"
+"ht": "Mekanik (remonte alamen)",
+"pt": "Mecânico (corda manual)"
 },
 "Solar": {
 "fr": "Solaire",
-"ht": "Solè"
+"ht": "Solè",
+"pt": "Solar"
 },
 "Inteligente": {
 "fr": "Connectée",
-"ht": "Entelijan"
+"ht": "Entelijan",
+"pt": "Inteligente"
 },
 "No resistente": {
 "fr": "Non résistante à l’eau",
-"ht": "Pa reziste dlo"
+"ht": "Pa reziste dlo",
+"pt": "Não resistente"
 },
 "Resistente a salpicaduras": {
 "fr": "Résistante aux éclaboussures",
-"ht": "Reziste ti dlo"
+"ht": "Reziste ti dlo",
+"pt": "Resistente a respingos"
 },
 "IPX4": {
 "fr": "IPX4",
-"ht": "IPX4"
+"ht": "IPX4",
+"pt": "IPX4"
 },
 "IP67": {
 "fr": "IP67",
-"ht": "IP67"
+"ht": "IP67",
+"pt": "IP67"
 },
 "IP68": {
 "fr": "IP68",
-"ht": "IP68"
+"ht": "IP68",
+"pt": "IP68"
 },
 "3 ATM (30 m)": {
 "fr": "3 ATM (30 m)",
-"ht": "3 ATM (30 m)"
+"ht": "3 ATM (30 m)",
+"pt": "3 ATM (30 m)"
 },
 "5 ATM (50 m)": {
 "fr": "5 ATM (50 m)",
-"ht": "5 ATM (50 m)"
+"ht": "5 ATM (50 m)",
+"pt": "5 ATM (50 m)"
 },
 "10 ATM (100 m)": {
 "fr": "10 ATM (100 m)",
-"ht": "10 ATM (100 m)"
+"ht": "10 ATM (100 m)",
+"pt": "10 ATM (100 m)"
 },
 "20 ATM (200 m)": {
 "fr": "20 ATM (200 m)",
-"ht": "20 ATM (200 m)"
+"ht": "20 ATM (200 m)",
+"pt": "20 ATM (200 m)"
 },
 "Parfum (extracto)": {
 "fr": "Parfum",
-"ht": "Pafen"
+"ht": "Pafen",
+"pt": "Parfum (extrato)"
 },
 "Eau de Parfum": {
 "fr": "Eau de parfum",
-"ht": "Eau de parfum"
+"ht": "Eau de parfum",
+"pt": "Eau de Parfum"
 },
 "Eau de Toilette": {
 "fr": "Eau de toilette",
-"ht": "Eau de toilette"
+"ht": "Eau de toilette",
+"pt": "Eau de Toilette"
 },
 "Eau de Cologne": {
 "fr": "Eau de Cologne",
-"ht": "Eau de Cologne"
+"ht": "Eau de Cologne",
+"pt": "Eau de Cologne"
 },
 "Body mist": {
 "fr": "Brume pour le corps",
-"ht": "Espre pou kò"
+"ht": "Espre pou kò",
+"pt": "Body splash"
 },
 "Cítrica": {
 "fr": "Hespéridé",
-"ht": "Sitwon"
+"ht": "Sitwon",
+"pt": "Cítrica"
 },
 "Amaderada": {
 "fr": "Boisé",
-"ht": "Bwa"
+"ht": "Bwa",
+"pt": "Amadeirada"
 },
 "Oriental / ámbar": {
 "fr": "Oriental / ambré",
-"ht": "Oryantal / anb"
+"ht": "Oryantal / anb",
+"pt": "Oriental / âmbar"
 },
 "Fresca": {
 "fr": "Frais",
-"ht": "Fre"
+"ht": "Fre",
+"pt": "Fresca"
 },
 "Frutal": {
 "fr": "Fruité",
-"ht": "Fwi"
+"ht": "Fwi",
+"pt": "Frutada"
 },
 "Gourmand": {
 "fr": "Gourmand",
-"ht": "Dous"
+"ht": "Dous",
+"pt": "Gourmand"
 },
 "Aromática": {
 "fr": "Aromatique",
-"ht": "Awomatik"
+"ht": "Awomatik",
+"pt": "Aromática"
 },
 "Todo tipo de piel": {
 "fr": "Tous types de peau",
-"ht": "Tout kalite po"
+"ht": "Tout kalite po",
+"pt": "Todos os tipos de pele"
 },
 "Normal": {
 "fr": "Normale",
-"ht": "Nòmal"
+"ht": "Nòmal",
+"pt": "Normal"
 },
 "Seca": {
 "fr": "Sèche",
-"ht": "Sèk"
+"ht": "Sèk",
+"pt": "Seca"
 },
 "Grasa": {
 "fr": "Grasse",
-"ht": "Gra"
+"ht": "Gra",
+"pt": "Oleosa"
 },
 "Mixta": {
 "fr": "Mixte",
-"ht": "Melanje"
+"ht": "Melanje",
+"pt": "Mista"
 },
 "Sensible": {
 "fr": "Sensible",
-"ht": "Sansib"
+"ht": "Sansib",
+"pt": "Sensível"
 },
 "Con tendencia acneica": {
 "fr": "À tendance acnéique",
-"ht": "Ki fè bouton"
+"ht": "Ki fè bouton",
+"pt": "Com tendência à acne"
 },
 "Madura": {
 "fr": "Mature",
-"ht": "Matirite"
+"ht": "Matirite",
+"pt": "Madura"
 },
 "Todo tipo de cabello": {
 "fr": "Tous types de cheveux",
-"ht": "Tout kalite cheve"
+"ht": "Tout kalite cheve",
+"pt": "Todos os tipos de cabelo"
 },
 "Ondulado": {
 "fr": "Ondulés",
-"ht": "Ondile"
+"ht": "Ondile",
+"pt": "Ondulado"
 },
 "Rizado": {
 "fr": "Bouclés",
-"ht": "Boukle"
+"ht": "Boukle",
+"pt": "Cacheado"
 },
 "Afro / muy rizado": {
 "fr": "Crépus",
-"ht": "Grenn"
+"ht": "Grenn",
+"pt": "Crespo"
 },
 "Seco": {
 "fr": "Secs",
-"ht": "Sèk"
+"ht": "Sèk",
+"pt": "Seco"
 },
 "Graso": {
 "fr": "Gras",
-"ht": "Gra"
+"ht": "Gra",
+"pt": "Oleoso"
 },
 "Dañado": {
 "fr": "Abîmés",
-"ht": "Domaje"
+"ht": "Domaje",
+"pt": "Danificado"
 },
 "Teñido": {
 "fr": "Colorés",
-"ht": "Kolore"
+"ht": "Kolore",
+"pt": "Tingido"
 },
 "Bluetooth": {
 "fr": "Bluetooth",
-"ht": "Bluetooth"
+"ht": "Bluetooth",
+"pt": "Bluetooth"
 },
 "Wi-Fi": {
 "fr": "Wi-Fi",
-"ht": "Wi-Fi"
+"ht": "Wi-Fi",
+"pt": "Wi-Fi"
 },
 "Wi-Fi y Bluetooth": {
 "fr": "Wi-Fi et Bluetooth",
-"ht": "Wi-Fi ak Bluetooth"
+"ht": "Wi-Fi ak Bluetooth",
+"pt": "Wi-Fi e Bluetooth"
 },
 "USB": {
 "fr": "USB",
-"ht": "USB"
+"ht": "USB",
+"pt": "USB"
 },
 "Cableado": {
 "fr": "Filaire",
-"ht": "Ak fil"
+"ht": "Ak fil",
+"pt": "Com fio"
 },
 "NFC": {
 "fr": "NFC",
-"ht": "NFC"
+"ht": "NFC",
+"pt": "NFC"
 },
 "Ethernet": {
 "fr": "Ethernet",
-"ht": "Ethernet"
+"ht": "Ethernet",
+"pt": "Ethernet"
 },
 "Infrarrojo": {
 "fr": "Infrarouge",
-"ht": "Enfrawouj"
+"ht": "Enfrawouj",
+"pt": "Infravermelho"
 },
 "Zigbee": {
 "fr": "Zigbee",
-"ht": "Zigbee"
+"ht": "Zigbee",
+"pt": "Zigbee"
 },
 "USB-C": {
 "fr": "USB-C",
-"ht": "USB-C"
+"ht": "USB-C",
+"pt": "USB-C"
 },
 "USB-A": {
 "fr": "USB-A",
-"ht": "USB-A"
+"ht": "USB-A",
+"pt": "USB-A"
 },
 "Micro USB": {
 "fr": "Micro USB",
-"ht": "Micro USB"
+"ht": "Micro USB",
+"pt": "Micro USB"
 },
 "Lightning": {
 "fr": "Lightning",
-"ht": "Lightning"
+"ht": "Lightning",
+"pt": "Lightning"
 },
 "HDMI": {
 "fr": "HDMI",
-"ht": "HDMI"
+"ht": "HDMI",
+"pt": "HDMI"
 },
 "DisplayPort": {
 "fr": "DisplayPort",
-"ht": "DisplayPort"
+"ht": "DisplayPort",
+"pt": "DisplayPort"
 },
 "Jack 3,5 mm": {
 "fr": "Jack 3,5 mm",
-"ht": "Jack 3,5 mm"
+"ht": "Jack 3,5 mm",
+"pt": "P2 3,5 mm"
 },
 "XLR": {
 "fr": "XLR",
-"ht": "XLR"
+"ht": "XLR",
+"pt": "XLR"
 },
 "RCA": {
 "fr": "RCA",
-"ht": "RCA"
+"ht": "RCA",
+"pt": "RCA"
 },
 "Ethernet (RJ45)": {
 "fr": "Ethernet (RJ45)",
-"ht": "Ethernet (RJ45)"
+"ht": "Ethernet (RJ45)",
+"pt": "Ethernet (RJ45)"
 },
 "Baterías": {
 "fr": "Piles",
-"ht": "Pil"
+"ht": "Pil",
+"pt": "Pilhas"
 },
 "Batería recargable": {
 "fr": "Batterie rechargeable",
-"ht": "Batri rechajab"
+"ht": "Batri rechajab",
+"pt": "Bateria recarregável"
 },
 "Eléctrico (enchufe)": {
 "fr": "Électrique sur secteur",
-"ht": "Elektrik ak fil"
+"ht": "Elektrik ak fil",
+"pt": "Elétrico (tomada)"
 },
 "Manual": {
 "fr": "Manuel",
-"ht": "Manyèl"
+"ht": "Manyèl",
+"pt": "Manual"
 },
 "Gas": {
 "fr": "Gaz",
-"ht": "Gaz"
+"ht": "Gaz",
+"pt": "Gás"
 },
 "Windows": {
 "fr": "Windows",
-"ht": "Windows"
+"ht": "Windows",
+"pt": "Windows"
 },
 "macOS": {
 "fr": "macOS",
-"ht": "macOS"
+"ht": "macOS",
+"pt": "macOS"
 },
 "Linux": {
 "fr": "Linux",
-"ht": "Linux"
+"ht": "Linux",
+"pt": "Linux"
 },
 "ChromeOS": {
 "fr": "ChromeOS",
-"ht": "ChromeOS"
+"ht": "ChromeOS",
+"pt": "ChromeOS"
 },
 "Android": {
 "fr": "Android",
-"ht": "Android"
+"ht": "Android",
+"pt": "Android"
 },
 "iOS": {
 "fr": "iOS",
-"ht": "iOS"
+"ht": "iOS",
+"pt": "iOS"
 },
 "iPadOS": {
 "fr": "iPadOS",
-"ht": "iPadOS"
+"ht": "iPadOS",
+"pt": "iPadOS"
 },
 "Sin sistema operativo": {
 "fr": "Sans système d’exploitation",
-"ht": "San sistèm operasyon"
+"ht": "San sistèm operasyon",
+"pt": "Sem sistema operacional"
 },
 "720p (HD)": {
 "fr": "720p (HD)",
-"ht": "720p (HD)"
+"ht": "720p (HD)",
+"pt": "720p (HD)"
 },
 "1080p (Full HD)": {
 "fr": "1080p (Full HD)",
-"ht": "1080p (Full HD)"
+"ht": "1080p (Full HD)",
+"pt": "1080p (Full HD)"
 },
 "1440p (QHD)": {
 "fr": "1440p (QHD)",
-"ht": "1440p (QHD)"
+"ht": "1440p (QHD)",
+"pt": "1440p (QHD)"
 },
 "4K (UHD)": {
 "fr": "4K (UHD)",
-"ht": "4K (UHD)"
+"ht": "4K (UHD)",
+"pt": "4K (UHD)"
 },
 "8K": {
 "fr": "8K",
-"ht": "8K"
+"ht": "8K",
+"pt": "8K"
 },
 "720p": {
 "fr": "720p",
-"ht": "720p"
+"ht": "720p",
+"pt": "720p"
 },
 "1080p": {
 "fr": "1080p",
-"ht": "1080p"
+"ht": "1080p",
+"pt": "1080p"
 },
 "2K": {
 "fr": "2K",
-"ht": "2K"
+"ht": "2K",
+"pt": "2K"
 },
 "4K": {
 "fr": "4K",
-"ht": "4K"
+"ht": "4K",
+"pt": "4K"
 },
 "OLED": {
 "fr": "OLED",
-"ht": "OLED"
+"ht": "OLED",
+"pt": "OLED"
 },
 "QLED": {
 "fr": "QLED",
-"ht": "QLED"
+"ht": "QLED",
+"pt": "QLED"
 },
 "Mini LED": {
 "fr": "Mini LED",
-"ht": "Mini LED"
+"ht": "Mini LED",
+"pt": "Mini LED"
 },
 "LED": {
 "fr": "LED",
-"ht": "LED"
+"ht": "LED",
+"pt": "LED"
 },
 "LCD": {
 "fr": "LCD",
-"ht": "LCD"
+"ht": "LCD",
+"pt": "LCD"
 },
 "IPS": {
 "fr": "IPS",
-"ht": "IPS"
+"ht": "IPS",
+"pt": "IPS"
 },
 "VA": {
 "fr": "VA",
-"ht": "VA"
+"ht": "VA",
+"pt": "VA"
 },
 "TN": {
 "fr": "TN",
-"ht": "TN"
+"ht": "TN",
+"pt": "TN"
 },
 "Google TV": {
 "fr": "Google TV",
-"ht": "Google TV"
+"ht": "Google TV",
+"pt": "Google TV"
 },
 "Android TV": {
 "fr": "Android TV",
-"ht": "Android TV"
+"ht": "Android TV",
+"pt": "Android TV"
 },
 "Roku TV": {
 "fr": "Roku TV",
-"ht": "Roku TV"
+"ht": "Roku TV",
+"pt": "Roku TV"
 },
 "Fire TV": {
 "fr": "Fire TV",
-"ht": "Fire TV"
+"ht": "Fire TV",
+"pt": "Fire TV"
 },
 "Tizen (Samsung)": {
 "fr": "Tizen (Samsung)",
-"ht": "Tizen (Samsung)"
+"ht": "Tizen (Samsung)",
+"pt": "Tizen (Samsung)"
 },
 "webOS (LG)": {
 "fr": "webOS (LG)",
-"ht": "webOS (LG)"
+"ht": "webOS (LG)",
+"pt": "webOS (LG)"
 },
 "VIDAA": {
 "fr": "VIDAA",
-"ht": "VIDAA"
+"ht": "VIDAA",
+"pt": "VIDAA"
 },
 "No es Smart TV": {
 "fr": "Pas une Smart TV",
-"ht": "Se pa yon Smart TV"
+"ht": "Se pa yon Smart TV",
+"pt": "Não é Smart TV"
 },
 "Amazon Alexa": {
 "fr": "Amazon Alexa",
-"ht": "Amazon Alexa"
+"ht": "Amazon Alexa",
+"pt": "Amazon Alexa"
 },
 "Google Home": {
 "fr": "Google Home",
-"ht": "Google Home"
+"ht": "Google Home",
+"pt": "Google Home"
 },
 "Apple HomeKit": {
 "fr": "Apple HomeKit",
-"ht": "Apple HomeKit"
+"ht": "Apple HomeKit",
+"pt": "Apple HomeKit"
 },
 "SmartThings": {
 "fr": "SmartThings",
-"ht": "SmartThings"
+"ht": "SmartThings",
+"pt": "SmartThings"
 },
 "Matter": {
 "fr": "Matter",
-"ht": "Matter"
+"ht": "Matter",
+"pt": "Matter"
 },
 "Ninguno": {
 "fr": "Aucun",
-"ht": "Okenn"
+"ht": "Okenn",
+"pt": "Nenhum"
 },
 "Wi-Fi 4 (802.11n)": {
 "fr": "Wi-Fi 4 (802.11n)",
-"ht": "Wi-Fi 4 (802.11n)"
+"ht": "Wi-Fi 4 (802.11n)",
+"pt": "Wi-Fi 4 (802.11n)"
 },
 "Wi-Fi 5 (802.11ac)": {
 "fr": "Wi-Fi 5 (802.11ac)",
-"ht": "Wi-Fi 5 (802.11ac)"
+"ht": "Wi-Fi 5 (802.11ac)",
+"pt": "Wi-Fi 5 (802.11ac)"
 },
 "Wi-Fi 6 (802.11ax)": {
 "fr": "Wi-Fi 6 (802.11ax)",
-"ht": "Wi-Fi 6 (802.11ax)"
+"ht": "Wi-Fi 6 (802.11ax)",
+"pt": "Wi-Fi 6 (802.11ax)"
 },
 "Wi-Fi 6E": {
 "fr": "Wi-Fi 6E",
-"ht": "Wi-Fi 6E"
+"ht": "Wi-Fi 6E",
+"pt": "Wi-Fi 6E"
 },
 "Wi-Fi 7 (802.11be)": {
 "fr": "Wi-Fi 7 (802.11be)",
-"ht": "Wi-Fi 7 (802.11be)"
+"ht": "Wi-Fi 7 (802.11be)",
+"pt": "Wi-Fi 7 (802.11be)"
 },
 "5G": {
 "fr": "5G",
-"ht": "5G"
+"ht": "5G",
+"pt": "5G"
 },
 "4G LTE": {
 "fr": "4G LTE",
-"ht": "4G LTE"
+"ht": "4G LTE",
+"pt": "4G LTE"
 },
 "3G": {
 "fr": "3G",
-"ht": "3G"
+"ht": "3G",
+"pt": "3G"
 },
 "Sin red celular": {
 "fr": "Sans réseau cellulaire",
-"ht": "San rezo selilè"
+"ht": "San rezo selilè",
+"pt": "Sem rede celular"
 },
 "Liberado": {
 "fr": "Débloqué",
-"ht": "Debloke"
+"ht": "Debloke",
+"pt": "Desbloqueado"
 },
 "Bloqueado a operador": {
 "fr": "Verrouillé opérateur",
-"ht": "Bloke pa operatè"
+"ht": "Bloke pa operatè",
+"pt": "Bloqueado pela operadora"
 },
 "Nano SIM": {
 "fr": "Nano SIM",
-"ht": "Nano SIM"
+"ht": "Nano SIM",
+"pt": "Nano SIM"
 },
 "eSIM": {
 "fr": "eSIM",
-"ht": "eSIM"
+"ht": "eSIM",
+"pt": "eSIM"
 },
 "Nano SIM + eSIM": {
 "fr": "Nano SIM + eSIM",
-"ht": "Nano SIM + eSIM"
+"ht": "Nano SIM + eSIM",
+"pt": "Nano SIM + eSIM"
 },
 "Dual SIM": {
 "fr": "Double SIM",
-"ht": "De SIM"
+"ht": "De SIM",
+"pt": "Dual SIM"
 },
 "SSD NVMe": {
 "fr": "SSD NVMe",
-"ht": "SSD NVMe"
+"ht": "SSD NVMe",
+"pt": "SSD NVMe"
 },
 "SSD": {
 "fr": "SSD",
-"ht": "SSD"
+"ht": "SSD",
+"pt": "SSD"
 },
 "Disco duro (HDD)": {
 "fr": "Disque dur (HDD)",
-"ht": "Disk di (HDD)"
+"ht": "Disk di (HDD)",
+"pt": "Disco rígido (HDD)"
 },
 "SSD + HDD": {
 "fr": "SSD + HDD",
-"ht": "SSD + HDD"
+"ht": "SSD + HDD",
+"pt": "SSD + HDD"
 },
 "eMMC": {
 "fr": "eMMC",
-"ht": "eMMC"
+"ht": "eMMC",
+"pt": "eMMC"
 },
 "Portátil": {
 "fr": "Portable",
-"ht": "Laptop"
+"ht": "Laptop",
+"pt": "Portátil"
 },
 "Escritorio": {
 "fr": "Bureau",
-"ht": "Biwo"
+"ht": "Biwo",
+"pt": "Desktop"
 },
 "Torre": {
 "fr": "Tour",
-"ht": "Tou"
+"ht": "Tou",
+"pt": "Torre"
 },
 "Mini PC": {
 "fr": "Mini PC",
-"ht": "Mini PC"
+"ht": "Mini PC",
+"pt": "Mini PC"
 },
 "Todo en uno": {
 "fr": "Tout-en-un",
-"ht": "Tout-an-yon"
+"ht": "Tout-an-yon",
+"pt": "All-in-one"
 },
 "Tableta": {
 "fr": "Tablette",
-"ht": "Tablèt"
+"ht": "Tablèt",
+"pt": "Tablet"
 },
 "2 en 1": {
 "fr": "2-en-1",
-"ht": "2-an-1"
+"ht": "2-an-1",
+"pt": "2 em 1"
 },
 "Mono": {
 "fr": "Mono",
-"ht": "Mono"
+"ht": "Mono",
+"pt": "Mono"
 },
 "2.0 (estéreo)": {
 "fr": "2.0 (stéréo)",
-"ht": "2.0 (estereyo)"
+"ht": "2.0 (estereyo)",
+"pt": "2.0 (estéreo)"
 },
 "2.1": {
 "fr": "2.1",
-"ht": "2.1"
+"ht": "2.1",
+"pt": "2.1"
 },
 "3.1": {
 "fr": "3.1",
-"ht": "3.1"
+"ht": "3.1",
+"pt": "3.1"
 },
 "5.1": {
 "fr": "5.1",
-"ht": "5.1"
+"ht": "5.1",
+"pt": "5.1"
 },
 "7.1": {
 "fr": "7.1",
-"ht": "7.1"
+"ht": "7.1",
+"pt": "7.1"
 },
 "Dolby Atmos": {
 "fr": "Dolby Atmos",
-"ht": "Dolby Atmos"
+"ht": "Dolby Atmos",
+"pt": "Dolby Atmos"
 },
 "Cardioide": {
 "fr": "Cardioïde",
-"ht": "Kadyoyid"
+"ht": "Kadyoyid",
+"pt": "Cardioide"
 },
 "Supercardioide": {
 "fr": "Supercardioïde",
-"ht": "Sipè kadyoyid"
+"ht": "Sipè kadyoyid",
+"pt": "Supercardioide"
 },
 "Omnidireccional": {
 "fr": "Omnidirectionnel",
-"ht": "Tout direksyon"
+"ht": "Tout direksyon",
+"pt": "Omnidirecional"
 },
 "Bidireccional (figura 8)": {
 "fr": "Bidirectionnel (en 8)",
-"ht": "De direksyon (fòm 8)"
+"ht": "De direksyon (fòm 8)",
+"pt": "Bidirecional (figura 8)"
 },
 "Multipatrón": {
 "fr": "Multidirectionnel",
-"ht": "Plizyè direksyon"
+"ht": "Plizyè direksyon",
+"pt": "Multipadrão"
 },
 "Inyección de tinta": {
 "fr": "Jet d’encre",
-"ht": "Jè lank"
+"ht": "Jè lank",
+"pt": "Jato de tinta"
 },
 "Tanque de tinta": {
 "fr": "Réservoir d’encre",
-"ht": "Rezèvwa lank"
+"ht": "Rezèvwa lank",
+"pt": "Tanque de tinta"
 },
 "Láser": {
 "fr": "Laser",
-"ht": "Lazè"
+"ht": "Lazè",
+"pt": "Laser"
 },
 "Térmica": {
 "fr": "Thermique",
-"ht": "Tèmik"
+"ht": "Tèmik",
+"pt": "Térmica"
 },
 "Matricial": {
 "fr": "Matricielle",
-"ht": "Matris pwen"
+"ht": "Matris pwen",
+"pt": "Matricial"
 },
 "3D": {
 "fr": "3D",
-"ht": "3D"
+"ht": "3D",
+"pt": "3D"
 },
 "Full frame": {
 "fr": "Plein format",
-"ht": "Fòma konplè"
+"ht": "Fòma konplè",
+"pt": "Full frame"
 },
 "APS-C": {
 "fr": "APS-C",
-"ht": "APS-C"
+"ht": "APS-C",
+"pt": "APS-C"
 },
 "Micro 4/3": {
 "fr": "Micro Four Thirds",
-"ht": "Micro Four Thirds"
+"ht": "Micro Four Thirds",
+"pt": "Micro 4/3"
 },
 "1 pulgada": {
 "fr": "1 pouce",
-"ht": "1 pous"
+"ht": "1 pous",
+"pt": "1 polegada"
 },
 "Formato medio": {
 "fr": "Moyen format",
-"ht": "Fòma mwayen"
+"ht": "Fòma mwayen",
+"pt": "Médio formato"
 },
 "Menor a 1 pulgada": {
 "fr": "Moins de 1 pouce",
-"ht": "Pi piti pase 1 pous"
+"ht": "Pi piti pase 1 pous",
+"pt": "Menor que 1 polegada"
 },
 "Canon RF": {
 "fr": "Canon RF",
-"ht": "Canon RF"
+"ht": "Canon RF",
+"pt": "Canon RF"
 },
 "Canon EF": {
 "fr": "Canon EF",
-"ht": "Canon EF"
+"ht": "Canon EF",
+"pt": "Canon EF"
 },
 "Nikon Z": {
 "fr": "Nikon Z",
-"ht": "Nikon Z"
+"ht": "Nikon Z",
+"pt": "Nikon Z"
 },
 "Nikon F": {
 "fr": "Nikon F",
-"ht": "Nikon F"
+"ht": "Nikon F",
+"pt": "Nikon F"
 },
 "Sony E": {
 "fr": "Sony E",
-"ht": "Sony E"
+"ht": "Sony E",
+"pt": "Sony E"
 },
 "Fujifilm X": {
 "fr": "Fujifilm X",
-"ht": "Fujifilm X"
+"ht": "Fujifilm X",
+"pt": "Fujifilm X"
 },
 "L-Mount": {
 "fr": "Monture L",
-"ht": "Monti L"
+"ht": "Monti L",
+"pt": "L-Mount"
 },
 "Tarjeta microSD": {
 "fr": "Carte microSD",
-"ht": "Kat microSD"
+"ht": "Kat microSD",
+"pt": "Cartão microSD"
 },
 "Nube": {
 "fr": "Cloud",
-"ht": "Nwaj (cloud)"
+"ht": "Nwaj (cloud)",
+"pt": "Nuvem"
 },
 "microSD y nube": {
 "fr": "microSD et cloud",
-"ht": "microSD ak nwaj"
+"ht": "microSD ak nwaj",
+"pt": "microSD e nuvem"
 },
 "Grabador (NVR/DVR)": {
 "fr": "Enregistreur (NVR/DVR)",
-"ht": "Anrejistrè (NVR/DVR)"
+"ht": "Anrejistrè (NVR/DVR)",
+"pt": "Gravador (NVR/DVR)"
 },
 "Sin grabación": {
 "fr": "Sans enregistrement",
-"ht": "San anrejistreman"
+"ht": "San anrejistreman",
+"pt": "Sem gravação"
 },
 "Frecuencia cardíaca": {
 "fr": "Fréquence cardiaque",
-"ht": "Batman kè"
+"ht": "Batman kè",
+"pt": "Frequência cardíaca"
 },
 "Oxígeno en sangre": {
 "fr": "Oxygène sanguin",
-"ht": "Oksijèn nan san"
+"ht": "Oksijèn nan san",
+"pt": "Oxigênio no sangue"
 },
 "ECG": {
 "fr": "ECG",
-"ht": "ECG"
+"ht": "ECG",
+"pt": "ECG"
 },
 "Sueño": {
 "fr": "Sommeil",
-"ht": "Dòmi"
+"ht": "Dòmi",
+"pt": "Sono"
 },
 "Temperatura": {
 "fr": "Température",
-"ht": "Tanperati"
+"ht": "Tanperati",
+"pt": "Temperatura"
 },
 "GPS": {
 "fr": "GPS",
-"ht": "GPS"
+"ht": "GPS",
+"pt": "GPS"
 },
 "PlayStation 5": {
 "fr": "PlayStation 5",
-"ht": "PlayStation 5"
+"ht": "PlayStation 5",
+"pt": "PlayStation 5"
 },
 "PlayStation 4": {
 "fr": "PlayStation 4",
-"ht": "PlayStation 4"
+"ht": "PlayStation 4",
+"pt": "PlayStation 4"
 },
 "Xbox Series X|S": {
 "fr": "Xbox Series X|S",
-"ht": "Xbox Series X|S"
+"ht": "Xbox Series X|S",
+"pt": "Xbox Series X|S"
 },
 "Xbox One": {
 "fr": "Xbox One",
-"ht": "Xbox One"
+"ht": "Xbox One",
+"pt": "Xbox One"
 },
 "Nintendo Switch": {
 "fr": "Nintendo Switch",
-"ht": "Nintendo Switch"
+"ht": "Nintendo Switch",
+"pt": "Nintendo Switch"
 },
 "PC": {
 "fr": "PC",
-"ht": "PC"
+"ht": "PC",
+"pt": "PC"
 },
 "Mac": {
 "fr": "Mac",
-"ht": "Mac"
+"ht": "Mac",
+"pt": "Mac"
 },
 "Móvil": {
 "fr": "Mobile",
-"ht": "Mobil"
+"ht": "Mobil",
+"pt": "Celular"
 },
 "LGA 1700": {
 "fr": "LGA 1700",
-"ht": "LGA 1700"
+"ht": "LGA 1700",
+"pt": "LGA 1700"
 },
 "LGA 1851": {
 "fr": "LGA 1851",
-"ht": "LGA 1851"
+"ht": "LGA 1851",
+"pt": "LGA 1851"
 },
 "AM5": {
 "fr": "AM5",
-"ht": "AM5"
+"ht": "AM5",
+"pt": "AM5"
 },
 "AM4": {
 "fr": "AM4",
-"ht": "AM4"
+"ht": "AM4",
+"pt": "AM4"
 },
 "PCIe 5.0": {
 "fr": "PCIe 5.0",
-"ht": "PCIe 5.0"
+"ht": "PCIe 5.0",
+"pt": "PCIe 5.0"
 },
 "PCIe 4.0": {
 "fr": "PCIe 4.0",
-"ht": "PCIe 4.0"
+"ht": "PCIe 4.0",
+"pt": "PCIe 4.0"
 },
 "M.2": {
 "fr": "M.2",
-"ht": "M.2"
+"ht": "M.2",
+"pt": "M.2"
 },
 "SATA": {
 "fr": "SATA",
-"ht": "SATA"
+"ht": "SATA",
+"pt": "SATA"
 },
 "A+++": {
 "fr": "A+++",
-"ht": "A+++"
+"ht": "A+++",
+"pt": "A+++"
 },
 "A++": {
 "fr": "A++",
-"ht": "A++"
+"ht": "A++",
+"pt": "A++"
 },
 "A+": {
 "fr": "A+",
-"ht": "A+"
+"ht": "A+",
+"pt": "A+"
 },
 "A": {
 "fr": "A",
-"ht": "A"
+"ht": "A",
+"pt": "A"
 },
 "B": {
 "fr": "B",
-"ht": "B"
+"ht": "B",
+"pt": "B"
 },
 "C": {
 "fr": "C",
-"ht": "C"
+"ht": "C",
+"pt": "C"
 },
 "D": {
 "fr": "D",
-"ht": "D"
+"ht": "D",
+"pt": "D"
 },
 "Energy Star": {
 "fr": "Energy Star",
-"ht": "Energy Star"
+"ht": "Energy Star",
+"pt": "Energy Star"
 },
 "Incandescente": {
 "fr": "Incandescente",
-"ht": "Ensandesan"
+"ht": "Ensandesan",
+"pt": "Incandescente"
 },
 "Halógena": {
 "fr": "Halogène",
-"ht": "Alojèn"
+"ht": "Alojèn",
+"pt": "Halógena"
 },
 "Fluorescente": {
 "fr": "Fluorescente",
-"ht": "Fliyoresan"
+"ht": "Fliyoresan",
+"pt": "Fluorescente"
 },
 "E26": {
 "fr": "E26",
-"ht": "E26"
+"ht": "E26",
+"pt": "E26"
 },
 "E27": {
 "fr": "E27",
-"ht": "E27"
+"ht": "E27",
+"pt": "E27"
 },
 "E12": {
 "fr": "E12",
-"ht": "E12"
+"ht": "E12",
+"pt": "E12"
 },
 "E14": {
 "fr": "E14",
-"ht": "E14"
+"ht": "E14",
+"pt": "E14"
 },
 "GU10": {
 "fr": "GU10",
-"ht": "GU10"
+"ht": "GU10",
+"pt": "GU10"
 },
 "G9": {
 "fr": "G9",
-"ht": "G9"
+"ht": "G9",
+"pt": "G9"
 },
 "MR16": {
 "fr": "MR16",
-"ht": "MR16"
+"ht": "MR16",
+"pt": "MR16"
 },
 "B22": {
 "fr": "B22",
-"ht": "B22"
+"ht": "B22",
+"pt": "B22"
 },
 "Sala": {
 "fr": "Salon",
-"ht": "Salon"
+"ht": "Salon",
+"pt": "Sala"
 },
 "Dormitorio": {
 "fr": "Chambre",
-"ht": "Chanm"
+"ht": "Chanm",
+"pt": "Quarto"
 },
 "Baño": {
 "fr": "Salle de bain",
-"ht": "Twalèt"
+"ht": "Twalèt",
+"pt": "Banheiro"
 },
 "Comedor": {
 "fr": "Salle à manger",
-"ht": "Salamanje"
+"ht": "Salamanje",
+"pt": "Sala de jantar"
 },
 "Oficina": {
 "fr": "Bureau",
-"ht": "Biwo"
+"ht": "Biwo",
+"pt": "Escritório"
 },
 "Exterior": {
 "fr": "Extérieur",
-"ht": "Deyò"
+"ht": "Deyò",
+"pt": "Área externa"
 },
 "Interior": {
 "fr": "Intérieur",
-"ht": "Anndan"
+"ht": "Anndan",
+"pt": "Interno"
 },
 "Interior y exterior": {
 "fr": "Intérieur et extérieur",
-"ht": "Anndan ak deyò"
+"ht": "Anndan ak deyò",
+"pt": "Interno e externo"
 },
 "Independiente": {
 "fr": "Pose libre",
-"ht": "Kanpe poukont li"
+"ht": "Kanpe poukont li",
+"pt": "Independente"
 },
 "Empotrado": {
 "fr": "Encastrable",
-"ht": "Entegre"
+"ht": "Entegre",
+"pt": "Embutido"
 },
 "Montaje en pared": {
 "fr": "Murale",
-"ht": "Sou mi"
+"ht": "Sou mi",
+"pt": "Montagem na parede"
 },
 "Sobre encimera": {
 "fr": "Plan de travail",
-"ht": "Sou kontwa"
+"ht": "Sou kontwa",
+"pt": "De bancada"
 },
 "Bajo encimera": {
 "fr": "Sous plan",
-"ht": "Anba kontwa"
+"ht": "Anba kontwa",
+"pt": "Sob a bancada"
 },
 "Techo": {
 "fr": "Plafond",
-"ht": "Plafon"
+"ht": "Plafon",
+"pt": "Teto"
 },
 "Mate": {
 "fr": "Mat",
-"ht": "Mat"
+"ht": "Mat",
+"pt": "Fosco"
 },
 "Brillante": {
 "fr": "Brillant",
-"ht": "Klere"
+"ht": "Klere",
+"pt": "Brilhante"
 },
 "Satinado": {
 "fr": "Satiné",
-"ht": "Saten"
+"ht": "Saten",
+"pt": "Acetinado"
 },
 "Metálico": {
 "fr": "Métallisé",
-"ht": "Metalik"
+"ht": "Metalik",
+"pt": "Metálico"
 },
 "Cepillado": {
 "fr": "Brossé",
-"ht": "Bwose"
+"ht": "Bwose",
+"pt": "Escovado"
 },
 "Pulido": {
 "fr": "Poli",
-"ht": "Poli"
+"ht": "Poli",
+"pt": "Polido"
 },
 "Texturizado": {
 "fr": "Texturé",
-"ht": "Teksti"
+"ht": "Teksti",
+"pt": "Texturizado"
 },
 "Natural": {
 "fr": "Naturel",
-"ht": "Natirèl"
+"ht": "Natirèl",
+"pt": "Natural"
 },
 "Redondo": {
 "fr": "Rond",
-"ht": "Won"
+"ht": "Won",
+"pt": "Redondo"
 },
 "Cuadrado": {
 "fr": "Carré",
-"ht": "Kare"
+"ht": "Kare",
+"pt": "Quadrado"
 },
 "Rectangular": {
 "fr": "Rectangulaire",
-"ht": "Rektangilè"
+"ht": "Rektangilè",
+"pt": "Retangular"
 },
 "Ovalado": {
 "fr": "Ovale",
-"ht": "Oval"
+"ht": "Oval",
+"pt": "Oval"
 },
 "Corazón": {
 "fr": "Cœur",
-"ht": "Kè"
+"ht": "Kè",
+"pt": "Coração"
 },
 "Irregular": {
 "fr": "Irrégulier",
-"ht": "Iregilye"
+"ht": "Iregilye",
+"pt": "Irregular"
 },
 "Acero": {
 "fr": "Acier",
-"ht": "Asye"
+"ht": "Asye",
+"pt": "Aço"
 },
 "Acrílico": {
 "fr": "Acrylique",
-"ht": "Akrilik"
+"ht": "Akrilik",
+"pt": "Acrílico"
 },
 "Tejido plano": {
 "fr": "Tissage plat",
-"ht": "Tise plat"
+"ht": "Tise plat",
+"pt": "Tecido plano"
 },
 "Pelo corto": {
 "fr": "Poils ras",
-"ht": "Ti pwal"
+"ht": "Ti pwal",
+"pt": "Pelo curto"
 },
 "Pelo medio": {
 "fr": "Poils moyens",
-"ht": "Pwal mwayen"
+"ht": "Pwal mwayen",
+"pt": "Pelo médio"
 },
 "Pelo largo": {
 "fr": "Poils longs",
-"ht": "Gwo pwal"
+"ht": "Gwo pwal",
+"pt": "Pelo longo"
 },
 "Todas": {
 "fr": "Toutes",
-"ht": "Tout"
+"ht": "Tout",
+"pt": "Todos"
 },
 "Eléctrica": {
 "fr": "Électrique",
-"ht": "Elektrik"
+"ht": "Elektrik",
+"pt": "Elétrico"
 },
 "Inducción": {
 "fr": "Induction",
-"ht": "Endiksyon"
+"ht": "Endiksyon",
+"pt": "Indução"
 },
 "Vitrocerámica": {
 "fr": "Vitrocéramique",
-"ht": "Seramik"
+"ht": "Seramik",
+"pt": "Vitrocerâmico"
 },
 "Gasolina": {
 "fr": "Essence",
-"ht": "Gazolin"
+"ht": "Gazolin",
+"pt": "Gasolina"
 },
 "Diésel": {
 "fr": "Diesel",
-"ht": "Dizèl"
+"ht": "Dizèl",
+"pt": "Diesel"
 },
 "Eléctrico": {
 "fr": "Électrique",
-"ht": "Elektrik"
+"ht": "Elektrik",
+"pt": "Elétrico"
 },
 "Batería": {
 "fr": "Batterie",
-"ht": "Batri"
+"ht": "Batri",
+"pt": "Bateria"
 },
 "Propano": {
 "fr": "Propane",
-"ht": "Pwopàn"
+"ht": "Pwopàn",
+"pt": "Propano"
 },
 "Gas natural": {
 "fr": "Gaz naturel",
-"ht": "Gaz natirèl"
+"ht": "Gaz natirèl",
+"pt": "Gás natural"
 },
 "Carbón": {
 "fr": "Charbon de bois",
-"ht": "Chabon"
+"ht": "Chabon",
+"pt": "Carvão"
 },
 "Leña": {
 "fr": "Bois",
-"ht": "Bwa"
+"ht": "Bwa",
+"pt": "Lenha"
 },
 "Sol pleno": {
 "fr": "Plein soleil",
-"ht": "Plen solèy"
+"ht": "Plen solèy",
+"pt": "Sol pleno"
 },
 "Semisombra": {
 "fr": "Mi-ombre",
-"ht": "Mwatye lonbraj"
+"ht": "Mwatye lonbraj",
+"pt": "Meia-sombra"
 },
 "Sombra": {
 "fr": "Ombre",
-"ht": "Lonbraj"
+"ht": "Lonbraj",
+"pt": "Sombra"
 },
 "Luz indirecta": {
 "fr": "Lumière vive indirecte",
-"ht": "Limyè klè endirèk"
+"ht": "Limyè klè endirèk",
+"pt": "Luz indireta"
 },
 "Mosquitos": {
 "fr": "Moustiques",
-"ht": "Moustik"
+"ht": "Moustik",
+"pt": "Mosquitos"
 },
 "Hormigas": {
 "fr": "Fourmis",
-"ht": "Foumi"
+"ht": "Foumi",
+"pt": "Formigas"
 },
 "Cucarachas": {
 "fr": "Cafards",
-"ht": "Ravèt"
+"ht": "Ravèt",
+"pt": "Baratas"
 },
 "Roedores": {
 "fr": "Rongeurs",
-"ht": "Rat ak sourit"
+"ht": "Rat ak sourit",
+"pt": "Roedores"
 },
 "Moscas": {
 "fr": "Mouches",
-"ht": "Mouch"
+"ht": "Mouch",
+"pt": "Moscas"
 },
 "Termitas": {
 "fr": "Termites",
-"ht": "Poudbwa"
+"ht": "Poudbwa",
+"pt": "Cupins"
 },
 "Chinches": {
 "fr": "Punaises de lit",
-"ht": "Pinèz"
+"ht": "Pinèz",
+"pt": "Percevejos"
 },
 "Pulgas y garrapatas": {
 "fr": "Puces et tiques",
-"ht": "Pis ak tik"
+"ht": "Pis ak tik",
+"pt": "Pulgas e carrapatos"
 },
 "Todo tipo": {
 "fr": "Toutes surfaces",
-"ht": "Tout sifas"
+"ht": "Tout sifas",
+"pt": "Todos os tipos"
 },
 "Cerámica / baldosa": {
 "fr": "Carrelage",
-"ht": "Mozayik"
+"ht": "Mozayik",
+"pt": "Cerâmica / piso"
 },
 "Alfombra": {
 "fr": "Moquette",
-"ht": "Tapi"
+"ht": "Tapi",
+"pt": "Carpete"
 },
 "Concreto": {
 "fr": "Béton",
-"ht": "Beton"
+"ht": "Beton",
+"pt": "Concreto"
 },
 "Césped": {
 "fr": "Gazon",
-"ht": "Gazon"
+"ht": "Gazon",
+"pt": "Grama"
 },
 "Carretera": {
 "fr": "Route",
-"ht": "Wout"
+"ht": "Wout",
+"pt": "Estrada"
 },
 "Montaña / sendero": {
 "fr": "Sentier",
-"ht": "Chemen"
+"ht": "Chemen",
+"pt": "Montanha / trilha"
 },
 "Cancha": {
 "fr": "Terrain",
-"ht": "Teren"
+"ht": "Teren",
+"pt": "Quadra"
 },
 "Vegano": {
 "fr": "Végan",
-"ht": "Vegan"
+"ht": "Vegan",
+"pt": "Vegano"
 },
 "Vegetariano": {
 "fr": "Végétarien",
-"ht": "Vejetaryen"
+"ht": "Vejetaryen",
+"pt": "Vegetariano"
 },
 "Sin gluten": {
 "fr": "Sans gluten",
-"ht": "San gluten"
+"ht": "San gluten",
+"pt": "Sem glúten"
 },
 "Sin azúcar": {
 "fr": "Sans sucre",
-"ht": "San sik"
+"ht": "San sik",
+"pt": "Sem açúcar"
 },
 "Sin lactosa": {
 "fr": "Sans lactose",
-"ht": "San laktoz"
+"ht": "San laktoz",
+"pt": "Sem lactose"
 },
 "Keto": {
 "fr": "Céto",
-"ht": "Keto"
+"ht": "Keto",
+"pt": "Keto"
 },
 "Orgánico": {
 "fr": "Biologique",
-"ht": "Òganik"
+"ht": "Òganik",
+"pt": "Orgânico"
 },
 "Sin OGM": {
 "fr": "Sans OGM",
-"ht": "San OGM"
+"ht": "San OGM",
+"pt": "Sem transgênicos"
 },
 "Kosher": {
 "fr": "Casher",
-"ht": "Kosher"
+"ht": "Kosher",
+"pt": "Kosher"
 },
 "Halal": {
 "fr": "Halal",
-"ht": "Halal"
+"ht": "Halal",
+"pt": "Halal"
 },
 "Sin alérgenos declarados": {
 "fr": "Aucun allergène déclaré",
-"ht": "Pa gen alèjen ki deklare"
+"ht": "Pa gen alèjen ki deklare",
+"pt": "Sem alérgenos declarados"
 },
 "Contiene gluten": {
 "fr": "Contient du gluten",
-"ht": "Gen gluten"
+"ht": "Gen gluten",
+"pt": "Contém glúten"
 },
 "Contiene leche": {
 "fr": "Contient du lait",
-"ht": "Gen lèt"
+"ht": "Gen lèt",
+"pt": "Contém leite"
 },
 "Contiene huevo": {
 "fr": "Contient des œufs",
-"ht": "Gen ze"
+"ht": "Gen ze",
+"pt": "Contém ovo"
 },
 "Contiene frutos secos": {
 "fr": "Contient des fruits à coque",
-"ht": "Gen nwa"
+"ht": "Gen nwa",
+"pt": "Contém oleaginosas"
 },
 "Contiene maní": {
 "fr": "Contient des arachides",
-"ht": "Gen pistach"
+"ht": "Gen pistach",
+"pt": "Contém amendoim"
 },
 "Contiene soya": {
 "fr": "Contient du soja",
-"ht": "Gen soya"
+"ht": "Gen soya",
+"pt": "Contém soja"
 },
 "Contiene pescado": {
 "fr": "Contient du poisson",
-"ht": "Gen pwason"
+"ht": "Gen pwason",
+"pt": "Contém peixe"
 },
 "Contiene mariscos": {
 "fr": "Contient des crustacés",
-"ht": "Gen fwidmè"
+"ht": "Gen fwidmè",
+"pt": "Contém frutos do mar"
 },
 "Contiene sésamo": {
 "fr": "Contient du sésame",
-"ht": "Gen wowoli"
+"ht": "Gen wowoli",
+"pt": "Contém gergelim"
 },
 "Polvo": {
 "fr": "Poudre",
-"ht": "Poud"
+"ht": "Poud",
+"pt": "Pó"
 },
 "Líquido": {
 "fr": "Liquide",
-"ht": "Likid"
+"ht": "Likid",
+"pt": "Líquido"
 },
 "Cápsulas": {
 "fr": "Gélules",
-"ht": "Kapsil"
+"ht": "Kapsil",
+"pt": "Cápsulas"
 },
 "Tabletas": {
 "fr": "Comprimés",
-"ht": "Grenn"
+"ht": "Grenn",
+"pt": "Comprimidos"
 },
 "Gomitas": {
 "fr": "Gommes",
-"ht": "Jelatin"
+"ht": "Jelatin",
+"pt": "Gomas"
 },
 "Crema": {
 "fr": "Crème",
-"ht": "Krèm"
+"ht": "Krèm",
+"pt": "Creme"
 },
 "Gel": {
 "fr": "Gel",
-"ht": "Jèl"
+"ht": "Jèl",
+"pt": "Gel"
 },
 "Spray": {
 "fr": "Spray",
-"ht": "Espre"
+"ht": "Espre",
+"pt": "Spray"
 },
 "Barra": {
 "fr": "Barre",
-"ht": "Ba"
+"ht": "Ba",
+"pt": "Barra"
 },
 "En grano": {
 "fr": "Grains entiers",
-"ht": "Grenn antye"
+"ht": "Grenn antye",
+"pt": "Em grãos"
 },
 "Molido": {
 "fr": "Moulu",
-"ht": "Moulen"
+"ht": "Moulen",
+"pt": "Moído"
 },
 "Cápsulas monodosis": {
 "fr": "Dosettes",
-"ht": "Kapsil kafe"
+"ht": "Kapsil kafe",
+"pt": "Cápsulas de dose única"
 },
 "En bolsitas": {
 "fr": "Sachets",
-"ht": "Ti sachè"
+"ht": "Ti sachè",
+"pt": "Em sachês"
 },
 "Con cafeína": {
 "fr": "Avec caféine",
-"ht": "Ak kafeyin"
+"ht": "Ak kafeyin",
+"pt": "Com cafeína"
 },
 "Mitad cafeína": {
 "fr": "Mi-décaféiné",
-"ht": "Mwatye kafeyin"
+"ht": "Mwatye kafeyin",
+"pt": "Meia cafeína"
 },
 "Descafeinado": {
 "fr": "Décaféiné",
-"ht": "Dekafeyine"
+"ht": "Dekafeyine",
+"pt": "Descafeinado"
 },
 "Sin cafeína": {
 "fr": "Sans caféine",
-"ht": "San kafeyin"
+"ht": "San kafeyin",
+"pt": "Sem cafeína"
 },
 "Claro": {
 "fr": "Clair",
-"ht": "Klè"
+"ht": "Klè",
+"pt": "Clara"
 },
 "Medio": {
 "fr": "Moyen",
-"ht": "Mwayen"
+"ht": "Mwayen",
+"pt": "Média"
 },
 "Medio oscuro": {
 "fr": "Moyen-foncé",
-"ht": "Mwayen fonse"
+"ht": "Mwayen fonse",
+"pt": "Média escura"
 },
 "Oscuro": {
 "fr": "Foncé",
-"ht": "Fonse"
+"ht": "Fonse",
+"pt": "Escura"
 },
 "República Dominicana": {
 "fr": "République dominicaine",
-"ht": "Repiblik Dominikèn"
+"ht": "Repiblik Dominikèn",
+"pt": "República Dominicana"
 },
 "Colombia": {
 "fr": "Colombie",
-"ht": "Kolonbi"
+"ht": "Kolonbi",
+"pt": "Colômbia"
 },
 "Brasil": {
 "fr": "Brésil",
-"ht": "Brezil"
+"ht": "Brezil",
+"pt": "Brasil"
 },
 "Etiopía": {
 "fr": "Éthiopie",
-"ht": "Etyopi"
+"ht": "Etyopi",
+"pt": "Etiópia"
 },
 "Guatemala": {
 "fr": "Guatemala",
-"ht": "Gwatemala"
+"ht": "Gwatemala",
+"pt": "Guatemala"
 },
 "Costa Rica": {
 "fr": "Costa Rica",
-"ht": "Kosta Rika"
+"ht": "Kosta Rika",
+"pt": "Costa Rica"
 },
 "Honduras": {
 "fr": "Honduras",
-"ht": "Ondiras"
+"ht": "Ondiras",
+"pt": "Honduras"
 },
 "México": {
 "fr": "Mexique",
-"ht": "Meksik"
+"ht": "Meksik",
+"pt": "México"
 },
 "Perú": {
 "fr": "Pérou",
-"ht": "Pewou"
+"ht": "Pewou",
+"pt": "Peru"
 },
 "Kenia": {
 "fr": "Kenya",
-"ht": "Kenya"
+"ht": "Kenya",
+"pt": "Quênia"
 },
 "Mezcla de orígenes": {
 "fr": "Assemblage",
-"ht": "Melanj"
+"ht": "Melanj",
+"pt": "Blend de origens"
 },
 "Negro": {
 "fr": "Noir",
-"ht": "Nwa"
+"ht": "Nwa",
+"pt": "Preto"
 },
 "Verde": {
 "fr": "Vert",
-"ht": "Vèt"
+"ht": "Vèt",
+"pt": "Verde"
 },
 "Blanco": {
 "fr": "Blanc",
-"ht": "Blan"
+"ht": "Blan",
+"pt": "Branco"
 },
 "Oolong": {
 "fr": "Oolong",
-"ht": "Oolong"
+"ht": "Oolong",
+"pt": "Oolong"
 },
 "Infusión herbal": {
 "fr": "Infusion",
-"ht": "Te fèy"
+"ht": "Te fèy",
+"pt": "Infusão de ervas"
 },
 "Rooibos": {
 "fr": "Rooibos",
-"ht": "Rooibos"
+"ht": "Rooibos",
+"pt": "Rooibos"
 },
 "Chai": {
 "fr": "Chai",
-"ht": "Chai"
+"ht": "Chai",
+"pt": "Chai"
 },
 "Matcha": {
 "fr": "Matcha",
-"ht": "Matcha"
+"ht": "Matcha",
+"pt": "Matcha"
 },
 "Yerba mate": {
 "fr": "Maté",
-"ht": "Yèrba mate"
+"ht": "Yèrba mate",
+"pt": "Erva-mate"
 },
 "Latinoamericana": {
 "fr": "Latino-américaine",
-"ht": "Amerik Latin"
+"ht": "Amerik Latin",
+"pt": "Latino-americana"
 },
 "Caribeña": {
 "fr": "Caribéenne",
-"ht": "Karayib"
+"ht": "Karayib",
+"pt": "Caribenha"
 },
 "Mexicana": {
 "fr": "Mexicaine",
-"ht": "Meksiken"
+"ht": "Meksiken",
+"pt": "Mexicana"
 },
 "Italiana": {
 "fr": "Italienne",
-"ht": "Italyen"
+"ht": "Italyen",
+"pt": "Italiana"
 },
 "Mediterránea": {
 "fr": "Méditerranéenne",
-"ht": "Mediterane"
+"ht": "Mediterane",
+"pt": "Mediterrânea"
 },
 "Asiática": {
 "fr": "Asiatique",
-"ht": "Azyatik"
+"ht": "Azyatik",
+"pt": "Asiática"
 },
 "Americana": {
 "fr": "Américaine",
-"ht": "Ameriken"
+"ht": "Ameriken",
+"pt": "Americana"
 },
 "Perro": {
 "fr": "Chien",
-"ht": "Chen"
+"ht": "Chen",
+"pt": "Cachorro"
 },
 "Gato": {
 "fr": "Chat",
-"ht": "Chat"
+"ht": "Chat",
+"pt": "Gato"
 },
 "Ave": {
 "fr": "Oiseau",
-"ht": "Zwazo"
+"ht": "Zwazo",
+"pt": "Ave"
 },
 "Pez": {
 "fr": "Poisson",
-"ht": "Pwason"
+"ht": "Pwason",
+"pt": "Peixe"
 },
 "Pequeños mamíferos": {
 "fr": "Petit animal",
-"ht": "Ti bèt"
+"ht": "Ti bèt",
+"pt": "Pequenos mamíferos"
 },
 "Reptil": {
 "fr": "Reptile",
-"ht": "Reptil"
+"ht": "Reptil",
+"pt": "Réptil"
 },
 "Caballo": {
 "fr": "Cheval",
-"ht": "Chwal"
+"ht": "Chwal",
+"pt": "Cavalo"
 },
 "Todas las etapas": {
 "fr": "Toutes étapes de vie",
-"ht": "Tout etap lavi"
+"ht": "Tout etap lavi",
+"pt": "Todas as fases"
 },
 "Cachorro / gatito": {
 "fr": "Chiot / chaton",
-"ht": "Ti chen / ti chat"
+"ht": "Ti chen / ti chat",
+"pt": "Filhote"
 },
 "Senior": {
 "fr": "Senior",
-"ht": "Granmoun"
+"ht": "Granmoun",
+"pt": "Sênior"
 },
 "Todos los tamaños": {
 "fr": "Toutes tailles",
-"ht": "Tout gwosè"
+"ht": "Tout gwosè",
+"pt": "Todos os portes"
 },
 "Muy pequeño": {
 "fr": "Très petite",
-"ht": "Tou piti"
+"ht": "Tou piti",
+"pt": "Muito pequeno"
 },
 "Pequeño": {
 "fr": "Petite",
-"ht": "Piti"
+"ht": "Piti",
+"pt": "Pequeno"
 },
 "Mediano": {
 "fr": "Moyenne",
-"ht": "Mwayen"
+"ht": "Mwayen",
+"pt": "Médio"
 },
 "Grande": {
 "fr": "Grande",
-"ht": "Gwo"
+"ht": "Gwo",
+"pt": "Grande"
 },
 "Muy grande": {
 "fr": "Géante",
-"ht": "Jeyan"
+"ht": "Jeyan",
+"pt": "Muito grande"
 },
 "Agua dulce": {
 "fr": "Eau douce",
-"ht": "Dlo dous"
+"ht": "Dlo dous",
+"pt": "Água doce"
 },
 "Agua salada": {
 "fr": "Eau salée",
-"ht": "Dlo sale"
+"ht": "Dlo sale",
+"pt": "Água salgada"
 },
 "Agua dulce y salada": {
 "fr": "Eau douce et salée",
-"ht": "Dlo dous ak dlo sale"
+"ht": "Dlo dous ak dlo sale",
+"pt": "Água doce e salgada"
 },
 "0–6 meses": {
 "fr": "0–6 mois",
-"ht": "0–6 mwa"
+"ht": "0–6 mwa",
+"pt": "0–6 meses"
 },
 "6–12 meses": {
 "fr": "6–12 mois",
-"ht": "6–12 mwa"
+"ht": "6–12 mwa",
+"pt": "6–12 meses"
 },
 "1–2 años": {
 "fr": "1–2 ans",
-"ht": "1–2 an"
+"ht": "1–2 an",
+"pt": "1–2 anos"
 },
 "3–4 años": {
 "fr": "3–4 ans",
-"ht": "3–4 an"
+"ht": "3–4 an",
+"pt": "3–4 anos"
 },
 "5–7 años": {
 "fr": "5–7 ans",
-"ht": "5–7 an"
+"ht": "5–7 an",
+"pt": "5–7 anos"
 },
 "8–11 años": {
 "fr": "8–11 ans",
-"ht": "8–11 an"
+"ht": "8–11 an",
+"pt": "8–11 anos"
 },
 "12 años o más": {
 "fr": "12 ans et +",
-"ht": "12 an oswa plis"
+"ht": "12 an oswa plis",
+"pt": "12 anos ou mais"
 },
 "Todos los niveles": {
 "fr": "Tous niveaux",
-"ht": "Tout nivo"
+"ht": "Tout nivo",
+"pt": "Todos os níveis"
 },
 "Principiante": {
 "fr": "Débutant",
-"ht": "Debitan"
+"ht": "Debitan",
+"pt": "Iniciante"
 },
 "Intermedio": {
 "fr": "Intermédiaire",
-"ht": "Entèmedyè"
+"ht": "Entèmedyè",
+"pt": "Intermediário"
 },
 "Avanzado": {
 "fr": "Avancé",
-"ht": "Avanse"
+"ht": "Avanse",
+"pt": "Avançado"
 },
 "Profesional": {
 "fr": "Professionnel",
-"ht": "Pwofesyonèl"
+"ht": "Pwofesyonèl",
+"pt": "Profissional"
 },
 "1 jugador": {
 "fr": "1 joueur",
-"ht": "1 jwè"
+"ht": "1 jwè",
+"pt": "1 jogador"
 },
 "2 jugadores": {
 "fr": "2 joueurs",
-"ht": "2 jwè"
+"ht": "2 jwè",
+"pt": "2 jogadores"
 },
 "2–4 jugadores": {
 "fr": "2–4 joueurs",
-"ht": "2–4 jwè"
+"ht": "2–4 jwè",
+"pt": "2–4 jogadores"
 },
 "2–6 jugadores": {
 "fr": "2–6 joueurs",
-"ht": "2–6 jwè"
+"ht": "2–6 jwè",
+"pt": "2–6 jogadores"
 },
 "4 o más jugadores": {
 "fr": "4 joueurs et +",
-"ht": "4 jwè oswa plis"
+"ht": "4 jwè oswa plis",
+"pt": "4 ou mais jogadores"
 },
 "6 o más jugadores": {
 "fr": "6 joueurs et +",
-"ht": "6 jwè oswa plis"
+"ht": "6 jwè oswa plis",
+"pt": "6 ou mais jogadores"
 },
 "STEM": {
 "fr": "STIM",
-"ht": "STEM"
+"ht": "STEM",
+"pt": "STEM"
 },
 "Lectura": {
 "fr": "Lecture",
-"ht": "Lekti"
+"ht": "Lekti",
+"pt": "Leitura"
 },
 "Matemáticas": {
 "fr": "Mathématiques",
-"ht": "Matematik"
+"ht": "Matematik",
+"pt": "Matemática"
 },
 "Motricidad": {
 "fr": "Motricité",
-"ht": "Mouvman kò"
+"ht": "Mouvman kò",
+"pt": "Coordenação motora"
 },
 "Creatividad": {
 "fr": "Créativité",
-"ht": "Kreyativite"
+"ht": "Kreyativite",
+"pt": "Criatividade"
 },
 "Idiomas": {
 "fr": "Langues",
-"ht": "Lang"
+"ht": "Lang",
+"pt": "Idiomas"
 },
 "Habilidades sociales": {
 "fr": "Compétences sociales",
-"ht": "Konpetans sosyal"
+"ht": "Konpetans sosyal",
+"pt": "Habilidades sociais"
 },
 "Preescolar": {
 "fr": "Maternelle",
-"ht": "Prèskolè"
+"ht": "Prèskolè",
+"pt": "Educação infantil"
 },
 "Primaria": {
 "fr": "Primaire",
-"ht": "Primè"
+"ht": "Primè",
+"pt": "Ensino fundamental"
 },
 "Secundaria": {
 "fr": "Secondaire",
-"ht": "Segondè"
+"ht": "Segondè",
+"pt": "Ensino médio"
 },
 "Universidad": {
 "fr": "Université",
-"ht": "Inivèsite"
+"ht": "Inivèsite",
+"pt": "Universidade"
 },
 "Ciencias": {
 "fr": "Sciences",
-"ht": "Syans"
+"ht": "Syans",
+"pt": "Ciências"
 },
 "Lengua y lectura": {
 "fr": "Langue et littérature",
-"ht": "Lang ak literati"
+"ht": "Lang ak literati",
+"pt": "Língua e leitura"
 },
 "Historia": {
 "fr": "Histoire",
-"ht": "Istwa"
+"ht": "Istwa",
+"pt": "História"
 },
 "Geografía": {
 "fr": "Géographie",
-"ht": "Jewografi"
+"ht": "Jewografi",
+"pt": "Geografia"
 },
 "Arte": {
 "fr": "Art",
-"ht": "A"
+"ht": "A",
+"pt": "Arte"
 },
 "Música": {
 "fr": "Musique",
-"ht": "Mizik"
+"ht": "Mizik",
+"pt": "Música"
 },
 "Tecnología": {
 "fr": "Technologie",
-"ht": "Teknoloji"
+"ht": "Teknoloji",
+"pt": "Tecnologia"
 },
 "Tapa dura": {
 "fr": "Relié",
-"ht": "Kouvèti di"
+"ht": "Kouvèti di",
+"pt": "Capa dura"
 },
 "Tapa blanda": {
 "fr": "Broché",
-"ht": "Kouvèti mou"
+"ht": "Kouvèti mou",
+"pt": "Brochura"
 },
 "Libro de cartón": {
 "fr": "Livre cartonné",
-"ht": "Liv katon"
+"ht": "Liv katon",
+"pt": "Livro cartonado"
 },
 "Espiral": {
 "fr": "À spirale",
-"ht": "Espiral"
+"ht": "Espiral",
+"pt": "Espiral"
 },
 "Libro electrónico": {
 "fr": "Livre numérique",
-"ht": "Liv dijital"
+"ht": "Liv dijital",
+"pt": "E-book"
 },
 "Audiolibro": {
 "fr": "Livre audio",
-"ht": "Liv odyo"
+"ht": "Liv odyo",
+"pt": "Audiolivro"
 },
 "DVD": {
 "fr": "DVD",
-"ht": "DVD"
+"ht": "DVD",
+"pt": "DVD"
 },
 "Blu-ray": {
 "fr": "Blu-ray",
-"ht": "Blu-ray"
+"ht": "Blu-ray",
+"pt": "Blu-ray"
 },
 "4K Ultra HD Blu-ray": {
 "fr": "Blu-ray 4K Ultra HD",
-"ht": "Blu-ray 4K Ultra HD"
+"ht": "Blu-ray 4K Ultra HD",
+"pt": "4K Ultra HD Blu-ray"
 },
 "CD": {
 "fr": "CD",
-"ht": "CD"
+"ht": "CD",
+"pt": "CD"
 },
 "Vinilo": {
 "fr": "Vinyle",
-"ht": "Vinil"
+"ht": "Vinil",
+"pt": "Vinil"
 },
 "Casete": {
 "fr": "Cassette",
-"ht": "Kasèt"
+"ht": "Kasèt",
+"pt": "Fita cassete"
 },
 "Digital": {
 "fr": "Numérique",
-"ht": "Dijital"
+"ht": "Dijital",
+"pt": "Digital"
 },
 "Libre de región": {
 "fr": "Toutes zones",
-"ht": "Tout rejyon"
+"ht": "Tout rejyon",
+"pt": "Sem região"
 },
 "Región 1 (EE. UU. / Canadá)": {
 "fr": "Zone 1 (États-Unis / Canada)",
-"ht": "Rejyon 1 (Etazini / Kanada)"
+"ht": "Rejyon 1 (Etazini / Kanada)",
+"pt": "Região 1 (EUA / Canadá)"
 },
 "Región 2 (Europa)": {
 "fr": "Zone 2 (Europe)",
-"ht": "Rejyon 2 (Ewòp)"
+"ht": "Rejyon 2 (Ewòp)",
+"pt": "Região 2 (Europa)"
 },
 "Región 4 (Latinoamérica)": {
 "fr": "Zone 4 (Amérique latine)",
-"ht": "Rejyon 4 (Amerik Latin)"
+"ht": "Rejyon 4 (Amerik Latin)",
+"pt": "Região 4 (América Latina)"
 },
 "Blu-ray A": {
 "fr": "Blu-ray A",
-"ht": "Blu-ray A"
+"ht": "Blu-ray A",
+"pt": "Blu-ray A"
 },
 "Blu-ray B": {
 "fr": "Blu-ray B",
-"ht": "Blu-ray B"
+"ht": "Blu-ray B",
+"pt": "Blu-ray B"
 },
 "Blu-ray C": {
 "fr": "Blu-ray C",
-"ht": "Blu-ray C"
+"ht": "Blu-ray C",
+"pt": "Blu-ray C"
 },
 "Todo público (E)": {
 "fr": "Tout public (E)",
-"ht": "Tout moun (E)"
+"ht": "Tout moun (E)",
+"pt": "Livre para todos (E)"
 },
 "Mayores de 10 (E10+)": {
 "fr": "10 ans et + (E10+)",
-"ht": "10 an oswa plis (E10+)"
+"ht": "10 an oswa plis (E10+)",
+"pt": "Maiores de 10 (E10+)"
 },
 "Adolescentes (T)": {
 "fr": "Adolescents (T)",
-"ht": "Adolesan (T)"
+"ht": "Adolesan (T)",
+"pt": "Adolescentes (T)"
 },
 "Mayores de 17 (M)": {
 "fr": "17 ans et + (M)",
-"ht": "17 an oswa plis (M)"
+"ht": "17 an oswa plis (M)",
+"pt": "Maiores de 17 (M)"
 },
 "Solo adultos (AO)": {
 "fr": "Adultes uniquement (AO)",
-"ht": "Granmoun sèlman (AO)"
+"ht": "Granmoun sèlman (AO)",
+"pt": "Somente adultos (AO)"
 },
 "G": {
 "fr": "G",
-"ht": "G"
+"ht": "G",
+"pt": "G"
 },
 "PG": {
 "fr": "PG",
-"ht": "PG"
+"ht": "PG",
+"pt": "PG"
 },
 "PG-13": {
 "fr": "PG-13",
-"ht": "PG-13"
+"ht": "PG-13",
+"pt": "PG-13"
 },
 "R": {
 "fr": "R",
-"ht": "R"
+"ht": "R",
+"pt": "R"
 },
 "Sin clasificar": {
 "fr": "Non classé",
-"ht": "San klasman"
+"ht": "San klasman",
+"pt": "Sem classificação"
 },
 "Ficción": {
 "fr": "Fiction",
-"ht": "Fiksyon"
+"ht": "Fiksyon",
+"pt": "Ficção"
 },
 "No ficción": {
 "fr": "Non-fiction",
-"ht": "Non-fiksyon"
+"ht": "Non-fiksyon",
+"pt": "Não ficção"
 },
 "Romance": {
 "fr": "Romance",
-"ht": "Womans"
+"ht": "Womans",
+"pt": "Romance"
 },
 "Misterio": {
 "fr": "Policier",
-"ht": "Mistè"
+"ht": "Mistè",
+"pt": "Mistério"
 },
 "Ciencia ficción": {
 "fr": "Science-fiction",
-"ht": "Syans-fiksyon"
+"ht": "Syans-fiksyon",
+"pt": "Ficção científica"
 },
 "Fantasía": {
 "fr": "Fantasy",
-"ht": "Fantezi"
+"ht": "Fantezi",
+"pt": "Fantasia"
 },
 "Terror": {
 "fr": "Horreur",
-"ht": "Laperèz"
+"ht": "Laperèz",
+"pt": "Terror"
 },
 "Biografía": {
 "fr": "Biographie",
-"ht": "Biyografi"
+"ht": "Biyografi",
+"pt": "Biografia"
 },
 "Autoayuda": {
 "fr": "Développement personnel",
-"ht": "Devlopman pèsonèl"
+"ht": "Devlopman pèsonèl",
+"pt": "Autoajuda"
 },
 "Comedia": {
 "fr": "Comédie",
-"ht": "Komedi"
+"ht": "Komedi",
+"pt": "Comédia"
 },
 "Drama": {
 "fr": "Drame",
-"ht": "Dram"
+"ht": "Dram",
+"pt": "Drama"
 },
 "Acción": {
 "fr": "Action",
-"ht": "Aksyon"
+"ht": "Aksyon",
+"pt": "Ação"
 },
 "Rock": {
 "fr": "Rock",
-"ht": "Rock"
+"ht": "Rock",
+"pt": "Rock"
 },
 "Pop": {
 "fr": "Pop",
-"ht": "Pop"
+"ht": "Pop",
+"pt": "Pop"
 },
 "Música latina": {
 "fr": "Musique latine",
-"ht": "Mizik latin"
+"ht": "Mizik latin",
+"pt": "Música latina"
 },
 "Clásica": {
 "fr": "Classique",
-"ht": "Klasik"
+"ht": "Klasik",
+"pt": "Clássica"
 },
 "Jazz": {
 "fr": "Jazz",
-"ht": "Jazz"
+"ht": "Jazz",
+"pt": "Jazz"
 },
 "Estándar": {
 "fr": "Standard",
-"ht": "Estanda"
+"ht": "Estanda",
+"pt": "Padrão"
 },
 "Primera edición": {
 "fr": "Première édition",
-"ht": "Premye edisyon"
+"ht": "Premye edisyon",
+"pt": "Primeira edição"
 },
 "Especial": {
 "fr": "Spéciale",
-"ht": "Espesyal"
+"ht": "Espesyal",
+"pt": "Especial"
 },
 "Deluxe": {
 "fr": "Deluxe",
-"ht": "Liks"
+"ht": "Liks",
+"pt": "Deluxe"
 },
 "Limitada": {
 "fr": "Limitée",
-"ht": "Limite"
+"ht": "Limite",
+"pt": "Limitada"
 },
 "Español": {
 "fr": "Espagnol",
-"ht": "Panyòl"
+"ht": "Panyòl",
+"pt": "Espanhol"
 },
 "Inglés": {
 "fr": "Anglais",
-"ht": "Anglè"
+"ht": "Anglè",
+"pt": "Inglês"
 },
 "Portugués": {
 "fr": "Portugais",
-"ht": "Pòtigè"
+"ht": "Pòtigè",
+"pt": "Português"
 },
 "Francés": {
 "fr": "Français",
-"ht": "Franse"
+"ht": "Franse",
+"pt": "Francês"
 },
 "Alemán": {
 "fr": "Allemand",
-"ht": "Alman"
+"ht": "Alman",
+"pt": "Alemão"
 },
 "Italiano": {
 "fr": "Italien",
-"ht": "Italyen"
+"ht": "Italyen",
+"pt": "Italiano"
 },
 "Chino": {
 "fr": "Chinois",
-"ht": "Chinwa"
+"ht": "Chinwa",
+"pt": "Chinês"
 },
 "Japonés": {
 "fr": "Japonais",
-"ht": "Japonè"
+"ht": "Japonè",
+"pt": "Japonês"
 },
 "Bilingüe español-inglés": {
 "fr": "Bilingue espagnol-anglais",
-"ht": "Bileng panyòl-anglè"
+"ht": "Bileng panyòl-anglè",
+"pt": "Bilíngue espanhol-inglês"
 },
 "Multilingüe": {
 "fr": "Multilingue",
-"ht": "Plizyè lang"
+"ht": "Plizyè lang",
+"pt": "Multilíngue"
 },
 "Óleo": {
 "fr": "Huile",
-"ht": "Lwil"
+"ht": "Lwil",
+"pt": "Óleo"
 },
 "Acuarela": {
 "fr": "Aquarelle",
-"ht": "Akwarèl"
+"ht": "Akwarèl",
+"pt": "Aquarela"
 },
 "Carboncillo": {
 "fr": "Fusain",
-"ht": "Chabon"
+"ht": "Chabon",
+"pt": "Carvão"
 },
 "Lápiz": {
 "fr": "Crayon",
-"ht": "Kreyon"
+"ht": "Kreyon",
+"pt": "Lápis"
 },
 "Tinta": {
 "fr": "Encre",
-"ht": "Lank"
+"ht": "Lank",
+"pt": "Tinta"
 },
 "Técnica mixta": {
 "fr": "Techniques mixtes",
-"ht": "Teknik melanje"
+"ht": "Teknik melanje",
+"pt": "Técnica mista"
 },
 "Fotografía": {
 "fr": "Photographie",
-"ht": "Fotografi"
+"ht": "Fotografi",
+"pt": "Fotografia"
 },
 "Carta": {
 "fr": "Lettre",
-"ht": "Lèt"
+"ht": "Lèt",
+"pt": "Carta"
 },
 "Oficio / legal": {
 "fr": "Légal",
-"ht": "Legal"
+"ht": "Legal",
+"pt": "Ofício / legal"
 },
 "A4": {
 "fr": "A4",
-"ht": "A4"
+"ht": "A4",
+"pt": "A4"
 },
 "A5": {
 "fr": "A5",
-"ht": "A5"
+"ht": "A5",
+"pt": "A5"
 },
 "A3": {
 "fr": "A3",
-"ht": "A3"
+"ht": "A3",
+"pt": "A3"
 },
 "Tabloide": {
 "fr": "Tabloïd",
-"ht": "Tabloyid"
+"ht": "Tabloyid",
+"pt": "Tabloide"
 },
 "4 × 6 in (foto)": {
 "fr": "4 × 6 po (photo)",
-"ht": "4 × 6 pous (foto)"
+"ht": "4 × 6 pous (foto)",
+"pt": "4 × 6 pol (foto)"
 },
 "Rayado universitario": {
 "fr": "Lignes étroites",
-"ht": "Liy etwat"
+"ht": "Liy etwat",
+"pt": "Pautado universitário"
 },
 "Rayado ancho": {
 "fr": "Lignes larges",
-"ht": "Liy laj"
+"ht": "Liy laj",
+"pt": "Pautado largo"
 },
 "Cuadriculado": {
 "fr": "Quadrillé",
-"ht": "Kadriye"
+"ht": "Kadriye",
+"pt": "Quadriculado"
 },
 "Punteado": {
 "fr": "Pointillé",
-"ht": "Pwen"
+"ht": "Pwen",
+"pt": "Pontilhado"
 },
 "Sin rayas": {
 "fr": "Uni",
-"ht": "Blan"
+"ht": "Blan",
+"pt": "Sem pauta"
 },
 "Encaje (0)": {
 "fr": "Dentelle (0)",
-"ht": "Dantèl (0)"
+"ht": "Dantèl (0)",
+"pt": "Renda (0)"
 },
 "Superfino (1)": {
 "fr": "Très fin (1)",
-"ht": "Trè fen (1)"
+"ht": "Trè fen (1)",
+"pt": "Superfino (1)"
 },
 "Fino (2)": {
 "fr": "Fin (2)",
-"ht": "Fen (2)"
+"ht": "Fen (2)",
+"pt": "Fino (2)"
 },
 "Ligero (3)": {
 "fr": "Léger (3)",
-"ht": "Lejè (3)"
+"ht": "Lejè (3)",
+"pt": "Leve (3)"
 },
 "Medio (4)": {
 "fr": "Moyen (4)",
-"ht": "Mwayen (4)"
+"ht": "Mwayen (4)",
+"pt": "Médio (4)"
 },
 "Grueso (5)": {
 "fr": "Épais (5)",
-"ht": "Epè (5)"
+"ht": "Epè (5)",
+"pt": "Grosso (5)"
 },
 "Muy grueso (6)": {
 "fr": "Très épais (6)",
-"ht": "Trè epè (6)"
+"ht": "Trè epè (6)",
+"pt": "Muito grosso (6)"
 },
 "Jumbo (7)": {
 "fr": "Jumbo (7)",
-"ht": "Jumbo (7)"
+"ht": "Jumbo (7)",
+"pt": "Jumbo (7)"
 },
 "Sin certificar": {
 "fr": "Non gradé",
-"ht": "Pa klase"
+"ht": "Pa klase",
+"pt": "Sem certificação"
 },
 "PSA": {
 "fr": "PSA",
-"ht": "PSA"
+"ht": "PSA",
+"pt": "PSA"
 },
 "BGS (Beckett)": {
 "fr": "BGS (Beckett)",
-"ht": "BGS (Beckett)"
+"ht": "BGS (Beckett)",
+"pt": "BGS (Beckett)"
 },
 "CGC": {
 "fr": "CGC",
-"ht": "CGC"
+"ht": "CGC",
+"pt": "CGC"
 },
 "SGC": {
 "fr": "SGC",
-"ht": "SGC"
+"ht": "SGC",
+"pt": "SGC"
 },
 "Rígida": {
 "fr": "Coque rigide",
-"ht": "Kokiy di"
+"ht": "Kokiy di",
+"pt": "Rígida"
 },
 "Blanda": {
 "fr": "Coque souple",
-"ht": "Kokiy mou"
+"ht": "Kokiy mou",
+"pt": "Macia"
 },
 "Híbrida": {
 "fr": "Hybride",
-"ht": "Ibrid"
+"ht": "Ibrid",
+"pt": "Híbrida"
 },
 "Diestro": {
 "fr": "Droitier",
-"ht": "Dwatye"
+"ht": "Dwatye",
+"pt": "Destro"
 },
 "Zurdo": {
 "fr": "Gaucher",
-"ht": "Goche"
+"ht": "Goche",
+"pt": "Canhoto"
 },
 "Ambidiestro": {
 "fr": "Ambidextre",
-"ht": "Ambidèks"
+"ht": "Ambidèks",
+"pt": "Ambidestro"
 },
 "Voleibol": {
 "fr": "Volley-ball",
-"ht": "Volebòl"
+"ht": "Volebòl",
+"pt": "Vôlei"
 },
 "Fitness / gimnasio": {
 "fr": "Fitness",
-"ht": "Egzèsis"
+"ht": "Egzèsis",
+"pt": "Fitness / academia"
 },
 "Yoga": {
 "fr": "Yoga",
-"ht": "Yoga"
+"ht": "Yoga",
+"pt": "Ioga"
 },
 "Golf": {
 "fr": "Golf",
-"ht": "Gòlf"
+"ht": "Gòlf",
+"pt": "Golfe"
 },
 "Boxeo": {
 "fr": "Boxe",
-"ht": "Bòks"
+"ht": "Bòks",
+"pt": "Boxe"
 },
 "Senderismo": {
 "fr": "Randonnée",
-"ht": "Randone"
+"ht": "Randone",
+"pt": "Trilhas"
 },
 "CE": {
 "fr": "CE",
-"ht": "CE"
+"ht": "CE",
+"pt": "CE"
 },
 "UL": {
 "fr": "UL",
-"ht": "UL"
+"ht": "UL",
+"pt": "UL"
 },
 "ETL": {
 "fr": "ETL",
-"ht": "ETL"
+"ht": "ETL",
+"pt": "ETL"
 },
 "FCC": {
 "fr": "FCC",
-"ht": "FCC"
+"ht": "FCC",
+"pt": "FCC"
 },
 "ASTM F963": {
 "fr": "ASTM F963",
-"ht": "ASTM F963"
+"ht": "ASTM F963",
+"pt": "ASTM F963"
 },
 "EN 71": {
 "fr": "EN 71",
-"ht": "EN 71"
+"ht": "EN 71",
+"pt": "EN 71"
 },
 "CPSIA": {
 "fr": "CPSIA",
-"ht": "CPSIA"
+"ht": "CPSIA",
+"pt": "CPSIA"
 },
 "ISO": {
 "fr": "ISO",
-"ht": "ISO"
+"ht": "ISO",
+"pt": "ISO"
 },
 "NOM": {
 "fr": "NOM",
-"ht": "NOM"
+"ht": "NOM",
+"pt": "NOM"
 },
 "Universal": {
 "fr": "Universel",
-"ht": "Inivèsèl"
+"ht": "Inivèsèl",
+"pt": "Universal"
 },
 "Delantero": {
 "fr": "Avant",
-"ht": "Devan"
+"ht": "Devan",
+"pt": "Dianteiro"
 },
 "Trasero": {
 "fr": "Arrière",
-"ht": "Dèyè"
+"ht": "Dèyè",
+"pt": "Traseiro"
 },
 "Izquierdo (conductor)": {
 "fr": "Gauche (conducteur)",
-"ht": "Goch (chofè)"
+"ht": "Goch (chofè)",
+"pt": "Esquerdo (motorista)"
 },
 "Derecho (pasajero)": {
 "fr": "Droite (passager)",
-"ht": "Dwat (pasaje)"
+"ht": "Dwat (pasaje)",
+"pt": "Direito (passageiro)"
 },
 "Q (160 km/h)": {
 "fr": "Q (160 km/h)",
-"ht": "Q (160 km/h)"
+"ht": "Q (160 km/h)",
+"pt": "Q (160 km/h)"
 },
 "R (170 km/h)": {
 "fr": "R (170 km/h)",
-"ht": "R (170 km/h)"
+"ht": "R (170 km/h)",
+"pt": "R (170 km/h)"
 },
 "S (180 km/h)": {
 "fr": "S (180 km/h)",
-"ht": "S (180 km/h)"
+"ht": "S (180 km/h)",
+"pt": "S (180 km/h)"
 },
 "T (190 km/h)": {
 "fr": "T (190 km/h)",
-"ht": "T (190 km/h)"
+"ht": "T (190 km/h)",
+"pt": "T (190 km/h)"
 },
 "H (210 km/h)": {
 "fr": "H (210 km/h)",
-"ht": "H (210 km/h)"
+"ht": "H (210 km/h)",
+"pt": "H (210 km/h)"
 },
 "V (240 km/h)": {
 "fr": "V (240 km/h)",
-"ht": "V (240 km/h)"
+"ht": "V (240 km/h)",
+"pt": "V (240 km/h)"
 },
 "W (270 km/h)": {
 "fr": "W (270 km/h)",
-"ht": "W (270 km/h)"
+"ht": "W (270 km/h)",
+"pt": "W (270 km/h)"
 },
 "Y (300 km/h)": {
 "fr": "Y (300 km/h)",
-"ht": "Y (300 km/h)"
+"ht": "Y (300 km/h)",
+"pt": "Y (300 km/h)"
 },
 "ZR (más de 240 km/h)": {
 "fr": "ZR (plus de 240 km/h)",
-"ht": "ZR (plis pase 240 km/h)"
+"ht": "ZR (plis pase 240 km/h)",
+"pt": "ZR (mais de 240 km/h)"
 }
 }

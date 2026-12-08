@@ -362,6 +362,7 @@ export class CatalogService {
         ...(labels.length > 1 ? {
           valueFr: labels.map((l) => taxonomyOptionLabel(l.es, l.en, 'fr')).join(', '),
           valueHt: labels.map((l) => taxonomyOptionLabel(l.es, l.en, 'ht')).join(', '),
+          valuePt: labels.map((l) => taxonomyOptionLabel(l.es, l.en, 'pt')).join(', '),
         } : {}),
       };
     });
@@ -694,7 +695,7 @@ export class CatalogService {
     const shown = new Set<string>();
     const sections = on.map((s, i) => {
       const data: any = loaded[i];
-      const base = { key: s.key, title: s.title, titleEn: s.titleEn, titleFr: s.titleFr, titleHt: s.titleHt, limit: s.limit };
+      const base = { key: s.key, title: s.title, titleEn: s.titleEn, titleFr: s.titleFr, titleHt: s.titleHt, titlePt: s.titlePt, limit: s.limit };
       if (s.key === 'category_rows') return { ...base, rows: data };
       if (s.key === 'price_ranges') return { ...base, ranges: data };
       if (s.key === 'top_stores') return { ...base, stores: data };

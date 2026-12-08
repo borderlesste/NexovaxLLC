@@ -141,7 +141,7 @@ export class PoliciesService {
     const pol = await this.db.one(`select id, default_locale from public.policies where code = $1 and status = 'ACTIVE'`, [code]);
     if (!pol) throw badRequest('POLICY_NOT_FOUND', 'Política no encontrada.');
     const locs = Object.entries(input.localizations ?? {})
-      .filter(([l, v]) => ['es', 'en', 'fr', 'ht'].includes(l) && v && (v.title?.trim() || v.text?.trim()))
+      .filter(([l, v]) => ['es', 'en', 'fr', 'ht', 'pt'].includes(l) && v && (v.title?.trim() || v.text?.trim()))
       .map(([l, v]) => [l, { title: v!.title!.trim(), text: v!.text!.trim() }] as const);
     for (const [l, v] of locs) {
       if (!v.title || v.title.length < 3 || v.title.length > 120 || !v.text || v.text.length < 30 || v.text.length > 20000 || /[<>]/.test(v.title + v.text))

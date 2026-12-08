@@ -8,7 +8,7 @@ import type { Locale } from '@/lib/i18n/core';
 export const dynamic = 'force-static';
 export const dynamicParams = false;
 
-const LANGS: Locale[] = ['en', 'fr', 'ht'];
+const LANGS: Locale[] = ['en', 'fr', 'ht', 'pt'];
 
 export function generateStaticParams() {
   return LANGS.map((l) => ({ file: `${l}.${DICT_VERSION[l]}.js` }));

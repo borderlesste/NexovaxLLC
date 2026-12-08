@@ -34,6 +34,7 @@ export interface HomeSection {
   titleEn?: string;
   titleFr?: string;
   titleHt?: string;
+  titlePt?: string;
   /** Items shown: products, stores or categories (products per row in category_rows / price_ranges). */
   limit: number;
   /** best_sellers: sales window in days. new_arrivals: only products published in the last N days (0 = any). */
@@ -124,7 +125,7 @@ export function normalizeHomeLayout(raw: unknown): HomeLayout {
     const out: HomeSection = {
       key,
       enabled: s.enabled !== false,
-      title: text(s.title), titleEn: text(s.titleEn), titleFr: text(s.titleFr), titleHt: text(s.titleHt),
+      title: text(s.title), titleEn: text(s.titleEn), titleFr: text(s.titleFr), titleHt: text(s.titleHt), titlePt: text(s.titlePt),
       limit: int(s.limit, d, min, max),
     };
     const ex = EXTRA[key] ?? {};

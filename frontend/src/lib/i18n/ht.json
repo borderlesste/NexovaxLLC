@@ -2965,7 +2965,7 @@
 "Vendedores identificados": "Vandè idantifye",
 "Cada tienda se registra con su identificación fiscal, sus reseñas son públicas y verificamos su cuenta de cobro antes de pagarle.": "Chak boutik enskri ak nimewo fiskal li, avi sou li yo piblik epi nou verifye kont peman li anvan nou peye l.",
 "Atención cercana en tu idioma": "Sipò pwòch nan lang ou",
-"¿Tienes dudas con un pedido o una devolución? Te acompañamos en 4 idiomas en cada paso.": "Ou gen kesyon sou yon kòmand oswa yon retou? Nou la avè w nan 4 lang nan chak etap.",
+"¿Tienes dudas con un pedido o una devolución? Te acompañamos en 5 idiomas en cada paso.": "Ou gen kesyon sou yon kòmand oswa yon retou? N ap akonpaye w nan 5 lang nan chak etap.",
 "{n} días desde la entrega. El cliente paga el envío de vuelta. Reembolso tras la inspección.": "{n} jou apre livrezon an. Kliyan an peye livrezon retou a. Ranbousman apre enspeksyon.",
 "{n} días desde la entrega. Cómo devolver un producto y reembolsos.": "{n} jou apre livrezon an. Kijan pou retounen yon pwodwi ak ranbousman.",
 "El cliente envía el producto y paga el envío de vuelta": "Kliyan an voye pwodwi a epi li peye livrezon retou a",
@@ -3149,7 +3149,7 @@
 "Leer el documento completo": "Li tout dokiman an",
 "El uso de cookies y del país de entrega se explica en": "Fason nou itilize cookies ak peyi livrezon an eksplike nan",
 "Idioma del navegador": "Lang navigatè a",
-"En la primera visita, muestra el sitio en el idioma del navegador si es uno de los cuatro disponibles. La elección del visitante en el selector siempre tiene prioridad.": "Nan premye vizit la, montre sit la nan lang navigatè a si se youn nan kat lang ki disponib yo. Chwa vizitè a nan seleksyon lang lan toujou pase anvan.",
+"En la primera visita, muestra el sitio en el idioma del navegador si es uno de los cinco disponibles. La elección del visitante en el selector siempre tiene prioridad.": "Premye fwa yon moun vizite, sit la parèt nan lang navigatè a si se youn nan senk lang ki disponib yo. Chwa vizitè a nan seleksyon an toujou genyen priyorite.",
 "Envío gratis": "Livrezon gratis",
 "El envío gratis depende del subtotal de esta tienda.": "Livrezon gratis la depann de sou-total ou nan boutik sa a.",
 "La tienda paga el envío y registra su propia guía.": "Boutik ou peye livrezon an epi li antre pwòp nimewo swivi li.",
@@ -3675,7 +3675,7 @@
 "Traducción automática desactivada": "Tradiksyon otomatik dezaktive",
 "Traducción de productos": "Tradiksyon pwodwi",
 "Traducción guardada.": "Tradiksyon an anrejistre.",
-"Traduce el título, las descripciones, la guía de tallas y el SEO de cada producto a español, inglés, francés y criollo haitiano. El vendedor puede corregir cualquier idioma.": "Tradui tit, deskripsyon, gid gwosè ak SEO chak pwodwi an panyòl, anglè, fransè ak kreyòl ayisyen. Machann nan ka korije nenpòt lang.",
+"Traduce el título, las descripciones, la guía de tallas y el SEO de cada producto a español, inglés, francés, criollo haitiano y portugués de Brasil. El vendedor puede corregir cualquier idioma.": "Tradui tit, deskripsyon, gid gwosè ak SEO chak pwodwi an panyòl, angle, franse, kreyòl ayisyen ak pòtigè Brezil. Machann nan ka korije nenpòt lang.",
 "Traducido": "Tradui",
 "Traducido automáticamente": "Tradui otomatikman",
 "Traducidos: {a} · En cola: {b} · Fallidos: {c} · Sin traducir: {d}": "Tradui: {a} · Nan kat: {b} · Echwe: {c} · Pa tradui: {d}",
@@ -3926,5 +3926,7 @@
 "Tras este número de consultas sin éxito, el cobro pasa a revisión manual en Finanzas.": "Apre kantite tchèk sa yo san siksè, peman an ale nan revizyon manyèl nan Finans.",
 "Depósitos de Stripe: días hacia atrás": "Depo Stripe: jou anvan",
 "Cada hora se registran en contabilidad los depósitos de Stripe a tu banco (y los devueltos) de estos últimos días.": "Chak èdtan, depo Stripe nan bank ou (ak sa ki retounen) pou dènye jou sa yo anrejistre nan kontablite.",
-"Depositado por Stripe en tu banco en el período: {a}": "Stripe depoze nan bank ou pandan peryòd la: {a}"
+"Depositado por Stripe en tu banco en el período: {a}": "Stripe depoze nan bank ou pandan peryòd la: {a}",
+"Portugués (Brasil)": "Pòtigè (Brezil)",
+"Título (portugués de Brasil)": "Tit (pòtigè Brezil)"
 }

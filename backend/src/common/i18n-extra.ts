@@ -3,6 +3,7 @@
  * Haitian Creole, keyed by the Spanish source text. PATTERNS covers sentences with embedded values;
  * `$1`, `$2`… are the captured parts, copied as they are (names, numbers, codes).
  */
+import { PT } from './i18n-pt';
 export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   "Tu cuenta no tiene permiso para comprar. Contacta a soporte.": ["Your account isn't allowed to make purchases. Please contact support.", "Votre compte n’est pas autorisé à acheter. Contactez le support.", "Kont ou pa gen otorizasyon pou achte. Kontakte sipò."],
   "Tu permiso de vendedor está desactivado. Contacta a soporte.": ["Your seller access is turned off. Please contact support.", "Votre accès vendeur est désactivé. Contactez le support.", "Aksè machann ou dezaktive. Kontakte sipò."],
@@ -186,96 +187,98 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
 };
 
 /** Words that appear inside the sentences below. */
-const W: Record<string, [string, string, string]> = {
-  fotos: ['photos', 'photos', 'foto'],
-  archivos: ['files', 'fichiers', 'fichye'],
+const W: Record<string, [string, string, string, string]> = {
+  fotos: ['photos', 'photos', 'foto', 'fotos'],
+  archivos: ['files', 'fichiers', 'fichye', 'arquivos'],
 };
 
 /** Sentences with embedded values. Order matters: the first match wins. */
-export const PATTERNS: [RegExp, string, string, string][] = [
-  [/^El mínimo de búsquedas para mostrar un término a las tiendas debe estar entre (\d+) y (\d+)\.$/, 'The minimum searches before stores see a term must be between $1 and $2.', 'Le minimum de recherches avant qu’un terme soit montré aux boutiques doit être compris entre $1 et $2.', 'Minimòm rechèch anvan boutik yo wè yon tèm dwe ant $1 ak $2.'],
-  [/^Los días que se conservan las búsquedas deben estar entre (\d+) y (\d+)\.$/, 'The days searches are kept must be between $1 and $2.', 'Les jours de conservation des recherches doivent être compris entre $1 et $2.', 'Kantite jou rechèch yo rete dwe ant $1 ak $2.'],
-  [/^El mínimo de búsquedas para «En alza» debe estar entre (\d+) y (\d+)\.$/, 'The minimum searches for “Rising” must be between $1 and $2.', 'Le minimum de recherches pour « En hausse » doit être compris entre $1 et $2.', 'Minimòm rechèch pou «K ap monte» dwe ant $1 ak $2.'],
-  [/^Las filas por lista deben estar entre (\d+) y (\d+)\.$/, 'Rows per list must be between $1 and $2.', 'Les lignes par liste doivent être comprises entre $1 et $2.', 'Liy pou chak lis dwe ant $1 ak $2.'],
-  [/^Puedes ignorar hasta (\d+) palabras\.$/, 'You can ignore up to $1 words.', 'Vous pouvez ignorer jusqu’à $1 mots.', 'Ou ka inyore jiska $1 mo.'],
-  [/^Cada palabra ignorada puede tener hasta (\d+) caracteres\.$/, 'Each ignored word can have up to $1 characters.', 'Chaque mot ignoré peut comporter jusqu’à $1 caractères.', 'Chak mo ki inyore ka gen jiska $1 karaktè.'],
-  [/^La frecuencia de actualización debe ser un número entero de horas entre (\d+) y (\d+)\.$/, 'The update frequency must be a whole number of hours between $1 and $2.', 'La fréquence de mise à jour doit être un nombre entier d’heures compris entre $1 et $2.', 'Frekans mizajou a dwe yon nonb antye èdtan ant $1 ak $2.'],
-  [/^La antigüedad máxima debe ser un número entero de horas entre (\d+) y (\d+)\.$/, 'The maximum age must be a whole number of hours between $1 and $2.', 'L’ancienneté maximale doit être un nombre entier d’heures compris entre $1 et $2.', 'Laj maksimòm nan dwe yon nonb antye èdtan ant $1 ak $2.'],
-  [/^La variación máxima debe estar entre (\d+) % y (\d+) %\.$/, 'The maximum change must be between $1 % and $2 %.', 'La variation maximale doit être comprise entre $1 % et $2 %.', 'Varyasyon maksimòm nan dwe ant $1 % ak $2 %.'],
-  [/^El margen debe estar entre (\d+) % y (\d+) %\.$/, 'The margin must be between $1 % and $2 %.', 'La marge doit être comprise entre $1 % et $2 %.', 'Maj la dwe ant $1 % ak $2 %.'],
-  [/^Puedes activar hasta (\d+) monedas\.$/, 'You can turn on up to $1 currencies.', 'Vous pouvez activer jusqu’à $1 devises.', 'Ou ka aktive jiska $1 lajan.'],
-  [/^El país ([A-Z]{2}) está en dos monedas \(([A-Z]{3}) y ([A-Z]{3})\)\.$/, 'The country $1 is in two currencies ($2 and $3).', 'Le pays $1 figure dans deux devises ($2 et $3).', 'Peyi $1 lan nan de lajan ($2 ak $3).'],
-  [/^([A-Z]{3}) no es un código de moneda ISO 4217 válido \(por ejemplo CAD, COP, EUR\)\.$/, '$1 isn’t a valid ISO 4217 currency code (for example CAD, COP, EUR).', '$1 n’est pas un code de devise ISO 4217 valable (par exemple CAD, COP, EUR).', '$1 pa yon kòd lajan ISO 4217 ki valab (pa egzanp CAD, COP, EUR).'],
-  [/^La moneda ([A-Z]{3}) está repetida\.$/, 'The currency $1 is repeated.', 'La devise $1 est en double.', 'Lajan $1 an repete.'],
-  [/^No se pudieron obtener las tasas: (.+)$/, 'The rates could not be fetched: $1', 'Impossible d’obtenir les taux : $1', 'Nou pa t ka jwenn to yo: $1'],
-  [/^No se puede eliminar todavía: (.+)$/, 'It can’t be deleted yet: $1', 'Suppression impossible pour le moment : $1', 'Ou poko ka efase l: $1'],
-  [/^Los productos por página deben ser un número entero entre (\d+) y (\d+)\.$/, 'Products per page must be a whole number between $1 and $2.', 'Le nombre de produits par page doit être un entier compris entre $1 et $2.', 'Kantite pwodwi pa paj dwe yon nonb antye ant $1 ak $2.'],
-  [/^Zona inválida en la tarifa «(.+)»\.$/, 'Invalid zone in the “$1” rate.', 'Zone non valable dans le tarif « $1 ».', 'Zòn ki pa valab nan tarif « $1 » la.'],
-  [/^Elige al menos un país válido para la tarifa «(.+)»\.$/, 'Choose at least one valid country for the “$1” rate.', 'Choisissez au moins un pays valable pour le tarif « $1 ».', 'Chwazi omwen yon peyi ki valab pou tarif « $1 » la.'],
-  [/^Revisa los estados o provincias de la tarifa «(.+)»\.$/, 'Check the states or provinces of the “$1” rate.', 'Vérifiez les États ou provinces du tarif « $1 ».', 'Verifye eta oswa pwovens tarif « $1 » la.'],
-  [/^Para limitar por estado o provincia, la tarifa «(.+)» debe tener un solo país\.$/, 'To limit by state or province, the “$1” rate must have a single country.', 'Pour limiter par État ou province, le tarif « $1 » doit avoir un seul pays.', 'Pou limite pa eta oswa pwovens, tarif « $1 » la dwe gen yon sèl peyi.'],
-  [/^Puedes destacar hasta (\d+) productos\. Quita alguno antes de agregar otro\.$/, 'You can feature up to $1 products. Remove one before adding another.', 'Vous pouvez mettre en avant jusqu’à $1 produits. Retirez-en un avant d’en ajouter un autre.', 'Ou ka mete an avan jiska $1 pwodwi. Retire youn anvan ou ajoute yon lòt.'],
-  [/^(.+): máximo (\d+) caracteres, sin etiquetas\.$/, '$1: up to $2 characters, no tags.', '$1 : $2 caractères maximum, sans balises.', '$1: $2 karaktè maksimòm, san etikèt.'],
-  [/^(.+): ingresa un enlace válido que empiece por https:\/\/$/, '$1: enter a valid link that starts with https://', '$1 : saisissez un lien valable qui commence par https://', '$1: mete yon lyen ki valab ki kòmanse ak https://'],
-  [/^Revisa la pregunta (\d+): pregunta de 5 a 200 caracteres y respuesta de 5 a 2\.000, sin etiquetas\.$/, 'Check question $1: question of 5 to 200 characters and answer of 5 to 2,000, no tags.', 'Vérifiez la question $1 : question de 5 à 200 caractères et réponse de 5 à 2 000, sans balises.', 'Verifye kesyon $1: kesyon 5 a 200 karaktè ak repons 5 a 2 000, san etikèt.'],
-  [/^Revisa la sección (\d+) de vendedores: título de 3 a 120 caracteres y texto de 5 a 3\.000\.$/, 'Check seller section $1: title of 3 to 120 characters and text of 5 to 3,000.', 'Vérifiez la section vendeurs $1 : titre de 3 à 120 caractères et texte de 5 à 3 000.', 'Verifye seksyon machann $1: tit 3 a 120 karaktè ak tèks 5 a 3 000.'],
-  [/^El enlace de (.+) no es válido\.$/, 'The $1 link isn’t valid.', 'Le lien $1 n’est pas valable.', 'Lyen $1 lan pa valab.'],
-  [/^El enlace de (.+) debe ser (https:\/\/\S+)$/, 'The $1 link must be $2', 'Le lien $1 doit être $2', 'Lyen $1 lan dwe $2'],
-  [/^Solo hay (\d+) unidades disponibles\.$/, 'Only $1 units are available.', 'Seulement $1 unités disponibles.', 'Gen sèlman $1 inite ki disponib.'],
-  [/^El servidor de la imagen respondió con error (\d+)\.$/, 'The image server answered with error $1.', 'Le serveur de l’image a répondu avec l’erreur $1.', 'Sèvè imaj la reponn ak erè $1.'],
-  [/^(.+) debe ser un número\.$/, '$1 must be a number.', '$1 doit être un nombre.', '$1 dwe yon nonb.'],
-  [/^(.+) debe ser mayor que 0\.$/, '$1 must be greater than 0.', '$1 doit être supérieur à 0.', '$1 dwe pi gran pase 0.'],
-  [/^(.+) supera el máximo permitido \((\d+)\)\.$/, '$1 exceeds the maximum allowed ($2).', '$1 dépasse le maximum autorisé ($2).', '$1 depase maksimòm ki otorize a ($2).'],
-  [/^Puedes adjuntar hasta (\d+) (fotos|archivos por mensaje)\.$/, 'You can attach up to $1 $2.', 'Vous pouvez joindre jusqu’à $1 $2.', 'Ou ka tache jiska $1 $2.'],
-  [/^El descuento debe estar entre ([\d.]+) % y 90 %\.$/, 'The discount must be between $1 % and 90 %.', 'La remise doit être comprise entre $1 % et 90 %.', 'Rabè a dwe ant $1 % ak 90 %.'],
-  [/^Una oferta relámpago dura como máximo (\d+) horas\.$/, 'A flash deal lasts up to $1 hours.', 'Une vente flash dure au maximum $1 heures.', 'Yon òf flash dire $1 èdtan maksimòm.'],
-  [/^Puedes tener hasta (\d+) ofertas relámpago activas o programadas a la vez\.$/, 'You can have up to $1 active or scheduled flash deals at a time.', 'Vous pouvez avoir jusqu’à $1 ventes flash actives ou programmées à la fois.', 'Ou ka gen jiska $1 òf flash ki aktif oswa pwograme an menm tan.'],
-  [/^Ya enviaste una oferta de este producto en los últimos (\d+) días\. Podrás enviar otra después\.$/, 'You already sent an offer for this product in the last $1 days. You can send another one later.', 'Vous avez déjà envoyé une offre pour ce produit ces $1 derniers jours. Vous pourrez en envoyer une autre plus tard.', 'Ou deja voye yon òf pou pwodwi sa a nan $1 dènye jou yo. W ap ka voye yon lòt pita.'],
-  [/^El plazo de devolución \((\d+) días desde la entrega\) ya venció\.$/, 'The return period ($1 days from delivery) has ended.', 'Le délai de retour ($1 jours après la livraison) est dépassé.', 'Delè retou a ($1 jou apre livrezon) fini.'],
-  [/^Solo puedes devolver (\d+) unidad\(es\) de «(.+)»\.$/, 'You can only return $1 unit(s) of “$2”.', 'Vous ne pouvez retourner que $1 unité(s) de « $2 ».', 'Ou ka retounen sèlman $1 inite « $2 ».'],
-  [/^Indica el motivo de la devolución de «(.+)»\.$/, 'Give the return reason for “$1”.', 'Indiquez le motif du retour de « $1 ».', 'Bay rezon retou « $1 ».'],
-  [/^Explica el motivo «(.+)» en el comentario\.$/, 'Explain the “$1” reason in the comment.', 'Expliquez le motif « $1 » dans le commentaire.', 'Esplike rezon « $1 » nan kòmantè a.'],
-  [/^Adjunta al menos una foto para el motivo «(.+)»\.$/, 'Attach at least one photo for the “$1” reason.', 'Joignez au moins une photo pour le motif « $1 ».', 'Tache omwen yon foto pou rezon « $1 ».'],
-  [/^Solo hay (\d+) unidad\(es\) entregadas sin reembolsar de ese producto\.$/, 'Only $1 delivered unit(s) of that product haven’t been refunded.', 'Seulement $1 unité(s) livrée(s) de ce produit ne sont pas remboursées.', 'Gen sèlman $1 inite yo livre ki poko ranbouse pou pwodwi sa a.'],
-  [/^Faltan columnas obligatorias: (.+)\.$/, 'Required columns are missing: $1.', 'Colonnes obligatoires manquantes : $1.', 'Gen kolòn obligatwa ki manke: $1.'],
-  [/^El archivo tiene (\d+) filas; el máximo por importación es (\d+)\. Divídelo en varios archivos\.$/, 'The file has $1 rows; the maximum per import is $2. Split it into several files.', 'Le fichier contient $1 lignes ; le maximum par importation est $2. Divisez-le en plusieurs fichiers.', 'Fichye a gen $1 liy; maksimòm pa enpòtasyon se $2. Divize l an plizyè fichye.'],
-  [/^(.+): «(.+)» no existe\. Copia el nombre exacto de la hoja Categorías de la plantilla\.$/, '$1: “$2” doesn’t exist. Copy the exact name from the Categorías sheet of the template.', '$1 : « $2 » n’existe pas. Copiez le nom exact de la feuille Categorías du modèle.', '$1: « $2 » pa egziste. Kopye non egzak la nan fèy Categorías modèl la.'],
-  [/^(.+): «(.+)» existe en varias secciones \((.+)\)\. Escribe la ruta completa, por ejemplo «(.+)»\.$/, '$1: “$2” exists in several sections ($3). Write the full path, for example “$4”.', '$1 : « $2 » existe dans plusieurs sections ($3). Écrivez le chemin complet, par exemple « $4 ».', '$1: « $2 » egziste nan plizyè seksyon ($3). Ekri chemen konplè a, pa egzanp « $4 ».'],
-  [/^(.+): «(.+)» tiene subcategorías; elige una de ellas \(hoja Categorías de la plantilla\)\.$/, '$1: “$2” has subcategories; choose one of them (Categorías sheet of the template).', '$1 : « $2 » a des sous-catégories ; choisissez-en une (feuille Categorías du modèle).', '$1: « $2 » gen sou-kategori; chwazi youn ladan yo (fèy Categorías modèl la).'],
-  [/^(.+): es obligatorio\.$/, '$1: is required.', '$1 : obligatoire.', '$1: obligatwa.'],
-  [/^(.+): «(.+)» está repetido \(también en la fila (\d+)\)\.$/, '$1: “$2” is repeated (also in row $3).', '$1 : « $2 » est en double (aussi à la ligne $3).', '$1: « $2 » repete (li nan liy $3 tou).'],
-  [/^(.+): el producto «(.+)» ya existe en tu tienda\. Para añadirle la variante (.*) usa el editor del producto\.$/, '$1: the product “$2” already exists in your store. To add the variant $3 to it, use the product editor.', '$1 : le produit « $2 » existe déjà dans votre boutique. Pour lui ajouter la variante $3, utilisez l’éditeur du produit.', '$1: pwodwi « $2 » egziste deja nan boutik ou. Pou ajoute varyant $3 la, sèvi ak editè pwodwi a.'],
-  [/^(.+): «(.+)» pertenece a un producto archivado\. Usa otro SKU\.$/, '$1: “$2” belongs to an archived product. Use another SKU.', '$1 : « $2 » appartient à un produit archivé. Utilisez un autre SKU.', '$1: « $2 » se pou yon pwodwi ki achive. Sèvi ak yon lòt SKU.'],
-  [/^(.+): «(.+)» no es un precio válido\.$/, '$1: “$2” isn’t a valid price.', '$1 : « $2 » n’est pas un prix valable.', '$1: « $2 » pa yon pri ki valab.'],
-  [/^(.+): «(.+)» debe ser un número entero de 0 en adelante\.$/, '$1: “$2” must be a whole number from 0 up.', '$1 : « $2 » doit être un nombre entier à partir de 0.', '$1: « $2 » dwe yon nonb antye ki kòmanse nan 0.'],
-  [/^(.+): «(.+)» ya existe en tu tienda; indica el nuevo (.+) o (.+) para actualizarlo\.$/, '$1: “$2” already exists in your store; enter the new $3 or $4 to update it.', '$1 : « $2 » existe déjà dans votre boutique ; indiquez le nouveau $3 ou $4 pour le mettre à jour.', '$1: « $2 » egziste deja nan boutik ou; mete nouvo $3 oswa $4 pou mete l ajou.'],
-  [/^Imagen (\d+): no se pudo descargar\.$/, 'Image $1: couldn’t be downloaded.', 'Image $1 : n’a pas pu être téléchargée.', 'Imaj $1: nou pa t ka telechaje l.'],
-  [/^Imagen (\d+): (.+)$/, 'Image $1: $2', 'Image $1 : $2', 'Imaj $1: $2'],
-  [/^Imágenes: (.+)$/, 'Images: $1', 'Images : $1', 'Imaj: $1'],
-  [/^Quedó como borrador: (.+)$/, 'Saved as a draft: $1', 'Enregistré comme brouillon : $1', 'Li sove kòm bouyon: $1'],
-  [/^El SKU (.+) ya existe en tu tienda\.$/, 'The SKU $1 already exists in your store.', 'Le SKU $1 existe déjà dans votre boutique.', 'SKU $1 la egziste deja nan boutik ou.'],
-  [/^La opción "(.+)" no está definida\.$/, 'The option “$1” isn’t defined.', 'L’option « $1 » n’est pas définie.', 'Opsyon « $1 » lan pa defini.'],
-  [/^(.+): elige un solo valor\.$/, '$1: choose a single value.', '$1 : choisissez une seule valeur.', '$1: chwazi yon sèl valè.'],
-  [/^Hay (\d+) unidades reservadas en pedidos en curso\.$/, 'There are $1 units reserved in orders in progress.', '$1 unités sont réservées dans des commandes en cours.', 'Gen $1 inite ki rezève nan kòmand k ap fèt.'],
-  [/^SKU duplicado: (.+)$/, 'Duplicate SKU: $1', 'SKU en double : $1', 'SKU an doub: $1'],
-  [/^El precio de (.+) debe ser mayor que cero\.$/, 'The price of $1 must be greater than zero.', 'Le prix de $1 doit être supérieur à zéro.', 'Pri $1 la dwe pi gran pase zewo.'],
-  [/^Stock inválido para (.+)\.$/, 'Invalid stock for $1.', 'Stock non valable pour $1.', 'Stòk la pa valab pou $1.'],
-  [/^Tu equipo puede tener hasta (\d+) personas\.$/, 'Your team can have up to $1 people.', 'Votre équipe peut compter jusqu’à $1 personnes.', 'Ekip ou ka gen jiska $1 moun.'],
-  [/^Configuración desconocida: (.+)$/, 'Unknown setting: $1', 'Paramètre inconnu : $1', 'Paramèt sa a enkoni: $1'],
-  [/^Shippo no pudo generar la etiqueta de devolución: (.*)$/, 'Shippo couldn’t create the return label: $1', 'Shippo n’a pas pu créer l’étiquette de retour : $1', 'Shippo pa t ka kreye etikèt retou a: $1'],
-  [/^La imagen es demasiado grande \(máximo (\d+) px por lado\)\.$/, 'The image is too large (up to $1 px per side).', 'L’image est trop grande ($1 px maximum par côté).', 'Imaj la twò gwo ($1 px maksimòm pa bò).'],
+export const PATTERNS: [RegExp, string, string, string, string][] = [
+  [/^El mínimo de búsquedas para mostrar un término a las tiendas debe estar entre (\d+) y (\d+)\.$/, 'The minimum searches before stores see a term must be between $1 and $2.', 'Le minimum de recherches avant qu’un terme soit montré aux boutiques doit être compris entre $1 et $2.', 'Minimòm rechèch anvan boutik yo wè yon tèm dwe ant $1 ak $2.', 'O mínimo de buscas antes que as lojas vejam um termo deve estar entre $1 e $2.'],
+  [/^Los días que se conservan las búsquedas deben estar entre (\d+) y (\d+)\.$/, 'The days searches are kept must be between $1 and $2.', 'Les jours de conservation des recherches doivent être compris entre $1 et $2.', 'Kantite jou rechèch yo rete dwe ant $1 ak $2.', 'Os dias em que as buscas são guardadas devem estar entre $1 e $2.'],
+  [/^El mínimo de búsquedas para «En alza» debe estar entre (\d+) y (\d+)\.$/, 'The minimum searches for “Rising” must be between $1 and $2.', 'Le minimum de recherches pour « En hausse » doit être compris entre $1 et $2.', 'Minimòm rechèch pou «K ap monte» dwe ant $1 ak $2.', 'O mínimo de buscas para «Em alta» deve estar entre $1 e $2.'],
+  [/^Las filas por lista deben estar entre (\d+) y (\d+)\.$/, 'Rows per list must be between $1 and $2.', 'Les lignes par liste doivent être comprises entre $1 et $2.', 'Liy pou chak lis dwe ant $1 ak $2.', 'As linhas por lista devem estar entre $1 e $2.'],
+  [/^Puedes ignorar hasta (\d+) palabras\.$/, 'You can ignore up to $1 words.', 'Vous pouvez ignorer jusqu’à $1 mots.', 'Ou ka inyore jiska $1 mo.', 'Você pode ignorar até $1 palavras.'],
+  [/^Cada palabra ignorada puede tener hasta (\d+) caracteres\.$/, 'Each ignored word can have up to $1 characters.', 'Chaque mot ignoré peut comporter jusqu’à $1 caractères.', 'Chak mo ki inyore ka gen jiska $1 karaktè.', 'Cada palavra ignorada pode ter até $1 caracteres.'],
+  [/^La frecuencia de actualización debe ser un número entero de horas entre (\d+) y (\d+)\.$/, 'The update frequency must be a whole number of hours between $1 and $2.', 'La fréquence de mise à jour doit être un nombre entier d’heures compris entre $1 et $2.', 'Frekans mizajou a dwe yon nonb antye èdtan ant $1 ak $2.', 'A frequência de atualização deve ser um número inteiro de horas entre $1 e $2.'],
+  [/^La antigüedad máxima debe ser un número entero de horas entre (\d+) y (\d+)\.$/, 'The maximum age must be a whole number of hours between $1 and $2.', 'L’ancienneté maximale doit être un nombre entier d’heures compris entre $1 et $2.', 'Laj maksimòm nan dwe yon nonb antye èdtan ant $1 ak $2.', 'A idade máxima deve ser um número inteiro de horas entre $1 e $2.'],
+  [/^La variación máxima debe estar entre (\d+) % y (\d+) %\.$/, 'The maximum change must be between $1 % and $2 %.', 'La variation maximale doit être comprise entre $1 % et $2 %.', 'Varyasyon maksimòm nan dwe ant $1 % ak $2 %.', 'A variação máxima deve estar entre $1 % e $2 %.'],
+  [/^El margen debe estar entre (\d+) % y (\d+) %\.$/, 'The margin must be between $1 % and $2 %.', 'La marge doit être comprise entre $1 % et $2 %.', 'Maj la dwe ant $1 % ak $2 %.', 'A margem deve estar entre $1 % e $2 %.'],
+  [/^Puedes activar hasta (\d+) monedas\.$/, 'You can turn on up to $1 currencies.', 'Vous pouvez activer jusqu’à $1 devises.', 'Ou ka aktive jiska $1 lajan.', 'Você pode ativar até $1 moedas.'],
+  [/^El país ([A-Z]{2}) está en dos monedas \(([A-Z]{3}) y ([A-Z]{3})\)\.$/, 'The country $1 is in two currencies ($2 and $3).', 'Le pays $1 figure dans deux devises ($2 et $3).', 'Peyi $1 lan nan de lajan ($2 ak $3).', 'O país $1 está em duas moedas ($2 e $3).'],
+  [/^([A-Z]{3}) no es un código de moneda ISO 4217 válido \(por ejemplo CAD, COP, EUR\)\.$/, '$1 isn’t a valid ISO 4217 currency code (for example CAD, COP, EUR).', '$1 n’est pas un code de devise ISO 4217 valable (par exemple CAD, COP, EUR).', '$1 pa yon kòd lajan ISO 4217 ki valab (pa egzanp CAD, COP, EUR).', '$1 não é um código de moeda ISO 4217 válido (por exemplo CAD, COP, EUR).'],
+  [/^La moneda ([A-Z]{3}) está repetida\.$/, 'The currency $1 is repeated.', 'La devise $1 est en double.', 'Lajan $1 an repete.', 'A moeda $1 está repetida.'],
+  [/^No se pudieron obtener las tasas: (.+)$/, 'The rates could not be fetched: $1', 'Impossible d’obtenir les taux : $1', 'Nou pa t ka jwenn to yo: $1', 'Não foi possível obter as cotações: $1'],
+  [/^No se puede eliminar todavía: (.+)$/, 'It can’t be deleted yet: $1', 'Suppression impossible pour le moment : $1', 'Ou poko ka efase l: $1', 'Ainda não é possível excluir: $1'],
+  [/^Los productos por página deben ser un número entero entre (\d+) y (\d+)\.$/, 'Products per page must be a whole number between $1 and $2.', 'Le nombre de produits par page doit être un entier compris entre $1 et $2.', 'Kantite pwodwi pa paj dwe yon nonb antye ant $1 ak $2.', 'Os produtos por página devem ser um número inteiro entre $1 e $2.'],
+  [/^Zona inválida en la tarifa «(.+)»\.$/, 'Invalid zone in the “$1” rate.', 'Zone non valable dans le tarif « $1 ».', 'Zòn ki pa valab nan tarif « $1 » la.', 'Zona inválida na tarifa «$1».'],
+  [/^Elige al menos un país válido para la tarifa «(.+)»\.$/, 'Choose at least one valid country for the “$1” rate.', 'Choisissez au moins un pays valable pour le tarif « $1 ».', 'Chwazi omwen yon peyi ki valab pou tarif « $1 » la.', 'Escolha pelo menos um país válido para a tarifa «$1».'],
+  [/^Revisa los estados o provincias de la tarifa «(.+)»\.$/, 'Check the states or provinces of the “$1” rate.', 'Vérifiez les États ou provinces du tarif « $1 ».', 'Verifye eta oswa pwovens tarif « $1 » la.', 'Revise os estados ou províncias da tarifa «$1».'],
+  [/^Para limitar por estado o provincia, la tarifa «(.+)» debe tener un solo país\.$/, 'To limit by state or province, the “$1” rate must have a single country.', 'Pour limiter par État ou province, le tarif « $1 » doit avoir un seul pays.', 'Pou limite pa eta oswa pwovens, tarif « $1 » la dwe gen yon sèl peyi.', 'Para limitar por estado ou província, a tarifa «$1» deve ter um único país.'],
+  [/^Puedes destacar hasta (\d+) productos\. Quita alguno antes de agregar otro\.$/, 'You can feature up to $1 products. Remove one before adding another.', 'Vous pouvez mettre en avant jusqu’à $1 produits. Retirez-en un avant d’en ajouter un autre.', 'Ou ka mete an avan jiska $1 pwodwi. Retire youn anvan ou ajoute yon lòt.', 'Você pode destacar até $1 produtos. Remova algum antes de adicionar outro.'],
+  [/^(.+): máximo (\d+) caracteres, sin etiquetas\.$/, '$1: up to $2 characters, no tags.', '$1 : $2 caractères maximum, sans balises.', '$1: $2 karaktè maksimòm, san etikèt.', '$1: máximo de $2 caracteres, sem tags.'],
+  [/^(.+): ingresa un enlace válido que empiece por https:\/\/$/, '$1: enter a valid link that starts with https://', '$1 : saisissez un lien valable qui commence par https://', '$1: mete yon lyen ki valab ki kòmanse ak https://', '$1: informe um link válido que comece com https://'],
+  [/^Revisa la pregunta (\d+): pregunta de 5 a 200 caracteres y respuesta de 5 a 2\.000, sin etiquetas\.$/, 'Check question $1: question of 5 to 200 characters and answer of 5 to 2,000, no tags.', 'Vérifiez la question $1 : question de 5 à 200 caractères et réponse de 5 à 2 000, sans balises.', 'Verifye kesyon $1: kesyon 5 a 200 karaktè ak repons 5 a 2 000, san etikèt.', 'Revise a pergunta $1: pergunta de 5 a 200 caracteres e resposta de 5 a 2.000, sem tags.'],
+  [/^Revisa la sección (\d+) de vendedores: título de 3 a 120 caracteres y texto de 5 a 3\.000\.$/, 'Check seller section $1: title of 3 to 120 characters and text of 5 to 3,000.', 'Vérifiez la section vendeurs $1 : titre de 3 à 120 caractères et texte de 5 à 3 000.', 'Verifye seksyon machann $1: tit 3 a 120 karaktè ak tèks 5 a 3 000.', 'Revise a seção $1 de vendedores: título de 3 a 120 caracteres e texto de 5 a 3.000.'],
+  [/^El enlace de (.+) no es válido\.$/, 'The $1 link isn’t valid.', 'Le lien $1 n’est pas valable.', 'Lyen $1 lan pa valab.', 'O link de $1 não é válido.'],
+  [/^El enlace de (.+) debe ser (https:\/\/\S+)$/, 'The $1 link must be $2', 'Le lien $1 doit être $2', 'Lyen $1 lan dwe $2', 'O link de $1 deve ser $2'],
+  [/^Solo hay (\d+) unidades disponibles\.$/, 'Only $1 units are available.', 'Seulement $1 unités disponibles.', 'Gen sèlman $1 inite ki disponib.', 'Há apenas $1 unidades disponíveis.'],
+  [/^El servidor de la imagen respondió con error (\d+)\.$/, 'The image server answered with error $1.', 'Le serveur de l’image a répondu avec l’erreur $1.', 'Sèvè imaj la reponn ak erè $1.', 'O servidor da imagem respondeu com erro $1.'],
+  [/^(.+) debe ser un número\.$/, '$1 must be a number.', '$1 doit être un nombre.', '$1 dwe yon nonb.', '$1 deve ser um número.'],
+  [/^(.+) debe ser mayor que 0\.$/, '$1 must be greater than 0.', '$1 doit être supérieur à 0.', '$1 dwe pi gran pase 0.', '$1 deve ser maior que 0.'],
+  [/^(.+) supera el máximo permitido \((\d+)\)\.$/, '$1 exceeds the maximum allowed ($2).', '$1 dépasse le maximum autorisé ($2).', '$1 depase maksimòm ki otorize a ($2).', '$1 ultrapassa o máximo permitido ($2).'],
+  [/^Puedes adjuntar hasta (\d+) (fotos|archivos por mensaje)\.$/, 'You can attach up to $1 $2.', 'Vous pouvez joindre jusqu’à $1 $2.', 'Ou ka tache jiska $1 $2.', 'Você pode anexar até $1 $2.'],
+  [/^El descuento debe estar entre ([\d.]+) % y 90 %\.$/, 'The discount must be between $1 % and 90 %.', 'La remise doit être comprise entre $1 % et 90 %.', 'Rabè a dwe ant $1 % ak 90 %.', 'O desconto deve estar entre $1 % e 90 %.'],
+  [/^Una oferta relámpago dura como máximo (\d+) horas\.$/, 'A flash deal lasts up to $1 hours.', 'Une vente flash dure au maximum $1 heures.', 'Yon òf flash dire $1 èdtan maksimòm.', 'Uma oferta relâmpago dura no máximo $1 horas.'],
+  [/^Puedes tener hasta (\d+) ofertas relámpago activas o programadas a la vez\.$/, 'You can have up to $1 active or scheduled flash deals at a time.', 'Vous pouvez avoir jusqu’à $1 ventes flash actives ou programmées à la fois.', 'Ou ka gen jiska $1 òf flash ki aktif oswa pwograme an menm tan.', 'Você pode ter até $1 ofertas relâmpago ativas ou programadas ao mesmo tempo.'],
+  [/^Ya enviaste una oferta de este producto en los últimos (\d+) días\. Podrás enviar otra después\.$/, 'You already sent an offer for this product in the last $1 days. You can send another one later.', 'Vous avez déjà envoyé une offre pour ce produit ces $1 derniers jours. Vous pourrez en envoyer une autre plus tard.', 'Ou deja voye yon òf pou pwodwi sa a nan $1 dènye jou yo. W ap ka voye yon lòt pita.', 'Você já enviou uma oferta deste produto nos últimos $1 dias. Poderá enviar outra depois.'],
+  [/^El plazo de devolución \((\d+) días desde la entrega\) ya venció\.$/, 'The return period ($1 days from delivery) has ended.', 'Le délai de retour ($1 jours après la livraison) est dépassé.', 'Delè retou a ($1 jou apre livrezon) fini.', 'O prazo de devolução ($1 dias a partir da entrega) já venceu.'],
+  [/^Solo puedes devolver (\d+) unidad\(es\) de «(.+)»\.$/, 'You can only return $1 unit(s) of “$2”.', 'Vous ne pouvez retourner que $1 unité(s) de « $2 ».', 'Ou ka retounen sèlman $1 inite « $2 ».', 'Você só pode devolver $1 unidade(s) de «$2».'],
+  [/^Indica el motivo de la devolución de «(.+)»\.$/, 'Give the return reason for “$1”.', 'Indiquez le motif du retour de « $1 ».', 'Bay rezon retou « $1 ».', 'Informe o motivo da devolução de «$1».'],
+  [/^Explica el motivo «(.+)» en el comentario\.$/, 'Explain the “$1” reason in the comment.', 'Expliquez le motif « $1 » dans le commentaire.', 'Esplike rezon « $1 » nan kòmantè a.', 'Explique o motivo «$1» no comentário.'],
+  [/^Adjunta al menos una foto para el motivo «(.+)»\.$/, 'Attach at least one photo for the “$1” reason.', 'Joignez au moins une photo pour le motif « $1 ».', 'Tache omwen yon foto pou rezon « $1 ».', 'Anexe pelo menos uma foto para o motivo «$1».'],
+  [/^Solo hay (\d+) unidad\(es\) entregadas sin reembolsar de ese producto\.$/, 'Only $1 delivered unit(s) of that product haven’t been refunded.', 'Seulement $1 unité(s) livrée(s) de ce produit ne sont pas remboursées.', 'Gen sèlman $1 inite yo livre ki poko ranbouse pou pwodwi sa a.', 'Há apenas $1 unidade(s) entregues sem reembolso desse produto.'],
+  [/^Faltan columnas obligatorias: (.+)\.$/, 'Required columns are missing: $1.', 'Colonnes obligatoires manquantes : $1.', 'Gen kolòn obligatwa ki manke: $1.', 'Faltam colunas obrigatórias: $1.'],
+  [/^El archivo tiene (\d+) filas; el máximo por importación es (\d+)\. Divídelo en varios archivos\.$/, 'The file has $1 rows; the maximum per import is $2. Split it into several files.', 'Le fichier contient $1 lignes ; le maximum par importation est $2. Divisez-le en plusieurs fichiers.', 'Fichye a gen $1 liy; maksimòm pa enpòtasyon se $2. Divize l an plizyè fichye.', 'O arquivo tem $1 linhas; o máximo por importação é $2. Divida-o em vários arquivos.'],
+  [/^(.+): «(.+)» no existe\. Copia el nombre exacto de la hoja Categorías de la plantilla\.$/, '$1: “$2” doesn’t exist. Copy the exact name from the Categorías sheet of the template.', '$1 : « $2 » n’existe pas. Copiez le nom exact de la feuille Categorías du modèle.', '$1: « $2 » pa egziste. Kopye non egzak la nan fèy Categorías modèl la.', '$1: «$2» não existe. Copie o nome exato da planilha Categorías do modelo.'],
+  [/^(.+): «(.+)» existe en varias secciones \((.+)\)\. Escribe la ruta completa, por ejemplo «(.+)»\.$/, '$1: “$2” exists in several sections ($3). Write the full path, for example “$4”.', '$1 : « $2 » existe dans plusieurs sections ($3). Écrivez le chemin complet, par exemple « $4 ».', '$1: « $2 » egziste nan plizyè seksyon ($3). Ekri chemen konplè a, pa egzanp « $4 ».', '$1: «$2» existe em várias seções ($3). Escreva o caminho completo, por exemplo «$4».'],
+  [/^(.+): «(.+)» tiene subcategorías; elige una de ellas \(hoja Categorías de la plantilla\)\.$/, '$1: “$2” has subcategories; choose one of them (Categorías sheet of the template).', '$1 : « $2 » a des sous-catégories ; choisissez-en une (feuille Categorías du modèle).', '$1: « $2 » gen sou-kategori; chwazi youn ladan yo (fèy Categorías modèl la).', '$1: «$2» tem subcategorias; escolha uma delas (planilha Categorías do modelo).'],
+  [/^(.+): es obligatorio\.$/, '$1: is required.', '$1 : obligatoire.', '$1: obligatwa.', '$1: é obrigatório.'],
+  [/^(.+): «(.+)» está repetido \(también en la fila (\d+)\)\.$/, '$1: “$2” is repeated (also in row $3).', '$1 : « $2 » est en double (aussi à la ligne $3).', '$1: « $2 » repete (li nan liy $3 tou).', '$1: «$2» está repetido (também na linha $3).'],
+  [/^(.+): el producto «(.+)» ya existe en tu tienda\. Para añadirle la variante (.*) usa el editor del producto\.$/, '$1: the product “$2” already exists in your store. To add the variant $3 to it, use the product editor.', '$1 : le produit « $2 » existe déjà dans votre boutique. Pour lui ajouter la variante $3, utilisez l’éditeur du produit.', '$1: pwodwi « $2 » egziste deja nan boutik ou. Pou ajoute varyant $3 la, sèvi ak editè pwodwi a.', '$1: o produto «$2» já existe na sua loja. Para adicionar a variante $3, use o editor do produto.'],
+  [/^(.+): «(.+)» pertenece a un producto archivado\. Usa otro SKU\.$/, '$1: “$2” belongs to an archived product. Use another SKU.', '$1 : « $2 » appartient à un produit archivé. Utilisez un autre SKU.', '$1: « $2 » se pou yon pwodwi ki achive. Sèvi ak yon lòt SKU.', '$1: «$2» pertence a um produto arquivado. Use outro SKU.'],
+  [/^(.+): «(.+)» no es un precio válido\.$/, '$1: “$2” isn’t a valid price.', '$1 : « $2 » n’est pas un prix valable.', '$1: « $2 » pa yon pri ki valab.', '$1: «$2» não é um preço válido.'],
+  [/^(.+): «(.+)» debe ser un número entero de 0 en adelante\.$/, '$1: “$2” must be a whole number from 0 up.', '$1 : « $2 » doit être un nombre entier à partir de 0.', '$1: « $2 » dwe yon nonb antye ki kòmanse nan 0.', '$1: «$2» deve ser um número inteiro a partir de 0.'],
+  [/^(.+): «(.+)» ya existe en tu tienda; indica el nuevo (.+) o (.+) para actualizarlo\.$/, '$1: “$2” already exists in your store; enter the new $3 or $4 to update it.', '$1 : « $2 » existe déjà dans votre boutique ; indiquez le nouveau $3 ou $4 pour le mettre à jour.', '$1: « $2 » egziste deja nan boutik ou; mete nouvo $3 oswa $4 pou mete l ajou.', '$1: «$2» já existe na sua loja; informe o novo $3 ou $4 para atualizá-lo.'],
+  [/^Imagen (\d+): no se pudo descargar\.$/, 'Image $1: couldn’t be downloaded.', 'Image $1 : n’a pas pu être téléchargée.', 'Imaj $1: nou pa t ka telechaje l.', 'Imagem $1: não foi possível baixá-la.'],
+  [/^Imagen (\d+): (.+)$/, 'Image $1: $2', 'Image $1 : $2', 'Imaj $1: $2', 'Imagem $1: $2'],
+  [/^Imágenes: (.+)$/, 'Images: $1', 'Images : $1', 'Imaj: $1', 'Imagens: $1'],
+  [/^Quedó como borrador: (.+)$/, 'Saved as a draft: $1', 'Enregistré comme brouillon : $1', 'Li sove kòm bouyon: $1', 'Ficou como rascunho: $1'],
+  [/^El SKU (.+) ya existe en tu tienda\.$/, 'The SKU $1 already exists in your store.', 'Le SKU $1 existe déjà dans votre boutique.', 'SKU $1 la egziste deja nan boutik ou.', 'O SKU $1 já existe na sua loja.'],
+  [/^La opción "(.+)" no está definida\.$/, 'The option “$1” isn’t defined.', 'L’option « $1 » n’est pas définie.', 'Opsyon « $1 » lan pa defini.', 'A opção «$1» não está definida.'],
+  [/^(.+): elige un solo valor\.$/, '$1: choose a single value.', '$1 : choisissez une seule valeur.', '$1: chwazi yon sèl valè.', '$1: escolha um único valor.'],
+  [/^Hay (\d+) unidades reservadas en pedidos en curso\.$/, 'There are $1 units reserved in orders in progress.', '$1 unités sont réservées dans des commandes en cours.', 'Gen $1 inite ki rezève nan kòmand k ap fèt.', 'Há $1 unidades reservadas em pedidos em andamento.'],
+  [/^SKU duplicado: (.+)$/, 'Duplicate SKU: $1', 'SKU en double : $1', 'SKU an doub: $1', 'SKU duplicado: $1'],
+  [/^El precio de (.+) debe ser mayor que cero\.$/, 'The price of $1 must be greater than zero.', 'Le prix de $1 doit être supérieur à zéro.', 'Pri $1 la dwe pi gran pase zewo.', 'O preço de $1 deve ser maior que zero.'],
+  [/^Stock inválido para (.+)\.$/, 'Invalid stock for $1.', 'Stock non valable pour $1.', 'Stòk la pa valab pou $1.', 'Estoque inválido para $1.'],
+  [/^Tu equipo puede tener hasta (\d+) personas\.$/, 'Your team can have up to $1 people.', 'Votre équipe peut compter jusqu’à $1 personnes.', 'Ekip ou ka gen jiska $1 moun.', 'Sua equipe pode ter até $1 pessoas.'],
+  [/^Configuración desconocida: (.+)$/, 'Unknown setting: $1', 'Paramètre inconnu : $1', 'Paramèt sa a enkoni: $1', 'Configuração desconhecida: $1'],
+  [/^Shippo no pudo generar la etiqueta de devolución: (.*)$/, 'Shippo couldn’t create the return label: $1', 'Shippo n’a pas pu créer l’étiquette de retour : $1', 'Shippo pa t ka kreye etikèt retou a: $1', 'A Shippo não conseguiu gerar a etiqueta de devolução: $1'],
+  [/^La imagen es demasiado grande \(máximo (\d+) px por lado\)\.$/, 'The image is too large (up to $1 px per side).', 'L’image est trop grande ($1 px maximum par côté).', 'Imaj la twò gwo ($1 px maksimòm pa bò).', 'A imagem é grande demais (máximo de $1 px por lado).'],
 ];
 
-const IDX = { en: 0, fr: 1, ht: 2 } as const;
+const IDX = { en: 0, fr: 1, ht: 2, pt: 3 } as const;
 const word = (w: string, l: keyof typeof IDX) => {
   const k = w.split(' ')[0];
-  return W[k] ? w.replace(k, W[k][IDX[l]]).replace(' por mensaje', l === 'en' ? ' per message' : l === 'fr' ? ' par message' : ' pa mesaj') : w;
+  return W[k] ? w.replace(k, W[k][IDX[l]]).replace(' por mensaje', ({ en: ' per message', fr: ' par message', ht: ' pa mesaj', pt: ' por mensagem' } as const)[l]) : w;
 };
 
 /** Translation from this catalog, or undefined when the message isn't here. */
-export function extraMessage(msg: string, l: 'en' | 'fr' | 'ht', inner?: (s: string) => string): string | undefined {
-  const hit = EXTRA[msg];
-  if (hit) return hit[IDX[l]];
+export function extraMessage(msg: string, l: 'en' | 'fr' | 'ht' | 'pt', inner?: (s: string) => string): string | undefined {
+  // Brazilian Portuguese keeps its whole-sentence catalog in i18n-pt.ts (PT); EXTRA has en/fr/ht.
+  const one = (x: string) => (l === 'pt' ? PT[x] : EXTRA[x]?.[IDX[l]]);
+  const hit = one(msg);
+  if (hit !== undefined) return hit;
   for (const [re, ...out] of PATTERNS) {
     const m = re.exec(msg);
     if (!m) continue;
@@ -285,7 +288,7 @@ export function extraMessage(msg: string, l: 'en' | 'fr' | 'ht', inner?: (s: str
       // A trailing sentence after "Imagen n:", "Imágenes:" or "Quedó como borrador:" is itself an API message.
       if (inner && /^\^(Imagen|Imágenes|Quedó)/.test(re.source) && Number(i) === m.length - 1) return inner(v);
       // Several sentences joined with a space (account deletion blockers).
-      if (re.source.startsWith('^No se puede eliminar')) return v.split(/(?<=\.) /).map((x) => EXTRA[x]?.[IDX[l]] ?? x).join(' ');
+      if (re.source.startsWith('^No se puede eliminar')) return v.split(/(?<=\.) /).map((x) => one(x) ?? x).join(' ');
       return v;
     });
   }

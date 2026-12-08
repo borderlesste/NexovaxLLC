@@ -7,6 +7,7 @@ import { Providers } from './providers';
 import { Analytics } from '@vercel/analytics/next';
 import { getServerLocale } from '@/lib/i18n/server';
 import { dictScriptPath } from '@/lib/i18n/dicts';
+import { htmlLang } from '@/lib/i18n/core';
 import { serverGet } from '@/lib/server-api';
 import { getSeo, pageMetadata } from '@/lib/seo';
 
@@ -35,7 +36,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = await getServerLocale();
   const cfg = await serverGet<{ currency: string }>('/config/public', 60);
   return (
-    <html lang={locale} className={inter.variable}>
+    <html lang={htmlLang(locale)} className={inter.variable}>
       <body className="font-sans">
         {/* UI strings of the current language only (Spanish is the source and needs none), before hydration. */}
         {locale !== 'es' && <Script src={dictScriptPath(locale)} strategy="beforeInteractive" />}

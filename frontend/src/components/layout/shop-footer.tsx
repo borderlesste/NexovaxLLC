@@ -22,7 +22,7 @@ export function ShopFooter({ initial }: { initial?: PublicConfig | null }) {
   // Company data and texts from Admin → Configuración → Ayuda y redes → Empresa y pie de página.
   const co: Record<string, string | undefined> = cfg?.company ?? {};
   const loc = getLocale();
-  const L = loc === 'fr' ? 'Fr' : loc === 'ht' ? 'Ht' : loc === 'en' ? 'En' : '';
+  const L = ({ es: '', en: 'En', fr: 'Fr', ht: 'Ht', pt: 'Pt' } as const)[loc];
   const footerText = (L ? co[`footerText${L}`] : co.footerText) || t('Conectamos a compradores exigentes con tiendas de todo el mundo, ofreciendo envíos internacionales transparentes y compras protegidas en un solo lugar.');
   const hours = (L && co[`supportHours${L}`]) || co.supportHours;
   const legal = [co.legalName, co.address].filter(Boolean).join(' · ');

@@ -17,7 +17,7 @@ export type Seo = {
   [k: string]: any;
 };
 
-const LANGS = [['', 'Español'], ['En', 'English'], ['Fr', 'Français'], ['Ht', 'Kreyòl ayisyen']] as const;
+const LANGS = [['', 'Español'], ['En', 'English'], ['Fr', 'Français'], ['Ht', 'Kreyòl ayisyen'], ['Pt', 'Português (Brasil)']] as const;
 
 /** Admin → Configuración → SEO: defaults for every page's title, description, canonical, Open Graph and X card. */
 export function SeoEditor({ value, onChange, marketplaceName }: { value: Seo; onChange: (v: Seo) => void; marketplaceName: string }) {

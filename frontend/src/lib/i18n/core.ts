@@ -1,9 +1,10 @@
 
-export type Locale = 'es' | 'en' | 'fr' | 'ht';
-export const LOCALES: Locale[] = ['es', 'en', 'fr', 'ht'];
+/** 'pt' is Brazilian Portuguese (BCP 47 pt-BR, see htmlLang). */
+export type Locale = 'es' | 'en' | 'fr' | 'ht' | 'pt';
+export const LOCALES: Locale[] = ['es', 'en', 'fr', 'ht', 'pt'];
 export const LOCALE_COOKIE = 'nx_locale';
 
-export const isLocale = (v: unknown): v is Locale => v === 'es' || v === 'en' || v === 'fr' || v === 'ht';
+export const isLocale = (v: unknown): v is Locale => v === 'es' || v === 'en' || v === 'fr' || v === 'ht' || v === 'pt';
 
 /**
  * One language's strings, keyed by the Spanish source text: `own` are its real translations and `extra`
@@ -32,6 +33,11 @@ const PATTERNS: Record<Exclude<Locale, 'es'>, [RegExp, string][]> = {
     [/^(.+) despachó tu paquete con (.+)\.$/, '$1 voye koli ou ak $2.'],
     [/^Recoge tu pedido en la tienda del vendedor \((.+)\)$/, 'Ranmase kòmand ou nan boutik machann nan ($1)'],
   ],
+  pt: [
+    [/^El vendedor despachó el paquete con (.+)\.$/, 'O vendedor despachou o pacote com $1.'],
+    [/^(.+) despachó tu paquete con (.+)\.$/, '$1 despachou seu pacote com $2.'],
+    [/^Recoge tu pedido en la tienda del vendedor \((.+)\)$/, 'Retire seu pedido na loja do vendedor ($1)'],
+  ],
 };
 
 /** Whether the text has a real translation for this language (not a fallback). */
@@ -52,8 +58,11 @@ export function translate(locale: Locale, es: string, vars: Record<string, strin
 }
 
 /** Number/date formatting. Haitian Creole has no Intl data: French formats (as used in Haiti) apply. */
-export const intlLocale = (l: Locale) => ({ es: 'es-419', en: 'en-US', fr: 'fr-FR', ht: 'fr-HT' })[l];
+export const intlLocale = (l: Locale) => ({ es: 'es-419', en: 'en-US', fr: 'fr-FR', ht: 'fr-HT', pt: 'pt-BR' })[l];
+
+/** Value for <html lang> and hreflang-style tags (the cookie keeps the short code). */
+export const htmlLang = (l: Locale) => (l === 'pt' ? 'pt-BR' : l);
 
 /** Locale code for Stripe Elements and the PayPal SDK. */
-export const stripeLocale = (l: Locale) => ({ es: 'es-419', en: 'en', fr: 'fr', ht: 'fr' })[l] as 'es-419' | 'en' | 'fr';
-export const paypalLocale = (l: Locale) => ({ es: 'es_ES', en: 'en_US', fr: 'fr_FR', ht: 'fr_FR' })[l];
+export const stripeLocale = (l: Locale) => ({ es: 'es-419', en: 'en', fr: 'fr', ht: 'fr', pt: 'pt-BR' })[l] as 'es-419' | 'en' | 'fr' | 'pt-BR';
+export const paypalLocale = (l: Locale) => ({ es: 'es_ES', en: 'en_US', fr: 'fr_FR', ht: 'fr_FR', pt: 'pt_BR' })[l];

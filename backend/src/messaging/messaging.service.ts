@@ -114,7 +114,7 @@ export class MessagingService {
       ).catch(() => this.db.many(`select owner_user_id as user_id from public.sellers where id = $1`, [c.seller_id]));
       for (const t of team)
         if (t.user_id !== senderId) {
-          const title = { es: `Nuevo mensaje de ${c.sender}`, en: `New message from ${c.sender}`, fr: `Nouveau message de ${c.sender}`, ht: `Nouvo mesaj nan men ${c.sender}` };
+          const title = { es: `Nuevo mensaje de ${c.sender}`, en: `New message from ${c.sender}`, fr: `Nouveau message de ${c.sender}`, ht: `Nouvo mesaj nan men ${c.sender}`, pt: `Nova mensagem de ${c.sender}` };
           await this.notifications.message(t.user_id, conversationId, title, preview, `${config.webUrl}/vendedor/mensajes?c=${conversationId}`);
         }
     } else {
@@ -123,6 +123,7 @@ export class MessagingService {
         en: `${c.store ?? 'The store'} replied to you`,
         fr: `${c.store ?? 'La boutique'} vous a répondu`,
         ht: `${c.store ?? 'Boutik la'} reponn ou`,
+        pt: `${c.store ?? 'A loja'} respondeu você`,
       };
       await this.notifications.message(c.requester_user_id, conversationId, title, preview, `${config.webUrl}/cuenta/mensajes?c=${conversationId}`);
     }

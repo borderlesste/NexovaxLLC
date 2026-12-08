@@ -3,6 +3,7 @@ import { BaseExceptionFilter } from '@nestjs/core';
 import * as Sentry from '@sentry/nestjs';
 import { extraMessage } from './i18n-extra';
 import { FR, HT } from './i18n-fr-ht';
+import { translatePt } from './i18n-pt';
 import { UpstreamUnavailableError } from './errors';
 
 /** English versions of API error messages (keyed by the Spanish source text). */
@@ -444,7 +445,7 @@ const NOUNS: Record<string, string> = {
   Usuario: 'User', Oferta: 'Offer', Incidencia: 'Incident', Disputa: 'Dispute', Cupón: 'Coupon', Atributo: 'Attribute', Recurso: 'Resource',
 };
 
-export type ApiLocale = 'es' | 'en' | 'fr' | 'ht';
+export type ApiLocale = 'es' | 'en' | 'fr' | 'ht' | 'pt';
 
 /** Same sentence shapes as translateMessage, for French (fr) and Haitian Creole (ht). */
 function translateFrHt(msg: string, l: 'fr' | 'ht'): string {
@@ -505,6 +506,7 @@ function translateFrHt(msg: string, l: 'fr' | 'ht'): string {
 export function localizeMessage(msg: string, l: ApiLocale): string {
   if (l === 'en') return translateMessage(msg);
   if (l === 'fr' || l === 'ht') return translateFrHt(msg, l);
+  if (l === 'pt') return translatePt(msg, (x, inner) => extraMessage(x, 'pt', inner));
   return msg;
 }
 
@@ -558,9 +560,9 @@ export function translateMessage(msg: string): string {
 
 export function requestLocale(req: any): ApiLocale {
   const h = (req?.headers?.['x-locale'] ?? '') as string;
-  if (h === 'en' || h === 'es' || h === 'fr' || h === 'ht') return h;
+  if (h === 'en' || h === 'es' || h === 'fr' || h === 'ht' || h === 'pt') return h;
   const al = String(req?.headers?.['accept-language'] ?? '');
-  return /^ht\b/i.test(al) ? 'ht' : /^fr\b/i.test(al) ? 'fr' : /^en\b/i.test(al) ? 'en' : 'es';
+  return /^ht\b/i.test(al) ? 'ht' : /^fr\b/i.test(al) ? 'fr' : /^pt\b/i.test(al) ? 'pt' : /^en\b/i.test(al) ? 'en' : 'es';
 }
 
 /**

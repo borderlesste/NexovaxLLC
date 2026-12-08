@@ -9,9 +9,9 @@ import { siteUrl } from './site-url';
 /** SEO defaults edited in Admin → Configuración → SEO (served by /api/config/public). */
 export interface SeoDefaults {
   siteName?: string;
-  title?: string; titleEn?: string; titleFr?: string; titleHt?: string;
+  title?: string; titleEn?: string; titleFr?: string; titleHt?: string; titlePt?: string;
   titleTemplate?: string;
-  description?: string; descriptionEn?: string; descriptionFr?: string; descriptionHt?: string;
+  description?: string; descriptionEn?: string; descriptionFr?: string; descriptionHt?: string; descriptionPt?: string;
   keywords?: string;
   canonicalUrl?: string;
   ogImage?: string;
@@ -35,13 +35,13 @@ export interface SeoContext {
   template: string;
 }
 
-const SUFFIX: Record<Locale, string> = { es: '', en: 'En', fr: 'Fr', ht: 'Ht' };
-const OG_LOCALE: Record<Locale, string> = { es: 'es_ES', en: 'en_US', fr: 'fr_FR', ht: 'ht_HT' };
+const SUFFIX: Record<Locale, string> = { es: '', en: 'En', fr: 'Fr', ht: 'Ht', pt: 'Pt' };
+const OG_LOCALE: Record<Locale, string> = { es: 'es_ES', en: 'en_US', fr: 'fr_FR', ht: 'ht_HT', pt: 'pt_BR' };
 /** Share image when the admin has not uploaded one: the site icon (square, so a small card). */
 const FALLBACK_IMAGE = '/icon-512.png';
 
 const pick = (seo: SeoDefaults, field: 'title' | 'description', locale: Locale) =>
-  ((seo as any)[`${field}${SUFFIX[locale]}`] || (locale === 'ht' ? (seo as any)[`${field}Fr`] : '') || (locale !== 'es' ? seo[`${field}En` as const] : '') || seo[field] || '').trim();
+  ((seo as any)[`${field}${SUFFIX[locale]}`] || (locale === 'ht' ? (seo as any)[`${field}Fr`] : '') || (locale !== 'es' && locale !== 'pt' ? seo[`${field}En` as const] : '') || seo[field] || '').trim();
 
 export async function getSeo(): Promise<SeoContext> {
   const [cfg, locale] = await Promise.all([serverGet<{ name?: string; seo?: SeoDefaults }>('/config/public', 60), getServerLocale()]);
