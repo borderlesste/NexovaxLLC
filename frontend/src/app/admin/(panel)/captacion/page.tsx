@@ -12,11 +12,16 @@ import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Dialog, Empty, ErrorBox, PageLoader, Pills, Switch } from '@/components/ui/misc';
+import { Prospects, Tasks } from '@/components/admin/recruitment-pipeline';
 
 type Lang = 'es' | 'en' | 'fr' | 'ht' | 'pt';
 type Channel = { id: string; name: string; source: string; medium: string; active: boolean };
 type Template = { id: string; title: string; channelIds: string[]; texts: Record<Lang, string> };
-type Kit = { landingPath: string; campaign: string; attributionDays: number; activeMinProducts: number; channels: Channel[]; templates: Template[] };
+type PlanStep = { day: number; title: string; description: string; channelId: string | null; templateId: string | null };
+type Kit = {
+  landingPath: string; campaign: string; attributionDays: number; activeMinProducts: number; channels: Channel[]; templates: Template[];
+  followUpDays: number; followUpTemplateId: string | null; discardedRetentionDays: number; plan: PlanStep[];
+};
 type Live = { baseUrl: string; currency: string; commissionRate: number | null; payoutMinimum: string | null; holdDays: number };
 type KitResponse = { kit: Kit; live: Live; links: Record<string, string | null> };
 
@@ -160,6 +165,7 @@ function Settings({ data, onSaved }: { data: KitResponse; onSaved: () => void })
   const [open, setOpen] = useState<string | null>(null);
   useEffect(() => setK(data.kit), [data.kit]);
   const setCh = (i: number, p: Partial<Channel>) => setK({ ...k, channels: k.channels.map((c, j) => (j === i ? { ...c, ...p } : c)) });
+  const setStep = (i: number, p: Partial<PlanStep>) => setK({ ...k, plan: k.plan.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const setTp = (i: number, p: Partial<Template>) => setK({ ...k, templates: k.templates.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const save = async () => {
     setBusy(true);
@@ -181,6 +187,35 @@ function Settings({ data, onSaved }: { data: KitResponse; onSaved: () => void })
         </div>
       </Card>
       <Card className="mt-5">
+        <CardHeader title={t('Seguimiento de prospectos')} />
+        <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3">
+          <Field label={t('Días hasta el seguimiento')} hint={t('Fecha que se propone al agregar un prospecto (1 a 60).')}><Input type="number" min={1} max={60} value={k.followUpDays} onChange={(e) => setK({ ...k, followUpDays: Number(e.target.value) })} /></Field>
+          <Field label={t('Mensaje de seguimiento')} hint={t('Plantilla que abre el botón de WhatsApp de cada prospecto, en su idioma.')}>
+            <Select value={k.followUpTemplateId ?? ''} onChange={(e) => setK({ ...k, followUpTemplateId: e.target.value || null })}><option value="">—</option>{k.templates.map((tp) => <option key={tp.id} value={tp.id}>{tp.title || tp.id}</option>)}</Select>
+          </Field>
+          <Field label={t('Borrar descartados tras (días)')} hint={t('Prospectos «No interesado» sin tienda, sin cambios en ese tiempo (7 a 730).')}><Input type="number" min={7} max={730} value={k.discardedRetentionDays} onChange={(e) => setK({ ...k, discardedRetentionDays: Number(e.target.value) })} /></Field>
+        </div>
+      </Card>
+      <Card className="mt-5">
+        <CardHeader title={t('Plan de captación')} subtitle={t('Pasos que se crean como tareas al usar «Cargar plan». El día 1 es la fecha de inicio que elijas.')}
+          action={<Button size="sm" variant="secondary" onClick={() => setK({ ...k, plan: [...k.plan, { day: (k.plan.at(-1)?.day ?? 0) + 1, title: '', description: '', channelId: null, templateId: null }] })}><Plus /> {t('Agregar paso')}</Button>} />
+        <ul className="divide-y divide-line">
+          {k.plan.map((st, i) => (
+            <li key={i} className="grid grid-cols-1 gap-2 px-5 py-3 md:grid-cols-[5rem_1fr_10rem_12rem_auto]">
+              <Input type="number" min={1} max={365} aria-label={t('Día')} value={st.day} onChange={(e) => setStep(i, { day: Number(e.target.value) })} />
+              <div className="grid gap-2">
+                <Input value={st.title} maxLength={200} placeholder={t('Título')} onChange={(e) => setStep(i, { title: e.target.value })} />
+                <Textarea rows={2} maxLength={1000} value={st.description} placeholder={t('Descripción')} onChange={(e) => setStep(i, { description: e.target.value })} />
+              </div>
+              <Select aria-label={t('Canal')} value={st.channelId ?? ''} onChange={(e) => setStep(i, { channelId: e.target.value || null })}><option value="">{t('Sin canal')}</option>{k.channels.map((c) => <option key={c.id} value={c.id}>{c.name || c.source}</option>)}</Select>
+              <Select aria-label={t('Mensaje')} value={st.templateId ?? ''} onChange={(e) => setStep(i, { templateId: e.target.value || null })}><option value="">{t('Sin mensaje')}</option>{k.templates.map((tp) => <option key={tp.id} value={tp.id}>{tp.title || tp.id}</option>)}</Select>
+              <Button size="sm" variant="ghost" aria-label={t('Eliminar')} onClick={() => setK({ ...k, plan: k.plan.filter((_, j) => j !== i) })}><Trash2 /></Button>
+            </li>
+          ))}
+        </ul>
+        {!k.plan.length && <Empty title={t('El plan no tiene pasos')} />}
+      </Card>
+      <Card className="mt-5">
         <CardHeader title={t('Canales')} subtitle={t('La fuente y el medio van en el enlace (utm_source y utm_medium).')} action={<Button size="sm" variant="secondary" onClick={() => setK({ ...k, channels: [...k.channels, { id: newId('c'), name: '', source: '', medium: 'social', active: true }] })}><Plus /> {t('Agregar canal')}</Button>} />
         <ul className="divide-y divide-line">
           {k.channels.map((c, i) => (
@@ -189,7 +224,7 @@ function Settings({ data, onSaved }: { data: KitResponse; onSaved: () => void })
               <Input className="w-40" value={c.source} placeholder="utm_source" onChange={(e) => setCh(i, { source: e.target.value })} />
               <Input className="w-36" value={c.medium} placeholder="utm_medium" onChange={(e) => setCh(i, { medium: e.target.value })} />
               <label className="flex items-center gap-2 text-sm"><Switch checked={c.active} onCheckedChange={(v) => setCh(i, { active: v })} /> {t('Activo')}</label>
-              <Button size="sm" variant="ghost" aria-label={t('Eliminar')} onClick={() => setK({ ...k, channels: k.channels.filter((_, j) => j !== i), templates: k.templates.map((x) => ({ ...x, channelIds: x.channelIds.filter((id) => id !== c.id) })) })}><Trash2 /></Button>
+              <Button size="sm" variant="ghost" aria-label={t('Eliminar')} onClick={() => setK({ ...k, channels: k.channels.filter((_, j) => j !== i), templates: k.templates.map((x) => ({ ...x, channelIds: x.channelIds.filter((id) => id !== c.id) })), plan: k.plan.map((x) => (x.channelId === c.id ? { ...x, channelId: null } : x)) })}><Trash2 /></Button>
             </li>
           ))}
         </ul>
@@ -203,7 +238,7 @@ function Settings({ data, onSaved }: { data: KitResponse; onSaved: () => void })
               <div className="flex items-center gap-3">
                 <button type="button" className="flex-1 text-left font-semibold" onClick={() => setOpen(open === tp.id ? null : tp.id)}>{tp.title || t('(sin título)')}</button>
                 <span className="text-xs text-muted">{LANGS.filter((l) => tp.texts[l.value]).map((l) => l.value.toUpperCase()).join(' · ')}</span>
-                <Button size="sm" variant="ghost" aria-label={t('Eliminar')} onClick={() => setK({ ...k, templates: k.templates.filter((_, j) => j !== i) })}><Trash2 /></Button>
+                <Button size="sm" variant="ghost" aria-label={t('Eliminar')} onClick={() => setK({ ...k, templates: k.templates.filter((_, j) => j !== i), followUpTemplateId: k.followUpTemplateId === tp.id ? null : k.followUpTemplateId, plan: k.plan.map((x) => (x.templateId === tp.id ? { ...x, templateId: null } : x)) })}><Trash2 /></Button>
               </div>
               {open === tp.id && (
                 <div className="mt-3 grid gap-3">
@@ -229,13 +264,15 @@ function Settings({ data, onSaved }: { data: KitResponse; onSaved: () => void })
 export default function RecruitmentPage() {
   const qc = useQueryClient();
   const q = useQuery<KitResponse>({ queryKey: ['admin-recruitment'], queryFn: () => get('/admin/recruitment') });
-  const [tab, setTab] = useState<'messages' | 'links' | 'report' | 'settings'>('messages');
+  const [tab, setTab] = useState<'prospects' | 'tasks' | 'messages' | 'links' | 'report' | 'settings'>('prospects');
   if (q.isLoading) return <PageLoader />;
   if (q.isError || !q.data) return <ErrorBox message={errorMessage(q.error)} />;
   return (
     <>
-      <PageHeader crumbs={[{ label: t('Captación de vendedores') }]} title={t('Captación de vendedores')} description={t('Mensajes listos para copiar, enlaces por canal y qué canal trae tiendas de verdad.')}
-        actions={<Pills value={tab} onChange={setTab} options={[{ value: 'messages', label: t('Mensajes') }, { value: 'links', label: t('Enlaces y QR') }, { value: 'report', label: t('Informe') }, { value: 'settings', label: t('Ajustes') }]} />} />
+      <PageHeader crumbs={[{ label: t('Captación de vendedores') }]} title={t('Captación de vendedores')} description={t('Prospectos con su avance real, el plan de tareas, mensajes listos para copiar y qué canal trae tiendas de verdad.')}
+        actions={<Pills value={tab} onChange={setTab} options={[{ value: 'prospects', label: t('Prospectos') }, { value: 'tasks', label: t('Tareas') }, { value: 'messages', label: t('Mensajes') }, { value: 'links', label: t('Enlaces y QR') }, { value: 'report', label: t('Informe') }, { value: 'settings', label: t('Ajustes') }]} />} />
+      {tab === 'prospects' && <Prospects data={q.data} />}
+      {tab === 'tasks' && <Tasks data={q.data} onOpenMessages={() => setTab('messages')} />}
       {tab === 'messages' && <Messages data={q.data} />}
       {tab === 'links' && <Links data={q.data} />}
       {tab === 'report' && <Report kit={q.data.kit} />}

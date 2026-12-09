@@ -621,18 +621,26 @@ export const PT: Record<string, string> = {
   "Esta tienda no tiene una comisión propia vigente.": "Esta loja não tem uma comissão própria em vigor.",
   "Cada canal necesita un nombre y una fuente (utm_source).": "Cada canal precisa de um nome e de uma origem (utm_source).",
   "Hay dos canales con la misma fuente y el mismo medio.": "Há dois canais com a mesma origem e o mesmo meio.",
-  "Cada plantilla necesita un título y el texto en español.": "Cada modelo precisa de um título e do texto em espanhol."
+  "Cada plantilla necesita un título y el texto en español.": "Cada modelo precisa de um título e do texto em espanhol.",
+  "Cada paso del plan necesita un título.": "Cada etapa do plano precisa de um título.",
+  "Escribe el teléfono con el código del país, por ejemplo +1 809 555 1234.": "Digite o telefone com o código do país, por exemplo +1 809 555 1234.",
+  "Escribe el nombre del prospecto.": "Digite o nome do contato.",
+  "El correo del prospecto no es válido.": "O e-mail do contato não é válido.",
+  "Estado no válido.": "Status inválido.",
+  "Fecha no válida.": "Data inválida.",
+  "Escribe el título de la tarea.": "Digite o título da tarefa.",
+  "El plan no tiene pasos. Agrégalos en Ajustes.": "O plano não tem etapas. Adicione-as em Ajustes."
 };
 
 const NOUN_PT: Record<string, string> = {
   Archivo: 'Arquivo', Categoría: 'Categoria', Conversación: 'Conversa', Mensaje: 'Mensagem', Restricción: 'Restrição', Respuesta: 'Resposta', 'Tasa de cambio': 'Cotação de câmbio',
   Cuenta: 'Conta', Dirección: 'Endereço', Envío: 'Envio', Imagen: 'Imagem', Pago: 'Pagamento', Pedido: 'Pedido', Producto: 'Produto', Reporte: 'Denúncia', Tienda: 'Loja',
-  Variante: 'Variante', Vendedor: 'Vendedor', Usuario: 'Usuário', Incidencia: 'Ocorrência', Devolución: 'Devolução', 'Método de cobro': 'Método de recebimento', Tarjeta: 'Cartão',
+  Variante: 'Variante', Vendedor: 'Vendedor', Prospecto: 'Contato', Tarea: 'Tarefa', Usuario: 'Usuário', Incidencia: 'Ocorrência', Devolución: 'Devolução', 'Método de cobro': 'Método de recebimento', Tarjeta: 'Cartão',
   Solicitud: 'Solicitação', Retiro: 'Saque', Miembro: 'Membro', Impuesto: 'Imposto', Compra: 'Compra', 'Artículo del carrito': 'Item do carrinho', Artículo: 'Item', Oferta: 'Oferta',
   Disputa: 'Disputa', 'Dirección de despacho': 'Endereço de despacho', Cupón: 'Cupom', Aviso: 'Alerta', Atributo: 'Atributo', Recurso: 'Recurso',
 };
 /** Gender of the Portuguese noun, for "não encontrado/a". */
-const FEM_PT = new Set(['Categoria', 'Conversa', 'Mensagem', 'Restrição', 'Resposta', 'Cotação de câmbio', 'Conta', 'Imagem', 'Loja', 'Variante', 'Ocorrência', 'Devolução', 'Solicitação', 'Compra', 'Oferta', 'Disputa', 'Denúncia']);
+const FEM_PT = new Set(['Tarefa', 'Categoria', 'Conversa', 'Mensagem', 'Restrição', 'Resposta', 'Cotação de câmbio', 'Conta', 'Imagem', 'Loja', 'Variante', 'Ocorrência', 'Devolução', 'Solicitação', 'Compra', 'Oferta', 'Disputa', 'Denúncia']);
 const ROLE_PT: Record<string, string> = { Cliente: 'Cliente', Vendedor: 'Vendedor', Soporte: 'Suporte', Moderador: 'Moderador', Administrador: 'Administrador', 'Super administrador': 'Super administrador' };
 const FIELD_PT: Record<string, string> = { 'debe ser un número': 'deve ser um número', 'elige Sí o No': 'escolha Sim ou Não', 'elige una opción de la lista': 'escolha uma opção da lista', 'el valor no es válido': 'o valor não é válido', 'es obligatorio': 'é obrigatório' };
 const MEASURE_PT: Record<string, string> = { 'El peso': 'O peso', 'El largo': 'O comprimento', 'El ancho': 'A largura', 'El alto': 'A altura', 'La medida': 'A medida' };

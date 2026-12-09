@@ -1,3 +1,4 @@
+import { RecruitmentService } from './admin/recruitment.service';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { DbService } from './db/db.service';
@@ -49,6 +50,7 @@ export class JobsService {
     private readonly fx: FxRatesService,
     private readonly processorFees: ProcessorFeesService,
     private readonly processorPayouts: ProcessorPayoutsService,
+    private readonly recruitment: RecruitmentService,
   ) {}
 
   /**
@@ -210,6 +212,15 @@ export class JobsService {
     return this.run('purgeSearches', 120, async () => {
       const n = await this.searchAnalytics.purge();
       return n ? `Searches purged: ${n}` : null;
+    });
+  }
+
+  /** Recruitment: prospects marked «No interesado» past the retention set in Admin → Captación → Ajustes. */
+  @Cron(CronExpression.EVERY_DAY_AT_4AM)
+  purgeDiscardedProspects() {
+    return this.run('purgeDiscardedProspects', 60, async () => {
+      const n = await this.recruitment.purgeDiscarded();
+      return n ? `Discarded prospects purged: ${n}` : null;
     });
   }
 

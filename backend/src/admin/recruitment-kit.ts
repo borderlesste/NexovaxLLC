@@ -13,6 +13,7 @@ export type RecruitmentLang = (typeof RECRUITMENT_LANGS)[number];
 
 export type RecruitmentChannel = { id: string; name: string; source: string; medium: string; active: boolean };
 export type RecruitmentTemplate = { id: string; title: string; channelIds: string[]; texts: Record<RecruitmentLang, string> };
+export type RecruitmentPlanStep = { day: number; title: string; description: string; channelId: string | null; templateId: string | null };
 export type RecruitmentKit = {
   /** Page the links point to (path on marketplace.base_url). */
   landingPath: string;
@@ -24,6 +25,14 @@ export type RecruitmentKit = {
   activeMinProducts: number;
   channels: RecruitmentChannel[];
   templates: RecruitmentTemplate[];
+  /** Days after a contact to suggest the next step (follow-up) for a new prospect. */
+  followUpDays: number;
+  /** Template offered to write to a prospect by WhatsApp (in the prospect's language). */
+  followUpTemplateId: string | null;
+  /** Prospects marked «No interesado» are deleted after these days without changes (personal data). */
+  discardedRetentionDays: number;
+  /** Plan loaded as tasks (Tareas → Cargar plan): day 1 is the start date chosen. */
+  plan: RecruitmentPlanStep[];
 };
 
 export const RECRUITMENT_LIMITS = {
@@ -32,6 +41,10 @@ export const RECRUITMENT_LIMITS = {
   channels: 40,
   templates: 100,
   textLength: 3000,
+  followUpDays: [1, 60],
+  discardedRetentionDays: [7, 730],
+  planDays: [1, 365],
+  planSteps: 200,
 } as const;
 
 /** Placeholders the admin screen fills with live values. */
@@ -93,6 +106,26 @@ export function normalizeRecruitmentKit(raw: unknown, strict = false): Recruitme
       texts,
     });
   }
+  const tplIds = new Set(templates.map((t) => t.id));
+  const plan: RecruitmentPlanStep[] = [];
+  for (const p of (Array.isArray(k.plan) ? k.plan : d.plan).slice(0, RECRUITMENT_LIMITS.planSteps)) {
+    const title = text((p as any)?.title, 200);
+    if (!title) {
+      if (strict) throw badRequest('RECRUITMENT_PLAN_INVALID', 'Cada paso del plan necesita un título.');
+      continue;
+    }
+    const cid = slug((p as any)?.channelId, 40);
+    const tid = slug((p as any)?.templateId, 40);
+    plan.push({
+      day: clampInt((p as any)?.day, RECRUITMENT_LIMITS.planDays, 1),
+      title,
+      description: text((p as any)?.description, 1000),
+      channelId: cid && ids.has(cid) ? cid : null,
+      templateId: tid && tplIds.has(tid) ? tid : null,
+    });
+  }
+  plan.sort((a, b) => a.day - b.day);
+  const fu = slug(k.followUpTemplateId === undefined ? d.followUpTemplateId : k.followUpTemplateId, 40);
   return {
     landingPath,
     campaign: slug(k.campaign, 60) || d.campaign,
@@ -100,6 +133,10 @@ export function normalizeRecruitmentKit(raw: unknown, strict = false): Recruitme
     activeMinProducts: clampInt(k.activeMinProducts, RECRUITMENT_LIMITS.activeMinProducts, d.activeMinProducts),
     channels,
     templates,
+    followUpDays: clampInt(k.followUpDays, RECRUITMENT_LIMITS.followUpDays, d.followUpDays),
+    followUpTemplateId: fu && tplIds.has(fu) ? fu : null,
+    discardedRetentionDays: clampInt(k.discardedRetentionDays, RECRUITMENT_LIMITS.discardedRetentionDays, d.discardedRetentionDays),
+    plan,
   };
 }
 
@@ -133,6 +170,7 @@ export function normalizeAcquisition(a: unknown, attributionDays: number, now = 
 }
 
 const ch = (id: string, name: string, source: string, medium: string): RecruitmentChannel => ({ id, name, source, medium, active: true });
+const step = (day: number, title: string, description: string, channelId: string | null, templateId: string | null): RecruitmentPlanStep => ({ day, title, description, channelId, templateId });
 const tpl = (id: string, title: string, channelIds: string[], es: string, en: string, fr: string, ht: string, pt: string): RecruitmentTemplate => ({
   id, title, channelIds, texts: { es, en, fr, ht, pt },
 });
@@ -229,5 +267,41 @@ export const DEFAULT_RECRUITMENT_KIT: RecruitmentKit = {
       'Ouvrir la boutique et publier ne coûte rien, sans abonnement. Quand vous vendez, NEXOVAX prélève {comision} du prix des produits ; rien sur la livraison ni les taxes. {dias_retencion} jours après la livraison, sans retour ni réclamation, l’argent devient disponible. Vous demandez un retrait (minimum {retiro_minimo}) vers votre banque, PayPal, Wise ou Zelle ; votre compte est vérifié une fois et notre équipe traite le paiement.',
       'Louvri boutik la ak pibliye pwodwi pa koute anyen, e pa gen frè chak mwa. Lè ou vann, NEXOVAX pran {comision} sou pri pwodwi yo; pa gen komisyon sou livrezon ni sou taks. {dias_retencion} jou apre livrezon an, si pa gen retou ni reklamasyon, lajan an disponib. Ou mande retrè a (minimòm {retiro_minimo}) nan bank ou, PayPal, Wise oswa Zelle; nou verifye kont ou yon sèl fwa epi ekip nou an fè peman an.',
       'Abrir a loja e publicar não custa nada, sem mensalidade. Quando você vende, a NEXOVAX cobra {comision} do preço dos produtos; não há comissão sobre frete nem impostos. {dias_retencion} dias após a entrega, sem devolução nem reclamação, o dinheiro fica disponível. Você solicita o saque (mínimo de {retiro_minimo}) para seu banco, PayPal, Wise ou Zelle; sua conta é verificada uma vez e nossa equipe processa o pagamento.'),
+  ],
+  followUpDays: 3,
+  followUpTemplateId: 'seguimiento',
+  discardedRetentionDays: 180,
+  plan: [
+    step(1, 'Publica el video en tu Estado de WhatsApp, Instagram y Facebook', 'Usa el video vertical y el texto corto.', 'whatsapp', 'estado'),
+    step(1, 'Envía el mensaje personal a 20 contactos que venden algo', 'Personaliza el nombre y lo que vende cada uno. Regístralos como prospectos.', 'whatsapp', 'personal'),
+    step(2, 'Envía 20 mensajes personales más', '', 'whatsapp', 'personal'),
+    step(2, 'Únete a 10 grupos de Facebook de emprendedores y de la diáspora', 'Lee las reglas de cada grupo antes de publicar.', 'facebook', null),
+    step(3, 'Llama o haz videollamada a quienes respondieron', 'Ayúdales a abrir la tienda en vivo y a publicar su primer producto.', null, 'preguntas'),
+    step(4, 'Envía 30 mensajes directos en Instagram', 'A cuentas que venden por mensaje directo y tienen menos de 10.000 seguidores.', 'instagram', 'dm'),
+    step(5, 'Publica en 3 grupos que permitan promoción', '', 'facebook', 'grupo'),
+    step(5, 'Haz seguimiento a quienes no respondieron en 3 días', 'Revisa la pestaña Prospectos: «Pendientes hoy».', null, 'seguimiento'),
+    step(6, 'Graba un Reel o TikTok «cómo abrir tu tienda en 2 minutos»', 'Grabación de pantalla del registro.', 'instagram', 'reel'),
+    step(7, 'Revisa los prospectos y escribe a cada tienda sin productos', '', null, 'activar'),
+    step(8, 'Envía mensajes en criollo y francés a la comunidad haitiana', 'Miami, Nueva York, Boston, Montreal y París.', 'whatsapp', 'personal'),
+    step(9, 'Escribe a 20 vendedores de Etsy, eBay o Mercado Libre', 'Por sus redes o su web, no por la mensajería de esas plataformas.', 'email', 'plataformas'),
+    step(10, 'Publica en LinkedIn y escribe a 10 dueños de pequeñas empresas', '', 'linkedin', 'linkedin'),
+    step(11, 'Envía 30 mensajes directos más en Instagram', 'En el idioma de cada perfil.', 'instagram', 'dm'),
+    step(12, 'Graba un testimonio corto de una tienda con productos', 'Con su permiso.', null, null),
+    step(13, 'Publica el video y el testimonio en YouTube Shorts y TikTok', '', 'youtube', 'reel'),
+    step(14, 'Revisión semanal y categorías más buscadas', 'Mira Admin → Búsquedas y elige 3 categorías para buscar vendedores.', null, null),
+    step(15, 'Escribe a 10 cámaras de comercio y asociaciones de comerciantes', 'Ofrece una charla gratuita de 30 minutos.', 'email', 'alianza'),
+    step(16, 'Escribe a 5 universidades', 'Oficinas de emprendimiento y asociaciones de estudiantes.', 'email', 'alianza'),
+    step(17, 'Participa en Reddit y Discord donde se permita', 'Aporta respuestas útiles; solo menciona NEXOVAX donde las reglas lo permitan.', 'reddit', null),
+    step(18, 'Publica en grupos de Telegram donde esté permitido', '', 'telegram', 'grupo'),
+    step(19, 'Haz seguimiento a las alianzas', 'Propón la charla «Vende en línea sin pagar mensualidad».', 'email', 'seguimiento'),
+    step(20, 'Visita 10 comercios de tu zona con volantes QR', 'Descarga el QR en Enlaces y QR.', 'qr', null),
+    step(21, 'Revisión semanal', 'Compara canales en la pestaña Informe.', null, null),
+    step(22, 'Escribe a cada tienda con pocos productos', 'Ofrece 15 minutos de ayuda.', null, 'activar'),
+    step(23, 'Duplica el esfuerzo en el canal que más tiendas trae', 'Según la pestaña Informe.', null, null),
+    step(25, 'Pide a cada tienda activa que invite a un conocido', '', 'whatsapp', 'referidos'),
+    step(26, 'Haz un taller en vivo: abre tu tienda y publica tu primer producto', 'Instagram Live o Zoom.', 'instagram', null),
+    step(27, 'Ve a ferias o mercados con volantes QR', '', 'qr', null),
+    step(28, 'Último seguimiento a todos los interesados sin tienda', '', null, 'seguimiento'),
+    step(30, 'Revisa resultados y decide los canales del mes 2', 'Pestaña Informe y prospectos por estado.', null, null),
   ],
 };

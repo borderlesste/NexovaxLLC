@@ -201,6 +201,14 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'Cada canal necesita un nombre y una fuente (utm_source).': ['Each channel needs a name and a source (utm_source).', 'Chaque canal a besoin d’un nom et d’une source (utm_source).', 'Chak kanal bezwen yon non ak yon sous (utm_source).'],
   'Hay dos canales con la misma fuente y el mismo medio.': ['Two channels have the same source and medium.', 'Deux canaux ont la même source et le même support.', 'Gen de kanal ki gen menm sous ak menm mwayen.'],
   'Cada plantilla necesita un título y el texto en español.': ['Each template needs a title and the Spanish text.', 'Chaque modèle a besoin d’un titre et du texte en espagnol.', 'Chak modèl bezwen yon tit ak tèks an panyòl la.'],
+  'Cada paso del plan necesita un título.': ['Each plan step needs a title.', 'Chaque étape du plan a besoin d’un titre.', 'Chak etap plan an bezwen yon tit.'],
+  'Escribe el teléfono con el código del país, por ejemplo +1 809 555 1234.': ['Type the phone with the country code, for example +1 809 555 1234.', 'Saisissez le téléphone avec l’indicatif du pays, par exemple +1 809 555 1234.', 'Ekri telefòn nan ak kòd peyi a, pa egzanp +1 809 555 1234.'],
+  'Escribe el nombre del prospecto.': ['Type the prospect’s name.', 'Saisissez le nom du prospect.', 'Ekri non moun nan.'],
+  'El correo del prospecto no es válido.': ['The prospect’s e-mail is not valid.', 'L’e-mail du prospect n’est pas valable.', 'Imèl moun nan pa valab.'],
+  'Estado no válido.': ['Invalid status.', 'Statut non valable.', 'Estati a pa valab.'],
+  'Fecha no válida.': ['Invalid date.', 'Date non valable.', 'Dat la pa valab.'],
+  'Escribe el título de la tarea.': ['Type the task title.', 'Saisissez le titre de la tâche.', 'Ekri tit travay la.'],
+  'El plan no tiene pasos. Agrégalos en Ajustes.': ['The plan has no steps. Add them in Settings.', 'Le plan n’a pas d’étapes. Ajoutez-les dans Réglages.', 'Plan an pa gen etap. Ajoute yo nan Paramèt.'],
 };
 
 /** Words that appear inside the sentences below. */
