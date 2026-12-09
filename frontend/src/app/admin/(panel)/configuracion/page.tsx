@@ -250,7 +250,7 @@ export default function SettingsPage() {
                   <Field label={t('Productos por página')} required hint={t('Entre {a} y {b}. Al superar esta cantidad, el catálogo muestra páginas.', { a: 4, b: 60 })}>
                     <Input inputMode="numeric" value={String(s['catalog.listing']?.pageSize ?? '')} onChange={(e) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), pageSize: Number(e.target.value.replace(/[^\d]/g, '')) || '' })} />
                   </Field>
-                  <Field label={t('Fotos de los productos')} hint={t('Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos) y a la galería del producto. Las fotos nunca se deforman.')}>
+                  <Field label={t('Fotos de los productos')} hint={t('Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.')}>
                     <Select value={s['catalog.listing']?.imageFit ?? 'COVER'} onChange={(e) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageFit: e.target.value })}>
                       <option value="COVER">{t('Llenar la tarjeta (recomendado)')}</option>
                       <option value="CONTAIN">{t('Foto completa con márgenes blancos')}</option>

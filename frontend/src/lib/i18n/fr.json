@@ -3988,5 +3988,6 @@
 "Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Les vendeurs ne le voient pas : la clé ANTHROPIC_API_KEY manque sur le serveur",
 "Cada variante necesita un precio mayor que cero.": "Chaque variante doit avoir un prix supérieur à zéro.",
 "Automática": "Automatique",
-"Déjala vacía y se genera al guardar.": "Laissez-le vide et il sera généré à l’enregistrement."
+"Déjala vacía y se genera al guardar.": "Laissez-le vide et il sera généré à l’enregistrement.",
+"Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.": "S’applique aux fiches produit (accueil, catalogue, recherche, articles similaires, favoris). Sur la page du produit, la photo est toujours affichée en entier. Les photos ne sont jamais déformées."
 }

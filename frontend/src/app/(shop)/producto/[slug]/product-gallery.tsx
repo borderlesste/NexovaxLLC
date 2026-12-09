@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { ChevronLeft, ChevronRight, Heart, Maximize2 } from 'lucide-react';
 import { useToggleFavorite } from '@/components/shop/hooks';
-import { ProductImage, useCardImageFit } from '@/components/shop/product-card';
+import { ProductImage } from '@/components/shop/product-card';
 import { ShareButton } from '@/components/shop/share-button';
 import { Dialog } from '@/components/ui/misc';
 import { t } from '@/lib/i18n';
@@ -19,7 +19,8 @@ export function ProductGallery({ product, photoUrl }: {
   const { images, title } = product;
   const [manualUrl, setManualUrl] = useState<string | null>(null);
   const [zoom, setZoom] = useState(false);
-  const fit = useCardImageFit();
+  // The product page always shows the whole photo (collar, soles, straps…); the «cover» crop is only for cards.
+  const fit = 'CONTAIN' as const;
   const fav = useToggleFavorite();
 
   const current = images.find((im) => im.url === manualUrl)

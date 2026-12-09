@@ -1329,5 +1329,6 @@
 "Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Sellers can’t see it: the ANTHROPIC_API_KEY key is missing on the server",
 "Cada variante necesita un precio mayor que cero.": "Each variant needs a price greater than zero.",
 "Automática": "Automatic",
-"Déjala vacía y se genera al guardar.": "Leave it empty and it is generated when you save."
+"Déjala vacía y se genera al guardar.": "Leave it empty and it is generated when you save.",
+"Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.": "Applies to product cards (home, catalog, search, related, favorites). On the product page the whole photo is always shown. Photos are never distorted."
 }

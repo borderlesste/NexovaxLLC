@@ -3988,5 +3988,6 @@
 "Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Machann yo pa wè l: kle ANTHROPIC_API_KEY a manke sou sèvè a",
 "Cada variante necesita un precio mayor que cero.": "Chak varyant bezwen yon pri ki pi gran pase zewo.",
 "Automática": "Otomatik",
-"Déjala vacía y se genera al guardar.": "Kite l vid epi l ap kreye lè ou anrejistre."
+"Déjala vacía y se genera al guardar.": "Kite l vid epi l ap kreye lè ou anrejistre.",
+"Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.": "Sa aplike sou kat pwodwi yo (akèy, katalòg, rechèch, pwodwi ki sanble, favori). Sou paj pwodwi a, foto a toujou parèt antye. Foto yo pa janm defòme."
 }
