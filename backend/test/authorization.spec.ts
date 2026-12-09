@@ -54,7 +54,7 @@ describe('AuthGuard role checks', () => {
 
 describe('seller money endpoints are owner-only', () => {
   const service = new Proxy({}, { get: () => jest.fn().mockResolvedValue({ ok: true }) }) as any;
-  const ctrl = new SellerController(service, service, service, service, service, service);
+  const ctrl = new SellerController(service, service, service, service, service, service, service);
   const schedules = new PayoutSchedulesController(service);
   const member = user({ sellers: [MEMBER_OF] });
   const owner = user({ sellers: [OWNED] });
@@ -78,7 +78,7 @@ describe('seller money endpoints are owner-only', () => {
 
 describe('seller team areas', () => {
   const service = new Proxy({}, { get: () => jest.fn().mockResolvedValue({ ok: true }) }) as any;
-  const ctrl = new SellerController(service, service, service, service, service, service);
+  const ctrl = new SellerController(service, service, service, service, service, service, service);
   const team = new TeamController(service);
   const member = user({ sellers: [MEMBER_OF] });
   const owner = user({ sellers: [OWNED] });

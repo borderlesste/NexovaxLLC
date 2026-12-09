@@ -34,6 +34,7 @@ import { AvailabilityService } from './geo/availability';
 import { OrdersService } from './orders/orders.service';
 import { OrdersController } from './orders/orders.controller';
 import { SellerService } from './seller/seller.service';
+import { ProductAiService } from './seller/product-ai.service';
 import { ProductImportService } from './seller/product-import.service';
 import { ProductImportController } from './seller/product-import.controller';
 import { PreordersService } from './preorders/preorders.service';
@@ -134,6 +135,7 @@ import { FxController } from './fx/fx.controller';
     CheckoutService,
     OrdersService,
     SellerService,
+    ProductAiService,
     ProductImportService,
     PreordersService,
     MessagingService,

@@ -6,6 +6,7 @@ import { DbService, Queryable } from '../db/db.service';
 import { badRequest } from '../common/errors';
 import { defaultHomeLayout, HomeLayout, normalizeHomeLayout } from '../catalog/home-layout';
 import { DEFAULT_PRODUCT_TRANSLATION, normalizeProductTranslation, ProductTranslationSettings } from '../catalog/product-translation-settings';
+import { DEFAULT_PRODUCT_AI, normalizeProductAi, ProductAiSettings } from '../catalog/product-ai-settings';
 import { DEFAULT_FX_RATES, FxRateSettings, normalizeFxRates } from '../fx/fx-settings';
 import { DEFAULT_RECEIPT_TAX_ID, normalizeReceiptTaxId, ReceiptTaxIdSettings } from '../orders/receipt-tax-id';
 
@@ -212,6 +213,8 @@ export interface PlatformSettings {
   'catalog.listing': CatalogListingSettings;
   /** Automatic translation of product texts into the marketplace languages (Admin → Configuración → General). */
   'catalog.translation': ProductTranslationSettings;
+  /** AI assistant of the seller product editor: suggests the listing from the photos (Admin → Configuración → General). */
+  'catalog.ai_assistant': ProductAiSettings;
   /** Daily exchange rates for showing prices in the buyer's currency (Admin → Configuración → Monedas). */
   'fx.rates': FxRateSettings;
   /** Seller entity types whose tax ID is printed on buyers' receipts (businesses only). */
@@ -280,6 +283,7 @@ const DEFAULTS: PlatformSettings = {
   'home.layout': defaultHomeLayout(),
   'catalog.listing': { pageSize: 12, imageFit: 'COVER', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 } },
   'catalog.translation': DEFAULT_PRODUCT_TRANSLATION,
+  'catalog.ai_assistant': DEFAULT_PRODUCT_AI,
   'fx.rates': DEFAULT_FX_RATES,
   'receipts.seller_tax_id': DEFAULT_RECEIPT_TAX_ID,
   'security.controls': DEFAULT_SECURITY_CONTROLS,
@@ -320,6 +324,7 @@ export class SettingsService {
     out['catalog.listing'].imageGuide = { ...DEFAULTS['catalog.listing'].imageGuide, ...(out['catalog.listing'].imageGuide ?? {}) };
     out['catalog.listing'].imageCompression = { ...DEFAULTS['catalog.listing'].imageCompression, ...(out['catalog.listing'].imageCompression ?? {}) };
     out['catalog.translation'] = normalizeProductTranslation(out['catalog.translation']);
+    out['catalog.ai_assistant'] = normalizeProductAi(out['catalog.ai_assistant']);
     out['fx.rates'] = normalizeFxRates(out['fx.rates']);
     out['receipts.seller_tax_id'] = normalizeReceiptTaxId(out['receipts.seller_tax_id']);
     out['security.controls'] = normalizeSecurityControls(out['security.controls']);

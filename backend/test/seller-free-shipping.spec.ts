@@ -2,6 +2,7 @@ jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() 
 jest.mock('../src/orders/orders.service', () => ({ OrdersService: class OrdersService {} }));
 jest.mock('../src/shipping/shipping.service', () => ({ CARRIERS: [] }));
 import { ProductTranslationsService } from '../src/catalog/product-translations.service';
+import { ProductAiService } from '../src/seller/product-ai.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -40,7 +41,7 @@ describe('product free shipping settings over HTTP', () => {
     const module = await Test.createTestingModule({
       controllers: [SellerController], providers: [
         { provide: SellerService, useValue: service }, { provide: DbService, useValue: db }, { provide: APP_GUARD, useClass: AuthGuard },
-        ...[OrdersService, AlertsService, AvailabilityService, ProductTranslationsService].map((provide) => ({ provide, useValue: {} })),
+        ...[OrdersService, AlertsService, AvailabilityService, ProductTranslationsService, ProductAiService].map((provide) => ({ provide, useValue: {} })),
       ],
     }).compile();
     app = module.createNestApplication();

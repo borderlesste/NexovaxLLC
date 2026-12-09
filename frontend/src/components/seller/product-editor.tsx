@@ -24,6 +24,7 @@ import { ProductTranslationsCard } from '@/components/seller/product-translation
 import { DestinationsCard, type DestinationDraft } from '@/components/seller/destinations-card';
 import { emptyFreeShipping, FreeShippingCard, freeShippingBody, freeShippingError, type FreeShippingDraft } from '@/components/seller/free-shipping-card';
 import { isColorOption, presetsFor, quickOptions, sameOption, sameWord, swatchFor } from '@/lib/variant-words';
+import { AiPending, AiReviewDialog, AiStartCard, AiSuggestCard, AiTag, type AiReview, type AiSuggestion } from '@/components/seller/product-ai-assistant';
 
 interface Opt { name: string; values: { label: string; swatch?: string | null }[] }
 interface Var { id?: string; key: string; optionValues: Record<string, string>; sku: string; price: string; compareAtPrice: string; stock: string; active: boolean }
@@ -36,6 +37,10 @@ function combos(options: Opt[]): Record<string, string>[] {
   return valid.reduce<Record<string, string>[]>((acc, o) => acc.flatMap((a) => o.values.map((v) => ({ ...a, [o.name]: v.label }))), [{}]);
 }
 const keyOf = (ov: Record<string, string>) => Object.entries(ov).sort().map(([k, v]) => `${k}=${v}`).join('|') || 'default';
+type Ship = { weightKg: string; lengthCm: string; widthCm: string; heightCm: string };
+type AiText = 'title' | 'shortDescription' | 'description' | 'brandName' | 'condition' | 'metaTitle' | 'metaDescription' | 'slug';
+/** AI suggestions for fields the seller had already filled: shown under each field with Usar / Ignorar. */
+type AiPendingState = Partial<Record<AiText, string>> & { category?: { parentCategoryId: string; categoryId: string; label: string; attributes: Record<string, string[]> }; ship?: Ship };
 const skuPart = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
 
 export function ProductEditor({ productId }: { productId?: string }) {
@@ -44,19 +49,36 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const qc = useQueryClient();
   const existing = useQuery({ queryKey: ['seller-product', productId], queryFn: () => get(`/seller/products/${productId}`), enabled: !!productId });
   const cats = useQuery({ queryKey: ['categories'], queryFn: () => get('/categories'), staleTime: 300_000 });
-  const moderation = useQuery({ queryKey: ['public-config'], queryFn: () => get<any>('/config/public'), staleTime: 60_000 }).data?.productModeration === true;
+  const publicConfig = useQuery({ queryKey: ['public-config'], queryFn: () => get<any>('/config/public'), staleTime: 60_000 }).data;
+  const moderation = publicConfig?.productModeration === true;
+  const aiEnabled = publicConfig?.productAiAssistant === true;
   const [loaded, setLoaded] = useState(!productId);
   const [dest, setDest] = useState<DestinationDraft>({ mode: 'ALL', countries: [] });
   const [freeShipping, setFreeShipping] = useState<FreeShippingDraft>(emptyFreeShipping);
   const [f, setF] = useState({ title: '', parentCategoryId: '', categoryId: '', condition: 'NEW', sizeGuide: '', brandName: '', shortDescription: '', description: '', slug: '', metaTitle: '', metaDescription: '' });
   const [options, setOptions] = useState<Opt[]>([]);
   const [variants, setVariants] = useState<Var[]>([{ key: 'default', optionValues: {}, sku: '', price: '', compareAtPrice: '', stock: '0', active: true }]);
-  const [ship, setShip] = useState({ weightKg: '', lengthCm: '', widthCm: '', heightCm: '' });
+  const [ship, setShip] = useState<Ship>({ weightKg: '', lengthCm: '', widthCm: '', heightCm: '' });
   const [attrs, setAttrs] = useState<Record<string, string[]>>({});
   const [saving, setSaving] = useState<null | 'draft' | 'submit'>(null);
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const product = existing.data;
+
+  // AI assistant: photos chosen before the first save, fields still holding the AI's text ("Sugerido"),
+  // suggestions for fields the seller had filled, and the review shown when it finishes.
+  const [aiPhotos, setAiPhotos] = useState<File[]>([]);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiFilled, setAiFilled] = useState<Set<string>>(new Set());
+  const [aiPending, setAiPending] = useState<AiPendingState>({});
+  const [aiReview, setAiReview] = useState<AiReview | null>(null);
+  const isAi = (k: string) => aiFilled.has(k);
+  const dropAi = (...keys: string[]) => setAiFilled((cur) => (keys.some((k) => cur.has(k)) ? new Set([...cur].filter((k) => !keys.includes(k))) : cur));
+  /** The seller's own edit of form fields: the "Sugerido" mark goes away. */
+  const edit = (patch: Partial<typeof f>) => {
+    setF((cur) => ({ ...cur, ...patch }));
+    dropAi(...Object.keys(patch).map((k) => (k === 'parentCategoryId' || k === 'categoryId' ? 'category' : k)));
+  };
 
   // hydrate
   useEffect(() => {
@@ -84,9 +106,9 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const templates = useQuery({ queryKey: ['variant-templates', effectiveCategory], queryFn: () => get(`/seller/categories/${effectiveCategory}/variant-templates`), enabled: !!effectiveCategory });
 
   // regenerate variant rows from options, preserving data
-  const regenerate = (opts: Opt[]) => {
+  const regenerate = (opts: Opt[], title = f.title) => {
     const all = combos(opts);
-    const base = f.title ? skuPart(f.title) + '-' + String(Math.floor(Math.random() * 900) + 100) : 'SKU';
+    const base = title ? skuPart(title) + '-' + String(Math.floor(Math.random() * 900) + 100) : 'SKU';
     setVariants((prev) => {
       const byKey = new Map(prev.map((v) => [v.key, v]));
       const first = prev[0];
@@ -104,9 +126,10 @@ export function ProductEditor({ productId }: { productId?: string }) {
       });
     });
   };
-  const setOpts = (o: Opt[]) => {
+  const setOpts = (o: Opt[], title?: string) => {
     setOptions(o);
-    regenerate(o);
+    regenerate(o, title);
+    dropAi('colors');
   };
   const [newValue, setNewValue] = useState<Record<number, string>>({});
 
@@ -139,7 +162,18 @@ export function ProductEditor({ productId }: { productId?: string }) {
     if (freeShippingProblem) return toast.error(freeShippingProblem);
     setSaving(action === 'SUBMIT' ? 'submit' : 'draft');
     try {
-      const r = productId ? await put(`/seller/products/${productId}`, payload(action)) : await post('/seller/products', payload(action));
+      let r = productId ? await put(`/seller/products/${productId}`, payload(action)) : await post('/seller/products', payload(action));
+      if (!productId && aiPhotos.length) {
+        // The photos the AI analyzed become the product's images now that the product exists.
+        try {
+          const ready = compression ? await Promise.all(aiPhotos.map((file) => compressImage(file, compression))) : aiPhotos;
+          const form = new FormData();
+          ready.forEach((file) => form.append('files', file));
+          r = await upload(`/seller/products/${r.id}/media`, form);
+        } catch (e) {
+          toast.error(t('El producto se guardó, pero las fotos no se pudieron subir: {e}', { e: errorMessage(e) }));
+        }
+      }
       if (!productId && dest.mode !== 'ALL') {
         // The product exists now: store where it ships. If this fails the product stays saved and
         // the seller can retry from the edit page, where the same card is shown.
@@ -163,6 +197,131 @@ export function ProductEditor({ productId }: { productId?: string }) {
       setSaving(null);
     }
   };
+
+  const catLabel = (parentId: string, childId: string) => {
+    const p = cats.data?.find((c: any) => c.id === parentId);
+    const k = p?.children.find((c: any) => c.id === childId);
+    return [p?.name, k?.name].filter(Boolean).join(' › ');
+  };
+  const applyAttrs = (suggested: Record<string, string[]>) => {
+    const ids = Object.keys(suggested).filter((id) => suggested[id]?.length && !attrs[id]?.some((v) => v?.trim()));
+    if (!ids.length) return 0;
+    setAttrs((cur) => ({ ...cur, ...Object.fromEntries(ids.map((id) => [id, suggested[id]])) }));
+    setAiFilled((cur) => new Set([...cur, ...ids.map((id) => `attr:${id}`)]));
+    return ids.length;
+  };
+
+  /**
+   * Puts the assistant's answer into the form. Empty fields are filled (and marked "Sugerido");
+   * a field the seller already wrote is never changed: the suggestion waits under it.
+   * Price, stock, SKU and shipping destinations are always left to the seller.
+   */
+  const applyAi = (s: AiSuggestion) => {
+    if (!s.isProduct) {
+      toast.warning(t('No reconocimos un producto en las fotos. Prueba con una foto donde el producto se vea completo y con buena luz.'), { duration: 9000 });
+      return;
+    }
+    const nf = { ...f };
+    const filled: string[] = [];
+    const pending: AiPendingState = {};
+    const text = (k: Exclude<AiText, 'condition'>, v: string | null) => {
+      if (!v) return;
+      if (!nf[k].trim()) {
+        nf[k] = v;
+        filled.push(k);
+      } else if (nf[k].trim() !== v.trim() && (k !== 'slug' || !productId)) pending[k] = v; // a saved product keeps its URL
+    };
+    text('title', s.fields.title);
+    text('shortDescription', s.fields.shortDescription);
+    text('description', s.fields.description);
+    text('brandName', s.fields.brandName);
+    text('metaTitle', s.fields.metaTitle);
+    text('metaDescription', s.fields.metaDescription);
+    text('slug', s.fields.slug);
+    if (s.fields.condition && s.fields.condition !== nf.condition) {
+      if (!productId || !nf.condition) {
+        nf.condition = s.fields.condition;
+        filled.push('condition');
+      } else pending.condition = s.fields.condition;
+    }
+    let attrsCount = 0;
+    const sugParent = s.fields.parentCategoryId ?? '';
+    const sugChild = s.fields.categoryId && s.fields.categoryId !== sugParent ? s.fields.categoryId : '';
+    if (s.fields.categoryId && cats.data?.some((c: any) => c.id === sugParent)) {
+      const current = nf.categoryId || nf.parentCategoryId;
+      if (!current) {
+        nf.parentCategoryId = sugParent;
+        nf.categoryId = sugChild;
+        filled.push('category');
+        attrsCount = applyAttrs(s.attributes);
+      } else if (current === s.fields.categoryId) attrsCount = applyAttrs(s.attributes);
+      else pending.category = { parentCategoryId: sugParent, categoryId: sugChild, label: catLabel(sugParent, sugChild), attributes: s.attributes };
+    }
+    if (s.shipping) {
+      const sv: Ship = { weightKg: String(s.shipping.weightKg), lengthCm: String(s.shipping.lengthCm), widthCm: String(s.shipping.widthCm), heightCm: String(s.shipping.heightCm) };
+      if (![ship.weightKg, ship.lengthCm, ship.widthCm, ship.heightCm].some((x) => Number(x) > 0)) {
+        setShip(sv);
+        filled.push('ship');
+      } else pending.ship = sv;
+    }
+    // Only on a new product: on a saved one, turning its variant into colors would replace the variant (and its stock).
+    if (!productId && s.colorVariants.length >= 2 && !options.some((o) => o.name.trim() && o.values.length)) {
+      setOpts([{ name: quickOptions(getLocale())[0], values: s.colorVariants.map((label) => ({ label, swatch: swatchFor(label) })) }], nf.title);
+      filled.push('colors');
+    }
+    setF(nf);
+    setAiFilled((cur) => new Set([...cur, ...filled]));
+    setAiPending(pending);
+
+    const names: Record<string, string> = {
+      title: t('Nombre'), shortDescription: t('Descripción corta'), description: t('Descripción'), brandName: t('Marca'), condition: labels.condition,
+      category: t('Categoría'), metaTitle: t('Meta título'), metaDescription: t('Meta descripción'), slug: t('URL amigable'),
+      ship: t('Peso y medidas del paquete'), colors: t('Colores como variantes'),
+    };
+    const missing: string[] = [];
+    if (!(nf.categoryId || nf.parentCategoryId)) missing.push(t('La categoría'));
+    if (variants.some((v) => v.active && !(Number(v.price) > 0))) missing.push(filled.includes('colors') ? t('El precio de cada color') : t('El precio de venta'));
+    if (!variants.some((v) => v.active && Number(v.stock) > 0)) missing.push(t('El stock disponible'));
+    if (!filled.includes('colors') && variants.some((v) => v.active && !v.sku.trim())) missing.push(t('El SKU'));
+    const verify: string[] = [];
+    if (filled.includes('ship') || pending.ship) verify.push(t('El peso y las medidas del paquete son una estimación: pesa y mide el producto con su caja.'));
+    if (filled.includes('category')) verify.push(t('Confirma la categoría y la subcategoría.'));
+    if (filled.includes('brandName')) verify.push(t('Confirma que la marca es correcta.'));
+    if (filled.includes('colors')) verify.push(t('Confirma los colores detectados en Variantes.'));
+    else if (s.colorVariants.length >= 2) verify.push(t('Las fotos muestran estos colores: {c}. Si los vendes por separado, agrégalos en Variantes.', { c: s.colorVariants.join(', ') }));
+    setAiReview({
+      filled: [...filled.map((k) => names[k]), ...(attrsCount ? [t('Atributos ({n})', { n: attrsCount })] : [])],
+      pending: Object.keys(pending).length,
+      missing,
+      verify,
+      notes: s.notes,
+      usage: s.usage,
+    });
+  };
+  const takeAi = (k: keyof AiPendingState) => {
+    const v = aiPending[k];
+    if (!v) return;
+    if (k === 'category') {
+      const c = v as NonNullable<AiPendingState['category']>;
+      setF((cur) => ({ ...cur, parentCategoryId: c.parentCategoryId, categoryId: c.categoryId }));
+      setAttrs({}); // the old category's attributes don't apply
+      setAiFilled((cur) => new Set([...cur, 'category']));
+      applyAttrs(c.attributes);
+    } else if (k === 'ship') {
+      setShip(v as Ship);
+      setAiFilled((cur) => new Set([...cur, 'ship']));
+    } else {
+      setF((cur) => ({ ...cur, [k]: v as string }));
+      setAiFilled((cur) => new Set([...cur, k]));
+    }
+    ignoreAi(k);
+  };
+  const ignoreAi = (k: keyof AiPendingState) => setAiPending((cur) => {
+    const n = { ...cur };
+    delete n[k];
+    return n;
+  });
+  const pendingRow = (k: AiText) => <AiPending value={aiPending[k] && (k === 'condition' ? (aiPending[k] === 'USED' ? labels.used : labels.new) : aiPending[k])} onUse={() => takeAi(k)} onIgnore={() => ignoreAi(k)} />;
 
   const guide = useImageGuide();
   const compression = useImageCompression();
@@ -236,35 +395,41 @@ export function ProductEditor({ productId }: { productId?: string }) {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
         {/* En móvil el orden es: datos y variantes, medios y envío, organización y SEO. En escritorio, organización y SEO van bajo Variantes. */}
         <div className="space-y-5 xl:col-start-1 xl:row-start-1">
+          {aiEnabled && (productId
+            ? <AiSuggestCard productId={productId} hasPhotos={media.length > 0} onResult={applyAi} busy={aiBusy} setBusy={setAiBusy} />
+            : <AiStartCard photos={aiPhotos} onPhotos={setAiPhotos} onResult={applyAi} busy={aiBusy} setBusy={setAiBusy} />)}
           <Card>
             <CardHeader icon={<Info />} title={t('Información básica')} subtitle={t('Datos principales del producto.')} />
             <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3">
-              <Field label={t('Nombre del producto')} required className="sm:col-span-3"><Input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} placeholder={t('Ej. Zapatillas deportivas running')} maxLength={140} /></Field>
-              <Field label={t('Categoría')} required>
-                <Select value={f.parentCategoryId} onChange={(e) => setF({ ...f, parentCategoryId: e.target.value, categoryId: '' })}>
+              <Field label={<>{t('Nombre del producto')}<AiTag show={isAi('title')} /></>} required className="sm:col-span-3"><Input value={f.title} onChange={(e) => edit({ title: e.target.value })} placeholder={t('Ej. Zapatillas deportivas running')} maxLength={140} />{pendingRow('title')}</Field>
+              <Field label={<>{t('Categoría')}<AiTag show={isAi('category')} /></>} required>
+                <Select value={f.parentCategoryId} onChange={(e) => edit({ parentCategoryId: e.target.value, categoryId: '' })}>
                   <option value="">{t('Selecciona una categoría')}</option>{cats.data?.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </Select>
               </Field>
               <Field label={t('Subcategoría')} required={!!parent?.children.length}>
-                <Select value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })} disabled={!parent?.children.length}>
+                <Select value={f.categoryId} onChange={(e) => edit({ categoryId: e.target.value })} disabled={!parent?.children.length}>
                   <option value="">{t('Selecciona una subcategoría')}</option>{parent?.children.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </Select>
               </Field>
-              <Field label={labels.condition}>
-                <Select aria-label={labels.condition} value={f.condition} onChange={(e) => setF({ ...f, condition: e.target.value })}>
+              {aiPending.category && <div className="sm:col-span-3 -mt-2"><AiPending value={aiPending.category.label} onUse={() => takeAi('category')} onIgnore={() => ignoreAi('category')} /></div>}
+              <Field label={<>{labels.condition}<AiTag show={isAi('condition')} /></>}>
+                <Select aria-label={labels.condition} value={f.condition} onChange={(e) => edit({ condition: e.target.value })}>
                   {!f.condition && <option value="">{t('Selecciona')}</option>}
                   <option value="NEW">{labels.new}</option><option value="USED">{labels.used}</option>
                 </Select>
+                {pendingRow('condition')}
               </Field>
-              <Field label={t('Marca')}><Input rule="businessName" value={f.brandName} onChange={(e) => setF({ ...f, brandName: e.target.value })} placeholder={t('Ej. Nike, Adidas, Xiaomi')} /></Field>
-              <Field label={t('Descripción corta')} className="sm:col-span-3"><Input value={f.shortDescription} onChange={(e) => setF({ ...f, shortDescription: e.target.value })} placeholder={t('Resumen que aparece bajo el título')} maxLength={300} /></Field>
-              <Field label={t('Descripción del producto')} required className="sm:col-span-3">
-                <Textarea rows={6} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} maxLength={5000} placeholder={t('Describe tu producto de forma clara y detallada. Incluye sus características, beneficios, materiales, uso recomendado, etc.')} />
+              <Field label={<>{t('Marca')}<AiTag show={isAi('brandName')} /></>}><Input rule="businessName" value={f.brandName} onChange={(e) => edit({ brandName: e.target.value })} placeholder={t('Ej. Nike, Adidas, Xiaomi')} />{pendingRow('brandName')}</Field>
+              <Field label={<>{t('Descripción corta')}<AiTag show={isAi('shortDescription')} /></>} className="sm:col-span-3"><Input value={f.shortDescription} onChange={(e) => edit({ shortDescription: e.target.value })} placeholder={t('Resumen que aparece bajo el título')} maxLength={300} />{pendingRow('shortDescription')}</Field>
+              <Field label={<>{t('Descripción del producto')}<AiTag show={isAi('description')} /></>} required className="sm:col-span-3">
+                <Textarea rows={6} value={f.description} onChange={(e) => edit({ description: e.target.value })} maxLength={5000} placeholder={t('Describe tu producto de forma clara y detallada. Incluye sus características, beneficios, materiales, uso recomendado, etc.')} />
                 <p className="mt-1 text-right text-xs text-muted">{f.description.length} {t('/ 5,000 caracteres')}</p>
+                {pendingRow('description')}
               </Field>
               <Field label={labels.sizeGuide} className="sm:col-span-3">
                 <Textarea aria-label={labels.sizeGuide} value={f.sizeGuide} maxLength={3000} rows={3} placeholder={labels.sizeExample}
-                  onChange={(e) => setF({ ...f, sizeGuide: e.target.value })} />
+                  onChange={(e) => edit({ sizeGuide: e.target.value })} />
               </Field>
             </div>
           </Card>
@@ -276,12 +441,12 @@ export function ProductEditor({ productId }: { productId?: string }) {
           {attrDefs.data?.length ? (
             <Card>
               <CardHeader icon={<SlidersHorizontal />} title={t('Atributos')} subtitle={t('Atributos asociados a la categoría seleccionada.')} />
-              <AttributeFields defs={attrDefs.data} values={attrs} onChange={(id, v) => setAttrs((cur) => ({ ...cur, [id]: v }))} />
+              <AttributeFields defs={attrDefs.data} values={attrs} aiIds={aiFilled} onChange={(id, v) => { setAttrs((cur) => ({ ...cur, [id]: v })); dropAi(`attr:${id}`); }} />
             </Card>
           ) : null}
 
           <Card>
-            <CardHeader icon={<Tag />} title={t('Variantes')} subtitle={t('Configura las opciones del producto (talla, color, etc.) para generar combinaciones con SKU.')} />
+            <CardHeader icon={<Tag />} title={<>{t('Variantes')}<AiTag show={isAi('colors')} /></>} subtitle={t('Configura las opciones del producto (talla, color, etc.) para generar combinaciones con SKU.')} />
             <div className="space-y-4 p-5">
               {options.map((o, i) => (
                 <div key={i} className="grid grid-cols-1 gap-2 sm:grid-cols-[180px_1fr_auto]">
@@ -437,8 +602,14 @@ export function ProductEditor({ productId }: { productId?: string }) {
           <SellerProductPreorders productId={productId} variants={product?.variants ?? []} />
 
           <Card>
-            <CardHeader icon={<Truck />} title={t('Envío y dimensiones')} subtitle={t('Información para el cálculo y la gestión del envío.')} />
-            <ShippingDimensions value={ship} onChange={setShip} />
+            <CardHeader icon={<Truck />} title={<>{t('Envío y dimensiones')}<AiTag show={isAi('ship')} /></>} subtitle={t('Información para el cálculo y la gestión del envío.')} />
+            {isAi('ship') && <p className="mx-5 mt-4 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">{t('Estimado por la IA a partir de las fotos. Pesa y mide el producto con su caja y corrige los valores.')}</p>}
+            <ShippingDimensions value={ship} onChange={(v) => { setShip(v); dropAi('ship'); }} />
+            {aiPending.ship && (
+              <div className="px-5 pb-5">
+                <AiPending value={t('{w} kg · {l} × {a} × {h} cm (estimado)', { w: aiPending.ship.weightKg, l: aiPending.ship.lengthCm, a: aiPending.ship.widthCm, h: aiPending.ship.heightCm })} onUse={() => takeAi('ship')} onIgnore={() => ignoreAi('ship')} />
+              </div>
+            )}
           </Card>
 
           {productId ? <DestinationsCard productId={productId} /> : <DestinationsCard draft={dest} onDraftChange={setDest} />}
@@ -460,9 +631,9 @@ export function ProductEditor({ productId }: { productId?: string }) {
           <Card>
             <CardHeader icon={<Link2 />} title={t('SEO / Enlace')} subtitle={t('Mejora el posicionamiento y el enlace del producto.')} />
             <div className="grid gap-4 p-5">
-              <Field label={t('Slug / URL amigable')}><Input rule="slug" value={f.slug} onChange={(e) => setF({ ...f, slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} placeholder={t('zapatillas-running')} /><p className="mt-1 text-xs text-muted">{t('/producto/')}{f.slug || '…'}</p></Field>
-              <Field label={t('Meta título')}><Input value={f.metaTitle} onChange={(e) => setF({ ...f, metaTitle: e.target.value })} maxLength={60} /><p className="mt-1 text-right text-xs text-muted">{f.metaTitle.length} / 60</p></Field>
-              <Field label={t('Meta descripción')}><Textarea rows={2} value={f.metaDescription} onChange={(e) => setF({ ...f, metaDescription: e.target.value })} maxLength={160} /><p className="mt-1 text-right text-xs text-muted">{f.metaDescription.length} / 160</p></Field>
+              <Field label={<>{t('Slug / URL amigable')}<AiTag show={isAi('slug')} /></>}><Input rule="slug" value={f.slug} onChange={(e) => edit({ slug: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} placeholder={t('zapatillas-running')} /><p className="mt-1 text-xs text-muted">{t('/producto/')}{f.slug || '…'}</p>{pendingRow('slug')}</Field>
+              <Field label={<>{t('Meta título')}<AiTag show={isAi('metaTitle')} /></>}><Input value={f.metaTitle} onChange={(e) => edit({ metaTitle: e.target.value })} maxLength={60} /><p className="mt-1 text-right text-xs text-muted">{f.metaTitle.length} / 60</p>{pendingRow('metaTitle')}</Field>
+              <Field label={<>{t('Meta descripción')}<AiTag show={isAi('metaDescription')} /></>}><Textarea rows={2} value={f.metaDescription} onChange={(e) => edit({ metaDescription: e.target.value })} maxLength={160} /><p className="mt-1 text-right text-xs text-muted">{f.metaDescription.length} / 160</p>{pendingRow('metaDescription')}</Field>
             </div>
           </Card>
         </div>
@@ -471,6 +642,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
         <Button variant="secondary" onClick={() => save('SAVE_DRAFT')} loading={saving === 'draft'}><FileText /> {t('Guardar borrador')}</Button>
         <Button onClick={() => save('SUBMIT')} loading={saving === 'submit'}><Check /> {t('Publicar')}</Button>
       </div>
+      <AiReviewDialog review={aiReview} onClose={() => { setAiReview(null); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />
     </>
   );
 }
@@ -486,7 +658,7 @@ const VISIBLE_ATTRS = 9;
  * with the catalog options plus values other sellers already used, and numbers /
  * yes-no by type. Values the API rejects come back as field errors.
  */
-function AttributeFields({ defs, values, onChange }: { defs: AttrDef[]; values: Record<string, string[]>; onChange: (id: string, v: string[]) => void }) {
+function AttributeFields({ defs, values, aiIds, onChange }: { defs: AttrDef[]; values: Record<string, string[]>; aiIds?: Set<string>; onChange: (id: string, v: string[]) => void }) {
   const [all, setAll] = useState(false);
   const en = getLocale() === 'en';
   const label = (o: AttrOption) => (en ? o.labelEn || o.label : o.label);
@@ -532,7 +704,7 @@ function AttributeFields({ defs, values, onChange }: { defs: AttrDef[]; values: 
               </>
             );
           }
-          return <Field key={a.id} label={field} required={a.required}>{control}</Field>;
+          return <Field key={a.id} label={<>{t(field)}<AiTag show={aiIds?.has(`attr:${a.id}`)} /></>} required={a.required}>{control}</Field>;
         })}
       </div>
       {defs.length > shown.length || all ? (

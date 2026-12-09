@@ -184,6 +184,15 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'Cada país debe ser un código ISO de 2 letras, por ejemplo DO.': ['Each country must be a 2-letter ISO code, for example DO.', 'Chaque pays doit être un code ISO à 2 lettres, par exemple DO.', 'Chak peyi dwe yon kòd ISO 2 lèt, pa egzanp DO.'],
   'Decisión inválida.': ['Invalid decision.', 'Décision non valable.', 'Desizyon an pa valab.'],
   'Falta la clave OPEN_EXCHANGE_RATES_APP_ID en el servidor.': ['The OPEN_EXCHANGE_RATES_APP_ID key is missing on the server.', 'La clé OPEN_EXCHANGE_RATES_APP_ID manque sur le serveur.', 'Kle OPEN_EXCHANGE_RATES_APP_ID la manke sou sèvè a.'],
+  'El asistente de IA no está activo.': ['The AI assistant is not turned on.', 'L’assistant IA n’est pas activé.', 'Asistan IA a pa aktive.'],
+  'El asistente de IA no está configurado en el servidor.': ['The AI assistant is not set up on the server.', 'L’assistant IA n’est pas configuré sur le serveur.', 'Asistan IA a pa konfigire sou sèvè a.'],
+  'Sube al menos una foto del producto para usar el asistente.': ['Upload at least one product photo to use the assistant.', 'Téléversez au moins une photo du produit pour utiliser l’assistant.', 'Monte omwen yon foto pwodwi a pou w itilize asistan an.'],
+  'Sube al menos una foto del producto.': ['Upload at least one product photo.', 'Téléversez au moins une photo du produit.', 'Monte omwen yon foto pwodwi a.'],
+  'Usa fotos JPG, PNG o WebP.': ['Use JPG, PNG or WebP photos.', 'Utilisez des photos JPG, PNG ou WebP.', 'Itilize foto JPG, PNG oswa WebP.'],
+  'Cada foto debe pesar menos de 5 MB.': ['Each photo must be smaller than 5 MB.', 'Chaque photo doit peser moins de 5 Mo.', 'Chak foto dwe peze mwens pase 5 MB.'],
+  'El asistente no puede analizar estas fotos. Completa el producto manualmente.': ['The assistant can’t analyze these photos. Fill in the product manually.', 'L’assistant ne peut pas analyser ces photos. Complétez le produit manuellement.', 'Asistan an pa ka analize foto sa yo. Ranpli pwodwi a ak men ou.'],
+  'El asistente no pudo analizar las fotos ahora. Inténtalo de nuevo en un momento.': ['The assistant couldn’t analyze the photos right now. Try again in a moment.', 'L’assistant n’a pas pu analyser les photos pour le moment. Réessayez dans un instant.', 'Asistan an pa t ka analize foto yo kounye a. Eseye ankò nan yon ti moman.'],
+  'Configuración del asistente de IA inválida.': ['Invalid AI assistant settings.', 'Paramètres de l’assistant IA non valables.', 'Paramèt asistan IA a pa valab.'],
 };
 
 /** Words that appear inside the sentences below. */
@@ -194,6 +203,9 @@ const W: Record<string, [string, string, string, string]> = {
 
 /** Sentences with embedded values. Order matters: the first match wins. */
 export const PATTERNS: [RegExp, string, string, string, string][] = [
+  [/^Llegaste al límite de (\d+) análisis con IA de hoy\. Podrás usarlo de nuevo mañana\.$/, 'You reached today’s limit of $1 AI analyses. You can use it again tomorrow.', 'Vous avez atteint la limite de $1 analyses IA pour aujourd’hui. Vous pourrez l’utiliser de nouveau demain.', 'Ou rive nan limit $1 analiz IA jodi a. W ap ka itilize l ankò demen.', 'Você atingiu o limite de $1 análises com IA de hoje. Poderá usar de novo amanhã.'],
+  [/^Sube como máximo (\d+) fotos para el análisis\.$/, 'Upload at most $1 photos for the analysis.', 'Téléversez au maximum $1 photos pour l’analyse.', 'Monte $1 foto pou pi plis pou analiz la.', 'Envie no máximo $1 fotos para a análise.'],
+  [/^Los análisis por tienda al día deben ser un número entero entre (\d+) y (\d+)\.$/, 'Analyses per store per day must be a whole number between $1 and $2.', 'Les analyses par boutique et par jour doivent être un nombre entier entre $1 et $2.', 'Analiz pou chak boutik pa jou dwe yon nonb antye ant $1 ak $2.', 'As análises por loja por dia devem ser um número inteiro entre $1 e $2.'],
   [/^El mínimo de búsquedas para mostrar un término a las tiendas debe estar entre (\d+) y (\d+)\.$/, 'The minimum searches before stores see a term must be between $1 and $2.', 'Le minimum de recherches avant qu’un terme soit montré aux boutiques doit être compris entre $1 et $2.', 'Minimòm rechèch anvan boutik yo wè yon tèm dwe ant $1 ak $2.', 'O mínimo de buscas antes que as lojas vejam um termo deve estar entre $1 e $2.'],
   [/^Los días que se conservan las búsquedas deben estar entre (\d+) y (\d+)\.$/, 'The days searches are kept must be between $1 and $2.', 'Les jours de conservation des recherches doivent être compris entre $1 et $2.', 'Kantite jou rechèch yo rete dwe ant $1 ak $2.', 'Os dias em que as buscas são guardadas devem estar entre $1 e $2.'],
   [/^El mínimo de búsquedas para «En alza» debe estar entre (\d+) y (\d+)\.$/, 'The minimum searches for “Rising” must be between $1 and $2.', 'Le minimum de recherches pour « En hausse » doit être compris entre $1 et $2.', 'Minimòm rechèch pou «K ap monte» dwe ant $1 ak $2.', 'O mínimo de buscas para «Em alta» deve estar entre $1 e $2.'],

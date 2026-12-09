@@ -31,6 +31,8 @@ export interface PublicConfig {
   company?: { legalName?: string; jurisdiction?: string; address?: string; registrationNumber?: string; taxId?: string; legalRepresentative?: string; phone?: string; supportHours?: string; footerText?: string; [k: string]: string | undefined };
   /** GA4 measurement ID when Google Analytics is on; it loads only with analytics consent. */
   ga4MeasurementId?: string | null;
+  /** Seller product editor: the AI assistant suggests the listing from the photos. */
+  productAiAssistant?: boolean;
 }
 
 export function usePublicConfig() {

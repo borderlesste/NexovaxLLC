@@ -604,7 +604,16 @@ export const PT: Record<string, string> = {
   "Ya hay una tasa más reciente en uso para esta moneda.": "Já há uma cotação mais recente em uso para esta moeda.",
   "Cada país debe ser un código ISO de 2 letras, por ejemplo DO.": "Cada país deve ser um código ISO de 2 letras, por exemplo DO.",
   "Decisión inválida.": "Decisão inválida.",
-  "Falta la clave OPEN_EXCHANGE_RATES_APP_ID en el servidor.": "Falta a chave OPEN_EXCHANGE_RATES_APP_ID no servidor."
+  "Falta la clave OPEN_EXCHANGE_RATES_APP_ID en el servidor.": "Falta a chave OPEN_EXCHANGE_RATES_APP_ID no servidor.",
+  "El asistente de IA no está activo.": "O assistente de IA não está ativado.",
+  "El asistente de IA no está configurado en el servidor.": "O assistente de IA não está configurado no servidor.",
+  "Sube al menos una foto del producto para usar el asistente.": "Envie pelo menos uma foto do produto para usar o assistente.",
+  "Sube al menos una foto del producto.": "Envie pelo menos uma foto do produto.",
+  "Usa fotos JPG, PNG o WebP.": "Use fotos JPG, PNG ou WebP.",
+  "Cada foto debe pesar menos de 5 MB.": "Cada foto deve ter menos de 5 MB.",
+  "El asistente no puede analizar estas fotos. Completa el producto manualmente.": "O assistente não pode analisar estas fotos. Preencha o produto manualmente.",
+  "El asistente no pudo analizar las fotos ahora. Inténtalo de nuevo en un momento.": "O assistente não conseguiu analisar as fotos agora. Tente novamente em instantes.",
+  "Configuración del asistente de IA inválida.": "Configurações do assistente de IA inválidas."
 };
 
 const NOUN_PT: Record<string, string> = {

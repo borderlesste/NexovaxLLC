@@ -22,6 +22,7 @@ import { HelpEditor } from '@/components/admin/help-editor';
 import { SeoEditor } from '@/components/admin/seo-editor';
 import { GoogleEditor } from '@/components/admin/google-editor';
 import { ProductTranslationEditor } from '@/components/admin/product-translation-editor';
+import { ProductAiEditor } from '@/components/admin/product-ai-editor';
 import { FxRatesEditor } from '@/components/admin/fx-rates-editor';
 import { HomeLayoutEditor } from '@/components/admin/home-layout-editor';
 import { FlashDealsAdmin } from '@/components/admin/flash-deals-admin';
@@ -280,6 +281,7 @@ export default function SettingsPage() {
                 </div>
               </Card>
               <ProductTranslationEditor value={s['catalog.translation']} onChange={(v) => set('catalog.translation', v)} />
+              <ProductAiEditor value={s['catalog.ai_assistant']} onChange={(v) => set('catalog.ai_assistant', v)} />
               <Card>
                 <CardHeader icon={<Receipt />} title={t('Recibos')} subtitle={t('Qué tiendas muestran su identificación fiscal en el recibo del comprador.')} />
                 <div className="grid grid-cols-1 gap-3 p-5 sm:grid-cols-3">

@@ -20,9 +20,17 @@ import { DbService } from '../db/db.service';
 import { badRequest } from '../common/errors';
 import { AvailabilityService } from '../geo/availability';
 import { ProductTranslationsService } from '../catalog/product-translations.service';
+import { PRODUCT_AI_LOCALES, PRODUCT_AI_MAX_IMAGE_BYTES, PRODUCT_AI_MAX_IMAGES, ProductAiService } from './product-ai.service';
 
 const PHONE = /^\+?[0-9][0-9 ().-]{5,47}$/;
 const upload = { limits: { fileSize: 8 * 1024 * 1024, files: 8, fields: 10, parts: 20 } };
+const aiUpload = { limits: { fileSize: PRODUCT_AI_MAX_IMAGE_BYTES, files: PRODUCT_AI_MAX_IMAGES, fields: 5, parts: 10, fieldSize: 1024 } };
+
+/** «Empieza con una foto» / «Sugerir con IA»: photos as files, or the saved product's own gallery. */
+export class ProductAiDto {
+  @IsOptional() @IsUUID() productId?: string;
+  @IsOptional() @IsIn([...PRODUCT_AI_LOCALES]) locale?: string;
+}
 
 export class DestinationsDto {
   @IsIn(['ALL', 'DOMESTIC', 'ONLY', 'EXCEPT']) mode!: string;
@@ -215,6 +223,7 @@ export class SellerController {
     private readonly db: DbService,
     private readonly availability: AvailabilityService,
     private readonly translations: ProductTranslationsService,
+    private readonly productAi: ProductAiService,
   ) {}
 
   private sid(user: RequestUser, header?: string, area?: SellerArea) {
@@ -350,6 +359,14 @@ export class SellerController {
   @Delete('products/:id/translations/:locale')
   resetProductTranslation(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Param('locale') locale: string, @Headers('x-seller-id') h?: string) {
     return this.translations.resetManual(this.sid(user, h, 'PRODUCTS'), id, locale);
+  }
+
+  /** Suggests the listing from photos (nothing is saved). Counts against the store's daily AI limit. */
+  @Throttle({ default: { limit: 6, ttl: 60_000 } })
+  @Post('products/ai-suggest')
+  @UseInterceptors(FilesInterceptor('files', PRODUCT_AI_MAX_IMAGES, aiUpload))
+  aiSuggest(@CurrentUser() user: RequestUser, @Body() dto: ProductAiDto, @UploadedFiles() files: Express.Multer.File[], @Headers('x-seller-id') h?: string) {
+    return this.productAi.suggest(this.sid(user, h, 'PRODUCTS'), { files: files ?? [], productId: dto.productId, locale: dto.locale });
   }
 
   @Post('products')

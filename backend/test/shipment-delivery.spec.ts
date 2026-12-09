@@ -31,7 +31,7 @@ function fixture(overrides: Record<string, unknown> = {}) {
   const shippo = { testMode: true, track: jest.fn() };
   const shipping = new ShippingService(db as any, null!, shippo as any);
   const orders = new OrdersService(db as any, mail as any, shipping, null!, null!);
-  const controller = new SellerController(null!, orders, null!, db as any, null!, null!);
+  const controller = new SellerController(null!, orders, null!, db as any, null!, null!, null!);
   return { row, db, mail, shippo, shipping, orders, controller, connection };
 }
 
