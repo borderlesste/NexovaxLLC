@@ -43,11 +43,12 @@ function setup({ uses = 1, defs = [] as any[], replies = [step1] as any[], setti
     exec: jest.fn(async () => 1),
   };
   const seller = { getProduct: jest.fn(), attributeDefinitions: jest.fn(async () => defs) };
-  const svc = new ProductAiService(db as any, { get: async () => settings } as any, seller as any);
+  const photos = { loadImages: jest.fn(async (ids: string[]) => ids.map((id) => (id.startsWith('0') ? null : { mediaType: 'image/jpeg', data: id }))), schedule: jest.fn() };
+  const svc = new ProductAiService(db as any, { get: async () => settings } as any, seller as any, photos as any);
   const create = jest.fn();
   for (const r of replies) create.mockResolvedValueOnce(r instanceof Error ? Promise.reject(r) : { stop_reason: r.stop ?? 'end_turn', content: [{ type: 'text', text: JSON.stringify(r) }] });
   (svc as any).client = { key: 'key', client: { messages: { create } } };
-  return { svc, db, seller, create };
+  return { svc, db, seller, create, photos };
 }
 
 describe('product AI assistant', () => {
@@ -153,16 +154,21 @@ describe('product AI assistant', () => {
   });
 
   it('uses the saved product gallery when no photo is sent', async () => {
-    const { svc, seller } = setup();
-    seller.getProduct.mockResolvedValue({ title: 'Zapatillas', media: [{ url: 'https://cdn/a.jpg', isPrimary: false, sortOrder: 1 }, { url: 'https://cdn/b.jpg', isPrimary: true, sortOrder: 0 }] });
-    const fetchMock = jest.spyOn(global, 'fetch' as any).mockImplementation(async () => ({ ok: true, arrayBuffer: async () => JPEG }) as any);
-    try {
-      const r = await svc.suggest(SELLER, { productId: TOP });
-      expect(r.isProduct).toBe(true);
-      expect((fetchMock.mock.calls as any[]).map((c) => c[0])).toEqual(['https://cdn/b.jpg', 'https://cdn/a.jpg']); // main photo first
-    } finally {
-      fetchMock.mockRestore();
-    }
+    const { svc, seller, photos, create } = setup();
+    const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const BROKEN = '00000000-0000-4000-8000-000000000000';
+    // The API gives relative URLs (/api/media/<asset>): the photos are read from storage, main photo first.
+    seller.getProduct.mockResolvedValue({ title: 'Zapatillas', media: [
+      { url: `/api/media/${A}`, isPrimary: false, sortOrder: 1 },
+      { url: `/api/media/${B}`, isPrimary: true, sortOrder: 0 },
+      { url: `/api/media/${BROKEN}`, isPrimary: false, sortOrder: 2 },
+    ] });
+    const r = await svc.suggest(SELLER, { productId: TOP });
+    expect(r.isProduct).toBe(true);
+    expect(photos.loadImages).toHaveBeenCalledWith([B, A, BROKEN]);
+    const sent = create.mock.calls[0][0].messages[0].content.filter((b: any) => b.type === 'image').map((b: any) => b.source.data);
+    expect(sent).toEqual([B, A]); // a photo that can't be read is left out
   });
 });
 

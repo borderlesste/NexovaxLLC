@@ -3990,5 +3990,15 @@
 "Cada variante necesita un precio mayor que cero.": "Cada variante precisa de um preço maior que zero.",
 "Automática": "Automático",
 "Déjala vacía y se genera al guardar.": "Deixe vazio e ele será gerado ao salvar.",
-"Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.": "Aplica-se aos cartões de produto (início, catálogo, busca, relacionados, favoritos). Na página do produto, a foto sempre aparece inteira. As fotos nunca são distorcidas."
+"Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.": "Aplica-se aos cartões de produto (início, catálogo, busca, relacionados, favoritos). Na página do produto, a foto sempre aparece inteira. As fotos nunca são distorcidas.",
+"Analizando {n} productos…": "Analisando {n} produtos…",
+"No hay productos con fotos sin vincular.": "Não há produtos com fotos sem vínculo.",
+"El análisis ya está en curso.": "A análise já está em andamento.",
+"Activa el asistente y configura la clave ANTHROPIC_API_KEY.": "Ative o assistente e configure a chave ANTHROPIC_API_KEY.",
+"Fotos por color": "Fotos por cor",
+"La IA vincula cada foto con su color para que, al elegir un color, la tienda muestre su foto. Se hace sola al guardar un producto o subir fotos, y nunca cambia las fotos que el vendedor ya vinculó.": "A IA vincula cada foto à sua cor para que, ao escolher uma cor, a loja mostre a foto dela. Isso acontece automaticamente ao salvar um produto ou enviar fotos, e nunca altera as fotos que o vendedor já vinculou.",
+"Analizando: {a} de {b} productos…": "Analisando: {a} de {b} produtos…",
+"Listo: {p} fotos vinculadas en {n} productos.": "Pronto: {p} fotos vinculadas em {n} produtos.",
+"{n} no se pudieron analizar.": "{n} não puderam ser analisados.",
+"Vincular productos existentes": "Vincular produtos existentes"
 }

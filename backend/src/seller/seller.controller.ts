@@ -371,14 +371,17 @@ export class SellerController {
   }
 
   @Post('products')
-  createProduct(@CurrentUser() user: RequestUser, @Body() dto: ProductDto, @Headers('x-seller-id') h?: string) {
-    return this.seller.saveProduct(user, this.sid(user, h, 'PRODUCTS'), dto);
+  async createProduct(@CurrentUser() user: RequestUser, @Body() dto: ProductDto, @Headers('x-seller-id') h?: string) {
+    const r = await this.seller.saveProduct(user, this.sid(user, h, 'PRODUCTS'), dto);
+    if (r?.id) this.productAi.schedulePhotoColors(r.id); // link each photo to its color
+    return r;
   }
 
   @Put('products/:id')
   async updateProduct(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ProductDto, @Headers('x-seller-id') h?: string) {
     const r = await this.seller.saveProduct(user, this.sid(user, h, 'PRODUCTS'), dto, id);
     this.alerts.touch([id]); // price or stock may have changed: tell waiting buyers
+    this.productAi.schedulePhotoColors(id);
     return r;
   }
 
@@ -392,9 +395,11 @@ export class SellerController {
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('products/:id/media')
   @UseInterceptors(FilesInterceptor('files', 8, upload))
-  addMedia(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @UploadedFiles() files: Express.Multer.File[], @Headers('x-seller-id') h?: string) {
+  async addMedia(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @UploadedFiles() files: Express.Multer.File[], @Headers('x-seller-id') h?: string) {
     if (!files?.length) throw badRequest('NO_FILES', 'Selecciona al menos una imagen.');
-    return this.seller.addMedia(user, this.sid(user, h, 'PRODUCTS'), id, files);
+    const r = await this.seller.addMedia(user, this.sid(user, h, 'PRODUCTS'), id, files);
+    this.productAi.schedulePhotoColors(id);
+    return r;
   }
 
   @Delete('products/:id/media/:mediaId')

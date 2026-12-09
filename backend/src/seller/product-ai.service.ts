@@ -6,6 +6,7 @@ import { config } from '../config';
 import { AppError, badRequest } from '../common/errors';
 import { AttributeValueError, normalizeAttributeValue } from '../common/attributes';
 import { SellerService } from './seller.service';
+import { ProductPhotoColorsService } from './product-photo-colors.service';
 
 /**
  * AI assistant of the seller product editor ("Empieza con una foto" / "Sugerir con IA").
@@ -185,7 +186,13 @@ export class ProductAiService {
     private readonly db: DbService,
     private readonly settings: SettingsService,
     private readonly seller: SellerService,
+    private readonly photos: ProductPhotoColorsService,
   ) {}
+
+  /** After a save or a photo upload: link the photos to their colors in the background (see ProductPhotoColorsService). */
+  schedulePhotoColors(productId: string) {
+    this.photos.schedule(productId);
+  }
 
   /** Checks and encodes the uploaded photos. */
   imagesFromFiles(files: Express.Multer.File[] = []): AiImage[] {
@@ -198,22 +205,12 @@ export class ProductAiService {
     });
   }
 
-  /** The saved product's gallery (main photo first), downloaded from our own storage. */
+  /** The saved product's gallery (main photo first), read from our own storage (its URLs are relative: /api/media/<asset>). */
   private async imagesFromProduct(product: any): Promise<AiImage[]> {
     const media = [...(product.media ?? [])].sort((a: any, b: any) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder).slice(0, PRODUCT_AI_MAX_IMAGES);
-    const out: AiImage[] = [];
-    for (const m of media) {
-      try {
-        const res = await fetch(m.url, { signal: AbortSignal.timeout(15_000) });
-        if (!res.ok) continue;
-        const buf = Buffer.from(await res.arrayBuffer());
-        const type = sniffImage(buf);
-        if (type && buf.length <= PRODUCT_AI_MAX_IMAGE_BYTES) out.push({ mediaType: type, data: buf.toString('base64') });
-      } catch {
-        /* a photo that can't be read is skipped */
-      }
-    }
-    return out;
+    const ids = media.map((m: any) => /\/api\/media\/([0-9a-f-]{36})/i.exec(String(m.url ?? ''))?.[1]).filter((id): id is string => !!id);
+    const loaded = await this.photos.loadImages(ids);
+    return loaded.filter((x): x is AiImage => !!x);
   }
 
   async suggest(sellerId: string, input: { files?: Express.Multer.File[]; productId?: string; locale?: string }): Promise<ProductAiSuggestion> {

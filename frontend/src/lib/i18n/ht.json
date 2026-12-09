@@ -3989,5 +3989,15 @@
 "Cada variante necesita un precio mayor que cero.": "Chak varyant bezwen yon pri ki pi gran pase zewo.",
 "Automática": "Otomatik",
 "Déjala vacía y se genera al guardar.": "Kite l vid epi l ap kreye lè ou anrejistre.",
-"Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.": "Sa aplike sou kat pwodwi yo (akèy, katalòg, rechèch, pwodwi ki sanble, favori). Sou paj pwodwi a, foto a toujou parèt antye. Foto yo pa janm defòme."
+"Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.": "Sa aplike sou kat pwodwi yo (akèy, katalòg, rechèch, pwodwi ki sanble, favori). Sou paj pwodwi a, foto a toujou parèt antye. Foto yo pa janm defòme.",
+"Analizando {n} productos…": "N ap analize {n} pwodwi…",
+"No hay productos con fotos sin vincular.": "Pa gen pwodwi ki gen foto ki pa konekte.",
+"El análisis ya está en curso.": "Analiz la deja ap fèt.",
+"Activa el asistente y configura la clave ANTHROPIC_API_KEY.": "Aktive asistan an epi mete kle ANTHROPIC_API_KEY a.",
+"Fotos por color": "Foto pa koulè",
+"La IA vincula cada foto con su color para que, al elegir un color, la tienda muestre su foto. Se hace sola al guardar un producto o subir fotos, y nunca cambia las fotos que el vendedor ya vinculó.": "IA a konekte chak foto ak koulè li pou lè yon moun chwazi yon koulè, magazen an montre foto li. Sa fèt pou kont li lè yo anrejistre yon pwodwi oswa mete foto, epi li pa janm chanje foto machann nan te deja konekte.",
+"Analizando: {a} de {b} productos…": "Analiz: {a} sou {b} pwodwi…",
+"Listo: {p} fotos vinculadas en {n} productos.": "Fini: {p} foto konekte nan {n} pwodwi.",
+"{n} no se pudieron analizar.": "{n} pa t ka analize.",
+"Vincular productos existentes": "Konekte pwodwi ki la deja"
 }

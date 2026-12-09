@@ -3989,5 +3989,15 @@
 "Cada variante necesita un precio mayor que cero.": "Chaque variante doit avoir un prix supérieur à zéro.",
 "Automática": "Automatique",
 "Déjala vacía y se genera al guardar.": "Laissez-le vide et il sera généré à l’enregistrement.",
-"Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.": "S’applique aux fiches produit (accueil, catalogue, recherche, articles similaires, favoris). Sur la page du produit, la photo est toujours affichée en entier. Les photos ne sont jamais déformées."
+"Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.": "S’applique aux fiches produit (accueil, catalogue, recherche, articles similaires, favoris). Sur la page du produit, la photo est toujours affichée en entier. Les photos ne sont jamais déformées.",
+"Analizando {n} productos…": "Analyse de {n} produits…",
+"No hay productos con fotos sin vincular.": "Aucun produit n’a de photos non associées.",
+"El análisis ya está en curso.": "L’analyse est déjà en cours.",
+"Activa el asistente y configura la clave ANTHROPIC_API_KEY.": "Activez l’assistant et configurez la clé ANTHROPIC_API_KEY.",
+"Fotos por color": "Photos par couleur",
+"La IA vincula cada foto con su color para que, al elegir un color, la tienda muestre su foto. Se hace sola al guardar un producto o subir fotos, y nunca cambia las fotos que el vendedor ya vinculó.": "L’IA associe chaque photo à sa couleur pour que, lorsqu’une couleur est choisie, la boutique affiche sa photo. Cela se fait automatiquement à l’enregistrement d’un produit ou à l’ajout de photos, et ne modifie jamais les photos déjà associées par le vendeur.",
+"Analizando: {a} de {b} productos…": "Analyse : {a} sur {b} produits…",
+"Listo: {p} fotos vinculadas en {n} productos.": "Terminé : {p} photos associées dans {n} produits.",
+"{n} no se pudieron analizar.": "{n} n’ont pas pu être analysés.",
+"Vincular productos existentes": "Associer les produits existants"
 }

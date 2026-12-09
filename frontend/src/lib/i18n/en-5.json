@@ -1330,5 +1330,15 @@
 "Cada variante necesita un precio mayor que cero.": "Each variant needs a price greater than zero.",
 "Automática": "Automatic",
 "Déjala vacía y se genera al guardar.": "Leave it empty and it is generated when you save.",
-"Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.": "Applies to product cards (home, catalog, search, related, favorites). On the product page the whole photo is always shown. Photos are never distorted."
+"Se aplica a las tarjetas de producto (portada, catálogo, búsqueda, relacionados, favoritos). En la página del producto la foto siempre se ve completa. Las fotos nunca se deforman.": "Applies to product cards (home, catalog, search, related, favorites). On the product page the whole photo is always shown. Photos are never distorted.",
+"Analizando {n} productos…": "Analyzing {n} products…",
+"No hay productos con fotos sin vincular.": "There are no products with unlinked photos.",
+"El análisis ya está en curso.": "The analysis is already running.",
+"Activa el asistente y configura la clave ANTHROPIC_API_KEY.": "Turn on the assistant and set the ANTHROPIC_API_KEY key.",
+"Fotos por color": "Photos by color",
+"La IA vincula cada foto con su color para que, al elegir un color, la tienda muestre su foto. Se hace sola al guardar un producto o subir fotos, y nunca cambia las fotos que el vendedor ya vinculó.": "The AI links each photo to its color so that, when a color is picked, the store shows its photo. It runs on its own when a product is saved or photos are uploaded, and never changes photos the seller already linked.",
+"Analizando: {a} de {b} productos…": "Analyzing: {a} of {b} products…",
+"Listo: {p} fotos vinculadas en {n} productos.": "Done: {p} photos linked in {n} products.",
+"{n} no se pudieron analizar.": "{n} couldn’t be analyzed.",
+"Vincular productos existentes": "Link existing products"
 }
