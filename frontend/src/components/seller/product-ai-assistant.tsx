@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useRef } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { AlertTriangle, Check, CheckCircle2, ImagePlus, ListChecks, Sparkles, X } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -84,21 +84,21 @@ export function AiPending({ value, onUse, onIgnore }: { value?: React.ReactNode;
 }
 
 /**
- * New product: "Empieza con una foto". The seller picks 1–4 photos and the assistant fills the form.
- * The photos stay here and are added to the product's gallery right after the first save.
+ * New product: "Empieza con una foto". The photos are the ones of "Medios del producto" (kept in the
+ * editor until the first save); the assistant analyzes the first ones and fills the form.
  */
-export function AiStartCard({ photos, onPhotos, onResult, busy, setBusy }: {
-  photos: File[]; onPhotos: (f: File[]) => void; onResult: (s: AiSuggestion) => void; busy: boolean; setBusy: (b: boolean) => void;
+export function AiStartCard({ photos, onAdd, onResult, busy, setBusy }: {
+  photos: File[]; onAdd: (files: File[]) => File[]; onResult: (s: AiSuggestion) => void; busy: boolean; setBusy: (b: boolean) => void;
 }) {
   const ref = useRef<HTMLInputElement>(null);
-  const urls = useMemo(() => photos.map((p) => URL.createObjectURL(p)), [photos]);
-  useEffect(() => () => urls.forEach((u) => URL.revokeObjectURL(u)), [urls]);
+  const [analyzed, setAnalyzed] = useState(false);
 
   const analyze = async (files: File[]) => {
     if (!files.length) return;
     setBusy(true);
     try {
-      onResult(await requestAiSuggestion({ files }));
+      onResult(await requestAiSuggestion({ files: files.slice(0, AI_MAX_PHOTOS) }));
+      setAnalyzed(true);
     } catch (e) {
       toastError(e);
     } finally {
@@ -106,43 +106,30 @@ export function AiStartCard({ photos, onPhotos, onResult, busy, setBusy }: {
     }
   };
   const pick = (list: FileList | null) => {
-    const picked = Array.from(list ?? []).filter((f) => /^image\/(jpeg|png|webp|avif|gif)$/.test(f.type));
-    if (!picked.length) return;
-    const next = [...photos, ...picked].slice(0, AI_MAX_PHOTOS);
-    onPhotos(next);
+    const next = onAdd(Array.from(list ?? []));
     if (ref.current) ref.current.value = '';
     analyze(next);
   };
 
   return (
     <Card className="overflow-hidden border-violet-200 bg-gradient-to-br from-violet-50 via-white to-white">
-      <div className={`flex flex-col gap-4 p-5 ${photos.length ? '' : 'sm:flex-row sm:items-center'}`}
+      <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center"
         onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!busy) pick(e.dataTransfer.files); }}>
         <div className="flex-1">
           <h3 className="flex items-center gap-2 text-base font-bold"><Sparkles className="size-5 text-violet-600" /> {t('Empieza con una foto')}</h3>
           <p className="mt-1 text-sm text-muted">{t('Sube de 1 a {n} fotos de tu producto y la IA completará el nombre, la categoría, las descripciones, los atributos, el peso estimado y el SEO. Tú revisas y ajustas antes de publicar.', { n: AI_MAX_PHOTOS })}</p>
-          {photos.length > 0 && <p className="mt-1 text-xs text-muted">{t('Estas fotos se agregarán a las imágenes del producto al guardar.')}</p>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {urls.map((u, i) => (
-            <span key={u} className="relative">
-              <img src={u} alt="" className="size-14 rounded-lg border border-line object-cover" />
-              {!busy && (
-                <button type="button" aria-label={t('Quitar')} onClick={() => onPhotos(photos.filter((_, k) => k !== i))}
-                  className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-white text-muted shadow ring-1 ring-line hover:text-red-600"><X className="size-3" /></button>
-              )}
-            </span>
-          ))}
-          <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden onChange={(e) => pick(e.target.files)} />
-          {photos.length < AI_MAX_PHOTOS && (
-            <Button type="button" onClick={() => ref.current?.click()} disabled={busy} className="bg-violet-600 hover:bg-violet-700">
-              <ImagePlus /> {photos.length ? t('Agregar foto') : t('Subir fotos')}
-            </Button>
-          )}
           {photos.length > 0 && (
-            <Button type="button" variant="secondary" onClick={() => analyze(photos)} loading={busy}><Sparkles /> {t('Analizar de nuevo')}</Button>
+            <p className="mt-1 text-xs text-muted">{t('La IA analiza las primeras {n} fotos de «Medios del producto».', { n: Math.min(photos.length, AI_MAX_PHOTOS) })}</p>
           )}
         </div>
+        <input ref={ref} type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden onChange={(e) => pick(e.target.files)} />
+        {photos.length ? (
+          <Button type="button" onClick={() => analyze(photos)} loading={busy} className="shrink-0 bg-violet-600 hover:bg-violet-700">
+            <Sparkles /> {analyzed ? t('Analizar de nuevo') : t('Analizar mis fotos')}
+          </Button>
+        ) : (
+          <Button type="button" onClick={() => ref.current?.click()} disabled={busy} className="shrink-0 bg-violet-600 hover:bg-violet-700"><ImagePlus /> {t('Subir fotos')}</Button>
+        )}
       </div>
       {busy && <AiWorking />}
     </Card>

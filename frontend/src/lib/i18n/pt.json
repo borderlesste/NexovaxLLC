@@ -3980,5 +3980,11 @@
 "Usa la misma clave de Claude que las traducciones (ANTHROPIC_API_KEY). Sin la clave, el asistente no se muestra.": "Usa a mesma chave do Claude que as traduções (ANTHROPIC_API_KEY). Sem a chave, o assistente não aparece.",
 "Identificador del modelo de Claude. Debe poder leer imágenes.": "Identificador do modelo Claude. Ele deve conseguir ler imagens.",
 "Análisis por tienda al día": "Análises por loja por dia",
-"Las fotos muestran estos colores: {c}. Si los vendes por separado, agrégalos en Variantes.": "As fotos mostram estas cores: {c}. Se você as vende separadamente, adicione-as em Variantes."
+"Las fotos muestran estos colores: {c}. Si los vendes por separado, agrégalos en Variantes.": "As fotos mostram estas cores: {c}. Se você as vende separadamente, adicione-as em Variantes.",
+"Puedes agregar hasta 8 imágenes.": "Você pode adicionar até 8 imagens.",
+"Se subirán al guardar el producto.": "Serão enviadas ao salvar o produto.",
+"La IA analiza las primeras {n} fotos de «Medios del producto».": "A IA analisa as primeiras {n} fotos de «Mídias do produto».",
+"Analizar mis fotos": "Analisar minhas fotos",
+"Activo para los vendedores": "Ativo para os vendedores",
+"Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Os vendedores não o veem: falta a chave ANTHROPIC_API_KEY no servidor"
 }

@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -65,9 +65,21 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const product = existing.data;
 
-  // AI assistant: photos chosen before the first save, fields still holding the AI's text ("Sugerido"),
-  // suggestions for fields the seller had filled, and the review shown when it finishes.
-  const [aiPhotos, setAiPhotos] = useState<File[]>([]);
+  // New product: photos chosen before the first save. They are shown in "Medios del producto", the AI
+  // analyzes them, and they are uploaded right after the product is created (the first one is the main photo).
+  const [newPhotos, setNewPhotos] = useState<File[]>([]);
+  const newPhotoUrls = useMemo(() => newPhotos.map((file) => URL.createObjectURL(file)), [newPhotos]);
+  useEffect(() => () => newPhotoUrls.forEach((u) => URL.revokeObjectURL(u)), [newPhotoUrls]);
+  /** Adds photos to the new product (at most 8) and returns the resulting list. */
+  const addNewPhotos = (files: File[]) => {
+    const images = files.filter((file) => /^image\/(jpeg|png|webp|avif|gif)$/.test(file.type));
+    const next = [...newPhotos, ...images].slice(0, 8);
+    if (newPhotos.length + images.length > 8) toast.info(t('Puedes agregar hasta 8 imágenes.'));
+    setNewPhotos(next);
+    return next;
+  };
+  // AI assistant: fields still holding the AI's text ("Sugerido"), suggestions for fields the seller
+  // had filled, and the review shown when it finishes.
   const [aiBusy, setAiBusy] = useState(false);
   const [aiFilled, setAiFilled] = useState<Set<string>>(new Set());
   const [aiPending, setAiPending] = useState<AiPendingState>({});
@@ -163,10 +175,10 @@ export function ProductEditor({ productId }: { productId?: string }) {
     setSaving(action === 'SUBMIT' ? 'submit' : 'draft');
     try {
       let r = productId ? await put(`/seller/products/${productId}`, payload(action)) : await post('/seller/products', payload(action));
-      if (!productId && aiPhotos.length) {
+      if (!productId && newPhotos.length) {
         // The photos the AI analyzed become the product's images now that the product exists.
         try {
-          const ready = compression ? await Promise.all(aiPhotos.map((file) => compressImage(file, compression))) : aiPhotos;
+          const ready = compression ? await Promise.all(newPhotos.map((file) => compressImage(file, compression))) : newPhotos;
           const form = new FormData();
           ready.forEach((file) => form.append('files', file));
           r = await upload(`/seller/products/${r.id}/media`, form);
@@ -329,8 +341,6 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const [mediaSize, setMediaSize] = useState<Record<string, { w: number; h: number }>>({});
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return;
-    if (!productId) return toast.info(t('Guarda el borrador primero para poder subir imágenes.'));
-    setUploading(true);
     if (guide) {
       // Warn, never block: a small or oddly shaped photo still uploads.
       for (const file of Array.from(files)) {
@@ -343,6 +353,13 @@ export function ProductEditor({ productId }: { productId?: string }) {
           toast.info(t('“{name}” mide {w} × {h} px. Para que llene mejor la tarjeta, usa la proporción {r} (por ejemplo {rw} × {rh} px).', vars), { duration: 9000 });
       }
     }
+    if (!productId) {
+      // Not saved yet: keep the photos here; they are uploaded when the product is saved.
+      addNewPhotos(Array.from(files));
+      if (fileRef.current) fileRef.current.value = '';
+      return;
+    }
+    setUploading(true);
     try {
       // Smaller WebP files upload faster and stay under the 8 MB limit; the original is kept if that fails.
       const ready = compression ? await Promise.all(Array.from(files).map((file) => compressImage(file, compression))) : Array.from(files);
@@ -374,7 +391,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const previewVariant = variants.filter((v) => v.active && Number(v.price) > 0).sort((a, b) => Number(a.price) - Number(b.price))[0];
   const previewPrice = previewVariant ? Number(previewVariant.price) : null;
   const previewCompare = previewVariant && Number(previewVariant.compareAtPrice) > Number(previewVariant.price) ? Number(previewVariant.compareAtPrice) : null;
-  const previewImage = (media.find((m: any) => m.isPrimary) ?? media[0])?.url ?? null;
+  const previewImage = (media.find((m: any) => m.isPrimary) ?? media[0])?.url ?? newPhotoUrls[0] ?? null;
   const single = !options.some((o) => o.name.trim() && o.values.length);
 
   if (productId && !loaded) return <div className="grid min-h-[50vh] place-items-center text-muted">{t('Cargando producto…')}</div>;
@@ -397,7 +414,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
         <div className="space-y-5 xl:col-start-1 xl:row-start-1">
           {aiEnabled && (productId
             ? <AiSuggestCard productId={productId} hasPhotos={media.length > 0} onResult={applyAi} busy={aiBusy} setBusy={setAiBusy} />
-            : <AiStartCard photos={aiPhotos} onPhotos={setAiPhotos} onResult={applyAi} busy={aiBusy} setBusy={setAiBusy} />)}
+            : <AiStartCard photos={newPhotos} onAdd={addNewPhotos} onResult={applyAi} busy={aiBusy} setBusy={setAiBusy} />)}
           <Card>
             <CardHeader icon={<Info />} title={t('Información básica')} subtitle={t('Datos principales del producto.')} />
             <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3">
@@ -549,8 +566,17 @@ export function ProductEditor({ productId }: { productId?: string }) {
                   <UploadCloud className="size-9 text-brand-600" />
                   <b className="mt-2">{uploading ? 'Subiendo…' : t('Sube las imágenes')}</b>
                   <span className="text-xs text-muted">{t('Arrastra y suelta o selecciona. JPG, PNG o WebP. Máx. 8 MB.')}</span>
-                  {!productId && <span className="mt-1 text-xs font-semibold text-amber-700">{t('Guarda el borrador para habilitar.')}</span>}
+                  {!productId && newPhotos.length > 0 && <span className="mt-1 text-xs text-muted">{t('Se subirán al guardar el producto.')}</span>}
                 </button>
+                {!productId && newPhotoUrls.map((url, i) => (
+                  <div key={url} className={cn('group relative overflow-hidden rounded-xl border-2 bg-surface', i === 0 ? 'border-brand-600' : 'border-line')}>
+                    <img src={url} alt="" className="aspect-square w-full object-contain" />
+                    <div className="absolute inset-x-0 bottom-0 flex justify-between bg-white/90 p-1 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                      <button type="button" onClick={() => setNewPhotos([newPhotos[i], ...newPhotos.filter((_, k) => k !== i)])} title={t('Principal')} aria-label={t('Principal')}><Star className={cn('size-4', i === 0 && 'fill-amber-400 text-amber-400')} /></button>
+                      <button type="button" onClick={() => setNewPhotos(newPhotos.filter((_, k) => k !== i))} title={t('Eliminar')} aria-label={t('Eliminar')}><Trash2 className="size-4 text-red-600" /></button>
+                    </div>
+                  </div>
+                ))}
                 {media.map((m: any) => (
                   <div key={m.id} className={cn('group relative overflow-hidden rounded-xl border-2 bg-surface', m.isPrimary ? 'border-brand-600' : 'border-line')}>
                     <div className="relative">

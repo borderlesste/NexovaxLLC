@@ -3979,5 +3979,11 @@
 "Usa la misma clave de Claude que las traducciones (ANTHROPIC_API_KEY). Sin la clave, el asistente no se muestra.": "Li itilize menm kle Claude ak tradiksyon yo (ANTHROPIC_API_KEY). San kle a, asistan an pa parèt.",
 "Identificador del modelo de Claude. Debe poder leer imágenes.": "Idantifyan modèl Claude la. Li dwe ka li imaj.",
 "Análisis por tienda al día": "Analiz pou chak boutik pa jou",
-"Las fotos muestran estos colores: {c}. Si los vendes por separado, agrégalos en Variantes.": "Foto yo montre koulè sa yo: {c}. Si ou vann yo apa, ajoute yo nan Varyant yo."
+"Las fotos muestran estos colores: {c}. Si los vendes por separado, agrégalos en Variantes.": "Foto yo montre koulè sa yo: {c}. Si ou vann yo apa, ajoute yo nan Varyant yo.",
+"Puedes agregar hasta 8 imágenes.": "Ou ka ajoute jiska 8 imaj.",
+"Se subirán al guardar el producto.": "Y ap monte lè ou anrejistre pwodwi a.",
+"La IA analiza las primeras {n} fotos de «Medios del producto».": "IA a analize premye {n} foto ki nan «Medya pwodwi a».",
+"Analizar mis fotos": "Analize foto mwen yo",
+"Activo para los vendedores": "Aktif pou machann yo",
+"Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Machann yo pa wè l: kle ANTHROPIC_API_KEY a manke sou sèvè a"
 }

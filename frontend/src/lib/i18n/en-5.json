@@ -1320,5 +1320,11 @@
 "Usa la misma clave de Claude que las traducciones (ANTHROPIC_API_KEY). Sin la clave, el asistente no se muestra.": "Uses the same Claude key as translations (ANTHROPIC_API_KEY). Without the key, the assistant is not shown.",
 "Identificador del modelo de Claude. Debe poder leer imágenes.": "Claude model ID. It must be able to read images.",
 "Análisis por tienda al día": "Analyses per store per day",
-"Las fotos muestran estos colores: {c}. Si los vendes por separado, agrégalos en Variantes.": "The photos show these colors: {c}. If you sell them separately, add them in Variants."
+"Las fotos muestran estos colores: {c}. Si los vendes por separado, agrégalos en Variantes.": "The photos show these colors: {c}. If you sell them separately, add them in Variants.",
+"Puedes agregar hasta 8 imágenes.": "You can add up to 8 images.",
+"Se subirán al guardar el producto.": "They will be uploaded when you save the product.",
+"La IA analiza las primeras {n} fotos de «Medios del producto».": "AI analyzes the first {n} photos in “Product media”.",
+"Analizar mis fotos": "Analyze my photos",
+"Activo para los vendedores": "Active for sellers",
+"Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Sellers can’t see it: the ANTHROPIC_API_KEY key is missing on the server"
 }
