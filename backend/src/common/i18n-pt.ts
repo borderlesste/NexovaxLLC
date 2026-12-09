@@ -618,7 +618,10 @@ export const PT: Record<string, string> = {
   "El precio de la variante debe ser mayor que cero.": "O preço da variante deve ser maior que zero.",
   "Stock inválido para la variante.": "Estoque inválido para a variante.",
   "Elige una fecha de fin futura, de hasta 5 años.": "Escolha uma data de término futura, de até 5 anos.",
-  "Esta tienda no tiene una comisión propia vigente.": "Esta loja não tem uma comissão própria em vigor."
+  "Esta tienda no tiene una comisión propia vigente.": "Esta loja não tem uma comissão própria em vigor.",
+  "Cada canal necesita un nombre y una fuente (utm_source).": "Cada canal precisa de um nome e de uma origem (utm_source).",
+  "Hay dos canales con la misma fuente y el mismo medio.": "Há dois canais com a mesma origem e o mesmo meio.",
+  "Cada plantilla necesita un título y el texto en español.": "Cada modelo precisa de um título e do texto em espanhol."
 };
 
 const NOUN_PT: Record<string, string> = {

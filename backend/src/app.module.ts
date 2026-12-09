@@ -51,6 +51,8 @@ import { SellerRepliesService } from './messaging/seller-replies.service';
 import { SupportService } from './support/support.service';
 import { SupportController } from './support/support.controller';
 import { AdminService } from './admin/admin.service';
+import { RecruitmentService } from './admin/recruitment.service';
+import { RecruitmentController } from './admin/recruitment.controller';
 import { AdminController } from './admin/admin.controller';
 import { JobsService } from './jobs.service';
 import { MailService } from './mail/mail.service';
@@ -122,7 +124,7 @@ import { FxController } from './fx/fx.controller';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     ScheduleModule.forRoot(),
   ],
-  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, SearchAnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, ProductPhotoColorsController, PreordersController, SellerIdentityController, AdminIdentityController],
+  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, SearchAnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, ProductPhotoColorsController, PreordersController, SellerIdentityController, AdminIdentityController, RecruitmentController],
   providers: [
     DbService,
     IdentityVerificationService,
@@ -146,6 +148,7 @@ import { FxController } from './fx/fx.controller';
     SellerRepliesService,
     SupportService,
     AdminService,
+    RecruitmentService,
     JobsService,
     MailService,
     TaxService,

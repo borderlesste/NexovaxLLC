@@ -1,4 +1,5 @@
 import { DEFAULT_SECURITY_CONTROLS, normalizeSecurityControls, SecurityControls } from '../common/security-controls';
+import { DEFAULT_RECRUITMENT_KIT, normalizeRecruitmentKit, RecruitmentKit } from '../admin/recruitment-kit';
 import { DEFAULT_SEARCH_ANALYTICS, normalizeSearchAnalytics, SearchAnalyticsSettings } from '../common/search-analytics-settings';
 import { Locale, setMailRuntime } from '../mail/mail.templates';
 import { Injectable } from '@nestjs/common';
@@ -223,6 +224,8 @@ export interface PlatformSettings {
   'security.controls': SecurityControls;
   /** Search analytics for the admin (Admin → Búsquedas): on/off, retention, ignored words, report sizes. */
   'search.analytics': SearchAnalyticsSettings;
+  /** Seller recruitment kit (Admin → Captación): channels and links, message templates, report rules. */
+  'recruitment.kit': RecruitmentKit;
 }
 
 const DEFAULTS: PlatformSettings = {
@@ -288,6 +291,7 @@ const DEFAULTS: PlatformSettings = {
   'receipts.seller_tax_id': DEFAULT_RECEIPT_TAX_ID,
   'security.controls': DEFAULT_SECURITY_CONTROLS,
   'search.analytics': DEFAULT_SEARCH_ANALYTICS,
+  'recruitment.kit': DEFAULT_RECRUITMENT_KIT,
 };
 
 /** Reads/writes versioned, typed platform settings (public.system_setting_values). */
@@ -329,6 +333,7 @@ export class SettingsService {
     out['receipts.seller_tax_id'] = normalizeReceiptTaxId(out['receipts.seller_tax_id']);
     out['security.controls'] = normalizeSecurityControls(out['security.controls']);
     out['search.analytics'] = normalizeSearchAnalytics(out['search.analytics']);
+    out['recruitment.kit'] = normalizeRecruitmentKit(out['recruitment.kit']);
     if (!client) {
       this.cache = { at: Date.now(), value: out };
       setMailRuntime({

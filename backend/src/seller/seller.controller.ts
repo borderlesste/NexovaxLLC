@@ -79,6 +79,8 @@ export class OnboardingDto {
   @IsOptional() @IsTaxId() taxId?: string;
   @IsOptional() @IsTimeZone() timezone?: string;
   @ValidateNested() @Type(() => ShipFromDto) address: ShipFromDto;
+  /** First-visit campaign (utm_*); cleaned by normalizeAcquisition and dropped when older than the attribution window. */
+  @IsOptional() @IsObject() acquisition?: Record<string, unknown>;
 }
 
 export class LegalDto {

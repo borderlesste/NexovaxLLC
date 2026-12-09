@@ -14,6 +14,7 @@ import { SellerRoleRevoked } from '@/components/shop/seller-role-revoked';
 import { CountrySelect, GeoFields, PhoneInput } from '@/components/shop/geo-fields';
 import { ENTITY_TYPES, entityLabel, fiscalPayload, taxIdHint } from '@/lib/entities';
 import { t } from '@/lib/i18n';
+import { readAcquisition } from '@/lib/acquisition';
 import { cn } from '@/lib/utils';
 
 // Draft kept in this browser so a visitor who must create an account first does not lose what they typed.
@@ -86,6 +87,7 @@ export default function SellerOnboardingPage() {
         ...fiscalPayload(f),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         address: { contactName: f.contactName || me?.displayName, line1: f.line1, line2: f.line2 || undefined, countryCode: geo.countryCode, city: f.city, region: f.region || undefined, postalCode: f.postalCode || undefined, phone: f.phone },
+        acquisition: readAcquisition() ?? undefined,
       });
       toast.success(t('¡Tu tienda está activa! Ya puedes publicar tus productos.'));
       writeDraft(null);

@@ -198,6 +198,9 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'Stock inválido para la variante.': ['Invalid stock for the variant.', 'Stock non valable pour la variante.', 'Stòk la pa valab pou varyant lan.'],
   'Elige una fecha de fin futura, de hasta 5 años.': ['Choose a future end date, up to 5 years ahead.', 'Choisissez une date de fin future, dans un délai de 5 ans maximum.', 'Chwazi yon dat fen nan lavni, pa plis pase 5 an.'],
   'Esta tienda no tiene una comisión propia vigente.': ['This store has no own commission in force.', 'Cette boutique n’a pas de commission propre en vigueur.', 'Boutik sa a pa gen yon komisyon pa l ki an vigè.'],
+  'Cada canal necesita un nombre y una fuente (utm_source).': ['Each channel needs a name and a source (utm_source).', 'Chaque canal a besoin d’un nom et d’une source (utm_source).', 'Chak kanal bezwen yon non ak yon sous (utm_source).'],
+  'Hay dos canales con la misma fuente y el mismo medio.': ['Two channels have the same source and medium.', 'Deux canaux ont la même source et le même support.', 'Gen de kanal ki gen menm sous ak menm mwayen.'],
+  'Cada plantilla necesita un título y el texto en español.': ['Each template needs a title and the Spanish text.', 'Chaque modèle a besoin d’un titre et du texte en espagnol.', 'Chak modèl bezwen yon tit ak tèks an panyòl la.'],
 };
 
 /** Words that appear inside the sentences below. */

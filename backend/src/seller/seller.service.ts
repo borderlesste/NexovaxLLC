@@ -1,3 +1,4 @@
+import { normalizeAcquisition } from '../admin/recruitment-kit';
 import { ProductTranslationsService } from '../catalog/product-translations.service';
 import { config } from '../config';
 import { PoliciesService } from '../account/policies.service';
@@ -35,6 +36,8 @@ export interface LegalInput {
 
 export interface OnboardingInput {
   storeName: string;
+  /** Campaign of the visitor's first visit (utm_*), kept to report which channel recruited the store. */
+  acquisition?: Record<string, unknown>;
   shortDescription?: string;
   supportEmail?: string;
   supportPhone?: string;
@@ -151,6 +154,14 @@ export class SellerService {
         c,
       );
       const id = s!.id;
+      const acq = normalizeAcquisition(input.acquisition, (await this.settings.get('recruitment.kit')).attributionDays);
+      if (acq)
+        await this.db.exec(
+          `insert into public.nx_seller_acquisitions (seller_id, utm_source, utm_medium, utm_campaign, utm_content, landing_path, first_seen_at)
+           values ($1,$2,$3,$4,$5,$6,$7) on conflict (seller_id) do nothing`,
+          [id, acq.source, acq.medium, acq.campaign, acq.content, acq.landingPath, acq.firstSeenAt.toISOString()],
+          c,
+        );
       await this.db.exec(
         `insert into public.seller_store_profiles (seller_id, display_name, short_description, support_email, support_phone, locale, timezone)
          values ($1,$2,$3,$4,$5,$6,$7)`,
