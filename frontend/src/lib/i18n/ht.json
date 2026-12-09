@@ -3985,5 +3985,8 @@
 "La IA analiza las primeras {n} fotos de «Medios del producto».": "IA a analize premye {n} foto ki nan «Medya pwodwi a».",
 "Analizar mis fotos": "Analize foto mwen yo",
 "Activo para los vendedores": "Aktif pou machann yo",
-"Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Machann yo pa wè l: kle ANTHROPIC_API_KEY a manke sou sèvè a"
+"Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Machann yo pa wè l: kle ANTHROPIC_API_KEY a manke sou sèvè a",
+"Cada variante necesita un precio mayor que cero.": "Chak varyant bezwen yon pri ki pi gran pase zewo.",
+"Automática": "Otomatik",
+"Déjala vacía y se genera al guardar.": "Kite l vid epi l ap kreye lè ou anrejistre."
 }

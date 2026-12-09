@@ -613,7 +613,10 @@ export const PT: Record<string, string> = {
   "Cada foto debe pesar menos de 5 MB.": "Cada foto deve ter menos de 5 MB.",
   "El asistente no puede analizar estas fotos. Completa el producto manualmente.": "O assistente não pode analisar estas fotos. Preencha o produto manualmente.",
   "El asistente no pudo analizar las fotos ahora. Inténtalo de nuevo en un momento.": "O assistente não conseguiu analisar as fotos agora. Tente novamente em instantes.",
-  "Configuración del asistente de IA inválida.": "Configurações do assistente de IA inválidas."
+  "Configuración del asistente de IA inválida.": "Configurações do assistente de IA inválidas.",
+  "No se pudo generar el SKU. Escribe uno manualmente.": "Não foi possível gerar o SKU. Digite um manualmente.",
+  "El precio de la variante debe ser mayor que cero.": "O preço da variante deve ser maior que zero.",
+  "Stock inválido para la variante.": "Estoque inválido para a variante."
 };
 
 const NOUN_PT: Record<string, string> = {

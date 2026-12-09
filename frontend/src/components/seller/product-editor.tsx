@@ -41,7 +41,6 @@ type Ship = { weightKg: string; lengthCm: string; widthCm: string; heightCm: str
 type AiText = 'title' | 'shortDescription' | 'description' | 'brandName' | 'condition' | 'metaTitle' | 'metaDescription' | 'slug';
 /** AI suggestions for fields the seller had already filled: shown under each field with Usar / Ignorar. */
 type AiPendingState = Partial<Record<AiText, string>> & { category?: { parentCategoryId: string; categoryId: string; label: string; attributes: Record<string, string[]> }; ship?: Ship };
-const skuPart = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
 
 export function ProductEditor({ productId }: { productId?: string }) {
   const router = useRouter();
@@ -118,29 +117,21 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const templates = useQuery({ queryKey: ['variant-templates', effectiveCategory], queryFn: () => get(`/seller/categories/${effectiveCategory}/variant-templates`), enabled: !!effectiveCategory });
 
   // regenerate variant rows from options, preserving data
-  const regenerate = (opts: Opt[], title = f.title) => {
+  // New rows start without SKU: the server generates one on save, unique in the store.
+  const regenerate = (opts: Opt[]) => {
     const all = combos(opts);
-    const base = title ? skuPart(title) + '-' + String(Math.floor(Math.random() * 900) + 100) : 'SKU';
     setVariants((prev) => {
       const byKey = new Map(prev.map((v) => [v.key, v]));
       const first = prev[0];
-      const usedSkus = new Set(prev.map((v) => v.sku.toUpperCase()));
       return all.map((ov) => {
         const k = keyOf(ov);
-        const ex = byKey.get(k);
-        if (ex) return ex;
-        const suffix = Object.values(ov).map(skuPart).join('-');
-        const stem = `${first?.sku?.split('-').slice(0, 2).join('-') || base}${suffix ? '-' + suffix : ''}`.slice(0, 60);
-        let sku = stem;
-        for (let n = 2; usedSkus.has(sku.toUpperCase()); n++) sku = `${stem}-${n}`;
-        usedSkus.add(sku.toUpperCase());
-        return { key: k, optionValues: ov, sku, price: first?.price ?? '', compareAtPrice: first?.compareAtPrice ?? '', stock: '0', active: true };
+        return byKey.get(k) ?? { key: k, optionValues: ov, sku: '', price: first?.price ?? '', compareAtPrice: first?.compareAtPrice ?? '', stock: '0', active: true };
       });
     });
   };
-  const setOpts = (o: Opt[], title?: string) => {
+  const setOpts = (o: Opt[]) => {
     setOptions(o);
-    regenerate(o, title);
+    regenerate(o);
     dropAi('colors');
   };
   const [newValue, setNewValue] = useState<Record<number, string>>({});
@@ -155,7 +146,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
     description: f.description,
     options: options.filter((o) => o.name.trim() && o.values.length),
     variants: variants.filter((v) => v.active).map((v) => ({
-      id: v.id, sku: v.sku, optionValues: v.optionValues, price: Number(v.price), compareAtPrice: v.compareAtPrice ? Number(v.compareAtPrice) : null, stock: Number(v.stock || 0),
+      id: v.id, sku: v.sku.trim() || undefined, optionValues: v.optionValues, price: Number(v.price), compareAtPrice: v.compareAtPrice ? Number(v.compareAtPrice) : null, stock: Number(v.stock || 0),
       weightKg: ship.weightKg ? Number(ship.weightKg) : null, lengthCm: ship.lengthCm ? Number(ship.lengthCm) : null, widthCm: ship.widthCm ? Number(ship.widthCm) : null, heightCm: ship.heightCm ? Number(ship.heightCm) : null,
     })),
     attributes: Object.entries(attrs)
@@ -167,7 +158,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
   const save = async (action: 'SAVE_DRAFT' | 'SUBMIT') => {
     if (!f.title.trim() || !effectiveCategory || f.description.trim().length < 10) return toast.error(t('Completa nombre, categoría y una descripción (mínimo 10 caracteres).'));
-    if (variants.some((v) => v.active && (!v.sku.trim() || !(Number(v.price) > 0)))) return toast.error(t('Cada variante necesita SKU y precio mayor que cero.'));
+    if (variants.some((v) => v.active && !(Number(v.price) > 0))) return toast.error(t('Cada variante necesita un precio mayor que cero.'));
     if (![ship.weightKg, ship.lengthCm, ship.widthCm, ship.heightCm].every((x) => Number(x) > 0)) return toast.error(t('Indica el peso y las dimensiones del paquete (sección Envío y dimensiones).'));
     if (!productId && dest.mode !== 'ALL' && !dest.countries.length) return toast.error(t('Elige al menos un país en Destinos de este producto.'));
     const freeShippingProblem = productId ? null : freeShippingError(freeShipping);
@@ -202,7 +193,14 @@ export function ProductEditor({ productId }: { productId?: string }) {
       qc.setQueryData(['seller-product', r.id], r);
       toast.success(action === 'SUBMIT' ? (r.status === 'ACTIVE' ? t('Producto publicado.') : t('Producto enviado a revisión.')) : t('Borrador guardado.'));
       if (!productId) router.replace(`/vendedor/productos/${r.id}/editar`);
-      else existing.refetch();
+      else {
+        // Show the SKUs the server generated for the rows left empty.
+        setVariants((prev) => prev.map((v) => {
+          const saved = r.variants?.find((x: any) => keyOf(x.optionValues) === v.key);
+          return saved ? { ...v, id: saved.id, sku: saved.sku } : v;
+        }));
+        existing.refetch();
+      }
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -278,7 +276,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
     }
     // Only on a new product: on a saved one, turning its variant into colors would replace the variant (and its stock).
     if (!productId && s.colorVariants.length >= 2 && !options.some((o) => o.name.trim() && o.values.length)) {
-      setOpts([{ name: quickOptions(getLocale())[0], values: s.colorVariants.map((label) => ({ label, swatch: swatchFor(label) })) }], nf.title);
+      setOpts([{ name: quickOptions(getLocale())[0], values: s.colorVariants.map((label) => ({ label, swatch: swatchFor(label) })) }]);
       filled.push('colors');
     }
     setF(nf);
@@ -294,7 +292,6 @@ export function ProductEditor({ productId }: { productId?: string }) {
     if (!(nf.categoryId || nf.parentCategoryId)) missing.push(t('La categoría'));
     if (variants.some((v) => v.active && !(Number(v.price) > 0))) missing.push(filled.includes('colors') ? t('El precio de cada color') : t('El precio de venta'));
     if (!variants.some((v) => v.active && Number(v.stock) > 0)) missing.push(t('El stock disponible'));
-    if (!filled.includes('colors') && variants.some((v) => v.active && !v.sku.trim())) missing.push(t('El SKU'));
     const verify: string[] = [];
     if (filled.includes('ship') || pending.ship) verify.push(t('El peso y las medidas del paquete son una estimación: pesa y mide el producto con su caja.'));
     if (filled.includes('category')) verify.push(t('Confirma la categoría y la subcategoría.'));
@@ -535,7 +532,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
                             {Object.values(v.optionValues).join(' / ') || t('Única')}
                           </span>
                         </td>
-                        <td className="py-2 pr-2"><Input rule="sku" className="h-9" value={v.sku} onChange={(e) => setVariants(variants.map((x, k) => k === i ? { ...x, sku: e.target.value.toUpperCase() } : x))} /></td>
+                        <td className="py-2 pr-2"><Input rule="sku" className="h-9" placeholder={t('Automática')} title={t('Déjala vacía y se genera al guardar.')} value={v.sku} onChange={(e) => setVariants(variants.map((x, k) => k === i ? { ...x, sku: e.target.value.toUpperCase() } : x))} /></td>
                         <td className="py-2 pr-2"><Input rule="money" className="h-9" value={v.price} onChange={(e) => setVariants(variants.map((x, k) => k === i ? { ...x, price: e.target.value.replace(/[^\d.]/g, '') } : x))} placeholder="0.00" /></td>
                         <td className="py-2 pr-2"><Input rule="money" className="h-9" value={v.compareAtPrice} onChange={(e) => setVariants(variants.map((x, k) => k === i ? { ...x, compareAtPrice: e.target.value.replace(/[^\d.]/g, '') } : x))} placeholder={t('Opcional')} /></td>
                         <td className="py-2 pr-2"><Input rule="integer" className="h-9 w-24" inputMode="numeric" value={v.stock} onChange={(e) => setVariants(variants.map((x, k) => k === i ? { ...x, stock: e.target.value.replace(/\D/g, '') } : x))} /></td>

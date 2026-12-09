@@ -115,7 +115,8 @@ class OptionDto {
 }
 class VariantDto {
   @IsOptional() @IsUUID() id?: string;
-  @IsSku() sku: string;
+  /** Optional: left empty, the server generates it (or keeps the variant's current one). */
+  @IsOptional() @IsSku() sku?: string;
   @IsOptional() @IsObject() optionValues?: Record<string, string>;
   @ToNumber() @IsMoney(0.01) price: number;
   @IsOptional() @ToNumber() @IsMoney(0.01) compareAtPrice?: number | null;

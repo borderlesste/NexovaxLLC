@@ -14,6 +14,7 @@ import { AppError, badRequest, conflict, notFound } from '../common/errors';
 import { clampPage, clampPageSize } from '../common/paging';
 import { encrypt, KEY_VERSION, last4 } from '../common/crypto';
 import { slugify } from '../common/slug';
+import { ownStem, skuCode, skuPrefix, skuSuffix } from './auto-sku';
 import { fromMinor, toMinor } from '../common/money';
 import { invalidateUserCache, RequestUser } from '../auth/auth';
 import { mediaUrl } from '../catalog/catalog.sql';
@@ -59,7 +60,8 @@ export interface ShipFromInput {
 
 export interface VariantInput {
   id?: string;
-  sku: string;
+  /** Empty: generated on save (or kept, for a variant that already has one). */
+  sku?: string;
   optionValues?: Record<string, string>;
   price: number | string;
   compareAtPrice?: number | string | null;
@@ -614,7 +616,7 @@ export class SellerService {
   }
 
   async saveProduct(user: RequestUser, sellerId: string, input: ProductInput, productId?: string) {
-    this.validateProduct(input);
+    this.validateProduct(input, { autoSku: true });
     const currency = await this.settings.currency();
     const moderation = await this.settings.get('features.mandatory_moderation');
     const id = await this.db.tx(async (c) => {
@@ -701,6 +703,41 @@ export class SellerService {
       // first variant of this save can take it, even when variants were added, removed or reordered.
       if (productId)
         await this.db.exec(`update public.product_variants set is_default = false where product_id = $1 and is_default`, [product.id], c);
+      // Automatic SKUs: one stem per product, unique in the store; every SKU of this save is distinct.
+      const usedSkus = new Set(input.variants.map((v) => v.sku?.trim().toLowerCase()).filter((x): x is string => !!x));
+      let stem: string | null = null;
+      const productStem = async () => {
+        if (stem) return stem;
+        const own = await this.db.many<{ sku: string }>(`select sku from public.product_variants where product_id = $1 order by created_at`, [product.id], c);
+        stem = own.map((r) => ownStem(r.sku)).find((x) => x) ?? null;
+        for (let i = 0; !stem && i < 25; i++) {
+          const candidate = `${skuPrefix(input.title)}-${skuCode()}`;
+          const taken = await this.db.one(
+            `select 1 from public.product_variants where seller_id = $1 and (lower(sku) = lower($2) or lower(sku) like lower($2) || '-%') limit 1`,
+            [sellerId, candidate],
+            c,
+          );
+          if (!taken) stem = candidate;
+        }
+        if (!stem) throw conflict('SKU_GENERATION_FAILED', 'No se pudo generar el SKU. Escribe uno manualmente.');
+        return stem;
+      };
+      const autoSku = async (values: string[], variantId: string | null) => {
+        const base = [await productStem(), skuSuffix(values)].filter(Boolean).join('-').slice(0, 58);
+        for (let n = 1; n < 100; n++) {
+          const sku = n === 1 ? base : `${base}-${n}`;
+          if (usedSkus.has(sku.toLowerCase())) continue;
+          const taken = await this.db.one(
+            `select 1 from public.product_variants where seller_id = $1 and lower(sku) = lower($2) and ($3::uuid is null or id <> $3)`,
+            [sellerId, sku, variantId],
+            c,
+          );
+          if (taken) continue;
+          usedSkus.add(sku.toLowerCase());
+          return sku;
+        }
+        throw conflict('SKU_GENERATION_FAILED', 'No se pudo generar el SKU. Escribe uno manualmente.');
+      };
       for (const [idx, v] of input.variants.entries()) {
         const entries = Object.entries(v.optionValues ?? {}).filter(([, val]) => val);
         const combinationKey = entries.length
@@ -712,18 +749,20 @@ export class SellerService {
           : await this.db.one(`select * from public.product_variants where product_id = $1 and combination_key = $2`, [product.id, combinationKey], c);
         const dims = v.lengthCm && v.widthCm && v.heightCm ? [v.lengthCm, v.widthCm, v.heightCm, 'cm'] : [null, null, null, null];
         const weight = v.weightKg ? [v.weightKg, 'kg'] : [null, null];
+        // Left empty: a saved variant keeps its SKU (stock and orders refer to it); a new one gets an automatic one.
+        const sku = v.sku?.trim() || variant?.sku || (await autoSku(entries.map(([, val]) => val), variant?.id ?? null));
         const skuTaken = await this.db.one(
           `select 1 from public.product_variants where seller_id = $1 and lower(sku) = lower($2) and ($3::uuid is null or id <> $3)`,
-          [sellerId, v.sku.trim(), variant?.id ?? null],
+          [sellerId, sku, variant?.id ?? null],
           c,
         );
-        if (skuTaken) throw conflict('SKU_TAKEN', `El SKU ${v.sku} ya existe en tu tienda.`);
+        if (skuTaken) throw conflict('SKU_TAKEN', `El SKU ${sku} ya existe en tu tienda.`);
         if (variant) {
           await this.db.exec(
             `update public.product_variants set sku = $2, title = $3, combination_key = $4, status = 'ACTIVE', archived_at = null, is_default = $5,
                     weight_value = $6, weight_unit = $7, length_value = $8, width_value = $9, height_value = $10, dimension_unit = $11, version = version + 1
               where id = $1`,
-            [variant.id, v.sku.trim(), title, combinationKey, idx === 0, ...weight, ...dims],
+            [variant.id, sku, title, combinationKey, idx === 0, ...weight, ...dims],
             c,
           );
         } else {
@@ -731,7 +770,7 @@ export class SellerService {
             `insert into public.product_variants (product_id, seller_id, sku, title, status, is_default, combination_key,
                      weight_value, weight_unit, length_value, width_value, height_value, dimension_unit)
              values ($1,$2,$3,$4,'ACTIVE',$5,$6,$7,$8,$9,$10,$11,$12) returning *`,
-            [product.id, sellerId, v.sku.trim(), title, idx === 0, combinationKey, ...weight, ...dims],
+            [product.id, sellerId, sku, title, idx === 0, combinationKey, ...weight, ...dims],
             c,
           );
         }
@@ -1532,7 +1571,7 @@ export class SellerService {
 
   // ------------------------------------------------------------------ helpers
   /** Throws the first problem found in a product (used by the editor and by the spreadsheet import). */
-  validateProduct(input: ProductInput) {
+  validateProduct(input: ProductInput, opts: { autoSku?: boolean } = {}) {
     if (!input.title?.trim() || input.title.trim().length < 3) throw badRequest('TITLE_REQUIRED', 'El nombre del producto es obligatorio.');
     if (!input.description?.trim() || input.description.trim().length < 10) throw badRequest('DESCRIPTION_REQUIRED', 'La descripción debe tener al menos 10 caracteres.');
     if (input.description.length > 5000) throw badRequest('DESCRIPTION_TOO_LONG', 'La descripción admite máximo 5,000 caracteres.');
@@ -1541,14 +1580,17 @@ export class SellerService {
     const skus = new Set<string>();
     const combos = new Set<string>();
     for (const v of input.variants) {
-      if (!v.sku?.trim()) throw badRequest('SKU_REQUIRED', 'Cada variante necesita un SKU.');
-      if (skus.has(v.sku.trim().toLowerCase())) throw badRequest('SKU_DUPLICATE', `SKU duplicado: ${v.sku}`);
-      skus.add(v.sku.trim().toLowerCase());
+      const sku = v.sku?.trim() ?? '';
+      // The editor may leave it empty (generated on save); the spreadsheet import needs it to match rows.
+      if (!sku && !opts.autoSku) throw badRequest('SKU_REQUIRED', 'Cada variante necesita un SKU.');
+      if (sku && skus.has(sku.toLowerCase())) throw badRequest('SKU_DUPLICATE', `SKU duplicado: ${sku}`);
+      if (sku) skus.add(sku.toLowerCase());
+      const name = sku || Object.values(v.optionValues ?? {}).filter(Boolean).join(' / ') || 'la variante';
       const combo = JSON.stringify(Object.entries(v.optionValues ?? {}).sort());
       if (combos.has(combo)) throw badRequest('VARIANT_DUPLICATE', 'Hay variantes con la misma combinación de opciones.');
       combos.add(combo);
-      if (!(toMinor(v.price) > 0n)) throw badRequest('PRICE_INVALID', `El precio de ${v.sku} debe ser mayor que cero.`);
-      if (!Number.isInteger(Number(v.stock)) || Number(v.stock) < 0) throw badRequest('STOCK_INVALID', `Stock inválido para ${v.sku}.`);
+      if (!(toMinor(v.price) > 0n)) throw badRequest('PRICE_INVALID', `El precio de ${name} debe ser mayor que cero.`);
+      if (!Number.isInteger(Number(v.stock)) || Number(v.stock) < 0) throw badRequest('STOCK_INVALID', `Stock inválido para ${name}.`);
       if (!(Number(v.weightKg) > 0) || !(Number(v.lengthCm) > 0) || !(Number(v.widthCm) > 0) || !(Number(v.heightCm) > 0))
         throw badRequest('SHIPPING_DIMENSIONS_REQUIRED', 'Indica peso (kg) y dimensiones (largo, ancho y alto en cm) del paquete para calcular el envío.');
     }

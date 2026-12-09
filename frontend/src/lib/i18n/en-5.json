@@ -1326,5 +1326,8 @@
 "La IA analiza las primeras {n} fotos de «Medios del producto».": "AI analyzes the first {n} photos in “Product media”.",
 "Analizar mis fotos": "Analyze my photos",
 "Activo para los vendedores": "Active for sellers",
-"Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Sellers can’t see it: the ANTHROPIC_API_KEY key is missing on the server"
+"Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Sellers can’t see it: the ANTHROPIC_API_KEY key is missing on the server",
+"Cada variante necesita un precio mayor que cero.": "Each variant needs a price greater than zero.",
+"Automática": "Automatic",
+"Déjala vacía y se genera al guardar.": "Leave it empty and it is generated when you save."
 }

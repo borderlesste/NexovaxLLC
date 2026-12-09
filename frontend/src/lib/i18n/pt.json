@@ -3986,5 +3986,8 @@
 "La IA analiza las primeras {n} fotos de «Medios del producto».": "A IA analisa as primeiras {n} fotos de «Mídias do produto».",
 "Analizar mis fotos": "Analisar minhas fotos",
 "Activo para los vendedores": "Ativo para os vendedores",
-"Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Os vendedores não o veem: falta a chave ANTHROPIC_API_KEY no servidor"
+"Los vendedores no lo ven: falta la clave ANTHROPIC_API_KEY en el servidor": "Os vendedores não o veem: falta a chave ANTHROPIC_API_KEY no servidor",
+"Cada variante necesita un precio mayor que cero.": "Cada variante precisa de um preço maior que zero.",
+"Automática": "Automático",
+"Déjala vacía y se genera al guardar.": "Deixe vazio e ele será gerado ao salvar."
 }

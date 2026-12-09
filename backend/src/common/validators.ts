@@ -125,7 +125,8 @@ export const IsSwiftOrRouting = () =>
   );
 
 /** SKU: letters, digits, dot, underscore and hyphen. */
-export const IsSku = () => applyDecorators(upper(), Matches(/^[A-Z0-9][A-Z0-9._\-]{0,63}$/, { message: 'El SKU solo puede contener letras, números, puntos, guiones y guiones bajos.' }));
+// Empty becomes undefined, so an optional SKU (generated on save) can be left blank.
+export const IsSku = () => applyDecorators(Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() || undefined : value)), Matches(/^[A-Z0-9][A-Z0-9._\-]{0,63}$/, { message: 'El SKU solo puede contener letras, números, puntos, guiones y guiones bajos.' }));
 
 /** URL slug. */
 export const IsSlug = () =>

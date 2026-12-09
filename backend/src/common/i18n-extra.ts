@@ -193,6 +193,9 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'El asistente no puede analizar estas fotos. Completa el producto manualmente.': ['The assistant can’t analyze these photos. Fill in the product manually.', 'L’assistant ne peut pas analyser ces photos. Complétez le produit manuellement.', 'Asistan an pa ka analize foto sa yo. Ranpli pwodwi a ak men ou.'],
   'El asistente no pudo analizar las fotos ahora. Inténtalo de nuevo en un momento.': ['The assistant couldn’t analyze the photos right now. Try again in a moment.', 'L’assistant n’a pas pu analyser les photos pour le moment. Réessayez dans un instant.', 'Asistan an pa t ka analize foto yo kounye a. Eseye ankò nan yon ti moman.'],
   'Configuración del asistente de IA inválida.': ['Invalid AI assistant settings.', 'Paramètres de l’assistant IA non valables.', 'Paramèt asistan IA a pa valab.'],
+  'No se pudo generar el SKU. Escribe uno manualmente.': ['The SKU couldn’t be generated. Type one manually.', 'Impossible de générer le SKU. Saisissez-en un manuellement.', 'Nou pa t ka kreye SKU a. Ekri youn ak men ou.'],
+  'El precio de la variante debe ser mayor que cero.': ['The variant’s price must be greater than zero.', 'Le prix de la variante doit être supérieur à zéro.', 'Pri varyant lan dwe pi gran pase zewo.'],
+  'Stock inválido para la variante.': ['Invalid stock for the variant.', 'Stock non valable pour la variante.', 'Stòk la pa valab pou varyant lan.'],
 };
 
 /** Words that appear inside the sentences below. */
