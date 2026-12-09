@@ -1387,12 +1387,21 @@ export class SellerService {
          from public.payout_policy_definitions ppd where ppd.rule_version_id = public.resolve_payout_policy($1, $2, now())`,
       [sellerId, currency],
     ).catch(() => null);
+    // Same order as checkout: the store's own rate (SELLER scope) wins over the global one while it is in force.
     const commissionRate = await this.db.one(
-      `select d.percentage_rate::text as rate from public.get_business_rule_candidates('PLATFORM_COMMISSION', $1, null, null, null, now()) cand
+      `select d.percentage_rate::text as rate, cand.scope_type_code as scope, cand.effective_to as until
+         from public.get_business_rule_candidates('PLATFORM_COMMISSION', $1, null, null, null, now()) cand
          join public.commission_rule_definitions d on d.rule_version_id = cand.rule_version_id
         order by cand.specificity_rank desc, cand.priority desc limit 1`,
       [sellerId],
     );
+    const globalRate = commissionRate?.scope === 'SELLER'
+      ? await this.db.one(
+          `select d.percentage_rate::text as rate from public.get_business_rule_candidates('PLATFORM_COMMISSION', null, null, null, null, now()) cand
+             join public.commission_rule_definitions d on d.rule_version_id = cand.rule_version_id
+            where cand.scope_type_code = 'GLOBAL' order by cand.priority desc limit 1`,
+        )
+      : null;
     const otherBalances = await this.db.many(
       `select currency_code as currency, pending_amount::text as pending, available_amount::text as available
          from public.seller_balance_projections where seller_id = $1 and currency_code <> $2 and (pending_amount <> 0 or available_amount <> 0)
@@ -1405,6 +1414,8 @@ export class SellerService {
       balances: { pending: bal?.pending ?? '0.00', available: bal?.available ?? '0.00', reserve: bal?.reserve ?? '0.00' },
       period: { gross: agg!.gross, commission: agg!.commission, affiliate: agg!.affiliate, net: agg!.net, products: agg!.products, shipping: agg!.shipping, tax: agg!.tax, refunded: agg!.refunded, orders: agg!.orders },
       commissionRate: commissionRate ? Number(commissionRate.rate) : null,
+      /** Set when the store has its own commission in force: until when, and the global rate that comes back after. */
+      ownCommission: commissionRate?.scope === 'SELLER' ? { rate: Number(commissionRate.rate), until: commissionRate.until, globalRate: globalRate ? Number(globalRate.rate) : null } : null,
       series,
       movements,
       payoutPolicy: policy ? { minimum: policy.minimum, approvalMode: policy.approval_mode, holdDays: Math.round(Number(policy.hold_period_seconds ?? 0) / 86400) } : null,

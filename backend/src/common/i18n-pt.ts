@@ -616,7 +616,9 @@ export const PT: Record<string, string> = {
   "Configuración del asistente de IA inválida.": "Configurações do assistente de IA inválidas.",
   "No se pudo generar el SKU. Escribe uno manualmente.": "Não foi possível gerar o SKU. Digite um manualmente.",
   "El precio de la variante debe ser mayor que cero.": "O preço da variante deve ser maior que zero.",
-  "Stock inválido para la variante.": "Estoque inválido para a variante."
+  "Stock inválido para la variante.": "Estoque inválido para a variante.",
+  "Elige una fecha de fin futura, de hasta 5 años.": "Escolha uma data de término futura, de até 5 anos.",
+  "Esta tienda no tiene una comisión propia vigente.": "Esta loja não tem uma comissão própria em vigor."
 };
 
 const NOUN_PT: Record<string, string> = {

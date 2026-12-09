@@ -196,6 +196,8 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'No se pudo generar el SKU. Escribe uno manualmente.': ['The SKU couldn’t be generated. Type one manually.', 'Impossible de générer le SKU. Saisissez-en un manuellement.', 'Nou pa t ka kreye SKU a. Ekri youn ak men ou.'],
   'El precio de la variante debe ser mayor que cero.': ['The variant’s price must be greater than zero.', 'Le prix de la variante doit être supérieur à zéro.', 'Pri varyant lan dwe pi gran pase zewo.'],
   'Stock inválido para la variante.': ['Invalid stock for the variant.', 'Stock non valable pour la variante.', 'Stòk la pa valab pou varyant lan.'],
+  'Elige una fecha de fin futura, de hasta 5 años.': ['Choose a future end date, up to 5 years ahead.', 'Choisissez une date de fin future, dans un délai de 5 ans maximum.', 'Chwazi yon dat fen nan lavni, pa plis pase 5 an.'],
+  'Esta tienda no tiene una comisión propia vigente.': ['This store has no own commission in force.', 'Cette boutique n’a pas de commission propre en vigueur.', 'Boutik sa a pa gen yon komisyon pa l ki an vigè.'],
 };
 
 /** Words that appear inside the sentences below. */

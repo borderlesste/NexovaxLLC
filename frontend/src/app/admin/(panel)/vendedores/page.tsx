@@ -12,7 +12,7 @@ import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
-import { StatusBadge } from '@/components/ui/badge';
+import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Avatar, Dialog, Empty, Pagination, Segmented, Spinner } from '@/components/ui/misc';
 import { GeoFields, PhoneInput } from '@/components/shop/geo-fields';
 import { ENTITY_TYPES, entityLabel, fiscalPayload, taxIdHint } from '@/lib/entities';
@@ -91,7 +91,7 @@ function AdminSellers() {
               <tbody className="divide-y divide-line">
                 {q.data.items.map((s: any) => (
                   <tr key={s.id} className="hover:bg-surface/60">
-                    <td className="px-5 py-3"><Link href={`/admin/vendedores/${s.id}`} className="flex items-center gap-3"><Avatar name={s.name} src={s.logoUrl} size={38} /><span><b>{s.name}</b><span className="block text-xs text-muted">{s.email}</span></span></Link></td>
+                    <td className="px-5 py-3"><Link href={`/admin/vendedores/${s.id}`} className="flex items-center gap-3"><Avatar name={s.name} src={s.logoUrl} size={38} /><span><b>{s.name}</b><span className="block text-xs text-muted">{s.email}</span>{s.ownCommission != null && <Badge tone="violet" className="mt-1">{t('Comisión propia: {a}', { a: `${Number((s.ownCommission * 100).toFixed(2))} %` })}</Badge>}</span></Link></td>
                     <td>{s.owner}</td><td className="text-muted">{fmtDate(s.createdAt)}</td><td className="font-semibold">{s.products}</td><td className="font-semibold">{money(s.sales)}</td>
                     <td><StatusBadge status={s.status} /></td>
                     <td className="pr-5 text-right"><Link href={`/admin/vendedores/${s.id}`} className="inline-flex items-center gap-1 font-semibold text-brand-700">{t('Gestionar')}{' '}<ChevronRight className="size-4" /></Link></td>

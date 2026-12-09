@@ -48,6 +48,11 @@ export class SellerActionDto {
   action: SellerAdminAction;
   @IsOptional() @IsCleanText(0, 300) reason?: string;
 }
+export class SellerCommissionDto {
+  @ToNumber() @IsNumber({ maxDecimalPlaces: 4 }, { message: 'La comisión debe ser un número.' }) @Min(0) @Max(0.5) rate: number;
+  @IsOptional() @IsString() @MaxLength(40) until?: string;
+  @IsOptional() @IsCleanText(0, 120) note?: string;
+}
 export class CreateSellerDto extends OnboardingDto {
   @IsPersonName(3, 120) ownerName: string;
   @IsEmailAddress() ownerEmail: string;
@@ -266,6 +271,18 @@ export class AdminController {
   @Post('sellers/:id/action')
   sellerAction(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SellerActionDto) {
     return this.admin.sellerAction(user, id, dto.action, dto.reason);
+  }
+
+  @Roles('ADMIN')
+  @Put('sellers/:id/commission')
+  setSellerCommission(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SellerCommissionDto) {
+    return this.admin.setSellerCommission(user, id, dto);
+  }
+
+  @Roles('ADMIN')
+  @Delete('sellers/:id/commission')
+  endSellerCommission(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.admin.endSellerCommission(user, id);
   }
 
   @Roles('ADMIN')

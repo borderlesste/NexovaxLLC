@@ -19,6 +19,7 @@ import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Dialog, Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
 import { Textarea } from '@/components/ui/input';
 import { statusInfo } from '@/lib/status';
+import { SellerCommissionCard } from '@/components/admin/seller-commission-card';
 
 export default function SellerAdminPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -30,7 +31,7 @@ export default function SellerAdminPage({ params }: { params: Promise<{ id: stri
   const [shown, setShown] = useState<string | null>(null);
   if (q.isLoading) return <PageLoader />;
   if (q.isError) return <ErrorBox message="Vendedor no encontrado." />;
-  const { store, owner, finance, payoutAccounts, history } = q.data;
+  const { store, owner, finance, payoutAccounts, commission, history } = q.data;
   const act = async (action: string, r?: string) => {
     setBusy(action);
     try {
@@ -98,6 +99,7 @@ export default function SellerAdminPage({ params }: { params: Promise<{ id: stri
           ) : <Empty title={t('Sin métodos de cobro registrados')} />}
         </Card>}
       </div>
+      {commission && <SellerCommissionCard sellerId={id} data={commission} onChanged={() => q.refetch()} />}
       <Card className="mt-5">
         <CardHeader title={t('Historial de estado')} />
         {history.length ? (

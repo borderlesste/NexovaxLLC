@@ -27,6 +27,7 @@ import { fromMinor, toMinor } from '../common/money';
 import { slugify } from '../common/slug';
 import { invalidateUserCache, RequestUser, RoleCode } from '../auth/auth';
 import { mediaUrl } from '../catalog/catalog.sql';
+import { describeSellerCommission, parseSellerCommission, sellerCommissionGroupCode, SellerCommissionInput, SellerCommissionVersion } from './seller-commission';
 import { postSaleAllocation } from '../checkout/sale-ledger';
 import { attributeInput, attributeOptions } from '../common/attributes';
 import { MailService } from '../mail/mail.service';
@@ -282,6 +283,10 @@ export class AdminService {
               (select count(*) from public.products p where p.seller_id = s.id and p.status <> 'ARCHIVED')::int as products,
               (select coalesce(sum(sofs.customer_total),0)::text from public.seller_orders so
                  join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id where so.seller_id = s.id) as sales,
+              (select d.percentage_rate::text from public.business_rule_groups g
+                 join public.business_rule_versions v on v.rule_group_id = g.id and v.status = 'ACTIVE' and v.effective_from <= now() and (v.effective_to is null or v.effective_to > now())
+                 join public.commission_rule_definitions d on d.rule_version_id = v.id
+                where g.rule_type_code = 'PLATFORM_COMMISSION' and g.scope_type_code = 'SELLER' and g.scope_seller_id = s.id limit 1) as own_commission,
               count(*) over() as total
          from public.sellers s join public.users u on u.id = s.owner_user_id left join public.user_profiles up on up.user_id = u.id
          left join public.seller_store_profiles ssp on ssp.seller_id = s.id
@@ -296,7 +301,7 @@ export class AdminService {
     return {
       items: rows.map((r: any) => ({
         id: r.id, slug: r.slug, name: r.name, email: r.email, owner: r.owner, status: r.status, verificationStatus: r.verification_status,
-        createdAt: r.created_at, products: r.products, sales: r.sales, logoUrl: r.logo_asset_id ? mediaUrl(r.logo_asset_id) : null,
+        createdAt: r.created_at, products: r.products, sales: r.sales, ownCommission: r.own_commission != null ? Number(r.own_commission) : null, logoUrl: r.logo_asset_id ? mediaUrl(r.logo_asset_id) : null,
       })),
       total: rows[0] ? Number(rows[0].total) : 0,
       counts,
@@ -308,7 +313,7 @@ export class AdminService {
   async sellerDetail(user: RequestUser, sellerId: string) {
     const admin = user.roles.includes('ADMIN') || user.roles.includes('SUPER_ADMIN');
     const store = await this.sellers.store(sellerId);
-    const [owner, stats, accounts] = await Promise.all([
+    const [owner, stats, accounts, commission] = await Promise.all([
       this.db.one(
         `select u.id, u.email::text as email, coalesce(up.display_name, u.email::text) as name, up.phone, u.created_at
            from public.sellers s join public.users u on u.id = s.owner_user_id left join public.user_profiles up on up.user_id = u.id where s.id = $1`,
@@ -316,12 +321,13 @@ export class AdminService {
       ),
       admin ? this.sellers.finance(sellerId, 365) : null,
       admin ? this.sellers.payoutAccounts(sellerId) : null,
+      admin ? this.sellerCommission(sellerId) : null,
     ]);
     const history = await this.db.many(
       `select h.from_status, h.to_status, h.reason, h.created_at from public.seller_status_history h where h.seller_id = $1 order by h.created_at desc limit 20`,
       [sellerId],
     );
-    return { store, owner, finance: stats, payoutAccounts: accounts, history };
+    return { store, owner, finance: stats, payoutAccounts: accounts, commission, history };
   }
 
   /** Internal review of an active store's declared tax details (receipts, KYB). It gives no public badge. */
@@ -694,6 +700,115 @@ export class AdminService {
         where g.code = 'RD-GLOBAL-COMMISSION' order by v.effective_from desc limit 1`, // stable internal rule code
     );
     return r ? { versionId: r.id, rate: Number(r.rate), effectiveFrom: r.effective_from } : null;
+  }
+
+  // ------------------------------------------------------------------ per-store commission
+  /** The store's own commission (if any), the global one and the store's history of own rates. */
+  async sellerCommission(sellerId: string) {
+    const [global, versions] = await Promise.all([
+      this.currentCommission(),
+      this.db.many<SellerCommissionVersion>(
+        `select v.id, d.percentage_rate::text as rate, v.status, v.effective_from, v.effective_to, v.notes,
+                coalesce(up.display_name, u.email::text) as by
+           from public.business_rule_groups g
+           join public.business_rule_versions v on v.rule_group_id = g.id and v.status in ('ACTIVE','SCHEDULED','SUPERSEDED','EXPIRED')
+           join public.commission_rule_definitions d on d.rule_version_id = v.id
+           left join public.users u on u.id = v.created_by left join public.user_profiles up on up.user_id = u.id
+          where g.rule_type_code = 'PLATFORM_COMMISSION' and g.scope_type_code = 'SELLER' and g.scope_seller_id = $1
+          order by v.effective_from desc, v.version_number desc limit 20`,
+        [sellerId],
+      ),
+    ]);
+    return describeSellerCommission(versions, global?.rate ?? null);
+  }
+
+  /**
+   * Gives the store its own commission from now on (replacing any previous own rate), optionally until a date;
+   * after that date checkout charges the global commission again. Every version keeps who set it (rule history).
+   */
+  async setSellerCommission(admin: RequestUser, sellerId: string, input: SellerCommissionInput) {
+    const { rate, until, note } = parseSellerCommission(input);
+    const owner = await this.db.tx(async (c) => {
+      const s = await this.db.one<{ owner_user_id: string }>(`select owner_user_id from public.sellers where id = $1 for update`, [sellerId], c);
+      if (!s) throw notFound('Vendedor');
+      let g = await this.db.one<{ id: string }>(
+        `select id from public.business_rule_groups where rule_type_code = 'PLATFORM_COMMISSION' and scope_type_code = 'SELLER' and scope_seller_id = $1 for update`,
+        [sellerId],
+        c,
+      );
+      if (!g)
+        g = await this.db.one<{ id: string }>(
+          `insert into public.business_rule_groups (rule_type_code, code, name, description, scope_type_code, scope_seller_id, priority, application_mode, created_by)
+           values ('PLATFORM_COMMISSION',$1,'Comisión propia de la tienda','Sustituye a la comisión global para esta tienda mientras está vigente.','SELLER',$2,0,'EXCLUSIVE',$3) returning id`,
+          [sellerCommissionGroupCode(sellerId), sellerId, admin.id],
+          c,
+        );
+      const v = await this.db.one<{ id: string }>(
+        `select (public.create_business_rule_version($1,$2,'{}'::jsonb,$3,'APPLICATION','Comisión propia de la tienda desde administración',null)).id as id`,
+        [g!.id, admin.id, note],
+        c,
+      );
+      await this.db.exec(
+        `insert into public.commission_rule_definitions (rule_version_id, calculation_type, calculation_base_code, percentage_rate, rounding_mode)
+         values ($1,'PERCENTAGE','PRODUCT_AFTER_DISCOUNT',$2,'ROUND_HALF_UP')`,
+        [v!.id, rate.toFixed(4)],
+        c,
+      );
+      await this.db.exec(`select public.publish_business_rule_version($1,$2,now(),'APPLICATION','Comisión propia de la tienda desde administración',null)`, [v!.id, admin.id], c);
+      if (until) await this.db.exec(`update public.business_rule_versions set effective_to = $2, updated_by = $3 where id = $1`, [v!.id, until.toISOString(), admin.id], c);
+      return s.owner_user_id;
+    });
+    this.sellerLog.log(`seller ${sellerId}: own commission ${(rate * 100).toFixed(2)} %${until ? ` until ${until.toISOString()}` : ''} by ${admin.id}`);
+    const pct = `${Number((rate * 100).toFixed(2))} %`;
+    const day = until ? until.toISOString().slice(0, 10) : null;
+    await this.notifications.notify(owner, {
+      category: 'PAYMENTS', eventType: 'SELLER_COMMISSION_CHANGED', entityType: 'SELLER', entityId: sellerId, url: '/vendedor/finanzas',
+      dedupeKey: `seller-commission-${sellerId}-${Date.now()}`,
+      title: `Tu comisión ahora es ${pct}`,
+      body: day ? `Se aplica a tus ventas desde hoy hasta el ${day}. Después vuelve la comisión general.` : 'Se aplica a tus ventas desde hoy.',
+      localized: {
+        en: { title: `Your commission is now ${pct}`, body: day ? `It applies to your sales from today until ${day}. After that, the standard commission applies again.` : 'It applies to your sales from today.' },
+        fr: { title: `Votre commission est maintenant de ${pct}`, body: day ? `Elle s'applique à vos ventes dès aujourd'hui jusqu'au ${day}. Ensuite, la commission générale s'applique à nouveau.` : `Elle s'applique à vos ventes dès aujourd'hui.` },
+        ht: { title: `Komisyon ou kounye a se ${pct}`, body: day ? `Li aplike sou vant ou yo depi jodi a jiska ${day}. Apre sa, komisyon jeneral la tounen.` : 'Li aplike sou vant ou yo depi jodi a.' },
+        pt: { title: `Sua comissão agora é ${pct}`, body: day ? `Ela vale para suas vendas a partir de hoje até ${day}. Depois disso, volta a comissão geral.` : 'Ela vale para suas vendas a partir de hoje.' },
+      },
+    });
+    return this.sellerCommission(sellerId);
+  }
+
+  /** Ends the store's own commission now; from this moment the store pays the global commission. */
+  async endSellerCommission(admin: RequestUser, sellerId: string) {
+    const owner = await this.db.tx(async (c) => {
+      const s = await this.db.one<{ owner_user_id: string }>(`select owner_user_id from public.sellers where id = $1 for update`, [sellerId], c);
+      if (!s) throw notFound('Vendedor');
+      const ended = await this.db.many(
+        `update public.business_rule_versions v set effective_to = now(), updated_by = $2
+           from public.business_rule_groups g
+          where g.id = v.rule_group_id and g.rule_type_code = 'PLATFORM_COMMISSION' and g.scope_type_code = 'SELLER' and g.scope_seller_id = $1
+            and v.status = 'ACTIVE' and v.effective_from < now() and (v.effective_to is null or v.effective_to > now())
+          returning v.id`,
+        [sellerId, admin.id],
+        c,
+      );
+      if (!ended.length) throw conflict('SELLER_COMMISSION_NONE', 'Esta tienda no tiene una comisión propia vigente.');
+      return s.owner_user_id;
+    });
+    this.sellerLog.log(`seller ${sellerId}: own commission ended by ${admin.id}`);
+    const global = await this.currentCommission();
+    const pct = global ? `${Number((global.rate * 100).toFixed(2))} %` : '';
+    await this.notifications.notify(owner, {
+      category: 'PAYMENTS', eventType: 'SELLER_COMMISSION_CHANGED', entityType: 'SELLER', entityId: sellerId, url: '/vendedor/finanzas',
+      dedupeKey: `seller-commission-${sellerId}-${Date.now()}`,
+      title: `Tu comisión vuelve a la general${pct ? ` (${pct})` : ''}`,
+      body: 'Se aplica a tus ventas desde hoy.',
+      localized: {
+        en: { title: `Your commission is back to the standard rate${pct ? ` (${pct})` : ''}`, body: 'It applies to your sales from today.' },
+        fr: { title: `Votre commission revient au taux général${pct ? ` (${pct})` : ''}`, body: `Elle s'applique à vos ventes dès aujourd'hui.` },
+        ht: { title: `Komisyon ou tounen nan to jeneral la${pct ? ` (${pct})` : ''}`, body: 'Li aplike sou vant ou yo depi jodi a.' },
+        pt: { title: `Sua comissão volta à taxa geral${pct ? ` (${pct})` : ''}`, body: 'Ela vale para suas vendas a partir de hoje.' },
+      },
+    });
+    return this.sellerCommission(sellerId);
   }
 
   async payouts(q: { status?: string }) {
