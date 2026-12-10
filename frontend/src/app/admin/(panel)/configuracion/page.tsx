@@ -26,6 +26,7 @@ import { ProductAiEditor } from '@/components/admin/product-ai-editor';
 import { FxRatesEditor } from '@/components/admin/fx-rates-editor';
 import { SellerBalanceSettingsCard } from '@/components/admin/seller-balance-settings';
 import { TaxFormsSettingsCard } from '@/components/admin/tax-forms-settings';
+import { RollingReserveSettingsCard } from '@/components/admin/rolling-reserve-settings';
 import { HomeLayoutEditor } from '@/components/admin/home-layout-editor';
 import { FlashDealsAdmin } from '@/components/admin/flash-deals-admin';
 import { TaxRegionsDialog } from '@/components/admin/tax-regions';
@@ -344,6 +345,7 @@ export default function SettingsPage() {
               </div>
             </Card>
             <SellerBalanceSettingsCard value={s['finance.seller_balance']} onChange={(v) => set('finance.seller_balance', v)} />
+            <RollingReserveSettingsCard value={s['finance.rolling_reserve']} onChange={(v) => set('finance.rolling_reserve', v)} />
             <TaxFormsSettingsCard value={s['finance.tax_forms']} onChange={(v) => set('finance.tax_forms', v)} />
             </>
           )}

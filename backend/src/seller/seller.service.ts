@@ -1590,6 +1590,8 @@ export class SellerService {
       // Money the store owes the marketplace comes out of the available balance before any withdrawal.
       await this.balances.recoverDebt(sellerId, currency, c);
       await this.db.exec(`select 1 from public.seller_balance_projections where seller_id = $1 and currency_code = $2 for update`, [sellerId, currency], c);
+      // The part held by the rolling reserve (new stores) can't be withdrawn until its date.
+      await this.balances.assertWithdrawable(sellerId, currency, amount, c);
       return this.db.one(
         `select public.request_seller_payout($1,$2,$3,$4,$5,$6,$7,$8,now()) as id`,
         [sellerId, currency, input.accountId, fromMinor(amount), input.idempotencyKey, user.id, 'Solicitud desde el panel del vendedor', randomUUID()],

@@ -508,7 +508,11 @@ export class SellerController {
     // …and pay any debt with the money just released (also done by a job and before every payout).
     const currency = await this.db.one<{ c: string }>(`select currency_code as c from public.seller_balance_projections where seller_id = $1 and receivable_amount > 0 and available_amount > 0 limit 1`, [sid]).catch(() => null);
     if (currency) await this.db.tx((c) => this.balances.recoverDebt(sid, currency.c, c)).catch(() => undefined);
-    return this.seller.finance(sid, Math.min(Math.max(Number(days) || 30, 7), 365));
+    const [fin, reserve] = await Promise.all([
+      this.seller.finance(sid, Math.min(Math.max(Number(days) || 30, 7), 365)),
+      this.balances.reserveSummary(sid).catch(() => null),
+    ]);
+    return { ...fin, reserve };
   }
 
   /** Every balance movement between two dates with opening/closing balances (history, CSV and monthly PDF). */

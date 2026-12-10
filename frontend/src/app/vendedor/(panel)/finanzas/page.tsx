@@ -3,7 +3,7 @@ import { t } from '@/lib/i18n';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Box, Building2, Coins, FileText, Landmark, Percent, ShoppingCart, SlidersHorizontal, Undo2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, Box, Building2, Coins, FileText, Landmark, Percent, ShieldCheck, ShoppingCart, SlidersHorizontal, Undo2, Wallet, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { fmtDate, money, uid } from '@/lib/utils';
@@ -34,6 +34,9 @@ export default function SellerFinancePage() {
   const d = q.data;
   const cur = payCurrency ?? d.currency;
   const available = cur === d.currency ? d.balances.available : (d.otherBalances ?? []).find((b: any) => b.currency === cur)?.available ?? '0';
+  // Part of the balance may be held by the rolling reserve (new stores) until its date.
+  const reserve = d.reserve ?? null;
+  const withdrawable = cur === d.currency && reserve ? reserve.withdrawable : available;
   const verified = (accounts.data ?? []).filter((a: any) => a.verificationStatus === 'VERIFIED' && a.status === 'ACTIVE' && (a.metadata?.currency ?? cur) === cur);
   const request = async () => {
     setBusy(true);
@@ -75,7 +78,7 @@ export default function SellerFinancePage() {
     <>
       <PageHeader crumbs={[{ label: t('Mi tienda') }, { label: t('Finanzas') }]} title={t('Finanzas de mi tienda')} description={t('Consulta tus ventas, ganancias, comisiones y retiros.')}
         actions={<><Button variant="secondary" asChild><Link href="/vendedor/finanzas/datos-fiscales">{t('Datos fiscales')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/finanzas/estado-de-cuenta"><FileText /> {t('Estado de cuenta')}</Link></Button><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option><option value={365}>{t('Último año')}</option></Select>
-          <Button onClick={() => { setF({ accountId: verified[0]?.id ?? '', amount: String(Number(d.balances.available)) }); setOpen(true); }} disabled={Number(d.balances.available) <= 0}><Landmark /> {t('Solicitar retiro')}</Button></>} />
+          <Button onClick={() => { setF({ accountId: verified[0]?.id ?? '', amount: String(Number(reserve ? reserve.withdrawable : d.balances.available)) }); setOpen(true); }} disabled={Number(reserve ? reserve.withdrawable : d.balances.available) <= 0}><Landmark /> {t('Solicitar retiro')}</Button></>} />
       {tax.data && !tax.data.canWithdraw && (
         <Card className="mb-5 border-amber-200 bg-amber-50 p-5 text-sm" data-tax-form-required>
           <div className="flex flex-wrap items-start gap-3">
@@ -98,6 +101,21 @@ export default function SellerFinancePage() {
                 {d.debtAutoRecovery ? t('Se descuenta automáticamente de tu saldo disponible a medida que se liberan tus próximas ventas.') : t('El equipo de finanzas te contactará para acordar cómo saldarlo.')}</p>
             </div>
             <Button size="sm" variant="secondary" asChild><Link href="/vendedor/finanzas/estado-de-cuenta">{t('Ver detalle')}</Link></Button>
+          </div>
+        </Card>
+      )}
+      {reserve && (Number(reserve.held) > 0 || reserve.rule?.applies) && (
+        <Card className="mb-5 border-amber-200 bg-amber-50 p-5 text-sm" data-seller-reserve>
+          <div className="flex flex-wrap items-start gap-3">
+            <ShieldCheck className="mt-0.5 size-5 text-amber-700" />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold text-amber-900">{t('Reserva de seguridad: {a} retenidos', { a: money(reserve.held, reserve.currency) })}</p>
+              <p className="mt-1 text-amber-900/80">
+                {reserve.rule?.applies ? t('Como tienda nueva, el {p} % de cada venta liberada queda retenido {d} días para cubrir posibles reembolsos o disputas; luego pasa solo a tu saldo para retirar.', { p: reserve.rule.percent, d: reserve.rule.holdDays }) : t('Lo retenido de ventas anteriores se libera solo en su fecha.')}{' '}
+                {t('Puedes retirar ahora: {a}.', { a: money(reserve.withdrawable, reserve.currency) })}
+                {reserve.nextRelease ? ` ${t('Próxima liberación: {a} el {b}.', { a: money(reserve.nextRelease.amount, reserve.currency), b: fmtDate(reserve.nextRelease.at) })}` : ''}
+              </p>
+            </div>
           </div>
         </Card>
       )}
@@ -165,7 +183,7 @@ export default function SellerFinancePage() {
           </div>
         </Card>
       )}
-      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setPayCurrency(null); }} title={t('Solicitar retiro')} description={`${t('Saldo disponible')}: ${money(available, cur)}`}
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setPayCurrency(null); }} title={t('Solicitar retiro')} description={withdrawable !== available ? `${t('Saldo disponible')}: ${money(available, cur)} · ${t('Puedes retirar ahora: {a}.', { a: money(withdrawable, cur) })}` : `${t('Saldo disponible')}: ${money(available, cur)}`}
         footer={<><Button variant="secondary" onClick={() => setOpen(false)}>{t('Cancelar')}</Button><Button onClick={request} loading={busy} disabled={!f.accountId || !(Number(f.amount) > 0)}>{t('Solicitar')}</Button></>}>
         {verified.length ? (
           <div className="grid gap-4">

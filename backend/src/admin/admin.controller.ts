@@ -94,6 +94,16 @@ export class SellerAdjustmentDto {
   @IsString() @Length(8, 80) idempotencyKey: string;
   @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
 }
+export class SellerReserveOverrideDto {
+  @IsIn(['EXEMPT', 'CUSTOM']) mode: 'EXEMPT' | 'CUSTOM';
+  @IsOptional() @ToNumber() @IsNumber({ maxDecimalPlaces: 2 }, { message: 'El porcentaje debe ser un número.' }) @Min(0) @Max(100) percent?: number;
+  @IsOptional() @ToNumber() @IsInt() @Min(1) @Max(365) holdDays?: number;
+  @IsCleanText(5, 300) note: string;
+}
+export class SellerReserveReleaseDto {
+  @IsCleanText(5, 300) note: string;
+  @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
+}
 export class SettingsDto {
   @IsOptional() @IsObject() settings?: Record<string, any>;
   @IsOptional() @ToNumber() @IsNumber({ maxDecimalPlaces: 4 }, { message: 'La comisión debe ser un número.' }) @Min(0) @Max(0.5) commissionRate?: number;
@@ -408,6 +418,31 @@ export class AdminController {
   @Post('sellers/:id/balance-adjustments')
   sellerAdjustment(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SellerAdjustmentDto) {
     return this.sellerBalances.adjust(user, id, { ...dto, reason: dto.reason ?? '' });
+  }
+
+  /** Rolling reserve of one store: held money, its rule and the team exception. */
+  @Roles('ADMIN')
+  @Get('sellers/:id/reserve')
+  sellerReserve(@Param('id', ParseUUIDPipe) id: string) {
+    return this.sellerBalances.reserveSummary(id);
+  }
+
+  @Roles('ADMIN')
+  @Put('sellers/:id/reserve-override')
+  sellerReserveOverride(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SellerReserveOverrideDto) {
+    return this.sellerBalances.setReserveOverride(user, id, dto);
+  }
+
+  @Roles('ADMIN')
+  @Delete('sellers/:id/reserve-override')
+  clearSellerReserveOverride(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.sellerBalances.clearReserveOverride(user, id);
+  }
+
+  @Roles('ADMIN')
+  @Post('sellers/:id/reserve/release')
+  releaseSellerReserve(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SellerReserveReleaseDto) {
+    return this.sellerBalances.releaseReserveEarly(user, id, dto);
   }
 
   /** The store's account statement, as the store sees it (Vendedor → Finanzas → Estado de cuenta). */

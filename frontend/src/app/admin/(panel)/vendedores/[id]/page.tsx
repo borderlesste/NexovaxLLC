@@ -21,6 +21,7 @@ import { Textarea } from '@/components/ui/input';
 import { statusInfo } from '@/lib/status';
 import { SellerCommissionCard } from '@/components/admin/seller-commission-card';
 import { SellerBalanceCard } from '@/components/admin/seller-balance-card';
+import { SellerReserveCard } from '@/components/admin/seller-reserve-card';
 
 export default function SellerAdminPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -102,6 +103,7 @@ export default function SellerAdminPage({ params }: { params: Promise<{ id: stri
         </Card>}
       </div>
       {finance && isAdmin && <SellerBalanceCard sellerId={id} onChanged={() => q.refetch()} />}
+      {finance && isAdmin && <SellerReserveCard sellerId={id} onChanged={() => q.refetch()} />}
       {commission && <SellerCommissionCard sellerId={id} data={commission} onChanged={() => q.refetch()} />}
       <Card className="mt-5">
         <CardHeader title={t('Historial de estado')} />

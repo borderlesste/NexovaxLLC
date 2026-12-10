@@ -66,6 +66,15 @@ export class JobsService {
     });
   }
 
+  /** Rolling reserve: holds the configured share of every newly released sale of new stores (Admin → Configuración → Comisiones). */
+  @Cron(CronExpression.EVERY_30_MINUTES)
+  syncReserveHolds() {
+    return this.run('syncReserveHolds', 30, async () => {
+      const n = await this.sellerBalances.syncReserveHolds(null);
+      return n ? `Reserve holds created: ${n}` : null;
+    });
+  }
+
   /** Tax form reminders: stores close to the 1099-K without a form, and W-8 forms about to expire (Admin → Configuración → Comisiones). */
   @Cron('0 14 * * *')
   remindTaxForms() {

@@ -158,8 +158,10 @@ export class PayoutSchedulesService {
               c,
             );
             const busy = await this.db.one(`select 1 from public.payouts where seller_id = $1 and status = any($2::text[]) limit 1`, [s.seller_id, OPEN_PAYOUT], c);
-            const amount = toMinor(now?.available ?? 0);
-            if (busy || amount <= 0n || amount < minimum) return null;
+            // Money held by the rolling reserve stays; only the withdrawable part is requested.
+            const amount = now ? (await this.balances.withdrawable(s.seller_id, s.currency_code, c)).withdrawable : 0n;
+            if (busy) return null;
+            if (amount <= 0n || amount < minimum) return { id: null as string | null, skipped: now && toMinor(now.available) >= minimum ? 'SKIPPED_RESERVE_HELD' : 'SKIPPED_BELOW_MINIMUM' };
             return this.db.one(
               `select public.request_seller_payout($1,$2,$3,$4,$5,$6,$7,$8,now()) as id`,
               [s.seller_id, s.currency_code, s.payout_account_id, fromMinor(amount), `auto-payout:${s.seller_id}:${s.currency_code}:${onlySellerId ? randomUUID() : day}`,
@@ -168,6 +170,7 @@ export class PayoutSchedulesService {
             );
           });
           if (!r) result = 'SKIPPED_OPEN_PAYOUT';
+          else if ('skipped' in r && r.skipped) result = r.skipped;
           else {
             payoutId = r.id;
             result = 'REQUESTED';
