@@ -24,6 +24,7 @@ import { normalizeStoreHero, StoreHero } from '../catalog/hero';
 import { realOrder, TEST_PENDING } from '../common/live-orders';
 import { inPreviousWindow, inWindow, sellerNetExpr, sellerOrderRefunds, soldSellerOrder } from '../common/sales-sql';
 import { SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
+import { TaxFormsService } from './tax-forms.service';
 import { ADJUSTMENT_BATCH, SellerBalanceService } from './seller-balance.service';
 
 type EntityType = 'INDIVIDUAL' | 'SOLE_PROPRIETOR' | 'COMPANY' | 'PARTNERSHIP' | 'NONPROFIT' | 'OTHER';
@@ -120,6 +121,7 @@ export class SellerService {
     private readonly policies: PoliciesService,
     private readonly translations: ProductTranslationsService,
     private readonly balances: SellerBalanceService,
+    private readonly taxForms: TaxFormsService,
   ) {}
 
   // ------------------------------------------------------------------ onboarding
@@ -1579,6 +1581,8 @@ export class SellerService {
       throw conflict('PAYOUT_ACCOUNT_NOT_VERIFIED', 'El método de cobro debe estar verificado por el equipo del marketplace antes de retirar.');
     const amount = toMinor(input.amount);
     if (amount <= 0n) throw badRequest('PAYOUT_AMOUNT_INVALID', 'Indica un monto mayor que 0.');
+    // US tax documentation (W-9 / W-8BEN) first, when the marketplace asks for it (Admin → Configuración → Comisiones).
+    await this.taxForms.assertCanWithdraw(sellerId);
     const r = await this.db.tx(async (c) => {
       // Two withdrawals sent at once must not both spend the same balance: serialize them on the store
       // (and on its balance row) so request_seller_payout checks the balance the previous one left.

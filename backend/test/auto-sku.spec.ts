@@ -69,7 +69,7 @@ describe('saving a product without SKUs', () => {
       }),
     };
     const settings = { currency: () => 'USD', get: () => true };
-    const seller = new SellerService(db as any, settings as any, {} as any, {} as any, {} as any, { enqueue: async () => undefined } as any, {} as any);
+    const seller = new SellerService(db as any, settings as any, {} as any, {} as any, {} as any, { enqueue: async () => undefined } as any, {} as any, {} as any);
     jest.spyOn(seller, 'setPrice').mockResolvedValue(undefined);
     jest.spyOn(seller, 'setStock').mockResolvedValue(undefined);
     jest.spyOn(seller, 'getProduct').mockResolvedValue({} as any);

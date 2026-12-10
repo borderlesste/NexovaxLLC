@@ -854,6 +854,76 @@ export class MailService {
     });
   }
 
+  /** The team approved or rejected the store's tax form (W-9 / W-8BEN). */
+  async taxFormReviewed(formId: string) {
+    const f = await this.db.one(`select seller_id, form_type, status, review_note from public.nx_seller_tax_forms where id = $1`, [formId]);
+    if (!f || (f.status !== 'APPROVED' && f.status !== 'REJECTED')) return;
+    const s = await this.sellerContact(f.seller_id);
+    if (!s) return;
+    const t = tr(s.locale);
+    const form = f.form_type === 'W9' ? 'W-9' : f.form_type === 'W8BEN' ? 'W-8BEN' : 'W-8BEN-E';
+    const ok = f.status === 'APPROVED';
+    const copy = ok
+      ? [t('Datos fiscales aprobados', 'Tax information approved', 'Informations fiscales approuvées', 'Enfòmasyon fiskal apwouve', 'Dados fiscais aprovados'),
+         t(`Aprobamos tu formulario ${form}.`, `We approved your ${form} form.`, `Nous avons approuvé votre formulaire ${form}.`, `Nou apwouve fòm ${form} ou a.`, `Aprovamos o seu formulário ${form}.`)]
+      : [t('Corrige tus datos fiscales', 'Please correct your tax information', 'Corrigez vos informations fiscales', 'Korije enfòmasyon fiskal ou', 'Corrija os seus dados fiscais'),
+         t(`No pudimos aprobar tu formulario ${form}. Revisa el motivo y fírmalo de nuevo.`, `We couldn’t approve your ${form} form. Check the reason and sign it again.`, `Nous n’avons pas pu approuver votre formulaire ${form}. Consultez le motif et signez-le de nouveau.`, `Nou pa t ka apwouve fòm ${form} ou a. Gade rezon an epi siyen l ankò.`, `Não conseguimos aprovar o seu formulário ${form}. Veja o motivo e assine-o novamente.`)];
+    const reason = !ok && f.review_note ? `<b>${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}:</b> ${esc(f.review_note)}` : '';
+    await this.send({
+      template: `PAYOUT_TAX_FORM_${f.status}`,
+      dedupeKey: `tax-form-review:${formId}`,
+      to: s.email,
+      userId: s.ownerUserId,
+      entityType: 'SELLER',
+      entityId: f.seller_id,
+      message: layout({
+        locale: s.locale,
+        subject: copy[0],
+        preheader: copy[1],
+        title: copy[0],
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(copy[1].charAt(0).toLowerCase() + copy[1].slice(1))}`) + (reason ? p(reason) : ''),
+        cta: { label: t('Ver mis datos fiscales', 'View my tax information', 'Voir mes informations fiscales', 'Wè enfòmasyon fiskal mwen', 'Ver meus dados fiscais'), url: `${webUrl()}/vendedor/finanzas/datos-fiscales` },
+        text: [copy[1], !ok && f.review_note ? `${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}: ${f.review_note}` : ''].filter(Boolean).join('\n'),
+      }),
+    });
+  }
+
+  /** Reminder to sign (or renew) the tax form: close to the 1099-K without one, or a W-8 about to expire / expired. */
+  async taxFormReminder(sellerId: string, kind: 'THRESHOLD' | 'EXPIRING' | 'EXPIRED', dedupeKey: string) {
+    const s = await this.sellerContact(sellerId);
+    if (!s) return;
+    const t = tr(s.locale);
+    const copy = {
+      THRESHOLD: [t('Completa tus datos fiscales', 'Complete your tax information', 'Complétez vos informations fiscales', 'Ranpli enfòmasyon fiskal ou', 'Complete os seus dados fiscais'),
+        t('Tus ventas de este año se acercan al límite en que debemos informarlas al IRS (formulario 1099-K). Firma tu formulario W-9 (EE. UU.) o W-8BEN (fuera de EE. UU.) para seguir cobrando sin interrupciones.',
+          'Your sales this year are getting close to the level at which we must report them to the IRS (Form 1099-K). Sign your W-9 (US) or W-8BEN (outside the US) form to keep getting paid without interruptions.',
+          'Vos ventes de cette année approchent du seuil à partir duquel nous devons les déclarer à l’IRS (formulaire 1099-K). Signez votre formulaire W-9 (États-Unis) ou W-8BEN (hors États-Unis) pour continuer à être payé sans interruption.',
+          'Vant ou yo ane sa a ap pwoche limit kote nou dwe deklare yo bay IRS (fòm 1099-K). Siyen fòm W-9 (Etazini) oswa W-8BEN (andeyò Etazini) ou a pou w kontinye touche san entèripsyon.',
+          'As suas vendas deste ano estão se aproximando do limite em que devemos informá-las ao IRS (formulário 1099-K). Assine o seu formulário W-9 (EUA) ou W-8BEN (fora dos EUA) para continuar recebendo sem interrupções.')],
+      EXPIRING: [t('Tu formulario W-8 está por vencer', 'Your W-8 form is about to expire', 'Votre formulaire W-8 va bientôt expirer', 'Fòm W-8 ou a pral ekspire', 'O seu formulário W-8 está para vencer'),
+        t('Tu formulario W-8 vence el 31 de diciembre. Fírmalo de nuevo para que tus retiros no se detengan.', 'Your W-8 form expires on December 31. Sign it again so your payouts don’t stop.', 'Votre formulaire W-8 expire le 31 décembre. Signez-le de nouveau pour que vos versements ne s’arrêtent pas.', 'Fòm W-8 ou a ekspire 31 desanm. Siyen l ankò pou retrè ou yo pa kanpe.', 'O seu formulário W-8 vence em 31 de dezembro. Assine-o novamente para que os seus saques não parem.')],
+      EXPIRED: [t('Tu formulario W-8 venció', 'Your W-8 form has expired', 'Votre formulaire W-8 a expiré', 'Fòm W-8 ou a ekspire', 'O seu formulário W-8 venceu'),
+        t('Tu formulario W-8 venció. Fírmalo de nuevo para volver a retirar tu dinero.', 'Your W-8 form has expired. Sign it again to withdraw your money.', 'Votre formulaire W-8 a expiré. Signez-le de nouveau pour retirer votre argent.', 'Fòm W-8 ou a ekspire. Siyen l ankò pou w ka retire lajan ou.', 'O seu formulário W-8 venceu. Assine-o novamente para voltar a sacar o seu dinheiro.')],
+    }[kind];
+    await this.send({
+      template: `PAYOUT_TAX_FORM_${kind}`,
+      dedupeKey,
+      to: s.email,
+      userId: s.ownerUserId,
+      entityType: 'SELLER',
+      entityId: sellerId,
+      message: layout({
+        locale: s.locale,
+        subject: copy[0],
+        preheader: copy[1],
+        title: copy[0],
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(copy[1].charAt(0).toLowerCase() + copy[1].slice(1))}`),
+        cta: { label: t('Firmar mis datos fiscales', 'Sign my tax information', 'Signer mes informations fiscales', 'Siyen enfòmasyon fiskal mwen', 'Assinar meus dados fiscais'), url: `${webUrl()}/vendedor/finanzas/datos-fiscales` },
+        text: copy[1],
+      }),
+    });
+  }
+
   async payoutUpdated(payoutId: string, action: 'MARK_PAID' | 'FAIL' | 'CANCEL', detail?: string) {
     const po = await this.db.one(`select seller_id, public_number, requested_amount::text as amount, currency_code from public.payouts where id = $1`, [payoutId]);
     if (!po) return;

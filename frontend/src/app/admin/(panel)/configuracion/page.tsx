@@ -25,6 +25,7 @@ import { ProductTranslationEditor } from '@/components/admin/product-translation
 import { ProductAiEditor } from '@/components/admin/product-ai-editor';
 import { FxRatesEditor } from '@/components/admin/fx-rates-editor';
 import { SellerBalanceSettingsCard } from '@/components/admin/seller-balance-settings';
+import { TaxFormsSettingsCard } from '@/components/admin/tax-forms-settings';
 import { HomeLayoutEditor } from '@/components/admin/home-layout-editor';
 import { FlashDealsAdmin } from '@/components/admin/flash-deals-admin';
 import { TaxRegionsDialog } from '@/components/admin/tax-regions';
@@ -168,6 +169,11 @@ export default function SettingsPage() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-settings'], queryFn: () => get('/admin/settings') });
   const [tab, setTab] = useState<string>('general');
+  // Deep link from other screens (e.g. Finanzas → Impuestos → «Configurar umbrales»): ?tab=commissions
+  useEffect(() => {
+    const v = new URLSearchParams(window.location.search).get('tab');
+    if (v && TABS.some(([k]) => k === v)) setTab(v);
+  }, []);
   const [s, setS] = useState<any>(null);
   const [rate, setRate] = useState('');
   const [busy, setBusy] = useState(false);
@@ -338,6 +344,7 @@ export default function SettingsPage() {
               </div>
             </Card>
             <SellerBalanceSettingsCard value={s['finance.seller_balance']} onChange={(v) => set('finance.seller_balance', v)} />
+            <TaxFormsSettingsCard value={s['finance.tax_forms']} onChange={(v) => set('finance.tax_forms', v)} />
             </>
           )}
           {tab === 'shipping' && (

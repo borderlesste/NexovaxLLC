@@ -20,6 +20,7 @@ import { FxRatesService } from './fx/fx-rates.service';
 import { ProcessorPayoutsService } from './payments/processor-payouts.service';
 import { ProcessorFeesService } from './payments/processor-fees.service';
 import { SellerBalanceService } from './seller/seller-balance.service';
+import { TaxFormsService } from './seller/tax-forms.service';
 
 /**
  * Scheduled maintenance (in-process worker for the MVP):
@@ -53,6 +54,7 @@ export class JobsService {
     private readonly processorPayouts: ProcessorPayoutsService,
     private readonly recruitment: RecruitmentService,
     private readonly sellerBalances: SellerBalanceService,
+    private readonly taxForms: TaxFormsService,
   ) {}
 
   /** Stores that owe the marketplace pay it from new available balance (Admin → Configuración → Comisiones). */
@@ -61,6 +63,15 @@ export class JobsService {
     return this.run('recoverSellerDebts', 30, async () => {
       const n = await this.sellerBalances.recoverAllDue();
       return n ? `Seller debts recovered: ${n}` : null;
+    });
+  }
+
+  /** Tax form reminders: stores close to the 1099-K without a form, and W-8 forms about to expire (Admin → Configuración → Comisiones). */
+  @Cron('0 14 * * *')
+  remindTaxForms() {
+    return this.run('remindTaxForms', 60, async () => {
+      const n = await this.taxForms.remind();
+      return n ? `Tax form reminders: ${n}` : null;
     });
   }
 

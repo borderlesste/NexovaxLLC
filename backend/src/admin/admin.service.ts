@@ -6,6 +6,7 @@ import { invalidateCached } from '../common/single-flight';
 import { MARKETPLACE_CURRENCIES } from '../common/currencies';
 import { invalidSecurityControl, normalizeSecurityControls } from '../common/security-controls';
 import { invalidSellerBalance, normalizeSellerBalance } from '../seller/seller-balance-settings';
+import { invalidTaxForms, normalizeTaxForms } from '../seller/tax-forms-settings';
 import { defaultHomeLayout } from '../catalog/home-layout';
 import { Injectable, Logger } from '@nestjs/common';
 import { decrypt } from '../common/crypto';
@@ -1165,7 +1166,7 @@ export class AdminService {
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance']);
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1227,6 +1228,12 @@ export class AdminService {
       const bad = invalidSellerBalance(sb);
       if (bad) throw badRequest('SELLER_BALANCE_SETTINGS_INVALID', bad);
       s['finance.seller_balance'] = normalizeSellerBalance({ ...(await this.settings.get('finance.seller_balance')), ...(sb as any) });
+    }
+    const tf = s['finance.tax_forms'];
+    if (tf != null) {
+      const bad = invalidTaxForms(tf);
+      if (bad) throw badRequest('TAX_FORMS_SETTINGS_INVALID', bad);
+      s['finance.tax_forms'] = normalizeTaxForms({ ...(await this.settings.get('finance.tax_forms')), ...(tf as any) });
     }
     const sa = s['search.analytics'];
     if (sa != null) {

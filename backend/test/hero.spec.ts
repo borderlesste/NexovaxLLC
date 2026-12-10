@@ -63,7 +63,7 @@ describe('store hero (seller panel)', () => {
       }),
       exec: jest.fn(async (sql: string, args: any[]) => { execs.push({ sql, args }); return 1; }),
     };
-    const seller = new SellerService(db as any, {} as any, {} as any, {} as any, {} as any, { enqueue: async () => undefined } as any, {} as any);
+    const seller = new SellerService(db as any, {} as any, {} as any, {} as any, {} as any, { enqueue: async () => undefined } as any, {} as any, {} as any);
     jest.spyOn(seller, 'store').mockResolvedValue({ ok: true } as any);
     const r = await seller.updateStoreHero('seller', { enabled: true, title: 'Verano', subtitle: '', productIds: [id(3), id(2), id(1)] });
     expect(r).toEqual({ ok: true });
@@ -74,7 +74,7 @@ describe('store hero (seller panel)', () => {
 
   it('a hero without products does not query the catalog', async () => {
     const db = { one: jest.fn(), many: jest.fn(async () => []), exec: jest.fn(async (_sql: string, _args: any[]) => 1) };
-    const seller = new SellerService(db as any, {} as any, {} as any, {} as any, {} as any, { enqueue: async () => undefined } as any, {} as any);
+    const seller = new SellerService(db as any, {} as any, {} as any, {} as any, {} as any, { enqueue: async () => undefined } as any, {} as any, {} as any);
     jest.spyOn(seller, 'store').mockResolvedValue({} as any);
     await seller.updateStoreHero('seller', { enabled: false, title: '', subtitle: '', productIds: [] });
     expect(db.many).not.toHaveBeenCalled();

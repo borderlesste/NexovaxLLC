@@ -38,7 +38,7 @@ describe('product free shipping settings over HTTP', () => {
   const put = (body: object, role = 'owner') => request(app.getHttpServer()).put(path).set('x-fixture-role', role).send(body);
   const get = () => request(app.getHttpServer()).get(path).set('x-fixture-role', 'owner');
   beforeAll(async () => {
-    const service = new SellerService(db as any, { currency: async () => currency } as any, {} as any, {} as any, {} as any, { enqueue: async () => undefined } as any, {} as any);
+    const service = new SellerService(db as any, { currency: async () => currency } as any, {} as any, {} as any, {} as any, { enqueue: async () => undefined } as any, {} as any, {} as any);
     const module = await Test.createTestingModule({
       controllers: [SellerController], providers: [
         { provide: SellerService, useValue: service }, { provide: DbService, useValue: db }, { provide: APP_GUARD, useClass: AuthGuard },

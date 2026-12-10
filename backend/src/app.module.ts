@@ -35,6 +35,8 @@ import { OrdersService } from './orders/orders.service';
 import { OrdersController } from './orders/orders.controller';
 import { SellerService } from './seller/seller.service';
 import { SellerBalanceService } from './seller/seller-balance.service';
+import { TaxFormsService } from './seller/tax-forms.service';
+import { AdminTaxController, SellerTaxFormsController } from './seller/tax-forms.controller';
 import { ProductAiService } from './seller/product-ai.service';
 import { ProductPhotoColorsService } from './seller/product-photo-colors.service';
 import { ProductPhotoColorsController } from './seller/product-photo-colors.controller';
@@ -125,7 +127,7 @@ import { FxController } from './fx/fx.controller';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     ScheduleModule.forRoot(),
   ],
-  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, SearchAnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, ProductPhotoColorsController, PreordersController, SellerIdentityController, AdminIdentityController, RecruitmentController],
+  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, SearchAnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, ProductPhotoColorsController, PreordersController, SellerIdentityController, AdminIdentityController, RecruitmentController, SellerTaxFormsController, AdminTaxController],
   providers: [
     DbService,
     IdentityVerificationService,
@@ -141,6 +143,7 @@ import { FxController } from './fx/fx.controller';
     OrdersService,
     SellerService,
     SellerBalanceService,
+    TaxFormsService,
     ProductAiService,
     ProductPhotoColorsService,
     ProductImportService,

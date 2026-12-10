@@ -23,6 +23,7 @@ export default function SellerFinancePage() {
   const q = useQuery({ queryKey: ['seller-finance', days], queryFn: () => get(`/seller/finance?days=${days}`) });
   const payouts = useQuery({ queryKey: ['seller-payouts'], queryFn: () => get('/seller/payouts') });
   const accounts = useQuery({ queryKey: ['payout-accounts'], queryFn: () => get('/seller/payout-accounts') });
+  const tax = useQuery({ queryKey: ['seller-tax-form'], queryFn: () => get('/seller/tax-form') });
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ accountId: '', amount: '' });
   const [idem, setIdem] = useState(uid());
@@ -72,8 +73,20 @@ export default function SellerFinancePage() {
   return (
     <>
       <PageHeader crumbs={[{ label: t('Mi tienda') }, { label: t('Finanzas') }]} title={t('Finanzas de mi tienda')} description={t('Consulta tus ventas, ganancias, comisiones y retiros.')}
-        actions={<><Button variant="secondary" asChild><Link href="/vendedor/finanzas/estado-de-cuenta"><FileText /> {t('Estado de cuenta')}</Link></Button><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option><option value={365}>{t('Último año')}</option></Select>
+        actions={<><Button variant="secondary" asChild><Link href="/vendedor/finanzas/datos-fiscales">{t('Datos fiscales')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/finanzas/estado-de-cuenta"><FileText /> {t('Estado de cuenta')}</Link></Button><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option><option value={365}>{t('Último año')}</option></Select>
           <Button onClick={() => { setF({ accountId: verified[0]?.id ?? '', amount: String(Number(d.balances.available)) }); setOpen(true); }} disabled={Number(d.balances.available) <= 0}><Landmark /> {t('Solicitar retiro')}</Button></>} />
+      {tax.data && !tax.data.canWithdraw && (
+        <Card className="mb-5 border-amber-200 bg-amber-50 p-5 text-sm" data-tax-form-required>
+          <div className="flex flex-wrap items-start gap-3">
+            <AlertTriangle className="mt-0.5 size-5 text-amber-600" />
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-amber-900">{tax.data.status === 'SUBMITTED' ? t('Tus datos fiscales están en revisión') : tax.data.status === 'EXPIRED' ? t('Tu formulario W-8 venció') : t('Firma tu formulario fiscal para poder retirar')}</p>
+              <p className="mt-1 text-amber-900/80">{tax.data.status === 'SUBMITTED' ? t('Podrás retirar cuando el equipo los apruebe.') : t('Es el W-9 si eres de EE. UU. o el W-8BEN si eres de otro país. Toma 3 minutos.')}</p>
+            </div>
+            {tax.data.status !== 'SUBMITTED' && <Button size="sm" asChild><Link href="/vendedor/finanzas/datos-fiscales">{t('Firmar ahora')}</Link></Button>}
+          </div>
+        </Card>
+      )}
       {Number(d.balances.receivable) > 0 && (
         <Card className="mb-5 border-red-200 bg-red-50 p-5 text-sm" data-seller-debt>
           <div className="flex flex-wrap items-start gap-3">

@@ -7,6 +7,7 @@ import { RequestUser } from '../auth/auth';
 import { SettingsService } from '../settings/settings.service';
 import { MailService } from '../mail/mail.service';
 import { SellerBalanceService } from './seller-balance.service';
+import { TaxFormsService } from './tax-forms.service';
 
 export type Frequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
 export interface ScheduleInput {
@@ -50,6 +51,7 @@ export class PayoutSchedulesService {
     private readonly settings: SettingsService,
     private readonly mail: MailService,
     private readonly balances: SellerBalanceService,
+    private readonly taxForms: TaxFormsService,
   ) {}
 
   private async policyMinimum(sellerId: string, currency: string) {
@@ -140,6 +142,7 @@ export class PayoutSchedulesService {
         const open = await this.db.one(`select 1 from public.payouts where seller_id = $1 and status = any($2::text[]) limit 1`, [s.seller_id, OPEN_PAYOUT]);
         if (s.seller_status !== 'ACTIVE') result = 'SKIPPED_STORE_INACTIVE';
         else if (acc?.status !== 'ACTIVE' || acc?.verification_status !== 'VERIFIED') result = 'SKIPPED_ACCOUNT_NOT_VERIFIED';
+        else if (!(await this.taxForms.canWithdraw(s.seller_id))) result = 'SKIPPED_TAX_FORM';
         else if (open) result = 'SKIPPED_OPEN_PAYOUT';
         else if (available <= 0n || available < minimum) result = 'SKIPPED_BELOW_MINIMUM';
         else {

@@ -18,6 +18,7 @@ export const RESULT: Record<string, string> = {
   SKIPPED_BELOW_MINIMUM: 'Omitido: saldo por debajo del mínimo',
   SKIPPED_OPEN_PAYOUT: 'Omitido: ya había un retiro en curso',
   SKIPPED_ACCOUNT_NOT_VERIFIED: 'Omitido: la cuenta de cobro no está verificada',
+  SKIPPED_TAX_FORM: 'Omitido: faltan tus datos fiscales (W-9 o W-8BEN)',
   SKIPPED_STORE_INACTIVE: 'Omitido: la tienda no está activa',
 };
 export const resultLabel = (r?: string | null) => (!r ? '—' : r.startsWith('FAILED') ? t('Falló: {e}', { e: r.slice(8) }) : t(RESULT[r] ?? r));

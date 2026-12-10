@@ -11,6 +11,7 @@ import { DEFAULT_PRODUCT_AI, normalizeProductAi, ProductAiSettings } from '../ca
 import { DEFAULT_FX_RATES, FxRateSettings, normalizeFxRates } from '../fx/fx-settings';
 import { DEFAULT_RECEIPT_TAX_ID, normalizeReceiptTaxId, ReceiptTaxIdSettings } from '../orders/receipt-tax-id';
 import { DEFAULT_SELLER_BALANCE, normalizeSellerBalance, SellerBalanceSettings } from '../seller/seller-balance-settings';
+import { DEFAULT_TAX_FORMS, normalizeTaxForms, TaxFormsSettings } from '../seller/tax-forms-settings';
 
 export interface ShippingRate {
   code: string;
@@ -229,6 +230,7 @@ export interface PlatformSettings {
   'recruitment.kit': RecruitmentKit;
   /** Store balances: automatic debt recovery and manual adjustments (Admin → Configuración → Comisiones). */
   'finance.seller_balance': SellerBalanceSettings;
+  'finance.tax_forms': TaxFormsSettings;
 }
 
 const DEFAULTS: PlatformSettings = {
@@ -296,6 +298,7 @@ const DEFAULTS: PlatformSettings = {
   'search.analytics': DEFAULT_SEARCH_ANALYTICS,
   'recruitment.kit': DEFAULT_RECRUITMENT_KIT,
   'finance.seller_balance': DEFAULT_SELLER_BALANCE,
+  'finance.tax_forms': DEFAULT_TAX_FORMS,
 };
 
 /** Reads/writes versioned, typed platform settings (public.system_setting_values). */
@@ -339,6 +342,7 @@ export class SettingsService {
     out['search.analytics'] = normalizeSearchAnalytics(out['search.analytics']);
     out['recruitment.kit'] = normalizeRecruitmentKit(out['recruitment.kit']);
     out['finance.seller_balance'] = normalizeSellerBalance(out['finance.seller_balance']);
+    out['finance.tax_forms'] = normalizeTaxForms(out['finance.tax_forms']);
     if (!client) {
       this.cache = { at: Date.now(), value: out };
       setMailRuntime({
