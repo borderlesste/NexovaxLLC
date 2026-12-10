@@ -58,7 +58,9 @@ describe('product AI assistant', () => {
 
   it('validates and normalizes the admin settings', () => {
     expect(normalizeProductAi(null)).toEqual(DEFAULT_PRODUCT_AI);
-    expect(normalizeProductAi({ enabled: false, model: ' claude-sonnet-5-5 ', dailyLimit: 5 })).toEqual({ enabled: false, model: 'claude-sonnet-5-5', dailyLimit: 5 });
+    expect(normalizeProductAi({ enabled: false, model: ' claude-sonnet-5-5 ', dailyLimit: 5 })).toEqual({ ...DEFAULT_PRODUCT_AI, enabled: false, model: 'claude-sonnet-5-5', dailyLimit: 5 });
+    expect(normalizeProductAi({ photoGlobalDaily: 50, photoConcurrency: 9 })).toEqual({ ...DEFAULT_PRODUCT_AI, photoGlobalDaily: 50 });
+    expect(invalidProductAi({ photoMaxAttempts: 0 })).toMatch(/intentos por producto.*entre 1 y 10/);
     expect(normalizeProductAi({ dailyLimit: 0, model: 'bad model' })).toEqual(DEFAULT_PRODUCT_AI);
     expect(invalidProductAi({ dailyLimit: 501 })).toMatch(/entre 1 y 500/);
     expect(invalidProductAi({ model: 'x y' })).toMatch(/identificador/);

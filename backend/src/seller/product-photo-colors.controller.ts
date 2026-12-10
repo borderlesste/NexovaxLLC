@@ -1,6 +1,6 @@
 import { Controller, Get, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Roles } from '../auth/auth';
+import { CurrentUser, RequestUser, Roles } from '../auth/auth';
 import { ProductPhotoColorsService } from './product-photo-colors.service';
 
 /** Admin → Configuración → Asistente de IA: link the photos of existing products to their colors. */
@@ -17,7 +17,7 @@ export class ProductPhotoColorsController {
 
   @Roles('ADMIN')
   @Post()
-  start() {
-    return this.photos.startBackfill();
+  start(@CurrentUser() user: RequestUser) {
+    return this.photos.startBackfill(user?.id);
   }
 }
