@@ -24,6 +24,7 @@ export default function SellerFinancePage() {
   const payouts = useQuery({ queryKey: ['seller-payouts'], queryFn: () => get('/seller/payouts') });
   const accounts = useQuery({ queryKey: ['payout-accounts'], queryFn: () => get('/seller/payout-accounts') });
   const tax = useQuery({ queryKey: ['seller-tax-form'], queryFn: () => get('/seller/tax-form') });
+  const categoryRates = useQuery({ queryKey: ['seller-category-commissions'], queryFn: () => get<{ category: string; rate: number; includesSubcategories: boolean; until: string | null }[]>('/seller/category-commissions') });
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ accountId: '', amount: '' });
   const [idem, setIdem] = useState(uid());
@@ -107,6 +108,15 @@ export default function SellerFinancePage() {
         <StatCard label={t('Ganancia neta')} value={money(d.period.net, d.currency)} icon={<Wallet />} tone="green" hint={Number(d.period.affiliate) > 0 ? [t('productos menos comisiones y afiliados'), t('Afiliados: {a}', { a: money(d.period.affiliate, d.currency) })].join(' · ') : t('productos menos comisión')} />
         <StatCard label={t('Saldo disponible')} value={money(d.balances.available, d.currency)} icon={<Coins />} hint={d.payoutPolicy?.holdDays ? t('Pendiente: {a} (se libera {b} días después de la entrega)', { a: money(d.balances.pending, d.currency), b: d.payoutPolicy.holdDays }) : t('Pendiente por entrega: {a}', { a: money(d.balances.pending, d.currency) })} />
       </div>
+      {!!categoryRates.data?.length && !d.ownCommission && (
+        <Card className="mt-5 p-5 text-sm" data-category-rates>
+          <p className="font-semibold">{t('Comisión por categoría')}</p>
+          <p className="text-xs text-muted">{t('Estas categorías tienen una comisión distinta de la general; las demás pagan la general.')}</p>
+          <ul className="mt-2 flex flex-wrap gap-2">{categoryRates.data.map((r) => (
+            <li key={r.category} className="rounded-full bg-surface px-3 py-1 ring-1 ring-line">{r.category}{r.includesSubcategories ? ` ${t('(y subcategorías)')}` : ''}: <b>{pct(r.rate)}</b>{r.until ? ` · ${t('hasta el {a}', { a: fmtDate(r.until) })}` : ''}</li>
+          ))}</ul>
+        </Card>
+      )}
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Card>
           <CardHeader title={t('Evolución de ventas')} action={<Pills value={metric} onChange={setMetric} options={[{ value: 'sales', label: t('Ventas') }, { value: 'profit', label: t('Ganancia') }]} />} />

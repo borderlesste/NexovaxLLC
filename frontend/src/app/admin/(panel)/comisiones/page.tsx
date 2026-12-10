@@ -15,6 +15,7 @@ import { Bars } from '@/components/charts/charts';
 import { PayoutActions } from '@/components/admin/payout-actions';
 import { ScheduledPayouts } from '@/components/admin/scheduled-payouts';
 import { AffiliatePayouts } from '@/components/admin/affiliate-payouts';
+import { CategoryCommissionsCard } from '@/components/admin/category-commissions-card';
 import { t, getIntlLocale } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 
@@ -75,6 +76,7 @@ export default function CommissionsPage() {
         {tab === 'payouts' && payoutTable(pending, true)}
         {tab === 'history' && payoutTable(history, false)}
       </Card>
+      <CategoryCommissionsCard />
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card><CardHeader title={t('Comisiones mensuales')} subtitle={t('Total de comisiones generadas por el marketplace')} /><div className="p-4"><Bars data={d.monthly} xKey="month" xFormatter={monthLabel} bars={[{ key: 'commission', name: t('Comisión') }]} /></div></Card>
         <Card>

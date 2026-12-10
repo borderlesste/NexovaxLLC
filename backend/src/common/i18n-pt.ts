@@ -4,6 +4,7 @@
  * translateFrHt; sentences with embedded values come from PATTERNS in i18n-extra.ts (5th column).
  */
 export const PT: Record<string, string> = {
+  "Esta categoría no tiene una comisión propia vigente.": "Esta categoria não tem uma comissão própria vigente.",
   "El número de identificación fiscal de EE. UU. debe tener 9 dígitos.": "O número de identificação fiscal dos EUA deve ter 9 dígitos.",
   "Un ITIN empieza por 9.": "Um ITIN começa com 9.",
   "Ese número de Seguro Social no es válido.": "Esse número de Seguro Social não é válido.",

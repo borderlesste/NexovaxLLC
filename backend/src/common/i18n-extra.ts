@@ -5,6 +5,7 @@
  */
 import { PT } from './i18n-pt';
 export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
+  "Esta categoría no tiene una comisión propia vigente.": ["This category has no own commission in force.", "Cette catégorie n’a pas de commission propre en vigueur.", "Kategori sa a pa gen pwòp komisyon li an vigè."],
   "El número de identificación fiscal de EE. UU. debe tener 9 dígitos.": ["The US taxpayer identification number must have 9 digits.", "Le numéro d’identification fiscale américain doit comporter 9 chiffres.", "Nimewo idantifikasyon fiskal Etazini an dwe gen 9 chif."],
   "Un ITIN empieza por 9.": ["An ITIN starts with 9.", "Un ITIN commence par 9.", "Yon ITIN kòmanse ak 9."],
   "Ese número de Seguro Social no es válido.": ["That Social Security number isn’t valid.", "Ce numéro de sécurité sociale n’est pas valide.", "Nimewo Sekirite Sosyal sa a pa valab."],
