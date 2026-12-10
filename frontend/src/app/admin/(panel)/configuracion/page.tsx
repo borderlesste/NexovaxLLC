@@ -28,6 +28,7 @@ import { SellerBalanceSettingsCard } from '@/components/admin/seller-balance-set
 import { TaxFormsSettingsCard } from '@/components/admin/tax-forms-settings';
 import { RollingReserveSettingsCard } from '@/components/admin/rolling-reserve-settings';
 import { PeriodCloseSettingsCard } from '@/components/admin/period-close-settings';
+import { CommissionInvoiceSettingsCard } from '@/components/admin/commission-invoice-settings';
 import { HomeLayoutEditor } from '@/components/admin/home-layout-editor';
 import { FlashDealsAdmin } from '@/components/admin/flash-deals-admin';
 import { TaxRegionsDialog } from '@/components/admin/tax-regions';
@@ -349,6 +350,7 @@ export default function SettingsPage() {
             <RollingReserveSettingsCard value={s['finance.rolling_reserve']} onChange={(v) => set('finance.rolling_reserve', v)} />
             <TaxFormsSettingsCard value={s['finance.tax_forms']} onChange={(v) => set('finance.tax_forms', v)} />
             <PeriodCloseSettingsCard value={s['finance.period_close']} onChange={(v) => set('finance.period_close', v)} />
+            <CommissionInvoiceSettingsCard value={s['finance.commission_invoices']} onChange={(v) => set('finance.commission_invoices', v)} />
             </>
           )}
           {tab === 'shipping' && (

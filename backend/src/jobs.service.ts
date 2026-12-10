@@ -19,6 +19,7 @@ import { ProductTranslationsService } from './catalog/product-translations.servi
 import { FxRatesService } from './fx/fx-rates.service';
 import { ProcessorPayoutsService } from './payments/processor-payouts.service';
 import { ProcessorFeesService } from './payments/processor-fees.service';
+import { CommissionInvoicesService } from './admin/commission-invoices.service';
 import { SellerBalanceService } from './seller/seller-balance.service';
 import { TaxFormsService } from './seller/tax-forms.service';
 
@@ -55,6 +56,7 @@ export class JobsService {
     private readonly recruitment: RecruitmentService,
     private readonly sellerBalances: SellerBalanceService,
     private readonly taxForms: TaxFormsService,
+    private readonly commissionInvoices: CommissionInvoicesService,
   ) {}
 
   /** Stores that owe the marketplace pay it from new available balance (Admin → Configuración → Comisiones). */
@@ -63,6 +65,15 @@ export class JobsService {
     return this.run('recoverSellerDebts', 30, async () => {
       const n = await this.sellerBalances.recoverAllDue();
       return n ? `Seller debts recovered: ${n}` : null;
+    });
+  }
+
+  /** Monthly commission invoices of the previous month, from the configured day on (Admin → Configuración → Comisiones). */
+  @Cron('0 15 * * *')
+  issueCommissionInvoices() {
+    return this.run('issueCommissionInvoices', 60, async () => {
+      const n = await this.commissionInvoices.autoIssue();
+      return n ? `Commission invoices issued: ${n}` : null;
     });
   }
 

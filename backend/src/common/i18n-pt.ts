@@ -39,6 +39,13 @@ export const PT: Record<string, string> = {
   "Este mes no está cerrado.": "Este mês não está fechado.",
   "Configuración del cierre contable inválida.": "Configuração do fechamento contábil inválida.",
   "Zona horaria no válida (por ejemplo, America/New_York).": "Fuso horário inválido (por exemplo, America/New_York).",
+  "Las facturas de un mes se emiten cuando el mes termina.": "As faturas de um mês são emitidas quando o mês termina.",
+  "Falta aplicar la migración de las facturas de comisión (20261210110000).": "A migração das faturas de comissão (20261210110000) ainda não foi aplicada.",
+  "Explica por qué anulas la factura (al menos 10 caracteres).": "Explique por que está anulando a fatura (pelo menos 10 caracteres).",
+  "La factura no existe o ya está anulada.": "A fatura não existe ou já está anulada.",
+  "Configuración de las facturas de comisión inválida.": "Configuração das faturas de comissão inválida.",
+  "El prefijo debe tener de 2 a 10 letras o números, sin espacios.": "O prefixo deve ter de 2 a 10 letras ou números, sem espaços.",
+  "Indica el nombre del impuesto (por ejemplo, Sales tax).": "Indique o nome do imposto (por exemplo, Sales tax).",
   "Configuración de la reserva de seguridad inválida.": "Configuração da reserva de segurança inválida.",
   "Indica a qué tiendas se aplica la reserva.": "Indique a quais lojas a reserva se aplica.",
   "Explica el motivo de la excepción (al menos 5 caracteres).": "Explique o motivo da exceção (pelo menos 5 caracteres).",
@@ -693,10 +700,10 @@ const NOUN_PT: Record<string, string> = {
   Cuenta: 'Conta', Dirección: 'Endereço', Envío: 'Envio', Imagen: 'Imagem', Pago: 'Pagamento', Pedido: 'Pedido', Producto: 'Produto', Reporte: 'Denúncia', Tienda: 'Loja',
   Variante: 'Variante', Vendedor: 'Vendedor', Prospecto: 'Contato', Tarea: 'Tarefa', Usuario: 'Usuário', Incidencia: 'Ocorrência', Devolución: 'Devolução', 'Método de cobro': 'Método de recebimento', Tarjeta: 'Cartão',
   Solicitud: 'Solicitação', Retiro: 'Saque', Miembro: 'Membro', Impuesto: 'Imposto', Compra: 'Compra', 'Artículo del carrito': 'Item do carrinho', Artículo: 'Item', Oferta: 'Oferta',
-  Disputa: 'Disputa', 'Dirección de despacho': 'Endereço de despacho', Cupón: 'Cupom', Aviso: 'Alerta', Atributo: 'Atributo', Recurso: 'Recurso', 'Formulario fiscal': 'Formulário fiscal',
+  Disputa: 'Disputa', 'Dirección de despacho': 'Endereço de despacho', Cupón: 'Cupom', Aviso: 'Alerta', Atributo: 'Atributo', Recurso: 'Recurso', 'Formulario fiscal': 'Formulário fiscal', Factura: 'Fatura',
 };
 /** Gender of the Portuguese noun, for "não encontrado/a". */
-const FEM_PT = new Set(['Tarefa', 'Categoria', 'Conversa', 'Mensagem', 'Restrição', 'Resposta', 'Cotação de câmbio', 'Conta', 'Imagem', 'Loja', 'Variante', 'Ocorrência', 'Devolução', 'Solicitação', 'Compra', 'Oferta', 'Disputa', 'Denúncia']);
+const FEM_PT = new Set(['Fatura', 'Tarefa', 'Categoria', 'Conversa', 'Mensagem', 'Restrição', 'Resposta', 'Cotação de câmbio', 'Conta', 'Imagem', 'Loja', 'Variante', 'Ocorrência', 'Devolução', 'Solicitação', 'Compra', 'Oferta', 'Disputa', 'Denúncia']);
 const ROLE_PT: Record<string, string> = { Cliente: 'Cliente', Vendedor: 'Vendedor', Soporte: 'Suporte', Moderador: 'Moderador', Administrador: 'Administrador', 'Super administrador': 'Super administrador' };
 const FIELD_PT: Record<string, string> = { 'debe ser un número': 'deve ser um número', 'elige Sí o No': 'escolha Sim ou Não', 'elige una opción de la lista': 'escolha uma opção da lista', 'el valor no es válido': 'o valor não é válido', 'es obligatorio': 'é obrigatório' };
 const MEASURE_PT: Record<string, string> = { 'El peso': 'O peso', 'El largo': 'O comprimento', 'El ancho': 'A largura', 'El alto': 'A altura', 'La medida': 'A medida' };

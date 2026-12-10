@@ -854,6 +854,47 @@ export class MailService {
     });
   }
 
+  /** A monthly commission invoice was issued to the store (Vendedor → Finanzas → Facturas de comisión). */
+  async commissionInvoiceIssued(invoiceId: string) {
+    const i = await this.db.one(
+      `select seller_id, number, to_char(period_month, 'YYYY-MM') as month, total::text as total, currency_code, status from public.nx_commission_invoices where id = $1`,
+      [invoiceId],
+    );
+    if (!i || i.status !== 'ISSUED') return;
+    const s = await this.sellerContact(i.seller_id);
+    if (!s) return;
+    const t = tr(s.locale);
+    const amount = money(i.total, i.currency_code, s.locale);
+    const [y, m] = i.month.split('-').map(Number);
+    const period = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(intlLocale(s.locale), { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const subject = t(`Factura de comisiones ${i.number}`, `Commission invoice ${i.number}`, `Facture de commissions ${i.number}`, `Fakti komisyon ${i.number}`, `Fatura de comissões ${i.number}`);
+    const line = t(
+      `Ya está disponible tu factura de comisiones de ${period}, por ${amount}. Ese importe ya se descontó de tus ventas: no tienes que pagar nada aparte.`,
+      `Your commission invoice for ${period}, for ${amount}, is ready. That amount was already deducted from your sales: there is nothing extra to pay.`,
+      `Votre facture de commissions de ${period}, d’un montant de ${amount}, est disponible. Ce montant a déjà été déduit de vos ventes : vous n’avez rien à payer en plus.`,
+      `Fakti komisyon ${period} ou a disponib, pou ${amount}. Montan sa a te deja retire sou vant ou yo: ou pa gen anyen pou peye apa.`,
+      `A sua fatura de comissões de ${period}, no valor de ${amount}, já está disponível. Esse valor já foi descontado das suas vendas: não há nada a pagar à parte.`,
+    );
+    const r = await this.send({
+      template: 'PAYOUT_COMMISSION_INVOICE',
+      dedupeKey: `commission-invoice:${invoiceId}`,
+      to: s.email,
+      userId: s.ownerUserId,
+      entityType: 'SELLER',
+      entityId: i.seller_id,
+      message: layout({
+        locale: s.locale,
+        subject,
+        preheader: line,
+        title: subject,
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: t('Ver la factura', 'View the invoice', 'Voir la facture', 'Wè fakti a', 'Ver a fatura'), url: `${webUrl()}/vendedor/finanzas/facturas/${invoiceId}` },
+        text: line,
+      }),
+    });
+    if (r === 'SENT') await this.db.exec(`update public.nx_commission_invoices set emailed_at = now() where id = $1`, [invoiceId]);
+  }
+
   /** The team approved or rejected the store's tax form (W-9 / W-8BEN). */
   async taxFormReviewed(formId: string) {
     const f = await this.db.one(`select seller_id, form_type, status, review_note from public.nx_seller_tax_forms where id = $1`, [formId]);

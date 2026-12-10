@@ -7,6 +7,7 @@ import { MARKETPLACE_CURRENCIES } from '../common/currencies';
 import { invalidSecurityControl, normalizeSecurityControls } from '../common/security-controls';
 import { invalidSellerBalance, normalizeSellerBalance } from '../seller/seller-balance-settings';
 import { invalidTaxForms, normalizeTaxForms } from '../seller/tax-forms-settings';
+import { invalidCommissionInvoices, normalizeCommissionInvoices } from './commission-invoice-settings';
 import { invalidPeriodClose, normalizePeriodClose } from './period-close-settings';
 import { invalidRollingReserve, normalizeRollingReserve } from '../seller/rolling-reserve-settings';
 import { defaultHomeLayout } from '../catalog/home-layout';
@@ -1168,7 +1169,7 @@ export class AdminService {
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close']);
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1248,6 +1249,13 @@ export class AdminService {
       const bad = invalidPeriodClose(pc);
       if (bad) throw badRequest('PERIOD_CLOSE_INVALID', bad);
       s['finance.period_close'] = normalizePeriodClose({ ...(await this.settings.get('finance.period_close')), ...(pc as any) });
+    }
+    const ci = s['finance.commission_invoices'];
+    if (ci != null) {
+      const merged = { ...(await this.settings.get('finance.commission_invoices')), ...(ci as any) };
+      const bad = invalidCommissionInvoices(merged);
+      if (bad) throw badRequest('COMMISSION_INVOICES_INVALID', bad);
+      s['finance.commission_invoices'] = normalizeCommissionInvoices(merged);
     }
     const sa = s['search.analytics'];
     if (sa != null) {
