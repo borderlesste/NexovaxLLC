@@ -19,6 +19,7 @@ import { ProductTranslationsService } from './catalog/product-translations.servi
 import { FxRatesService } from './fx/fx-rates.service';
 import { ProcessorPayoutsService } from './payments/processor-payouts.service';
 import { ProcessorFeesService } from './payments/processor-fees.service';
+import { SellerBalanceService } from './seller/seller-balance.service';
 
 /**
  * Scheduled maintenance (in-process worker for the MVP):
@@ -51,7 +52,17 @@ export class JobsService {
     private readonly processorFees: ProcessorFeesService,
     private readonly processorPayouts: ProcessorPayoutsService,
     private readonly recruitment: RecruitmentService,
+    private readonly sellerBalances: SellerBalanceService,
   ) {}
+
+  /** Stores that owe the marketplace pay it from new available balance (Admin → Configuración → Comisiones). */
+  @Cron(CronExpression.EVERY_30_MINUTES)
+  recoverSellerDebts() {
+    return this.run('recoverSellerDebts', 30, async () => {
+      const n = await this.sellerBalances.recoverAllDue();
+      return n ? `Seller debts recovered: ${n}` : null;
+    });
+  }
 
   /**
    * Runs one job at most once at a time. The in-process set covers this instance; the database claim

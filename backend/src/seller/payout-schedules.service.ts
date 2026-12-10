@@ -6,6 +6,7 @@ import { fromMinor, money, toMinor } from '../common/money';
 import { RequestUser } from '../auth/auth';
 import { SettingsService } from '../settings/settings.service';
 import { MailService } from '../mail/mail.service';
+import { SellerBalanceService } from './seller-balance.service';
 
 export type Frequency = 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY';
 export interface ScheduleInput {
@@ -48,6 +49,7 @@ export class PayoutSchedulesService {
     private readonly db: DbService,
     private readonly settings: SettingsService,
     private readonly mail: MailService,
+    private readonly balances: SellerBalanceService,
   ) {}
 
   private async policyMinimum(sellerId: string, currency: string) {
@@ -145,6 +147,8 @@ export class PayoutSchedulesService {
           const r = await this.db.tx(async (c) => {
             // Same lock as a manual withdrawal: the amount is re-read under it, never a stale balance.
             await this.db.exec(`select pg_advisory_xact_lock(hashtext('nexovax:payout:' || $1::text))`, [s.seller_id], c);
+            // A debt owed to the marketplace is paid first; only what is left is withdrawn.
+            await this.balances.recoverDebt(s.seller_id, s.currency_code, c);
             const now = await this.db.one<{ available: string }>(
               `select available_amount::text as available from public.seller_balance_projections where seller_id = $1 and currency_code = $2 for update`,
               [s.seller_id, s.currency_code],

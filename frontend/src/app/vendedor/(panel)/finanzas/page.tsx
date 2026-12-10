@@ -3,7 +3,7 @@ import { t } from '@/lib/i18n';
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Box, Building2, Coins, Landmark, Percent, ShoppingCart, Undo2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, Box, Building2, Coins, FileText, Landmark, Percent, ShoppingCart, SlidersHorizontal, Undo2, Wallet, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { fmtDate, money, uid } from '@/lib/utils';
@@ -58,9 +58,10 @@ export default function SellerFinancePage() {
       toast.error(errorMessage(e));
     }
   };
-  const ICON: Record<string, any> = { SALE: ShoppingCart, COMMISSION: Percent, AFFILIATE: Percent, PAYOUT: Landmark, REFUND: Undo2 };
+  const ICON: Record<string, any> = { SALE: ShoppingCart, COMMISSION: Percent, AFFILIATE: Percent, PAYOUT: Landmark, REFUND: Undo2, ADJUSTMENT: SlidersHorizontal };
   const PAYOUT_STATUS: Record<string, string> = { REQUESTED: 'solicitado', APPROVAL_REQUIRED: 'pendiente de aprobación', APPROVED: 'aprobado', PROCESSING: 'en proceso', PAID: 'pagado' };
-  const concept = (m: any) => !m.ref ? m.concept
+  const concept = (m: any) => m.kind === 'ADJUSTMENT' ? (m.status === 'DEBIT' ? t('Cargo del equipo: {a}', { a: m.concept }) : t('Abono del equipo: {a}', { a: m.concept }))
+    : !m.ref ? m.concept
     : m.kind === 'SALE' ? t('Venta {a}', { a: m.ref })
     : m.kind === 'COMMISSION' ? t('Comisión de plataforma {a}', { a: m.ref })
     : m.kind === 'AFFILIATE' ? t('Comisión de afiliado {a}', { a: m.ref })
@@ -71,8 +72,21 @@ export default function SellerFinancePage() {
   return (
     <>
       <PageHeader crumbs={[{ label: t('Mi tienda') }, { label: t('Finanzas') }]} title={t('Finanzas de mi tienda')} description={t('Consulta tus ventas, ganancias, comisiones y retiros.')}
-        actions={<><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option><option value={365}>{t('Último año')}</option></Select>
+        actions={<><Button variant="secondary" asChild><Link href="/vendedor/finanzas/estado-de-cuenta"><FileText /> {t('Estado de cuenta')}</Link></Button><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option><option value={365}>{t('Último año')}</option></Select>
           <Button onClick={() => { setF({ accountId: verified[0]?.id ?? '', amount: String(Number(d.balances.available)) }); setOpen(true); }} disabled={Number(d.balances.available) <= 0}><Landmark /> {t('Solicitar retiro')}</Button></>} />
+      {Number(d.balances.receivable) > 0 && (
+        <Card className="mb-5 border-red-200 bg-red-50 p-5 text-sm" data-seller-debt>
+          <div className="flex flex-wrap items-start gap-3">
+            <AlertTriangle className="mt-0.5 size-5 text-red-600" />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold text-red-800">{t('Saldo a deber: {a}', { a: money(d.balances.receivable, d.currency) })}</p>
+              <p className="mt-1 text-red-900/80">{t('Viene de un reembolso, una etiqueta de devolución o un cargo que llegó después de que retiraste ese dinero.')}{' '}
+                {d.debtAutoRecovery ? t('Se descuenta automáticamente de tu saldo disponible a medida que se liberan tus próximas ventas.') : t('El equipo de finanzas te contactará para acordar cómo saldarlo.')}</p>
+            </div>
+            <Button size="sm" variant="secondary" asChild><Link href="/vendedor/finanzas/estado-de-cuenta">{t('Ver detalle')}</Link></Button>
+          </div>
+        </Card>
+      )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={t('Ventas (brutas)')} value={money(d.period.gross, d.currency)} icon={<ShoppingCart />} hint={[t('incluye envío e impuestos'), Number(d.period.refunded) > 0 ? t('Reembolsado: {a}', { a: money(d.period.refunded, d.currency) }) : ''].filter(Boolean).join(' · ')} />
         <StatCard label={t('Comisión de la plataforma')} value={`- ${money(d.period.commission, d.currency)}`} icon={<Box />} hint={[rate != null ? t('{a} sobre el precio de los productos', { a: pct(rate) }) : '',
@@ -86,7 +100,7 @@ export default function SellerFinancePage() {
           <div className="p-4"><AreaTrend data={d.series} yKey={metric} /></div>
         </Card>
         <Card>
-          <CardHeader title={t('Movimientos recientes')} />
+          <CardHeader title={t('Movimientos recientes')} action={<Link href="/vendedor/finanzas/estado-de-cuenta" className="text-sm font-semibold text-brand-700">{t('Ver todo →')}</Link>} />
           {d.movements.length ? (
             <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Fecha')}</th><th>{t('Concepto')}</th><th className="pr-5 text-right">{t('Monto')}</th></tr></thead>
               <tbody className="divide-y divide-line">

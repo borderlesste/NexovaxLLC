@@ -1,6 +1,7 @@
 import { ProductTranslationsService } from '../catalog/product-translations.service';
 import { FxRatesService } from '../fx/fx-rates.service';
 import { ProcessorFeesService } from '../payments/processor-fees.service';
+import { SellerBalanceService } from '../seller/seller-balance.service';
 import { Body, Controller, Delete, Get, Header, Param, ParseUUIDPipe, Post, Put, Query, Req, UploadedFile, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
@@ -83,6 +84,16 @@ export class TaxRemittanceDto {
   @IsOptional() @IsCleanText(0, 300) notes?: string;
   @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
 }
+/** Credit / charge to a store's balance, or a debt the store paid by bank transfer (Admin → Vendedores). */
+export class SellerAdjustmentDto {
+  @IsIn(['CREDIT', 'DEBIT', 'DEBT_PAYMENT']) kind: 'CREDIT' | 'DEBIT' | 'DEBT_PAYMENT';
+  @ToNumber() @IsNumber({ maxDecimalPlaces: 2 }, { message: 'El monto debe ser un número con hasta 2 decimales.' }) @Min(0.01) @Max(1000000) amount: number;
+  @IsOptional() @IsCleanText(0, 80) reason?: string;
+  @IsCleanText(10, 500) note: string;
+  @IsOptional() @IsPaymentReference() reference?: string;
+  @IsString() @Length(8, 80) idempotencyKey: string;
+  @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
+}
 export class SettingsDto {
   @IsOptional() @IsObject() settings?: Record<string, any>;
   @IsOptional() @ToNumber() @IsNumber({ maxDecimalPlaces: 4 }, { message: 'La comisión debe ser un número.' }) @Min(0) @Max(0.5) commissionRate?: number;
@@ -137,6 +148,7 @@ export class AdminController {
     private readonly translations: ProductTranslationsService,
     private readonly fx: FxRatesService,
     private readonly processorFees: ProcessorFeesService,
+    private readonly sellerBalances: SellerBalanceService,
   ) {}
 
   /** Diagnostic: throws an unexpected error so the team can confirm it reaches Sentry. Super admins only. */
@@ -376,6 +388,33 @@ export class AdminController {
   @Post('finance/processor-fees/:chargeId/retry')
   retryProcessorFee(@Param('chargeId', ParseUUIDPipe) chargeId: string) {
     return this.processorFees.retry(chargeId);
+  }
+
+  /** Stores that owe the marketplace (refunds or charges after their money was paid out). */
+  @Roles('ADMIN')
+  @Get('finance/seller-debts')
+  sellerDebts() {
+    return this.sellerBalances.debts();
+  }
+
+  /** Balance, debt and team adjustments of one store. */
+  @Roles('ADMIN')
+  @Get('sellers/:id/balance')
+  sellerBalance(@Param('id', ParseUUIDPipe) id: string) {
+    return this.sellerBalances.summary(id);
+  }
+
+  @Roles('ADMIN')
+  @Post('sellers/:id/balance-adjustments')
+  sellerAdjustment(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SellerAdjustmentDto) {
+    return this.sellerBalances.adjust(user, id, { ...dto, reason: dto.reason ?? '' });
+  }
+
+  /** The store's account statement, as the store sees it (Vendedor → Finanzas → Estado de cuenta). */
+  @Roles('ADMIN')
+  @Get('sellers/:id/statement')
+  sellerStatement(@Param('id', ParseUUIDPipe) id: string, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.sellerBalances.statement(id, { from, to });
   }
 
   @Roles('ADMIN')

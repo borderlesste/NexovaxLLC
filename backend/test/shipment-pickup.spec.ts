@@ -23,7 +23,7 @@ function fixture(overrides: Record<string, unknown> = {}) {
   };
   const mail = { fire: jest.fn((send) => send()), shipmentDelivered: jest.fn() };
   const orders = new OrdersService(db as any, mail as any, null!, null!, null!);
-  const controller = new SellerController(null!, orders, null!, db as any, null!, null!, null!);
+  const controller = new SellerController(null!, orders, null!, db as any, null!, null!, null!, null!);
   const sqls = () => db.exec.mock.calls.map(([sql]) => String(sql)).concat(db.one.mock.calls.map(([sql]) => String(sql)));
   return { db, mail, orders, controller, at, sqls };
 }

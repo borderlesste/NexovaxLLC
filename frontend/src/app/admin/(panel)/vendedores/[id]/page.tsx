@@ -20,6 +20,7 @@ import { Dialog, Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
 import { Textarea } from '@/components/ui/input';
 import { statusInfo } from '@/lib/status';
 import { SellerCommissionCard } from '@/components/admin/seller-commission-card';
+import { SellerBalanceCard } from '@/components/admin/seller-balance-card';
 
 export default function SellerAdminPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -61,7 +62,8 @@ export default function SellerAdminPage({ params }: { params: Promise<{ id: stri
         <StatCard label={t('Estado')} value={<StatusBadge status={store.status} className="text-sm" />} />
         {finance && <>
           <StatCard label={t('Ventas (12 meses)')} value={money(finance.period.gross)} />
-          <StatCard label={t('Saldo disponible')} value={money(finance.balances.available)} hint={t('Pendiente: {a}', { a: money(finance.balances.pending) })} />
+          <StatCard label={t('Saldo disponible')} value={money(finance.balances.available)} tone={Number(finance.balances.receivable) > 0 ? 'red' : 'brand'}
+            hint={[t('Pendiente: {a}', { a: money(finance.balances.pending) }), Number(finance.balances.receivable) > 0 ? t('Saldo a deber: {a}', { a: money(finance.balances.receivable) }) : ''].filter(Boolean).join(' · ')} />
           <StatCard label={t('Comisión generada')} value={money(finance.period.commission)} />
         </>}
       </div>
@@ -99,6 +101,7 @@ export default function SellerAdminPage({ params }: { params: Promise<{ id: stri
           ) : <Empty title={t('Sin métodos de cobro registrados')} />}
         </Card>}
       </div>
+      {finance && isAdmin && <SellerBalanceCard sellerId={id} onChanged={() => q.refetch()} />}
       {commission && <SellerCommissionCard sellerId={id} data={commission} onChanged={() => q.refetch()} />}
       <Card className="mt-5">
         <CardHeader title={t('Historial de estado')} />

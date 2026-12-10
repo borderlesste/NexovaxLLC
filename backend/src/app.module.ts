@@ -34,6 +34,7 @@ import { AvailabilityService } from './geo/availability';
 import { OrdersService } from './orders/orders.service';
 import { OrdersController } from './orders/orders.controller';
 import { SellerService } from './seller/seller.service';
+import { SellerBalanceService } from './seller/seller-balance.service';
 import { ProductAiService } from './seller/product-ai.service';
 import { ProductPhotoColorsService } from './seller/product-photo-colors.service';
 import { ProductPhotoColorsController } from './seller/product-photo-colors.controller';
@@ -139,6 +140,7 @@ import { FxController } from './fx/fx.controller';
     CheckoutService,
     OrdersService,
     SellerService,
+    SellerBalanceService,
     ProductAiService,
     ProductPhotoColorsService,
     ProductImportService,

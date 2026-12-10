@@ -806,6 +806,54 @@ export class MailService {
     });
   }
 
+  /** The team credited or charged the store's balance, or recorded a debt payment (Admin → Vendedores). */
+  async sellerBalanceAdjusted(batchId: string) {
+    const b = await this.db.one(
+      `select source_id as seller_id, public_number, debit_total::numeric(18,2)::text as amount, currency_code, metadata from public.ledger_batches where id = $1`,
+      [batchId],
+    );
+    if (!b?.seller_id) return;
+    const s = await this.sellerContact(b.seller_id);
+    if (!s) return;
+    const t = tr(s.locale);
+    const amount = money(b.amount, b.currency_code, s.locale);
+    const m = b.metadata ?? {};
+    const copy = m.kind === 'CREDIT'
+      ? [t('Abono a tu saldo', 'Credit to your balance', 'Crédit sur votre solde', 'Kredi sou balans ou', 'Crédito no seu saldo'),
+         t(`El equipo de NEXOVAX abonó ${amount} a tu saldo.`, `The NEXOVAX team credited ${amount} to your balance.`, `L’équipe NEXOVAX a crédité ${amount} sur votre solde.`, `Ekip NEXOVAX la mete ${amount} sou balans ou.`, `A equipe NEXOVAX creditou ${amount} no seu saldo.`)]
+      : m.kind === 'DEBIT'
+        ? [t('Cargo a tu saldo', 'Charge to your balance', 'Débit sur votre solde', 'Chaj sou balans ou', 'Débito no seu saldo'),
+           t(`El equipo de NEXOVAX cargó ${amount} a tu saldo. Si tu saldo disponible no alcanzaba, la diferencia queda como saldo a deber y se descuenta de tus próximas ventas.`,
+             `The NEXOVAX team charged ${amount} to your balance. If your available balance wasn’t enough, the difference is owed and will be taken from your next sales.`,
+             `L’équipe NEXOVAX a débité ${amount} de votre solde. Si votre solde disponible ne suffisait pas, la différence reste due et sera déduite de vos prochaines ventes.`,
+             `Ekip NEXOVAX la retire ${amount} sou balans ou. Si balans disponib ou pa t ase, diferans lan rete kòm dèt epi l ap retire sou pwochen vant ou yo.`,
+             `A equipe NEXOVAX debitou ${amount} do seu saldo. Se o saldo disponível não era suficiente, a diferença fica como saldo devedor e será descontada das suas próximas vendas.`)]
+        : [t('Pago de tu saldo a deber recibido', 'Payment of your balance owed received', 'Paiement de votre solde dû reçu', 'Nou resevwa peman dèt ou', 'Pagamento do seu saldo devedor recebido'),
+           t(`Registramos tu pago de ${amount} para cubrir tu saldo a deber.`, `We recorded your payment of ${amount} towards your balance owed.`, `Nous avons enregistré votre paiement de ${amount} sur votre solde dû.`, `Nou anrejistre peman ${amount} ou a pou dèt ou.`, `Registramos o seu pagamento de ${amount} para cobrir o seu saldo devedor.`)];
+    const lines = [
+      m.reason ? `<b>${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}:</b> ${esc(m.reason)}` : '',
+      m.note ? `<b>${t('Detalle', 'Details', 'Détails', 'Detay', 'Detalhes')}:</b> ${esc(m.note)}` : '',
+      m.reference ? `<b>${t('Referencia', 'Reference', 'Référence', 'Referans', 'Referência')}:</b> ${esc(m.reference)}` : '',
+    ].filter(Boolean);
+    await this.send({
+      template: `PAYOUT_BALANCE_${m.kind ?? 'ADJUSTMENT'}`,
+      dedupeKey: `seller-balance:${batchId}`,
+      to: s.email,
+      userId: s.ownerUserId,
+      entityType: 'SELLER',
+      entityId: b.seller_id,
+      message: layout({
+        locale: s.locale,
+        subject: copy[0],
+        preheader: copy[1],
+        title: copy[0],
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(copy[1].charAt(0).toLowerCase() + copy[1].slice(1))}`) + lines.map((l) => p(l)).join(''),
+        cta: { label: t('Ver mi estado de cuenta', 'View my account statement', 'Voir mon relevé de compte', 'Wè relve kont mwen', 'Ver meu extrato'), url: `${webUrl()}/vendedor/finanzas/estado-de-cuenta` },
+        text: [copy[1], m.reason ? `${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}: ${m.reason}` : '', m.note ?? ''].filter(Boolean).join('\n'),
+      }),
+    });
+  }
+
   async payoutUpdated(payoutId: string, action: 'MARK_PAID' | 'FAIL' | 'CANCEL', detail?: string) {
     const po = await this.db.one(`select seller_id, public_number, requested_amount::text as amount, currency_code from public.payouts where id = $1`, [payoutId]);
     if (!po) return;

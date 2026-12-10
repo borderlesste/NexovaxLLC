@@ -24,7 +24,7 @@ function fixture() {
     exec: jest.fn(async (sql: string, args: any[]) => { execs.push({ sql, args }); return 1; }),
   };
   const settings = { currency: () => 'USD', get: () => true };
-  const seller = new SellerService(db as any, settings as any, {} as any, {} as any, {} as any, { enqueue: async () => undefined } as any);
+  const seller = new SellerService(db as any, settings as any, {} as any, {} as any, {} as any, { enqueue: async () => undefined } as any, {} as any);
   jest.spyOn(seller, 'setPrice').mockResolvedValue(undefined);
   jest.spyOn(seller, 'setStock').mockResolvedValue(undefined);
   return { seller, execs };

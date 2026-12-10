@@ -5,6 +5,15 @@
  */
 import { PT } from './i18n-pt';
 export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
+  "Explica el ajuste a la tienda (al menos 10 caracteres).": ["Explain the adjustment to the store (at least 10 characters).", "Expliquez l’ajustement à la boutique (10 caractères minimum).", "Esplike boutik la ajisteman an (omwen 10 karaktè)."],
+  "Indica la referencia de la transferencia recibida.": ["Enter the reference of the transfer received.", "Indiquez la référence du virement reçu.", "Mete referans transfè ou resevwa a."],
+  "Selecciona un motivo de la lista.": ["Choose a reason from the list.", "Choisissez un motif dans la liste.", "Chwazi yon rezon nan lis la."],
+  "El monto supera lo que la tienda debe.": ["The amount is more than the store owes.", "Le montant dépasse ce que doit la boutique.", "Montan an depase sa boutik la dwe."],
+  "Ya registraste un pago de esta tienda con esa referencia.": ["You already recorded a payment from this store with that reference.", "Vous avez déjà enregistré un paiement de cette boutique avec cette référence.", "Ou deja anrejistre yon peman boutik sa a ak referans sa a."],
+  "Falta aplicar la migración de ajustes de saldo (20261210030000).": ["The balance adjustments migration (20261210030000) hasn’t been applied yet.", "La migration des ajustements de solde (20261210030000) n’a pas encore été appliquée.", "Migrasyon ajisteman balans lan (20261210030000) poko aplike."],
+  "La fecha inicial debe ser anterior a la final.": ["The start date must be before the end date.", "La date de début doit précéder la date de fin.", "Dat kòmansman an dwe anvan dat fen an."],
+  "Configuración del saldo de las tiendas inválida.": ["Invalid store balance settings.", "Paramètres du solde des boutiques invalides.", "Paramèt balans boutik yo pa valab."],
+  "Indica al menos un motivo de ajuste.": ["Enter at least one adjustment reason.", "Indiquez au moins un motif d’ajustement.", "Mete omwen yon rezon ajisteman."],
   "Tu cuenta no tiene permiso para comprar. Contacta a soporte.": ["Your account isn't allowed to make purchases. Please contact support.", "Votre compte n’est pas autorisé à acheter. Contactez le support.", "Kont ou pa gen otorizasyon pou achte. Kontakte sipò."],
   "Tu permiso de vendedor está desactivado. Contacta a soporte.": ["Your seller access is turned off. Please contact support.", "Votre accès vendeur est désactivé. Contactez le support.", "Aksè machann ou dezaktive. Kontakte sipò."],
   "Tu cuenta está suspendida. Contacta a soporte.": ["Your account is suspended. Please contact support.", "Votre compte est suspendu. Contactez le support.", "Kont ou sispann. Kontakte sipò."],
@@ -219,6 +228,9 @@ const W: Record<string, [string, string, string, string]> = {
 
 /** Sentences with embedded values. Order matters: the first match wins. */
 export const PATTERNS: [RegExp, string, string, string, string][] = [
+  [/^El monto supera el máximo por ajuste \(([\d.]+)\)\.$/, "The amount is above the maximum per adjustment ($1).", "Le montant dépasse le maximum par ajustement ($1).", "Montan an depase maksimòm pa ajisteman ($1).", "O valor ultrapassa o máximo por ajuste ($1)."],
+  [/^El ajuste máximo debe estar entre ([\d.]+) y ([\d.]+)\.$/, "The maximum adjustment must be between $1 and $2.", "L’ajustement maximum doit être compris entre $1 et $2.", "Ajisteman maksimòm lan dwe ant $1 ak $2.", "O ajuste máximo deve estar entre $1 e $2."],
+  [/^Máximo (\d+) motivos\.$/, "Up to $1 reasons.", "$1 motifs maximum.", "$1 rezon pou pi plis.", "No máximo $1 motivos."],
   [/^Llegaste al límite de (\d+) análisis con IA de hoy\. Podrás usarlo de nuevo mañana\.$/, 'You reached today’s limit of $1 AI analyses. You can use it again tomorrow.', 'Vous avez atteint la limite de $1 analyses IA pour aujourd’hui. Vous pourrez l’utiliser de nouveau demain.', 'Ou rive nan limit $1 analiz IA jodi a. W ap ka itilize l ankò demen.', 'Você atingiu o limite de $1 análises com IA de hoje. Poderá usar de novo amanhã.'],
   [/^Sube como máximo (\d+) fotos para el análisis\.$/, 'Upload at most $1 photos for the analysis.', 'Téléversez au maximum $1 photos pour l’analyse.', 'Monte $1 foto pou pi plis pou analiz la.', 'Envie no máximo $1 fotos para a análise.'],
   [/^Los análisis por tienda al día deben ser un número entero entre (\d+) y (\d+)\.$/, 'Analyses per store per day must be a whole number between $1 and $2.', 'Les analyses par boutique et par jour doivent être un nombre entier entre $1 et $2.', 'Analiz pou chak boutik pa jou dwe yon nonb antye ant $1 ak $2.', 'As análises por loja por dia devem ser um número inteiro entre $1 e $2.'],

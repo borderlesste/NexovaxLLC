@@ -24,6 +24,7 @@ import { GoogleEditor } from '@/components/admin/google-editor';
 import { ProductTranslationEditor } from '@/components/admin/product-translation-editor';
 import { ProductAiEditor } from '@/components/admin/product-ai-editor';
 import { FxRatesEditor } from '@/components/admin/fx-rates-editor';
+import { SellerBalanceSettingsCard } from '@/components/admin/seller-balance-settings';
 import { HomeLayoutEditor } from '@/components/admin/home-layout-editor';
 import { FlashDealsAdmin } from '@/components/admin/flash-deals-admin';
 import { TaxRegionsDialog } from '@/components/admin/tax-regions';
@@ -318,6 +319,7 @@ export default function SettingsPage() {
           {tab === 'disputes' && <ChargebackPolicyCard />}
           {tab === 'taxes' && <TaxRatesCard rates={d.taxRates} onChanged={() => qc.invalidateQueries({ queryKey: ['admin-settings'] })} />}
           {tab === 'commissions' && (
+            <>
             <Card>
               <CardHeader icon={<Coins />} title={t('Comisiones y política de pagos')} subtitle={t('Reglas comerciales versionadas aplicadas en el checkout.')} />
               <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
@@ -335,6 +337,8 @@ export default function SettingsPage() {
                 )}
               </div>
             </Card>
+            <SellerBalanceSettingsCard value={s['finance.seller_balance']} onChange={(v) => set('finance.seller_balance', v)} />
+            </>
           )}
           {tab === 'shipping' && (
             <>

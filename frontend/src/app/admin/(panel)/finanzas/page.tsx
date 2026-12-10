@@ -15,11 +15,13 @@ import { Bars, dayLabel } from '@/components/charts/charts';
 import { PayoutActions } from '@/components/admin/payout-actions';
 import { t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
+import Link from 'next/link';
 
 export default function AdminFinancePage() {
   const qc = useQueryClient();
   const [days, setDays] = useState(30);
   const q = useQuery({ queryKey: ['admin-finance', days], queryFn: () => get(`/admin/finance?days=${days}`) });
+  const debts = useQuery({ queryKey: ['admin-seller-debts'], queryFn: () => get('/admin/finance/seller-debts') });
   const [confirmFor, setConfirmFor] = useState<any>(null);
   const [ref, setRef] = useState('');
   const [busy, setBusy] = useState(false);
@@ -85,6 +87,20 @@ export default function AdminFinancePage() {
           ) : <Empty title={t('Sin solicitudes de retiro')} />}
         </Card>
       </div>
+      {(debts.data?.stores ?? 0) > 0 && (
+        <Card className="mt-5" data-seller-debts>
+          <CardHeader icon={<AlertTriangle />} title={t('Tiendas con saldo a deber')}
+            subtitle={t('Reembolsos, etiquetas de devolución o cargos que llegaron después de que la tienda retiró su dinero. Total: {a} en {b} tiendas.', { a: money(debts.data.total, debts.data.currency), b: debts.data.stores })} />
+          <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
+            <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Tienda')}</th><th>{t('Saldo a deber')}</th><th>{t('Pendiente por liberar')}</th><th>{t('Última deuda')}</th><th /></tr></thead>
+            <tbody className="divide-y divide-line">{debts.data.items.map((s: any) => (
+              <tr key={s.id}><td className="px-5 py-3 font-semibold">{s.name}{s.status !== 'ACTIVE' && <StatusBadge status={s.status} className="ml-2" />}</td>
+                <td className="font-semibold text-red-600">{money(s.debt, debts.data.currency)}</td><td className="text-muted">{money(s.pending, debts.data.currency)}</td>
+                <td className="text-muted">{fmtDate(s.since)}</td>
+                <td className="pr-5 text-right"><Button size="sm" variant="secondary" asChild><Link href={`/admin/vendedores/${s.id}`}>{t('Gestionar')}</Link></Button></td></tr>
+            ))}</tbody></table></div>
+        </Card>
+      )}
       {feesTotal > 0 && (
         <Card className="mt-5" data-processor-fee-sync>
           <CardHeader icon={<Percent />} title={t('Conciliación de comisiones Stripe/PayPal')}

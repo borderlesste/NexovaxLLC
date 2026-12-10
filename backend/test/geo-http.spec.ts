@@ -2,6 +2,7 @@
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() }));
 import { ProductTranslationsService } from '../src/catalog/product-translations.service';
 import { ProductAiService } from '../src/seller/product-ai.service';
+import { SellerBalanceService } from '../src/seller/seller-balance.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -44,6 +45,7 @@ describe('NX-GEO-001 over HTTP', () => {
         { provide: OrdersService, useValue: any() },
         { provide: ProductTranslationsService, useValue: any() },
         { provide: ProductAiService, useValue: any() },
+        { provide: SellerBalanceService, useValue: any() },
         { provide: APP_GUARD, useClass: AuthGuard },
       ],
     }).compile();

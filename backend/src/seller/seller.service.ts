@@ -24,6 +24,7 @@ import { normalizeStoreHero, StoreHero } from '../catalog/hero';
 import { realOrder, TEST_PENDING } from '../common/live-orders';
 import { inPreviousWindow, inWindow, sellerNetExpr, sellerOrderRefunds, soldSellerOrder } from '../common/sales-sql';
 import { SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
+import { ADJUSTMENT_BATCH, SellerBalanceService } from './seller-balance.service';
 
 type EntityType = 'INDIVIDUAL' | 'SOLE_PROPRIETOR' | 'COMPANY' | 'PARTNERSHIP' | 'NONPROFIT' | 'OTHER';
 
@@ -118,6 +119,7 @@ export class SellerService {
     private readonly mail: MailService,
     private readonly policies: PoliciesService,
     private readonly translations: ProductTranslationsService,
+    private readonly balances: SellerBalanceService,
   ) {}
 
   // ------------------------------------------------------------------ onboarding
@@ -1336,7 +1338,8 @@ export class SellerService {
   async finance(sellerId: string, days = 30) {
     const currency = await this.settings.currency();
     const bal = await this.db.one(
-      `select (coalesce(pending_amount,0) - ${TEST_PENDING('$1::uuid')})::text as pending, coalesce(available_amount,0)::text as available, coalesce(reserve_amount,0)::text as reserve
+      `select (coalesce(pending_amount,0) - ${TEST_PENDING('$1::uuid')})::text as pending, coalesce(available_amount,0)::text as available, coalesce(reserve_amount,0)::text as reserve,
+              coalesce(receivable_amount,0)::text as receivable
          from public.seller_balance_projections where seller_id = $1 and currency_code = $2`,
       [sellerId, currency],
     );
@@ -1388,6 +1391,10 @@ export class SellerService {
            from public.refunds f join public.seller_orders so on so.id = f.seller_order_id join public.orders o on o.id = so.order_id
           where so.seller_id = $1 and f.status = 'COMPLETED' and ${soldSellerOrder('so', 'o')} and f.seller_clawback_amount - f.referral_clawback_amount <> 0
          union all
+         select lb.posted_at, 'ADJUSTMENT', coalesce(lb.metadata->>'reason', lb.description),
+                (case when lb.metadata->>'kind' = 'DEBIT' then -lb.debit_total else lb.debit_total end)::numeric(18,2)::text, lb.currency_code, null, lb.metadata->>'kind'
+           from public.ledger_batches lb where lb.batch_type = '${ADJUSTMENT_BATCH}' and lb.source_id = $1 and lb.status = 'POSTED'
+         union all
          select coalesce(p.paid_at, p.requested_at), 'PAYOUT', 'Retiro #PO-' || p.public_number || ' (' || lower(p.status) || ')', (-p.requested_amount)::text, p.currency_code, '#PO-' || p.public_number, p.status
            from public.payouts p where p.seller_id = $1 and p.status not in ('CANCELLED','FAILED','REVERSED')
        ) m order by at desc limit 15`,
@@ -1422,7 +1429,9 @@ export class SellerService {
     return {
       currency,
       otherBalances,
-      balances: { pending: bal?.pending ?? '0.00', available: bal?.available ?? '0.00', reserve: bal?.reserve ?? '0.00' },
+      balances: { pending: bal?.pending ?? '0.00', available: bal?.available ?? '0.00', reserve: bal?.reserve ?? '0.00', receivable: bal?.receivable ?? '0.00' },
+      /** Owed money is taken from the next released sales when Admin → Configuración has it on. */
+      debtAutoRecovery: (await this.settings.get('finance.seller_balance')).autoRecoverDebt,
       period: { gross: agg!.gross, commission: agg!.commission, affiliate: agg!.affiliate, net: agg!.net, products: agg!.products, shipping: agg!.shipping, tax: agg!.tax, refunded: agg!.refunded, orders: agg!.orders },
       commissionRate: commissionRate ? Number(commissionRate.rate) : null,
       /** Set when the store has its own commission in force: until when, and the global rate that comes back after. */
@@ -1574,6 +1583,8 @@ export class SellerService {
       // Two withdrawals sent at once must not both spend the same balance: serialize them on the store
       // (and on its balance row) so request_seller_payout checks the balance the previous one left.
       await this.db.exec(`select pg_advisory_xact_lock(hashtext('nexovax:payout:' || $1::text))`, [sellerId], c);
+      // Money the store owes the marketplace comes out of the available balance before any withdrawal.
+      await this.balances.recoverDebt(sellerId, currency, c);
       await this.db.exec(`select 1 from public.seller_balance_projections where seller_id = $1 and currency_code = $2 for update`, [sellerId, currency], c);
       return this.db.one(
         `select public.request_seller_payout($1,$2,$3,$4,$5,$6,$7,$8,now()) as id`,

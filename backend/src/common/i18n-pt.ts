@@ -4,6 +4,15 @@
  * translateFrHt; sentences with embedded values come from PATTERNS in i18n-extra.ts (5th column).
  */
 export const PT: Record<string, string> = {
+  "Explica el ajuste a la tienda (al menos 10 caracteres).": "Explique o ajuste à loja (pelo menos 10 caracteres).",
+  "Indica la referencia de la transferencia recibida.": "Informe a referência da transferência recebida.",
+  "Selecciona un motivo de la lista.": "Escolha um motivo da lista.",
+  "El monto supera lo que la tienda debe.": "O valor é maior do que a loja deve.",
+  "Ya registraste un pago de esta tienda con esa referencia.": "Você já registrou um pagamento desta loja com essa referência.",
+  "Falta aplicar la migración de ajustes de saldo (20261210030000).": "A migração de ajustes de saldo (20261210030000) ainda não foi aplicada.",
+  "La fecha inicial debe ser anterior a la final.": "A data inicial deve ser anterior à final.",
+  "Configuración del saldo de las tiendas inválida.": "Configuração do saldo das lojas inválida.",
+  "Indica al menos un motivo de ajuste.": "Informe pelo menos um motivo de ajuste.",
   "Solo se puede mostrar en el recibo la identificación fiscal de sociedades, sociedades de personas y organizaciones sin fines de lucro.": "Só é possível mostrar no recibo a identificação fiscal de sociedades, sociedades de pessoas e organizações sem fins lucrativos.",
   "Elige una foto para tu insignia.": "Escolha uma foto para o seu selo.",
   "Elige una foto más pequeña para tu insignia.": "Escolha uma foto menor para o seu selo.",

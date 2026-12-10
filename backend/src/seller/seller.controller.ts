@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { CurrentUser, FreshUser, RequestUser, RequireMfa, requireSeller, requireSellerOwner, SellerArea, sellerCan } from '../auth/auth';
 import { SELLER_PAYOUT_METHODS, SellerPayoutMethod, SellerService } from './seller.service';
+import { SellerBalanceService } from './seller-balance.service';
 import { OrdersService } from '../orders/orders.service';
 import { CARRIERS } from '../shipping/shipping.service';
 import { AlertsService } from '../analytics/alerts.service';
@@ -227,6 +228,7 @@ export class SellerController {
     private readonly availability: AvailabilityService,
     private readonly translations: ProductTranslationsService,
     private readonly productAi: ProductAiService,
+    private readonly balances: SellerBalanceService,
   ) {}
 
   private sid(user: RequestUser, header?: string, area?: SellerArea) {
@@ -503,7 +505,16 @@ export class SellerController {
     // Release any funds whose hold already ended, so the balance is current even if the
     // 30-minute job did not run (the API sleeps on Render's free plan). Best effort.
     await this.orders.retryPendingReleases(sid).catch(() => undefined);
+    // …and pay any debt with the money just released (also done by a job and before every payout).
+    const currency = await this.db.one<{ c: string }>(`select currency_code as c from public.seller_balance_projections where seller_id = $1 and receivable_amount > 0 and available_amount > 0 limit 1`, [sid]).catch(() => null);
+    if (currency) await this.db.tx((c) => this.balances.recoverDebt(sid, currency.c, c)).catch(() => undefined);
     return this.seller.finance(sid, Math.min(Math.max(Number(days) || 30, 7), 365));
+  }
+
+  /** Every balance movement between two dates with opening/closing balances (history, CSV and monthly PDF). */
+  @Get('finance/statement')
+  statement(@CurrentUser() user: RequestUser, @Query('from') from?: string, @Query('to') to?: string, @Headers('x-seller-id') h?: string) {
+    return this.balances.statement(this.sid(user, h, 'FINANCE'), { from, to });
   }
 
   @Get('payout-accounts')
