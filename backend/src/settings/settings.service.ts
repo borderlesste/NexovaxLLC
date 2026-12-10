@@ -12,6 +12,7 @@ import { DEFAULT_FX_RATES, FxRateSettings, normalizeFxRates } from '../fx/fx-set
 import { DEFAULT_RECEIPT_TAX_ID, normalizeReceiptTaxId, ReceiptTaxIdSettings } from '../orders/receipt-tax-id';
 import { DEFAULT_SELLER_BALANCE, normalizeSellerBalance, SellerBalanceSettings } from '../seller/seller-balance-settings';
 import { DEFAULT_TAX_FORMS, normalizeTaxForms, TaxFormsSettings } from '../seller/tax-forms-settings';
+import { DEFAULT_PERIOD_CLOSE, normalizePeriodClose, PeriodCloseSettings } from '../admin/period-close-settings';
 import { DEFAULT_ROLLING_RESERVE, normalizeRollingReserve, RollingReserveSettings } from '../seller/rolling-reserve-settings';
 
 export interface ShippingRate {
@@ -233,6 +234,7 @@ export interface PlatformSettings {
   'finance.seller_balance': SellerBalanceSettings;
   'finance.tax_forms': TaxFormsSettings;
   'finance.rolling_reserve': RollingReserveSettings;
+  'finance.period_close': PeriodCloseSettings;
 }
 
 const DEFAULTS: PlatformSettings = {
@@ -302,6 +304,7 @@ const DEFAULTS: PlatformSettings = {
   'finance.seller_balance': DEFAULT_SELLER_BALANCE,
   'finance.tax_forms': DEFAULT_TAX_FORMS,
   'finance.rolling_reserve': DEFAULT_ROLLING_RESERVE,
+  'finance.period_close': DEFAULT_PERIOD_CLOSE,
 };
 
 /** Reads/writes versioned, typed platform settings (public.system_setting_values). */
@@ -347,6 +350,7 @@ export class SettingsService {
     out['finance.seller_balance'] = normalizeSellerBalance(out['finance.seller_balance']);
     out['finance.tax_forms'] = normalizeTaxForms(out['finance.tax_forms']);
     out['finance.rolling_reserve'] = normalizeRollingReserve(out['finance.rolling_reserve']);
+    out['finance.period_close'] = normalizePeriodClose(out['finance.period_close']);
     if (!client) {
       this.cache = { at: Date.now(), value: out };
       setMailRuntime({
