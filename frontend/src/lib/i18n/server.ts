@@ -2,8 +2,7 @@ import 'server-only';
 import { cookies, headers } from 'next/headers';
 import { hasTranslation, isLocale, Locale, LOCALE_COOKIE, translate } from './core';
 import { DICTS } from './dicts';
-
-const API = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
+import { cachedApiJson } from '../server-fetch';
 
 /**
  * Marketplace default language ("Idioma predeterminado") and whether a first visit may follow the browser
@@ -11,8 +10,7 @@ const API = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
  */
 async function marketplaceLanguage(): Promise<{ locale: Locale; browserLanguage: boolean }> {
   try {
-    const r = await fetch(`${API}/api/config/public`, { next: { revalidate: 60 }, signal: AbortSignal.timeout(5000) });
-    const c = r.ok ? await r.json() : null;
+    const c = await cachedApiJson<{ locale?: string; browserLanguage?: boolean }>('/config/public', {}, 60, 5000);
     return { locale: isLocale(c?.locale) ? c.locale : 'es', browserLanguage: c?.browserLanguage !== false };
   } catch {
     return { locale: 'es', browserLanguage: false };
