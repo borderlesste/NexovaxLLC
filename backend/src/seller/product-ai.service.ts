@@ -205,12 +205,10 @@ export class ProductAiService {
     });
   }
 
-  /** The saved product's gallery (main photo first), read from our own storage (its URLs are relative: /api/media/<asset>). */
-  private async imagesFromProduct(product: any): Promise<AiImage[]> {
+  /** The saved product's gallery asset ids (main photo first); its URLs are relative: /api/media/<asset>. */
+  private galleryIds(product: any): string[] {
     const media = [...(product.media ?? [])].sort((a: any, b: any) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder).slice(0, PRODUCT_AI_MAX_IMAGES);
-    const ids = media.map((m: any) => /\/api\/media\/([0-9a-f-]{36})/i.exec(String(m.url ?? ''))?.[1]).filter((id): id is string => !!id);
-    const loaded = await this.photos.loadImages(ids);
-    return loaded.filter((x): x is AiImage => !!x);
+    return media.map((m: any) => /\/api\/media\/([0-9a-f-]{36})/i.exec(String(m.url ?? ''))?.[1]).filter((id): id is string => !!id);
   }
 
   async suggest(sellerId: string, input: { files?: Express.Multer.File[]; productId?: string; locale?: string }): Promise<ProductAiSuggestion> {
@@ -222,10 +220,24 @@ export class ProductAiService {
 
     let images = this.imagesFromFiles(input.files);
     const product = input.productId ? await this.seller.getProduct(sellerId, input.productId) : null;
-    if (!images.length && product) images = await this.imagesFromProduct(product);
-    if (!images.length) throw badRequest('AI_NO_IMAGES', product ? 'Sube al menos una foto del producto para usar el asistente.' : 'Sube al menos una foto del producto.');
+    const gallery = !images.length && product ? this.galleryIds(product) : [];
+    if (!images.length && !gallery.length)
+      throw badRequest('AI_NO_IMAGES', product ? 'Sube al menos una foto del producto para usar el asistente.' : 'Sube al menos una foto del producto.');
 
+    // The quota is taken before any photo is read from storage: a store at its limit costs no download or processing.
     const used = await this.consume(sellerId, s.dailyLimit);
+    if (!images.length) {
+      try {
+        images = (await this.photos.loadImages(gallery)).filter((x): x is AiImage => !!x);
+      } catch (e) {
+        await this.refund(sellerId);
+        throw e;
+      }
+      if (!images.length) {
+        await this.refund(sellerId); // nothing could be read: the try doesn't count
+        throw badRequest('AI_NO_IMAGES', 'Sube al menos una foto del producto para usar el asistente.');
+      }
+    }
     try {
       const rows = await this.db.many<{ id: string; parent_id: string | null; name: string }>(
         `select id, parent_id, name from public.categories where status = 'ACTIVE' order by sort_order, name`,

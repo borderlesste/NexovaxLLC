@@ -172,6 +172,26 @@ describe('product AI assistant', () => {
     const sent = create.mock.calls[0][0].messages[0].content.filter((b: any) => b.type === 'image').map((b: any) => b.source.data);
     expect(sent).toEqual([B, A]); // a photo that can't be read is left out
   });
+
+  it('takes the quota before reading the gallery, and gives it back when no photo can be read', async () => {
+    const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const BROKEN = '00000000-0000-4000-8000-000000000000';
+    const atLimit = setup({ uses: 0 });
+    atLimit.seller.getProduct.mockResolvedValue({ media: [{ url: `/api/media/${A}`, isPrimary: true, sortOrder: 0 }] });
+    await expect(atLimit.svc.suggest(SELLER, { productId: TOP })).rejects.toMatchObject({ code: 'AI_DAILY_LIMIT' });
+    expect(atLimit.photos.loadImages).not.toHaveBeenCalled();
+
+    const unreadable = setup();
+    unreadable.seller.getProduct.mockResolvedValue({ media: [{ url: `/api/media/${BROKEN}`, isPrimary: true, sortOrder: 0 }] });
+    await expect(unreadable.svc.suggest(SELLER, { productId: TOP })).rejects.toMatchObject({ code: 'AI_NO_IMAGES' });
+    expect(unreadable.db.exec).toHaveBeenCalledWith(expect.stringContaining('greatest(uses - 1, 0)'), [SELLER]);
+    expect(unreadable.create).not.toHaveBeenCalled();
+
+    const empty = setup();
+    empty.seller.getProduct.mockResolvedValue({ media: [] });
+    await expect(empty.svc.suggest(SELLER, { productId: TOP })).rejects.toMatchObject({ code: 'AI_NO_IMAGES' });
+    expect(empty.db.one).not.toHaveBeenCalled(); // no photo at all: no quota taken
+  });
 });
 
 describe('product AI assistant messages', () => {
