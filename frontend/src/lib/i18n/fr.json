@@ -4656,5 +4656,12 @@
   "Sin método de cobro": "Aucun moyen de versement",
   "Solo métodos de cobro verificados": "Moyens de versement vérifiés uniquement",
   "Supera el monto máximo": "Dépasse le montant maximum",
-  "{p} pagados · {f} rechazados": "{p} payés · {f} refusés"
+  "{p} pagados · {f} rechazados": "{p} payés · {f} refusés",
+"Pendiente: {a} · se libera desde el {b}": "En attente : {a} · disponible à partir du {b}",
+"Dinero por liberar": "Argent à débloquer",
+"Cada venta pasa a tu saldo disponible en la fecha indicada (puede tardar hasta 30 minutos más). Te avisaremos cuando puedas solicitarlo.": "Chaque vente passe dans votre solde disponible à la date indiquée (cela peut prendre jusqu'à 30 minutes de plus). Nous vous préviendrons quand vous pourrez le demander.",
+"Pedido {a}": "Commande {a}",
+"En revisión: hay una devolución, disputa o incidencia abierta": "En cours d'examen : un retour, un litige ou un incident est ouvert",
+"Se libera el {a}": "Débloqué le {a}",
+"Se libera después de la entrega": "Débloqué après la livraison"
 }

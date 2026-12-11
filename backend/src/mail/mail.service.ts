@@ -7,6 +7,7 @@ import { categoryForTemplate, NotificationsService } from '../notifications/noti
 import { orderRef, paymentRef, payoutRef, refundRef, returnRef, ticketRef } from '../common/refs';
 import { esc, intlLocale, mailRuntime, webUrl, ItemLine, itemsTable, itemsText, layout, Locale, money, p, Rendered, rows } from './mail.templates';
 import { orderFxSnapshot } from '../fx/fx-snapshot';
+import { DEFAULT_SECURITY_CONTROLS } from '../common/security-controls';
 
 interface SendInput {
   template: string;
@@ -465,7 +466,11 @@ export class MailService {
               ],
               { boldLast: true },
             ) +
-            p(t('El dinero queda disponible para retiro cuando el pedido sea entregado.', 'Funds become available for payout once the order is delivered.', 'Les fonds deviennent disponibles pour versement une fois la commande livrée.', 'Lajan an vin disponib pou peman lè kòmand lan livre.', 'O dinheiro fica disponível para saque quando o pedido for entregue.')),
+            p(t('El dinero se libera unos días después de la entrega, si no hay devoluciones ni disputas. Al entregarse te diremos la fecha exacta y te avisaremos cuando puedas solicitarlo.',
+              'Funds are released a few days after delivery if there are no returns or disputes. Once it is delivered we will tell you the exact date and let you know when you can request them.',
+              'Les fonds sont débloqués quelques jours après la livraison s’il n’y a ni retour ni litige. À la livraison, nous vous indiquerons la date exacte et vous préviendrons quand vous pourrez les demander.',
+              'Lajan an debloke kèk jou apre livrezon an si pa gen retou ni diskisyon. Lè l livre n ap ba w dat egzak la epi n ap fè w konnen lè w ka mande l.',
+              'O dinheiro é liberado alguns dias após a entrega, se não houver devoluções nem disputas. Na entrega informaremos a data exata e avisaremos quando você puder solicitá-lo.')),
           cta: { label: t('Gestionar pedido', 'Manage order', 'Gérer la commande', 'Jere kòmand lan', 'Gerenciar pedido'), url: `${webUrl()}/vendedor/pedidos/${orderId}` },
           text: `${t('Pedido', 'Order', 'Commande', 'Kòmand', 'Pedido')} ${ref}\n\n${itemsText(soItems, cur, l)}\n\n${t('Ingreso estimado', 'Estimated earnings', 'Gains estimés', 'Benefis estime', 'Receita estimada')}: ${money(so.net, cur, l)}`,
         }),
@@ -628,6 +633,41 @@ export class MailService {
     const s = await this.sellerContact(r.seller_id);
     if (s) {
       const t = tr(s.locale);
+      // When the sale's money becomes available: delivery + the longer of the dispute window
+      // (Admin → Configuración → Seguridad, default 7 days) and the payout policy hold, shown in the
+      // store's time zone. The release job moves it within 30 minutes of that moment.
+      const rel = await this.db
+        .one<{ release_at: string; timezone: string | null }>(
+          `select coalesce(sh.delivered_at, now()) + greatest(
+                    make_interval(days => coalesce((select (v.value->>'payoutHoldDays')::int from public.system_setting_values v
+                                                     where v.setting_key = 'security.controls' and v.scope_type = 'GLOBAL' and v.status = 'ACTIVE'
+                                                       and (v.effective_at is null or v.effective_at <= now()) and (v.expires_at is null or v.expires_at > now())
+                                                     order by v.version_number desc limit 1), $2::int)),
+                    make_interval(secs => coalesce((select ppd.hold_period_seconds from public.payout_policy_definitions ppd
+                                                     where ppd.rule_version_id = public.resolve_payout_policy(sh.seller_id, so.currency_code, now())), 0)::double precision)) as release_at,
+                  ssp.timezone
+             from public.shipments sh join public.seller_orders so on so.id = sh.seller_order_id
+             left join public.seller_store_profiles ssp on ssp.seller_id = sh.seller_id
+            where sh.id = $1`,
+          [shipmentId, DEFAULT_SECURITY_CONTROLS.payoutHoldDays],
+        )
+        .catch(() => null);
+      const when = (() => {
+        if (!rel?.release_at) return null;
+        const f = (timeZone: string) => new Date(rel.release_at).toLocaleString(intlLocale(s.locale), { dateStyle: 'long', timeStyle: 'short', timeZone });
+        try { return f(rel.timezone || 'UTC'); } catch { return f('UTC'); }
+      })();
+      const release = when
+        ? t(`Si no hay devoluciones ni disputas, los fondos de esta venta pasan a tu saldo disponible el ${when} y te avisaremos cuando puedas solicitarlos.`,
+            `If there are no returns or disputes, the funds from this sale move to your available balance on ${when}, and we will let you know when you can request them.`,
+            `S’il n’y a ni retour ni litige, les fonds de cette vente passent sur votre solde disponible le ${when} et nous vous préviendrons quand vous pourrez les demander.`,
+            `Si pa gen retou ni diskisyon, lajan vant sa a pase sou balans disponib ou ${when} epi n ap fè w konnen lè w ka mande l.`,
+            `Se não houver devoluções nem disputas, o valor desta venda passa para o seu saldo disponível em ${when} e avisaremos quando você puder solicitá-lo.`)
+        : t('Los fondos de esta venta pasan a tu saldo disponible según la política de pagos, y te avisaremos cuando puedas solicitarlos.',
+            'Funds from this sale move to your available balance according to the payout policy, and we will let you know when you can request them.',
+            'Les fonds de cette vente passent sur votre solde disponible selon la politique de versement, et nous vous préviendrons quand vous pourrez les demander.',
+            'Lajan vant sa a pase sou balans disponib ou selon règ peman an, epi n ap fè w konnen lè w ka mande l.',
+            'O valor desta venda passa para o seu saldo disponível conforme a política de pagamentos, e avisaremos quando você puder solicitá-lo.');
       await this.send({
         template: 'SELLER_ORDER_DELIVERED',
         dedupeKey: `seller-delivered:${shipmentId}`,
@@ -638,10 +678,9 @@ export class MailService {
         message: layout({
           locale: s.locale,
           subject: t(`Pedido ${ref} entregado`, `Order ${ref} delivered`, `Commande ${ref} livrée`, `Kòmand ${ref} livre`, `Pedido ${ref} entregue`),
-          preheader: t('Los fondos de esta venta pasan a tu balance disponible.', 'Funds from this sale move to your available balance.', 'Les fonds de cette vente passent sur votre solde disponible.', 'Lajan vant sa a pase sou balans disponib ou.', 'O valor desta venda passa para o seu saldo disponível.'),
+          preheader: release,
           title: t('Pedido entregado', 'Order delivered', 'Commande livrée', 'Kòmand livre', 'Pedido entregue'),
-          body: p(t(`El pedido <b>${ref}</b> fue entregado al cliente. Los fondos de esta venta pasan a tu balance disponible según la política de pagos.`,
-                    `Order <b>${ref}</b> was delivered to the customer. Funds from this sale move to your available balance according to the payout policy.`, `La commande <b>${ref}</b> a été livrée au client. Les fonds de cette vente passent sur votre solde disponible selon la politique de versement.`, `Kòmand <b>${ref}</b> livre bay kliyan an. Lajan vant sa a pase sou balans disponib ou selon règ peman an.`, `O pedido <b>${ref}</b> foi entregue ao cliente. O valor desta venda passa para o seu saldo disponível conforme a política de pagamentos.`)),
+          body: p(t(`El pedido <b>${ref}</b> fue entregado al cliente.`, `Order <b>${ref}</b> was delivered to the customer.`, `La commande <b>${ref}</b> a été livrée au client.`, `Kòmand <b>${ref}</b> livre bay kliyan an.`, `O pedido <b>${ref}</b> foi entregue ao cliente.`)) + p(esc(release)),
           cta: { label: t('Ver mis finanzas', 'View my finances', 'Voir mes finances', 'Wè finans mwen', 'Ver minhas finanças'), url: `${webUrl()}/vendedor/finanzas` },
           text: `${ref}: ${t('entregado', 'delivered', 'livré', 'livre', 'entregue')}`,
         }),
@@ -802,6 +841,80 @@ export class MailService {
         body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
         cta: { label: t('Ver mis finanzas', 'View my finances', 'Voir mes finances', 'Wè finans mwen', 'Ver minhas finanças'), url: `${webUrl()}/vendedor/finanzas` },
         text: line,
+      }),
+    });
+  }
+
+  /**
+   * The money of a delivered sale became available ("Ya puedes solicitar tu dinero"): bell + e-mail.
+   * `w` is what the store can withdraw right now (available − rolling reserve), computed by the caller
+   * after the reserve hold of this release exists. One per released sale (dedupe funds-available:<record>).
+   */
+  async sellerFundsAvailable(recordId: string, w: { withdrawable: string; held: string; heldUntil: string | Date | null }) {
+    const r = await this.db.one(
+      `select per.seller_id, per.currency_code, per.available_release_amount::text as amount, per.order_id, o.public_number, ssp.timezone,
+              (select ppd.minimum_payout_amount::text from public.payout_policy_definitions ppd
+                where ppd.rule_version_id = public.resolve_payout_policy(per.seller_id, per.currency_code, now())) as minimum
+         from public.payout_eligibility_records per join public.orders o on o.id = per.order_id
+         left join public.seller_store_profiles ssp on ssp.seller_id = per.seller_id
+        where per.id = $1 and per.status = 'RELEASED'`,
+      [recordId],
+    );
+    if (!r) return;
+    const s = await this.sellerContact(r.seller_id);
+    if (!s) return;
+    const l = s.locale;
+    const t = tr(l);
+    const cur = r.currency_code;
+    const ref = orderRef(r.public_number);
+    const amount = money(r.amount, cur, l);
+    const now = money(w.withdrawable, cur, l);
+    const min = r.minimum != null ? Number(r.minimum) : 0;
+    const can = Number(w.withdrawable) > 0 && Number(w.withdrawable) >= min;
+    // The store's own time zone (Configuración de la tienda); UTC when it has none or it is invalid.
+    const day = (d: string | Date) => {
+      const f = (timeZone: string) => new Date(d).toLocaleDateString(intlLocale(l), { day: 'numeric', month: 'long', year: 'numeric', timeZone });
+      try { return f(r.timezone || 'UTC'); } catch { return f('UTC'); }
+    };
+    const title = can
+      ? t('Ya puedes solicitar tu dinero', 'You can now request your money', 'Vous pouvez demander votre argent', 'Ou ka mande lajan ou kounye a', 'Você já pode solicitar seu dinheiro')
+      : t('Los fondos de tu venta se liberaron', 'Your sale’s funds were released', 'Les fonds de votre vente ont été libérés', 'Lajan vant ou a libere', 'Os fundos da sua venda foram liberados');
+    const released = t(`Los fondos del pedido ${ref} (${amount}) pasaron a tu saldo disponible.`, `The funds from order ${ref} (${amount}) moved to your available balance.`,
+      `Les fonds de la commande ${ref} (${amount}) sont passés sur votre solde disponible.`, `Lajan kòmand ${ref} (${amount}) pase sou balans disponib ou.`,
+      `Os fundos do pedido ${ref} (${amount}) passaram para o seu saldo disponível.`);
+    const next = can
+      ? t(`Puedes solicitar hasta ${now} desde Finanzas.`, `You can request up to ${now} from Finances.`, `Vous pouvez demander jusqu’à ${now} depuis Finances.`, `Ou ka mande jiska ${now} nan Finans.`, `Você pode solicitar até ${now} em Finanças.`)
+      : Number(w.withdrawable) > 0
+        ? t(`Tienes ${now} para retirar; el retiro mínimo es ${money(min, cur, l)}, así que podrás solicitarlo cuando llegues a ese monto.`,
+            `You have ${now} to withdraw; the minimum payout is ${money(min, cur, l)}, so you can request it once you reach that amount.`,
+            `Vous avez ${now} à retirer ; le versement minimum est de ${money(min, cur, l)}, vous pourrez donc le demander une fois ce montant atteint.`,
+            `Ou gen ${now} pou retire; minimòm peman an se ${money(min, cur, l)}, kidonk w ap ka mande l lè w rive nan kantite sa a.`,
+            `Você tem ${now} para sacar; o saque mínimo é ${money(min, cur, l)}, então poderá solicitá-lo quando atingir esse valor.`)
+        : t('Por ahora no tienes saldo para retirar; en Finanzas ves el detalle.', 'You have nothing to withdraw yet; Finances shows the details.', 'Vous n’avez rien à retirer pour l’instant ; Finances affiche le détail.', 'Ou poko gen anyen pou retire; Finans montre detay yo.', 'Por enquanto você não tem saldo para sacar; em Finanças você vê o detalhe.');
+    const held = Number(w.held) > 0 && w.heldUntil
+      ? t(`${money(w.held, cur, l)} quedan en la reserva de seguridad hasta el ${day(w.heldUntil)}.`, `${money(w.held, cur, l)} stays in the safety reserve until ${day(w.heldUntil)}.`,
+          `${money(w.held, cur, l)} reste dans la réserve de sécurité jusqu’au ${day(w.heldUntil)}.`, `${money(w.held, cur, l)} rete nan rezèv sekirite a jiska ${day(w.heldUntil)}.`,
+          `${money(w.held, cur, l)} fica na reserva de segurança até ${day(w.heldUntil)}.`)
+      : '';
+    const line = `${released} ${next}`;
+    await this.send({
+      template: 'PAYOUT_FUNDS_AVAILABLE',
+      dedupeKey: `funds-available:${recordId}`,
+      to: s.email,
+      userId: s.ownerUserId,
+      entityType: 'ORDER',
+      entityId: r.order_id,
+      message: layout({
+        locale: l,
+        subject: `${title} (${ref})`,
+        preheader: line,
+        title,
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(released.charAt(0).toLowerCase() + released.slice(1))}`) + p(esc(next)) + (held ? p(esc(held)) : ''),
+        cta: {
+          label: can ? t('Solicitar retiro', 'Request payout', 'Demander un versement', 'Mande peman', 'Solicitar saque') : t('Ver mis finanzas', 'View my finances', 'Voir mes finances', 'Wè finans mwen', 'Ver minhas finanças'),
+          url: `${webUrl()}/vendedor/finanzas`,
+        },
+        text: [line, held].filter(Boolean).join('\n'),
       }),
     });
   }

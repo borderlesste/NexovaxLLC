@@ -4656,5 +4656,12 @@
   "Sin método de cobro": "Pa gen metòd peman",
   "Solo métodos de cobro verificados": "Sèlman metòd peman ki verifye",
   "Supera el monto máximo": "Depase montan maksimòm lan",
-  "{p} pagados · {f} rechazados": "{p} peye · {f} refize"
+  "{p} pagados · {f} rechazados": "{p} peye · {f} refize",
+"Pendiente: {a} · se libera desde el {b}": "An atant: {a} · disponib apati {b}",
+"Dinero por liberar": "Lajan k ap debloke",
+"Cada venta pasa a tu saldo disponible en la fecha indicada (puede tardar hasta 30 minutos más). Te avisaremos cuando puedas solicitarlo.": "Chak vant pase nan balans disponib ou nan dat ki endike a (sa ka pran jiska 30 minit anplis). N ap fè w konnen lè w ka mande l.",
+"Pedido {a}": "Kòmand {a}",
+"En revisión: hay una devolución, disputa o incidencia abierta": "Anba revizyon: gen yon retou, yon diskisyon oswa yon ensidan ki ouvè",
+"Se libera el {a}": "Debloke {a}",
+"Se libera después de la entrega": "Debloke apre livrezon an"
 }

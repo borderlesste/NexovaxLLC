@@ -22,6 +22,8 @@ import { mediaUrl } from '../catalog/catalog.sql';
 import { isColorOption } from '../common/variant-options-i18n';
 import { normalizeStoreHero, StoreHero } from '../catalog/hero';
 import { realOrder, TEST_PENDING } from '../common/live-orders';
+import { DEFAULT_SECURITY_CONTROLS } from '../common/security-controls';
+import { orderRef } from '../common/refs';
 import { inPreviousWindow, inWindow, sellerNetExpr, sellerOrderRefunds, soldSellerOrder } from '../common/sales-sql';
 import { SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
 import { TaxFormsService } from './tax-forms.service';
@@ -1428,9 +1430,26 @@ export class SellerService {
         order by currency_code`,
       [sellerId, currency],
     );
+    // When each pending sale becomes available: delivery + the longer of the dispute window (Admin →
+    // Configuración → Seguridad) and the payout policy hold; the release job moves it within 30 minutes.
+    // Not delivered yet → releaseAt null. Blocked (open return, dispute or payment incident) → blocked.
+    const disputeDays = (await this.settings.get('security.controls'))?.payoutHoldDays ?? DEFAULT_SECURITY_CONTROLS.payoutHoldDays;
+    const pendingReleases = await this.db.many(
+      `select o.public_number as "orderNumber", so.order_id as "orderId", x.amount::text as amount, d.at as "deliveredAt",
+              d.at + greatest(make_interval(days => $3::int), make_interval(secs => $4::double precision)) as "releaseAt",
+              coalesce(per.status = 'BLOCKED', false) as blocked
+         from public.seller_orders so join public.orders o on o.id = so.order_id
+         cross join lateral (select public.seller_order_pending_ledger_balance(so.id) as amount) x
+         left join lateral (select max(sh.delivered_at) as at from public.shipments sh where sh.seller_order_id = so.id and sh.status = 'DELIVERED') d on true
+         left join public.payout_eligibility_records per on per.seller_order_id = so.id
+        where so.seller_id = $1 and so.currency_code = $2 and so.created_at > now() - interval '365 days' and x.amount > 0 and ${realOrder('so.order_id')}
+        order by "releaseAt" asc nulls last, so.created_at limit 20`,
+      [sellerId, currency, disputeDays, Number(policy?.hold_period_seconds ?? 0)],
+    ).then((rows) => rows.map((x) => ({ ...x, orderNumber: orderRef(x.orderNumber) }))).catch(() => []);
     return {
       currency,
       otherBalances,
+      pendingReleases,
       balances: { pending: bal?.pending ?? '0.00', available: bal?.available ?? '0.00', reserve: bal?.reserve ?? '0.00', receivable: bal?.receivable ?? '0.00' },
       /** Owed money is taken from the next released sales when Admin → Configuración has it on. */
       debtAutoRecovery: (await this.settings.get('finance.seller_balance')).autoRecoverDebt,

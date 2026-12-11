@@ -1997,5 +1997,12 @@
   "Sin método de cobro": "No payout method",
   "Solo métodos de cobro verificados": "Verified payout methods only",
   "Supera el monto máximo": "Over the maximum amount",
-  "{p} pagados · {f} rechazados": "{p} paid · {f} rejected"
+  "{p} pagados · {f} rechazados": "{p} paid · {f} rejected",
+  "Pendiente: {a} · se libera desde el {b}": "Pending: {a} · available from {b}",
+  "Dinero por liberar": "Money to be released",
+  "Cada venta pasa a tu saldo disponible en la fecha indicada (puede tardar hasta 30 minutos más). Te avisaremos cuando puedas solicitarlo.": "Each sale moves to your available balance on the date shown (it can take up to 30 more minutes). We'll let you know when you can request it.",
+  "Pedido {a}": "Order {a}",
+  "En revisión: hay una devolución, disputa o incidencia abierta": "Under review: there is an open return, dispute or incident",
+  "Se libera el {a}": "Released on {a}",
+  "Se libera después de la entrega": "Released after delivery"
 }

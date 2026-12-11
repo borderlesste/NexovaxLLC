@@ -310,6 +310,44 @@ export class SellerBalanceService {
       throw conflict('RESERVE_HELD', `Una parte de tu saldo (${fromMinor(w.held)}) está en la reserva de seguridad. Puedes retirar hasta ${fromMinor(w.withdrawable)}.`);
   }
 
+  // ------------------------------------------------------------------ "ya puedes solicitar tu dinero"
+  /**
+   * Tells the store owner (bell + e-mail) when the money of a delivered sale becomes available, with what
+   * can be withdrawn now. It runs from a job, so it always sees committed releases whatever released them
+   * (job, tracking update, finance page). Only releases of the last 2 days are announced, so old ones never
+   * arrive late; one notice per released sale (e-mail dedupe key funds-available:<record id>). A store that
+   * turned off both channels for payments is looked at again on each run until the 2 days pass (no notice).
+   */
+  async fundsAvailableNotices(): Promise<number> {
+    const rows = await this.db.many<{ id: string; seller_id: string; currency_code: string }>(
+      `select per.id, per.seller_id, per.currency_code
+         from public.payout_eligibility_records per
+        where per.status = 'RELEASED' and per.released_at > now() - interval '2 days'
+          and coalesce(per.available_release_amount, 0) > 0
+          and not exists (select 1 from public.email_deliveries ed where ed.dedupe_key = 'funds-available:' || per.id::text)
+          and not exists (select 1 from public.notifications n where n.deduplication_key = 'mail:funds-available:' || per.id::text)
+        order by per.released_at limit 100`,
+    );
+    let sent = 0;
+    for (const r of rows) {
+      try {
+        // The reserve hold of this release is created here if the reserve job has not run yet.
+        const w = await this.db.tx((c) => this.withdrawable(r.seller_id, r.currency_code, c));
+        const until = w.held > 0n && (await this.reserveReady())
+          ? (await this.db.one(
+              `select min(release_at) as at from public.nx_seller_reserve_holds where seller_id = $1 and currency_code = $2 and released_early_at is null and release_at > now()`,
+              [r.seller_id, r.currency_code],
+            ))?.at ?? null
+          : null;
+        await this.mail.sellerFundsAvailable(r.id, { withdrawable: fromMinor(w.withdrawable), held: fromMinor(w.held), heldUntil: until });
+        sent++;
+      } catch (e: any) {
+        this.logger.warn(`Funds-available notice for ${r.id}: ${e?.message ?? e}`);
+      }
+    }
+    return sent;
+  }
+
   /** Whether the reserve applies to a store today, and with what % and days. */
   async reserveRule(sellerId: string) {
     const cfg = await this.settings.get('finance.rolling_reserve');

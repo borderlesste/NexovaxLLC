@@ -4657,5 +4657,12 @@
   "Sin método de cobro": "Sem método de recebimento",
   "Solo métodos de cobro verificados": "Somente métodos de recebimento verificados",
   "Supera el monto máximo": "Excede o valor máximo",
-  "{p} pagados · {f} rechazados": "{p} pagos · {f} recusados"
+  "{p} pagados · {f} rechazados": "{p} pagos · {f} recusados",
+"Pendiente: {a} · se libera desde el {b}": "Pendente: {a} · disponível a partir de {b}",
+"Dinero por liberar": "Dinheiro a liberar",
+"Cada venta pasa a tu saldo disponible en la fecha indicada (puede tardar hasta 30 minutos más). Te avisaremos cuando puedas solicitarlo.": "Cada venda passa para o seu saldo disponível na data indicada (pode levar até 30 minutos a mais). Avisaremos quando você puder solicitá-lo.",
+"Pedido {a}": "Pedido {a}",
+"En revisión: hay una devolución, disputa o incidencia abierta": "Em análise: há uma devolução, disputa ou incidente em aberto",
+"Se libera el {a}": "Liberado em {a}",
+"Se libera después de la entrega": "Liberado após a entrega"
 }

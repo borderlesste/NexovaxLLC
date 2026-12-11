@@ -293,6 +293,15 @@ export class JobsService {
     });
   }
 
+  /** "Ya puedes solicitar tu dinero": bell + e-mail to the store once a delivered sale's money is released. */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  fundsAvailableNotices() {
+    return this.run('fundsAvailableNotices', 15, async () => {
+      const n = await this.sellerBalances.fundsAvailableNotices();
+      return n ? `Funds-available notices: ${n}` : null;
+    });
+  }
+
   @Cron(CronExpression.EVERY_30_MINUTES)
   releaseFunds() {
     return this.run('releaseFunds', 30, () => this.orders.retryPendingReleases().then(() => null));
