@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Check, Landmark, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -24,6 +25,8 @@ export function PayoutActions({ p, onDone }: { p: any; onDone: () => void }) {
     } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(null); }
   };
   if (!['APPROVAL_REQUIRED', 'REQUESTED', 'APPROVED', 'PROCESSING'].includes(p.status)) return null;
+  // A payout in an open or sent batch is handled from Finanzas → Pagos por lote.
+  if (p.batch) return <span className="flex justify-end"><Link className="font-mono text-xs text-brand-700 hover:underline" href={`/admin/finanzas/lotes/${p.batch.id}`}>{t('Lote {n}', { n: p.batch.number })}</Link></span>;
   return (
     <span className="flex justify-end gap-1">
       {['APPROVAL_REQUIRED', 'REQUESTED'].includes(p.status) && <Button size="sm" variant="soft" loading={busy === 'APPROVE'} onClick={() => run('APPROVE')}><Check /> {t('Aprobar')}</Button>}

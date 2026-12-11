@@ -8,6 +8,8 @@ import { invalidSecurityControl, normalizeSecurityControls } from '../common/sec
 import { invalidSellerBalance, normalizeSellerBalance } from '../seller/seller-balance-settings';
 import { invalidTaxForms, normalizeTaxForms } from '../seller/tax-forms-settings';
 import { invalidCommissionInvoices, normalizeCommissionInvoices } from './commission-invoice-settings';
+import { invalidPayoutBatches, normalizePayoutBatches } from './payout-batch-settings';
+import { PayoutBatchesService } from './payout-batches.service';
 import { invalidPeriodClose, normalizePeriodClose } from './period-close-settings';
 import { invalidRollingReserve, normalizeRollingReserve } from '../seller/rolling-reserve-settings';
 import { defaultHomeLayout } from '../catalog/home-layout';
@@ -67,6 +69,7 @@ export class AdminService {
     private readonly paypal: PaypalService,
     private readonly notifications: NotificationsService,
     private readonly stripeTax: StripeTaxService,
+    private readonly payoutBatches: PayoutBatchesService,
   ) {}
 
   // ------------------------------------------------------------------ dashboard
@@ -826,10 +829,19 @@ export class AdminService {
         where ($1::text is null or p.status = $1) order by p.requested_at desc limit 100`,
       [q.status ?? null],
     );
+    // Payouts in an open or sent batch are paid from Pagos por lote, not one by one.
+    const batches = new Map<string, { id: string; number: string }>();
+    if (rows.length && (await this.payoutBatches.tablesReady()))
+      for (const b of await this.db.many(
+        `select i.payout_id, b.id, b.number from public.nx_payout_batch_items i join public.nx_payout_batches b on b.id = i.batch_id where i.active and i.payout_id = any($1::uuid[])`,
+        [rows.map((r: any) => r.id)],
+      ))
+        batches.set(b.payout_id, { id: b.id, number: b.number });
     return rows.map((r: any) => ({
       id: r.id, number: r.number, seller: { id: r.seller_id, name: r.seller }, amount: r.amount, currency: r.currency, status: r.status,
       requestedAt: r.requested_at, approvedAt: r.approved_at, paidAt: r.paid_at, failureDetail: r.failure_detail,
       account: { id: r.account_id, label: r.account_label, last4: r.account_last4, method: r.method_code },
+      batch: batches.get(r.id) ?? null,
     }));
   }
 
@@ -837,6 +849,8 @@ export class AdminService {
     await this.db.tx(async (c) => {
       const p = await this.db.one(`select status, requested_amount::text as amount from public.payouts where id = $1 for update`, [payoutId], c);
       if (!p) throw notFound('Retiro');
+      const batch = await this.payoutBatches.activeBatchOf(payoutId, c);
+      if (batch && action !== 'APPROVE') throw conflict('PAYOUT_IN_BATCH', `Este retiro está en el lote ${batch}. Gestiónalo desde Pagos por lote o quítalo del lote primero.`);
       const corr = randomUUID();
       if (action === 'APPROVE') {
         await this.db.exec(`select public.approve_payout($1,$2,$3,$4,now())`, [payoutId, admin.id, input.reason ?? 'Aprobado por finanzas', corr], c);
@@ -1169,7 +1183,7 @@ export class AdminService {
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices']);
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1256,6 +1270,13 @@ export class AdminService {
       const bad = invalidCommissionInvoices(merged);
       if (bad) throw badRequest('COMMISSION_INVOICES_INVALID', bad);
       s['finance.commission_invoices'] = normalizeCommissionInvoices(merged);
+    }
+    const pb = s['finance.payout_batches'];
+    if (pb != null) {
+      const merged = { ...(await this.settings.get('finance.payout_batches')), ...(pb as any) };
+      const bad = invalidPayoutBatches(merged);
+      if (bad) throw badRequest('PAYOUT_BATCHES_INVALID', bad);
+      s['finance.payout_batches'] = normalizePayoutBatches(merged);
     }
     const sa = s['search.analytics'];
     if (sa != null) {

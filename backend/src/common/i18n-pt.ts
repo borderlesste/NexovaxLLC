@@ -692,7 +692,20 @@ export const PT: Record<string, string> = {
   "Estado no válido.": "Status inválido.",
   "Fecha no válida.": "Data inválida.",
   "Escribe el título de la tarea.": "Digite o título da tarefa.",
-  "El plan no tiene pasos. Agrégalos en Ajustes.": "O plano não tem etapas. Adicione-as em Ajustes."
+  "El plan no tiene pasos. Agrégalos en Ajustes.": "O plano não tem etapas. Adicione-as em Ajustes.",
+  "Falta aplicar la migración de pagos por lote.": "A migração de pagamentos em lote ainda não foi aplicada.",
+  "Los pagos por lote están desactivados en Configuración.": "Os pagamentos em lote estão desativados em Configuração.",
+  "No hay retiros listos para pagar en lote.": "Não há saques prontos para pagar em lote.",
+  "Este lote ya está cerrado.": "Este lote já está fechado.",
+  "El lote no tiene retiros.": "O lote não tem saques.",
+  "Solo se pueden quitar retiros de un lote abierto.": "Só é possível remover saques de um lote aberto.",
+  "Solo se puede cancelar un lote que aún no se envió al banco.": "Só é possível cancelar um lote que ainda não foi enviado ao banco.",
+  "El lote ya fue enviado o está cerrado.": "O lote já foi enviado ou está fechado.",
+  "Marca primero el lote como enviado al banco.": "Marque primeiro o lote como enviado ao banco.",
+  "Uno de los retiros marcados como fallidos no está en este lote.": "Um dos saques marcados como falhos não está neste lote.",
+  "Configuración de los pagos por lote inválida.": "Configuração de pagamentos em lote inválida.",
+  "El máximo de pagos por lote debe estar entre 1 y 500.": "O máximo de pagamentos por lote deve estar entre 1 e 500.",
+  "El monto máximo por lote debe ser 0 (sin límite) o un monto positivo.": "O valor máximo por lote deve ser 0 (sem limite) ou um valor positivo."
 };
 
 const NOUN_PT: Record<string, string> = {
@@ -700,7 +713,7 @@ const NOUN_PT: Record<string, string> = {
   Cuenta: 'Conta', Dirección: 'Endereço', Envío: 'Envio', Imagen: 'Imagem', Pago: 'Pagamento', Pedido: 'Pedido', Producto: 'Produto', Reporte: 'Denúncia', Tienda: 'Loja',
   Variante: 'Variante', Vendedor: 'Vendedor', Prospecto: 'Contato', Tarea: 'Tarefa', Usuario: 'Usuário', Incidencia: 'Ocorrência', Devolución: 'Devolução', 'Método de cobro': 'Método de recebimento', Tarjeta: 'Cartão',
   Solicitud: 'Solicitação', Retiro: 'Saque', Miembro: 'Membro', Impuesto: 'Imposto', Compra: 'Compra', 'Artículo del carrito': 'Item do carrinho', Artículo: 'Item', Oferta: 'Oferta',
-  Disputa: 'Disputa', 'Dirección de despacho': 'Endereço de despacho', Cupón: 'Cupom', Aviso: 'Alerta', Atributo: 'Atributo', Recurso: 'Recurso', 'Formulario fiscal': 'Formulário fiscal', Factura: 'Fatura',
+  Disputa: 'Disputa', 'Dirección de despacho': 'Endereço de despacho', Cupón: 'Cupom', Aviso: 'Alerta', Atributo: 'Atributo', Recurso: 'Recurso', 'Formulario fiscal': 'Formulário fiscal', Factura: 'Fatura', 'Lote de pagos': 'Lote de pagamentos',
 };
 /** Gender of the Portuguese noun, for "não encontrado/a". */
 const FEM_PT = new Set(['Fatura', 'Tarefa', 'Categoria', 'Conversa', 'Mensagem', 'Restrição', 'Resposta', 'Cotação de câmbio', 'Conta', 'Imagem', 'Loja', 'Variante', 'Ocorrência', 'Devolução', 'Solicitação', 'Compra', 'Oferta', 'Disputa', 'Denúncia']);

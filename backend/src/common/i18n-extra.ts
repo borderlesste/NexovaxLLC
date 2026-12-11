@@ -271,7 +271,19 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'Estado no válido.': ['Invalid status.', 'Statut non valable.', 'Estati a pa valab.'],
   'Fecha no válida.': ['Invalid date.', 'Date non valable.', 'Dat la pa valab.'],
   'Escribe el título de la tarea.': ['Type the task title.', 'Saisissez le titre de la tâche.', 'Ekri tit travay la.'],
-  'El plan no tiene pasos. Agrégalos en Ajustes.': ['The plan has no steps. Add them in Settings.', 'Le plan n’a pas d’étapes. Ajoutez-les dans Réglages.', 'Plan an pa gen etap. Ajoute yo nan Paramèt.'],
+  'El plan no tiene pasos. Agrégalos en Ajustes.': ['The plan has no steps. Add them in Settings.', 'Le plan n’a pas d’étapes. Ajoutez-les dans Réglages.', 'Plan an pa gen etap. Ajoute yo nan Paramèt.'],  'Falta aplicar la migración de pagos por lote.': ['The batch payouts migration has not been applied yet.', 'La migration des versements groupés n’a pas encore été appliquée.', 'Migrasyon peman an gwoup yo poko aplike.'],
+  'Los pagos por lote están desactivados en Configuración.': ['Batch payouts are turned off in Settings.', 'Les versements groupés sont désactivés dans Configuration.', 'Peman an gwoup yo dezaktive nan Konfigirasyon.'],
+  'No hay retiros listos para pagar en lote.': ['There are no payouts ready to pay in a batch.', 'Aucun versement n’est prêt à être payé en lot.', 'Pa gen peman ki pare pou peye an gwoup.'],
+  'Este lote ya está cerrado.': ['This batch is already closed.', 'Ce lot est déjà clôturé.', 'Gwoup sa a deja fèmen.'],
+  'El lote no tiene retiros.': ['The batch has no payouts.', 'Le lot ne contient aucun versement.', 'Gwoup la pa gen okenn peman.'],
+  'Solo se pueden quitar retiros de un lote abierto.': ['Payouts can only be removed from an open batch.', 'On ne peut retirer des versements que d’un lot ouvert.', 'Ou ka retire peman sèlman nan yon gwoup ki ouvè.'],
+  'Solo se puede cancelar un lote que aún no se envió al banco.': ['Only a batch not yet sent to the bank can be cancelled.', 'Seul un lot pas encore envoyé à la banque peut être annulé.', 'Ou ka anile sèlman yon gwoup ki poko voye bay bank lan.'],
+  'El lote ya fue enviado o está cerrado.': ['The batch was already sent or is closed.', 'Le lot a déjà été envoyé ou est clôturé.', 'Gwoup la deja voye oswa li fèmen.'],
+  'Marca primero el lote como enviado al banco.': ['Mark the batch as sent to the bank first.', 'Marquez d’abord le lot comme envoyé à la banque.', 'Make gwoup la kòm voye bay bank lan anvan.'],
+  'Uno de los retiros marcados como fallidos no está en este lote.': ['One of the payouts marked as failed is not in this batch.', 'L’un des versements marqués en échec n’est pas dans ce lot.', 'Youn nan peman ki make kòm echwe yo pa nan gwoup sa a.'],
+  'Configuración de los pagos por lote inválida.': ['Invalid batch payout settings.', 'Configuration des versements groupés non valable.', 'Konfigirasyon peman an gwoup yo pa valab.'],
+  'El máximo de pagos por lote debe estar entre 1 y 500.': ['The maximum payouts per batch must be between 1 and 500.', 'Le maximum de versements par lot doit être entre 1 et 500.', 'Maksimòm peman pa gwoup la dwe ant 1 ak 500.'],
+  'El monto máximo por lote debe ser 0 (sin límite) o un monto positivo.': ['The maximum amount per batch must be 0 (no limit) or a positive amount.', 'Le montant maximum par lot doit être 0 (sans limite) ou un montant positif.', 'Montan maksimòm pa gwoup la dwe 0 (san limit) oswa yon montan pozitif.'],
 };
 
 /** Words that appear inside the sentences below. */
@@ -375,7 +387,9 @@ export const PATTERNS: [RegExp, string, string, string, string][] = [
   [/^Tu equipo puede tener hasta (\d+) personas\.$/, 'Your team can have up to $1 people.', 'Votre équipe peut compter jusqu’à $1 personnes.', 'Ekip ou ka gen jiska $1 moun.', 'Sua equipe pode ter até $1 pessoas.'],
   [/^Configuración desconocida: (.+)$/, 'Unknown setting: $1', 'Paramètre inconnu : $1', 'Paramèt sa a enkoni: $1', 'Configuração desconhecida: $1'],
   [/^Shippo no pudo generar la etiqueta de devolución: (.*)$/, 'Shippo couldn’t create the return label: $1', 'Shippo n’a pas pu créer l’étiquette de retour : $1', 'Shippo pa t ka kreye etikèt retou a: $1', 'A Shippo não conseguiu gerar a etiqueta de devolução: $1'],
-  [/^La imagen es demasiado grande \(máximo (\d+) px por lado\)\.$/, 'The image is too large (up to $1 px per side).', 'L’image est trop grande ($1 px maximum par côté).', 'Imaj la twò gwo ($1 px maksimòm pa bò).', 'A imagem é grande demais (máximo de $1 px por lado).'],
+  [/^La imagen es demasiado grande \(máximo (\d+) px por lado\)\.$/, 'The image is too large (up to $1 px per side).', 'L’image est trop grande ($1 px maximum par côté).', 'Imaj la twò gwo ($1 px maksimòm pa bò).', 'A imagem é grande demais (máximo de $1 px por lado).'],  [/^No se pudieron leer los datos cifrados del retiro (PO-\d+)\.$/, 'The encrypted details of payout $1 could not be read.', 'Les données chiffrées du versement $1 n’ont pas pu être lues.', 'Nou pa t ka li done chifre peman $1 an.', 'Não foi possível ler os dados criptografados do saque $1.'],
+  [/^El retiro (PO-\d+) ya no está aprobado\. Quítalo del lote antes de enviarlo\.$/, 'Payout $1 is no longer approved. Remove it from the batch before sending it.', 'Le versement $1 n’est plus approuvé. Retirez-le du lot avant de l’envoyer.', 'Peman $1 an pa apwouve ankò. Retire l nan gwoup la anvan ou voye l.', 'O saque $1 não está mais aprovado. Remova-o do lote antes de enviá-lo.'],
+  [/^Este retiro está en el lote (\S+)\. Gestiónalo desde Pagos por lote o quítalo del lote primero\.$/, 'This payout is in batch $1. Handle it from Batch payouts or remove it from the batch first.', 'Ce versement est dans le lot $1. Gérez-le depuis Versements groupés ou retirez-le d’abord du lot.', 'Peman sa a nan gwoup $1. Jere l nan Peman an gwoup oswa retire l nan gwoup la anvan.', 'Este saque está no lote $1. Gerencie-o em Pagamentos em lote ou remova-o do lote primeiro.'],
 ];
 
 const IDX = { en: 0, fr: 1, ht: 2, pt: 3 } as const;

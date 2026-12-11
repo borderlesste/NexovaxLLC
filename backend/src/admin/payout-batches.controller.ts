@@ -1,0 +1,89 @@
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsOptional, IsUUID, Matches, ValidateNested } from 'class-validator';
+import { CurrentUser, RequestUser, Roles } from '../auth/auth';
+import { IsCleanText } from '../common/validators';
+import { PayoutBatchesService } from './payout-batches.service';
+
+class BuildBatchesDto {
+  @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
+  @IsOptional() @Matches(/^[A-Z][A-Z0-9_]*$/) method?: string;
+}
+class CancelBatchDto {
+  @IsCleanText(10, 500) reason: string;
+}
+class SendBatchDto {
+  @IsOptional() @IsCleanText(1, 120) bankReference?: string;
+}
+class FailedPayoutDto {
+  @IsUUID() payoutId: string;
+  @IsCleanText(3, 300) reason: string;
+}
+class SettleBatchDto {
+  @IsOptional() @IsCleanText(1, 120) bankReference?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => FailedPayoutDto) failed?: FailedPayoutDto[];
+}
+
+/** Batch payouts to the stores (Admin → Finanzas → Pagos por lote). */
+@ApiTags('admin')
+@Controller('admin/payout-batches')
+export class AdminPayoutBatchesController {
+  constructor(private readonly batches: PayoutBatchesService) {}
+
+  /** How the payouts ready to pay would be cut into batches (nothing is created). */
+  @Roles('ADMIN')
+  @Get('preview')
+  preview(@Query('currency') currency?: string, @Query('method') method?: string) {
+    return this.batches.preview({ currency: currency && /^[A-Z]{3}$/.test(currency) ? currency : undefined, method: method && /^[A-Z][A-Z0-9_]*$/.test(method) ? method : undefined });
+  }
+
+  @Roles('ADMIN')
+  @Get()
+  list(@Query('status') status?: string) {
+    return this.batches.list({ status: status && ['OPEN', 'SENT', 'COMPLETED', 'CANCELLED'].includes(status) ? status : undefined });
+  }
+
+  @Roles('ADMIN')
+  @Post()
+  build(@CurrentUser() user: RequestUser, @Body() dto: BuildBatchesDto) {
+    return this.batches.build(user, dto);
+  }
+
+  @Roles('ADMIN')
+  @Get(':id')
+  get(@Param('id', ParseUUIDPipe) id: string) {
+    return this.batches.get(id);
+  }
+
+  /** Rows of the file for the bank / PayPal, with full payout details (audited). */
+  @Roles('ADMIN')
+  @Post(':id/file')
+  file(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.batches.file(user, id);
+  }
+
+  @Roles('ADMIN')
+  @Post(':id/items/:payoutId/remove')
+  remove(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Param('payoutId', ParseUUIDPipe) payoutId: string) {
+    return this.batches.removeItem(user, id, payoutId);
+  }
+
+  @Roles('ADMIN')
+  @Post(':id/cancel')
+  cancel(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelBatchDto) {
+    return this.batches.cancel(user, id, dto.reason);
+  }
+
+  @Roles('ADMIN')
+  @Post(':id/send')
+  send(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SendBatchDto) {
+    return this.batches.markSent(user, id, dto.bankReference);
+  }
+
+  @Roles('ADMIN')
+  @Post(':id/settle')
+  settle(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SettleBatchDto) {
+    return this.batches.settle(user, id, dto);
+  }
+}
