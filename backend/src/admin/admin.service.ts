@@ -653,6 +653,7 @@ export class AdminService {
         `select s.id, s.public_number, coalesce(ssp.display_name, s.slug) as name, coalesce(sum(x.sales),0)::text as sales,
                 coalesce(sum(x.commission),0)::text as commission, coalesce(sum(x.net),0)::text as net,
                 coalesce(bp.available_amount,0)::text as available, (coalesce(bp.pending_amount,0) - ${TEST_PENDING('s.id')})::text as pending,
+                coalesce(bp.reserve_amount,0)::text as in_payout,
                 (select max(p.paid_at) from public.payouts p where p.seller_id = s.id and p.status = 'PAID') as last_paid_at,
                 (select p.status from public.payouts p where p.seller_id = s.id order by p.requested_at desc limit 1) as last_payout_status
            from public.sellers s left join public.seller_store_profiles ssp on ssp.seller_id = s.id
@@ -663,7 +664,7 @@ export class AdminService {
                        where ${soldSellerOrder('so', 'o')} and so.currency_code = $3 and o.placed_at >= $1 and o.placed_at < $2) x on x.seller_id = s.id
            left join public.seller_balance_projections bp on bp.seller_id = s.id and bp.currency_code = $3
           where s.status in ('ACTIVE','SUSPENDED')
-          group by s.id, ssp.display_name, bp.available_amount, bp.pending_amount order by sum(x.sales) desc nulls last`,
+          group by s.id, ssp.display_name, bp.available_amount, bp.pending_amount, bp.reserve_amount order by sum(x.sales) desc nulls last`,
         [from, to, currency],
       ),
       this.db.one(
@@ -671,7 +672,10 @@ export class AdminService {
                   ${orderRefunds('o')} where o.placed_at >= date_trunc('month', now()) and ${soldOrder('o')} and o.currency_code = $1) as month_commission,
                 (select coalesce(sum(requested_amount),0)::text from public.payouts where status in ('REQUESTED','APPROVAL_REQUIRED','APPROVED','PROCESSING') and currency_code = $1) as payouts_pending,
                 (select coalesce(sum(requested_amount),0)::text from public.payouts where status = 'PAID' and currency_code = $1) as payouts_paid,
-                (select count(*) from public.seller_balance_projections where available_amount > 0 and currency_code = $1)::int as sellers_with_balance`,
+                (select count(*) from public.payouts where status in ('REQUESTED','APPROVAL_REQUIRED','APPROVED','PROCESSING') and currency_code = $1)::int as payouts_pending_count,
+                (select count(*) from public.payouts where status = 'PAID' and currency_code = $1)::int as payouts_paid_count,
+                (select count(*) from public.seller_balance_projections where available_amount > 0 and currency_code = $1)::int as sellers_with_balance,
+                (select coalesce(sum(available_amount),0)::text from public.seller_balance_projections where available_amount > 0 and currency_code = $1) as sellers_available`,
         [currency],
       ),
       this.db.many(
@@ -685,19 +689,38 @@ export class AdminService {
       ),
       this.currentCommission(),
     ]);
-    const payouts = await this.payouts({});
+    const [payouts, held] = await Promise.all([this.payouts({}), this.reserveHeldBySeller(currency)]);
+    // Part of the available balance may be held by the rolling reserve: the store cannot withdraw it yet.
+    const heldTotal = [...held.values()].reduce((a, b) => a + toMinor(b), 0n);
     return {
       currency,
       period: { from, to },
-      kpis,
+      kpis: { ...kpis, sellers_held: fromMinor(heldTotal) },
       commissionRate: rule?.rate ?? null,
       sellers: rows.map((r: any) => ({
         id: r.id, code: `VND-${String(r.public_number).padStart(3, '0')}`, name: r.name, sales: r.sales, commission: r.commission, net: r.net,
-        available: r.available, pending: r.pending, lastPaidAt: r.last_paid_at, lastPayoutStatus: r.last_payout_status,
+        available: r.available, held: held.get(r.id) ?? '0', inPayout: r.in_payout, pending: r.pending, lastPaidAt: r.last_paid_at, lastPayoutStatus: r.last_payout_status,
       })),
       monthly,
       payouts,
     };
+  }
+
+  /** Rolling-reserve money still held per store (part of its available balance it cannot withdraw yet). */
+  private async reserveHeldBySeller(currency: string) {
+    const out = new Map<string, string>();
+    const ready = await this.db.one<{ ok: boolean }>(`select to_regclass('public.nx_seller_reserve_holds') is not null as ok`);
+    if (!ready?.ok) return out;
+    for (const r of await this.db.many<{ seller_id: string; held: string }>(
+      // Never more than the available balance (debt recovery may already have used held money).
+      `select h.seller_id, least(sum(h.amount), greatest(coalesce(max(bp.available_amount),0),0))::numeric(18,2)::text as held
+         from public.nx_seller_reserve_holds h
+         left join public.seller_balance_projections bp on bp.seller_id = h.seller_id and bp.currency_code = h.currency_code
+        where h.currency_code = $1 and h.released_early_at is null and h.release_at > now() group by h.seller_id`,
+      [currency],
+    ))
+      out.set(r.seller_id, r.held);
+    return out;
   }
 
   async currentCommission() {
