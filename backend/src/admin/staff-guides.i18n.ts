@@ -155,7 +155,12 @@ export const STAFF_GUIDES_I18N: Record<'en' | 'fr' | 'ht' | 'pt', Record<string,
   "Referencias bancarias": "Bank references",
   "Reúne todas las referencias bancarias registradas: retiros a tiendas, pagos por lote, pagos a afiliados, pagos de impuestos, transferencias de clientes y pagos de deuda de tiendas.": "Brings together every recorded bank reference: store payouts, batch payouts, affiliate payments, tax payments, customer transfers and store debt payments.",
   "Filtra por tipo y fechas, o busca una referencia, tienda, cliente o documento. Copia la referencia para conciliar con el extracto del banco.": "Filter by type and dates, or search a reference, store, customer or document. Copy the reference to reconcile with the bank statement.",
-  "\"Exportar\" descarga la lista filtrada en CSV.": "\"Export\" downloads the filtered list as CSV."
+  "\"Exportar\" descarga la lista filtrada en CSV.": "\"Export\" downloads the filtered list as CSV.",
+  "Pagados": "Paid",
+  "Muestra todos los pagos que ha hecho la plataforma: retiros a tiendas, reembolsos a clientes, comisiones de afiliados, impuestos pagados y etiquetas de envío.": "Shows every payment the platform has made: store payouts, customer refunds, affiliate commissions, taxes paid and shipping labels.",
+  "Las tarjetas suman lo pagado de cada tipo con los filtros actuales; pulsa una para ver solo ese tipo.": "The cards add up what was paid for each type with the current filters; click one to see only that type.",
+  "Filtra por fechas o busca una tienda, cliente, referencia o documento. Los pagos de prueba quedan ocultos salvo que marques \"Incluir pagos de prueba\".": "Filter by dates or search a store, customer, reference or document. Test payments stay hidden unless you tick \"Include test payments\".",
+  "Los retiros revertidos y las etiquetas anuladas aparecen con su estado y no cuentan en los totales.": "Reversed payouts and voided labels show their status and don’t count in the totals."
  },
  "fr": {
   "Guía de Soporte": "Guide du Support",
@@ -312,7 +317,12 @@ export const STAFF_GUIDES_I18N: Record<'en' | 'fr' | 'ht' | 'pt', Record<string,
   "Referencias bancarias": "Références bancaires",
   "Reúne todas las referencias bancarias registradas: retiros a tiendas, pagos por lote, pagos a afiliados, pagos de impuestos, transferencias de clientes y pagos de deuda de tiendas.": "Regroupe toutes les références bancaires enregistrées : versements aux boutiques, versements groupés, paiements aux affiliés, paiements d’impôts, virements de clients et paiements de dettes de boutiques.",
   "Filtra por tipo y fechas, o busca una referencia, tienda, cliente o documento. Copia la referencia para conciliar con el extracto del banco.": "Filtrez par type et dates, ou recherchez une référence, une boutique, un client ou un document. Copiez la référence pour rapprocher avec le relevé bancaire.",
-  "\"Exportar\" descarga la lista filtrada en CSV.": "« Exporter » télécharge la liste filtrée en CSV."
+  "\"Exportar\" descarga la lista filtrada en CSV.": "« Exporter » télécharge la liste filtrée en CSV.",
+  "Pagados": "Payés",
+  "Muestra todos los pagos que ha hecho la plataforma: retiros a tiendas, reembolsos a clientes, comisiones de afiliados, impuestos pagados y etiquetas de envío.": "Affiche tous les paiements effectués par la plateforme : versements aux boutiques, remboursements aux clients, commissions d’affiliation, taxes payées et étiquettes d’expédition.",
+  "Las tarjetas suman lo pagado de cada tipo con los filtros actuales; pulsa una para ver solo ese tipo.": "Les cartes additionnent ce qui a été payé pour chaque type avec les filtres actuels ; cliquez sur l’une d’elles pour ne voir que ce type.",
+  "Filtra por fechas o busca una tienda, cliente, referencia o documento. Los pagos de prueba quedan ocultos salvo que marques \"Incluir pagos de prueba\".": "Filtrez par dates ou recherchez une boutique, un client, une référence ou un document. Les paiements de test restent masqués sauf si vous cochez « Inclure les paiements de test ».",
+  "Los retiros revertidos y las etiquetas anuladas aparecen con su estado y no cuentan en los totales.": "Les versements annulés et les étiquettes annulées affichent leur statut et ne comptent pas dans les totaux."
  },
  "ht": {
   "Guía de Soporte": "Gid Sipò",
@@ -469,7 +479,12 @@ export const STAFF_GUIDES_I18N: Record<'en' | 'fr' | 'ht' | 'pt', Record<string,
   "Referencias bancarias": "Referans bankè",
   "Reúne todas las referencias bancarias registradas: retiros a tiendas, pagos por lote, pagos a afiliados, pagos de impuestos, transferencias de clientes y pagos de deuda de tiendas.": "Li rasanble tout referans bankè ki anrejistre: retrè boutik, peman pa lo, peman afilye, peman taks, transfè kliyan ak peman dèt boutik.",
   "Filtra por tipo y fechas, o busca una referencia, tienda, cliente o documento. Copia la referencia para conciliar con el extracto del banco.": "Filtre pa tip ak dat, oswa chèche yon referans, boutik, kliyan oswa dokiman. Kopye referans lan pou konsilye ak relve bank lan.",
-  "\"Exportar\" descarga la lista filtrada en CSV.": "« Ekspòte » telechaje lis filtre a an CSV."
+  "\"Exportar\" descarga la lista filtrada en CSV.": "« Ekspòte » telechaje lis filtre a an CSV.",
+  "Pagados": "Peye",
+  "Muestra todos los pagos que ha hecho la plataforma: retiros a tiendas, reembolsos a clientes, comisiones de afiliados, impuestos pagados y etiquetas de envío.": "Montre tout peman platfòm nan fè: retrè pou boutik, ranbousman pou kliyan, komisyon afilye, taks ki peye ak etikèt anvwa.",
+  "Las tarjetas suman lo pagado de cada tipo con los filtros actuales; pulsa una para ver solo ese tipo.": "Kat yo adisyone sa ki peye pou chak kalite ak filtè ki aktif yo; klike sou youn pou wè sèlman kalite sa a.",
+  "Filtra por fechas o busca una tienda, cliente, referencia o documento. Los pagos de prueba quedan ocultos salvo que marques \"Incluir pagos de prueba\".": "Filtre pa dat oswa chèche yon boutik, yon kliyan, yon referans oswa yon dokiman. Peman tès yo rete kache sòf si ou make \"Mete peman tès yo\".",
+  "Los retiros revertidos y las etiquetas anuladas aparecen con su estado y no cuentan en los totales.": "Retrè ki ranvèse ak etikèt ki anile yo parèt ak estati yo epi yo pa konte nan total yo."
  },
  "pt": {
   "Guía de Soporte": "Guia de Suporte",
@@ -626,6 +641,11 @@ export const STAFF_GUIDES_I18N: Record<'en' | 'fr' | 'ht' | 'pt', Record<string,
   "Referencias bancarias": "Referências bancárias",
   "Reúne todas las referencias bancarias registradas: retiros a tiendas, pagos por lote, pagos a afiliados, pagos de impuestos, transferencias de clientes y pagos de deuda de tiendas.": "Reúne todas as referências bancárias registradas: saques das lojas, pagamentos em lote, pagamentos a afiliados, pagamentos de impostos, transferências de clientes e pagamentos de dívidas das lojas.",
   "Filtra por tipo y fechas, o busca una referencia, tienda, cliente o documento. Copia la referencia para conciliar con el extracto del banco.": "Filtre por tipo e datas, ou busque uma referência, loja, cliente ou documento. Copie a referência para conciliar com o extrato do banco.",
-  "\"Exportar\" descarga la lista filtrada en CSV.": "\"Exportar\" baixa a lista filtrada em CSV."
+  "\"Exportar\" descarga la lista filtrada en CSV.": "\"Exportar\" baixa a lista filtrada em CSV.",
+  "Pagados": "Pagos",
+  "Muestra todos los pagos que ha hecho la plataforma: retiros a tiendas, reembolsos a clientes, comisiones de afiliados, impuestos pagados y etiquetas de envío.": "Mostra todos os pagamentos feitos pela plataforma: saques para lojas, reembolsos a clientes, comissões de afiliados, impostos pagos e etiquetas de envio.",
+  "Las tarjetas suman lo pagado de cada tipo con los filtros actuales; pulsa una para ver solo ese tipo.": "Os cartões somam o que foi pago de cada tipo com os filtros atuais; clique em um para ver só esse tipo.",
+  "Filtra por fechas o busca una tienda, cliente, referencia o documento. Los pagos de prueba quedan ocultos salvo que marques \"Incluir pagos de prueba\".": "Filtre por datas ou busque uma loja, cliente, referência ou documento. Os pagamentos de teste ficam ocultos, a menos que você marque \"Incluir pagamentos de teste\".",
+  "Los retiros revertidos y las etiquetas anuladas aparecen con su estado y no cuentan en los totales.": "Saques revertidos e etiquetas anuladas aparecem com seu status e não contam nos totais."
  }
 };

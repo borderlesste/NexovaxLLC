@@ -288,6 +288,18 @@ export const GUIDES: Guide[] = [
         ],
       },
       {
+        id: 'pagados',
+        title: 'Pagados',
+        href: '/admin/pagados',
+        steps: [
+          'Muestra todos los pagos que ha hecho la plataforma: retiros a tiendas, reembolsos a clientes, comisiones de afiliados, impuestos pagados y etiquetas de envío.',
+          'Las tarjetas suman lo pagado de cada tipo con los filtros actuales; pulsa una para ver solo ese tipo.',
+          'Filtra por fechas o busca una tienda, cliente, referencia o documento. Los pagos de prueba quedan ocultos salvo que marques "Incluir pagos de prueba".',
+          'Los retiros revertidos y las etiquetas anuladas aparecen con su estado y no cuentan en los totales.',
+          '"Exportar" descarga la lista filtrada en CSV.',
+        ],
+      },
+      {
         id: 'incidencias',
         title: 'Disputas y reembolsos externos',
         href: '/admin/incidencias-pago',
