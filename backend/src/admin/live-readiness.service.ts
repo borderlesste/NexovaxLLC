@@ -82,7 +82,7 @@ export class LiveReadinessService implements OnApplicationBootstrap {
     const methods = [card && 'CARD', paypal && 'PAYPAL', bankTransfer && 'BANK_TRANSFER'].filter(Boolean) as string[];
     add('PAYMENT_METHODS', 'PAYMENTS', !methods.length, 'ERROR', { methods: methods.join(', ') });
     if (config.stripeSecretKey) add('STRIPE_MODE', 'PAYMENTS', live && this.stripe.environment !== 'LIVE', 'ERROR', { mode: this.stripe.environment });
-    if (config.paypalClientId) add('PAYPAL_MODE', 'PAYMENTS', live && this.paypal.environment !== 'LIVE', 'ERROR', { mode: this.paypal.environment });
+    if (config.paypalClientId) add('PAYPAL_MODE', 'PAYMENTS', live && this.paypal.environment !== 'LIVE', 'WARNING', { mode: this.paypal.environment });
     const providers: { code: string; environment: string }[] = [];
     if (card) providers.push({ code: 'STRIPE', environment: this.stripe.environment });
     if (paypal) providers.push({ code: 'PAYPAL', environment: this.paypal.environment });
