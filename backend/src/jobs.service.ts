@@ -22,6 +22,7 @@ import { ProcessorFeesService } from './payments/processor-fees.service';
 import { CommissionInvoicesService } from './admin/commission-invoices.service';
 import { SellerBalanceService } from './seller/seller-balance.service';
 import { TaxFormsService } from './seller/tax-forms.service';
+import { LiveReadinessService } from './admin/live-readiness.service';
 
 /**
  * Scheduled maintenance (in-process worker for the MVP):
@@ -57,7 +58,17 @@ export class JobsService {
     private readonly sellerBalances: SellerBalanceService,
     private readonly taxForms: TaxFormsService,
     private readonly commissionInvoices: CommissionInvoicesService,
+    private readonly readiness: LiveReadinessService,
   ) {}
+
+  /** Production readiness: everything real money needs is configured; tells Sentry and the admins otherwise. */
+  @Cron(CronExpression.EVERY_HOUR)
+  checkReadiness() {
+    return this.run('checkReadiness', 30, async () => {
+      const r = await this.readiness.runAndAlert('schedule');
+      return r.ok ? null : `Production readiness: ${r.errors} error(s)`;
+    });
+  }
 
   /** Stores that owe the marketplace pay it from new available balance (Admin → Configuración → Comisiones). */
   @Cron(CronExpression.EVERY_30_MINUTES)

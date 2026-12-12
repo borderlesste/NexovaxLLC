@@ -14,6 +14,7 @@ import { Empty, ErrorBox, PageLoader, Pills } from '@/components/ui/misc';
 import { AreaTrend, Donut } from '@/components/charts/charts';
 import { t, getIntlLocale } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
+import { ReadinessBanner } from '@/components/admin/readiness-banner';
 
 const MIX: Record<string, string> = { DELIVERED: 'Completados', COMPLETED: 'Completados', CLOSED: 'Completados', PROCESSING: 'En proceso', SHIPPED: 'Enviados', PARTIALLY_SHIPPED: 'Enviados', PARTIALLY_DELIVERED: 'Enviados', PREPARING: 'En proceso', PAID: 'En proceso', PENDING: 'Pendientes', PENDING_PAYMENT: 'Pendientes', CANCELLED: 'Cancelados', RETURNED: 'Devueltos', REFUNDED: 'Devueltos' };
 
@@ -53,6 +54,7 @@ export default function AdminDashboard() {
       <PageHeader crumbs={[{ label: t('Inicio') }, { label: t('Dashboard') }]} title={t('Dashboard')} description={full ? t('Visión general del rendimiento de tu marketplace.') : t('Pedidos y colas de trabajo de tu rol. Las cifras de ventas son solo para administradores.')}
         actions={<><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option></Select>
           <Button onClick={() => download(`informe-${days}d.csv`, full ? [[t('Día'), t('Ventas'), t('Pedidos')], ...d.series.map((s: any) => [s.day, s.sales, s.orders])] : [[t('Día'), t('Pedidos')], ...d.series.map((s: any) => [s.day, s.orders])])}><Download /> {t('Exportar informe')}</Button></>} />
+      {full && <ReadinessBanner />}
       <div className={`grid gap-4 sm:grid-cols-2 ${full ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
         {full && <StatCard label={t('Ventas totales')} value={money(d.kpis.sales, d.currency)} icon={<CreditCard />} change={d.kpis.salesChange} hint={t('vs. período anterior')} />}
         <StatCard label={t('Pedidos realizados')} value={d.kpis.orders.toLocaleString(getIntlLocale())} icon={<ShoppingCart />} change={d.kpis.ordersChange} hint={t('vs. período anterior')} />

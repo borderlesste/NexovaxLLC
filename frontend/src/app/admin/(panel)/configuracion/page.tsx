@@ -1,5 +1,7 @@
 'use client';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ReadinessBanner } from '@/components/admin/readiness-banner';
 import { ShippoCarriers } from '@/components/admin/shippo-carriers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -228,7 +230,8 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader crumbs={[{ label: t('Ajustes') }, { label: t('Configuración') }]} title={t('Configuración')} description={t('Administra la configuración general del marketplace multivendedor.')}
-        actions={<><Button variant="secondary" onClick={() => { setS(structuredClone(d.settings)); setRate(d.commission ? String(+(d.commission.rate * 100).toFixed(2)) : ''); }}>{t('Cancelar')}</Button><Button onClick={save} loading={busy}><Check /> {t('Guardar cambios')}</Button></>} />
+        actions={<><Button variant="ghost" asChild><Link href="/admin/configuracion/verificacion"><ShieldCheck /> {t('Verificación de producción')}</Link></Button><Button variant="secondary" onClick={() => { setS(structuredClone(d.settings)); setRate(d.commission ? String(+(d.commission.rate * 100).toFixed(2)) : ''); }}>{t('Cancelar')}</Button><Button onClick={save} loading={busy}><Check /> {t('Guardar cambios')}</Button></>} />
+      <ReadinessBanner />
       <div className="mb-5 inline-flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
         {TABS.map(([v, l, I]) => <button key={v} onClick={() => setTab(v)} className={cn('flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold', tab === v ? 'bg-brand-50 text-brand-700 shadow-sm' : 'text-muted hover:text-ink')}><I className="size-4" /> {t(l)}</button>)}
       </div>
@@ -469,6 +472,7 @@ export default function SettingsPage() {
               <div key={x.code} className="flex items-center gap-3 rounded-xl border border-line p-3"><span className="grid size-10 place-items-center rounded-xl bg-brand-50 text-brand-600"><I className="size-5" /></span><span className="flex-1"><b className="block text-sm">{t(x.name)}</b><span className="text-xs text-muted">{t(x.description)}</span>{x.detail && <span className="block text-xs text-muted" data-status-detail>{x.details?.length ? x.details.map((d: any) => t(d.text, d.vars)).join(' · ') : x.detail}</span>}</span><Badge tone={TONE[x.status] ?? 'amber'}>{t(x.status)}</Badge></div>
             ); })}
             <p className={cn('flex items-center gap-2 rounded-xl p-3 text-sm', allOk ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800')}>{allOk ? <CheckCircle2 className="size-4" /> : <ShieldCheck className="size-4" />} {allOk ? t('Todos los servicios están funcionando correctamente.') : t('Algunos servicios están en modo prueba o requieren configuración.')}</p>
+            <Link href="/admin/configuracion/verificacion" className="block text-sm font-semibold text-brand-700 hover:underline">{t('Ver la verificación de producción completa')}</Link>
           </div>
         </Card>
       </div>

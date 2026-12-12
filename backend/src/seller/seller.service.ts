@@ -1,4 +1,5 @@
 import { normalizeAcquisition } from '../admin/recruitment-kit';
+import { PAYOUT_PROVIDER_CODE } from './payout-provider';
 import { ProductTranslationsService } from '../catalog/product-translations.service';
 import { config } from '../config';
 import { PoliciesService } from '../account/policies.service';
@@ -1521,7 +1522,7 @@ export class SellerService {
       const r = await this.db.one(
         `insert into public.seller_payout_accounts (seller_id, provider_code, environment, method_code, destination_details_ciphertext,
                  encryption_key_version, display_label, display_last4, country_code, status, verification_status, metadata, created_by)
-         values ($1,'RD_MANUAL',$10,$2,$3,$4,$5,$6,$9,'PENDING','PENDING',$7::jsonb,$8) returning id`,
+         values ($1,'${PAYOUT_PROVIDER_CODE}',$10,$2,$3,$4,$5,$6,$9,'PENDING','PENDING',$7::jsonb,$8) returning id`,
         [sellerId, input.methodCode, encrypt(JSON.stringify(details)), String(KEY_VERSION), label, tail, JSON.stringify({
           is_primary: primary,
           currency,
