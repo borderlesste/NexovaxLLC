@@ -29,6 +29,10 @@ const RULES = {
   finance: [],
   paymentIncidents: [],
   commissions: [],
+  /** Admin → Solicitudes de retiro: approve, pay out or reject seller payouts. Administrators only. */
+  payoutRequests: [],
+  /** Admin → Referencias bancarias: every bank reference of money in and out. Administrators only. */
+  bankReferences: [],
   users: [],
   settings: [],
   policies: [],
@@ -66,6 +70,8 @@ export const SECTIONS: { href: string; label: string; perm: Permission }[] = [
   { href: '/admin/finanzas', label: 'Finanzas', perm: 'finance' },
   { href: '/admin/incidencias-pago', label: 'Disputas y reembolsos', perm: 'paymentIncidents' },
   { href: '/admin/comisiones', label: 'Comisiones y payouts', perm: 'commissions' },
+  { href: '/admin/solicitudes', label: 'Solicitudes de retiro', perm: 'payoutRequests' },
+  { href: '/admin/referencias-bancarias', label: 'Referencias bancarias', perm: 'bankReferences' },
   { href: '/admin/usuarios', label: 'Usuarios', perm: 'users' },
   { href: '/admin/busquedas', label: 'Búsquedas', perm: 'searchStats' },
   { href: '/admin/captacion', label: 'Captación de vendedores', perm: 'recruitment' },

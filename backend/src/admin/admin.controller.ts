@@ -375,6 +375,13 @@ export class AdminController {
     return this.admin.payouts({ status });
   }
 
+  /** Admin → Solicitudes de retiro: payouts by stage (pending, approved, paid, closed, all) with counts and totals. */
+  @Roles('ADMIN')
+  @Get('payout-requests')
+  payoutRequests(@Query('stage') stage?: string, @Query('q') q?: string) {
+    return this.admin.payoutRequests({ stage, q: q?.slice(0, 80) });
+  }
+
   @Roles('ADMIN')
   @Post('payouts/:id/action')
   payoutAction(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PayoutActionDto) {

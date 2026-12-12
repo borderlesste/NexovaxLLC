@@ -246,7 +246,7 @@ export const GUIDES: Guide[] = [
           'Elige el período para ver ventas totales (GMV), comisiones de la plataforma, impuestos recaudados, costos de envío y vendedores activos.',
           'En "Pagos por transferencia pendientes de validación" confirma cada transferencia solo cuando el dinero esté en la cuenta del marketplace: indica la referencia del banco o el número de comprobante. Al confirmar, el pedido se crea y se avisa a la tienda.',
           'Si la transferencia no llega antes de que venza, recházala: se libera el inventario reservado.',
-          'La tabla "Retiros de vendedores" muestra las solicitudes de retiro y su estado.',
+          'Los retiros de las tiendas se gestionan en Solicitudes de retiro, y todas las referencias bancarias se consultan en Referencias bancarias.',
           '"Exportar" descarga los datos financieros del período.',
         ],
       },
@@ -264,6 +264,28 @@ export const GUIDES: Guide[] = [
           'Los fondos de una venta solo pasan a disponibles después de la entrega y de los días de liberación configurados.',
         ],
         tips: ['Si un pedido tiene una disputa abierta, el pago a la tienda queda retenido hasta cerrarla (ver Disputas y reembolsos).'],
+      },
+      {
+        id: 'solicitudes',
+        title: 'Solicitudes de retiro',
+        href: '/admin/solicitudes',
+        steps: [
+          'Las pestañas separan los retiros por etapa: Por aprobar, Aprobados sin pagar, Pagados y Rechazados o fallidos. Busca por tienda, número de retiro o referencia.',
+          '"Aprobar" confirma que la tienda puede cobrar el monto; todavía no se envía dinero.',
+          'Haz la transferencia desde la banca de la empresa y pulsa "Liquidar" con la referencia del banco. El retiro queda pagado y la tienda recibe un correo. No se puede deshacer.',
+          'Si un retiro no procede, pulsa ✕ y escribe el motivo: el dinero vuelve al saldo de la tienda y ella recibe el motivo por correo.',
+          'Los retiros que están en un pago por lote se gestionan desde Finanzas → Pagos por lote.',
+        ],
+      },
+      {
+        id: 'referencias-bancarias',
+        title: 'Referencias bancarias',
+        href: '/admin/referencias-bancarias',
+        steps: [
+          'Reúne todas las referencias bancarias registradas: retiros a tiendas, pagos por lote, pagos a afiliados, pagos de impuestos, transferencias de clientes y pagos de deuda de tiendas.',
+          'Filtra por tipo y fechas, o busca una referencia, tienda, cliente o documento. Copia la referencia para conciliar con el extracto del banco.',
+          '"Exportar" descarga la lista filtrada en CSV.',
+        ],
       },
       {
         id: 'incidencias',

@@ -12,7 +12,6 @@ import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
 import { Bars, dayLabel } from '@/components/charts/charts';
-import { PayoutActions } from '@/components/admin/payout-actions';
 import { t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 import Link from 'next/link';
@@ -75,18 +74,7 @@ export default function AdminFinancePage() {
         <StatCard label={t('Impuestos recaudados')} value={money(k.tax)} icon={<BarChart3 />} hint={[d.taxes ? t('Por declarar: {a}', { a: money(d.taxes.pending) }) : '', t('Envíos: {a}', { a: money(k.shipping) })].filter(Boolean).join(' · ')} />
         <StatCard label={t('Vendedores activos')} value={k.activeSellers} icon={<User />} hint={t('{a} con ventas en el período', { a: k.sellersWithSales ?? 0 })} />
       </div>
-      <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <Card><CardHeader title={t('Ventas del marketplace')} /><div className="p-4"><Bars data={d.series} xKey="day" stacked xFormatter={dayLabel} bars={[{ key: 'commission', name: t('Comisiones (plataforma)'), color: '#0a6cf5' }, { key: 'sellers', name: t('Pagos a vendedores'), color: '#f5901a' }]} /></div></Card>
-        <Card>
-          <CardHeader title={t('Retiros de vendedores (solicitudes)')} />
-          {d.payouts.length ? (
-            <table className="w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Vendedor')}</th><th>{t('Monto')}</th><th>{t('Estado')}</th><th>{t('Fecha')}</th><th /></tr></thead>
-              <tbody className="divide-y divide-line">{d.payouts.map((p: any) => (
-                <tr key={p.id}><td className="px-5 py-2.5 font-semibold">{p.seller.name}</td><td>{money(p.amount, p.currency)}</td><td><StatusBadge status={p.status} /></td><td className="text-muted">{fmtDate(p.requestedAt)}</td><td className="pr-4"><PayoutActions p={p} onDone={refresh} /></td></tr>
-              ))}</tbody></table>
-          ) : <Empty title={t('Sin solicitudes de retiro')} />}
-        </Card>
-      </div>
+      <Card className="mt-5"><CardHeader title={t('Ventas del marketplace')} /><div className="p-4"><Bars data={d.series} xKey="day" stacked xFormatter={dayLabel} bars={[{ key: 'commission', name: t('Comisiones (plataforma)'), color: '#0a6cf5' }, { key: 'sellers', name: t('Pagos a vendedores'), color: '#f5901a' }]} /></div></Card>
       {(debts.data?.stores ?? 0) > 0 && (
         <Card className="mt-5" data-seller-debts>
           <CardHeader icon={<AlertTriangle />} title={t('Tiendas con saldo a deber')}

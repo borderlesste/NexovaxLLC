@@ -84,7 +84,7 @@ export default function CommissionsPage() {
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Card><CardHeader title={t('Comisiones mensuales')} subtitle={t('Total de comisiones generadas por el marketplace')} /><div className="p-4"><Bars data={d.monthly} xKey="month" xFormatter={monthLabel} bars={[{ key: 'commission', name: t('Comisión') }]} /></div></Card>
         <Card>
-          <CardHeader title={t('Próximos payouts')} subtitle={t('Retiros solicitados por los vendedores')} />
+          <CardHeader title={t('Próximos payouts')} subtitle={t('Retiros solicitados por los vendedores')} action={<Button size="sm" variant="link" asChild><Link href="/admin/solicitudes">{t('Ver solicitudes de retiro')}</Link></Button>} />
           {pending.length ? <ul className="divide-y divide-line">{pending.slice(0, 6).map((p: any) => (
             <li key={p.id} className="flex items-center gap-3 px-5 py-3"><span className="grid size-9 place-items-center rounded-lg bg-brand-50 text-brand-600"><Store className="size-4" /></span><span className="flex-1"><b className="block text-sm">{p.seller.name}</b><span className="text-xs text-muted">{p.number}</span></span><b>{money(p.amount, p.currency)}</b><StatusBadge status={p.status} /></li>
           ))}</ul> : <Empty title={t('No hay payouts pendientes')} />}

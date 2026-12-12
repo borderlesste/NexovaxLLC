@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, BadgeCheck, Check, Coins, Layers, LayoutGrid, Lock, Package, RotateCcw, Settings, Shield, ShoppingCart, Users, UserCog, DollarSign, X, Scale, FileText, Search, Megaphone } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Check, Coins, Layers, LayoutGrid, Lock, Package, RotateCcw, Settings, Shield, ShoppingCart, Users, UserCog, DollarSign, X, Scale, FileText, Search, Megaphone, Wallet, Landmark } from 'lucide-react';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { PageLoader, Empty } from '@/components/ui/misc';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import { ROLE_SCOPE, SECTIONS, roleList, sectionFor } from '@/lib/permissions';
 const ICONS: Record<string, any> = {
   '/admin/dashboard': LayoutGrid, '/admin/productos': Package, '/admin/pedidos': ShoppingCart, '/admin/categorias': Layers,
   '/admin/identidad': BadgeCheck, '/admin/vendedores': Users, '/admin/moderacion': Shield, '/admin/reportes': AlertTriangle, '/admin/devoluciones': RotateCcw,
-  '/admin/finanzas': DollarSign, '/admin/incidencias-pago': Scale, '/admin/comisiones': Coins, '/admin/usuarios': UserCog, '/admin/busquedas': Search, '/admin/captacion': Megaphone, '/admin/configuracion': Settings, '/admin/politicas': FileText,
+  '/admin/finanzas': DollarSign, '/admin/incidencias-pago': Scale, '/admin/comisiones': Coins, '/admin/solicitudes': Wallet, '/admin/referencias-bancarias': Landmark, '/admin/usuarios': UserCog, '/admin/busquedas': Search, '/admin/captacion': Megaphone, '/admin/configuracion': Settings, '/admin/politicas': FileText,
 };
 
 /** Shown while the API asks for the second factor: says why and opens the code / set-up dialog. */
@@ -95,7 +95,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     '/admin/devoluciones': (isAdmin ? returns.data?.counts?.refund_pending : a?.returns_pending) || null,
     '/admin/finanzas': a?.transfers_pending || null,
     '/admin/incidencias-pago': incidents.data?.open || null,
-    '/admin/comisiones': (a?.payouts_pending ?? 0) + (a?.payout_accounts_pending ?? 0) + (a?.affiliates_payable ?? 0) || null,
+    '/admin/comisiones': (a?.payout_accounts_pending ?? 0) + (a?.affiliates_payable ?? 0) || null,
+    '/admin/solicitudes': a?.payouts_pending || null,
     '/admin/usuarios': deletions.data?.length || null,
   };
   const nav = SECTIONS.filter((x) => can(x.perm)).map((x) => ({ href: x.href, label: t(x.label), icon: ICONS[x.href], badge: badges[x.href] ?? null }));

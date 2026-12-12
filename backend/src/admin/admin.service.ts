@@ -46,6 +46,16 @@ import { inPreviousWindow, inWindow, orderRefunds, orderSellerNetExpr, sellerNet
 
 export type SellerAdminAction = 'APPROVE' | 'REJECT' | 'SUSPEND' | 'REACTIVATE' | 'VERIFY' | 'REJECT_VERIFICATION' | 'REVOKE_IDENTITY';
 
+/** Stages of a seller payout in Admin → Solicitudes de retiro (REQUESTED only lasts inside the request). */
+const PAYOUT_STAGES = {
+  pending: ['REQUESTED', 'APPROVAL_REQUIRED'],
+  approved: ['APPROVED', 'PROCESSING'],
+  paid: ['PAID'],
+  closed: ['CANCELLED', 'FAILED', 'REVERSED'],
+  all: [] as string[],
+};
+type PayoutStage = keyof typeof PAYOUT_STAGES;
+
 const pct = (a: string | number, b: string | number) => (Number(b) > 0 ? Math.round(((Number(a) - Number(b)) / Number(b)) * 1000) / 10 : null);
 
 /** Products shown in the home page's featured section. */
@@ -842,15 +852,20 @@ export class AdminService {
     return this.sellerCommission(sellerId);
   }
 
-  async payouts(q: { status?: string }) {
+  async payouts(q: { status?: string; statuses?: string[]; search?: string; limit?: number }) {
+    const search = q.search?.trim() ? `%${q.search.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
     const rows = await this.db.many(
       `select p.id, 'PO-' || p.public_number as number, p.seller_id, coalesce(ssp.display_name, s.slug) as seller, p.requested_amount::text as amount,
-              p.currency_code as currency, p.status, p.requested_at, p.approved_at, p.paid_at, p.failure_detail,
-              a.id as account_id, a.display_label as account_label, a.display_last4 as account_last4, a.method_code
+              p.currency_code as currency, p.status, p.requested_at, p.approved_at, p.paid_at, p.cancelled_at, p.failed_at, p.failure_detail,
+              p.cancellation_reason, a.id as account_id, a.display_label as account_label, a.display_last4 as account_last4, a.method_code,
+              pa.external_transfer_id as transfer_ref, pa.provider_evidence->>'method' as paid_via, pa.provider_evidence->>'bank_reference' as batch_bank_ref
          from public.payouts p join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          left join public.seller_payout_accounts a on a.id = p.seller_payout_account_id
-        where ($1::text is null or p.status = $1) order by p.requested_at desc limit 100`,
-      [q.status ?? null],
+         left join lateral (select x.external_transfer_id, x.provider_evidence from public.payout_attempts x where x.payout_id = p.id order by x.created_at desc limit 1) pa on true
+        where ($1::text is null or p.status = $1) and ($2::text[] is null or p.status = any($2::text[]))
+          and ($3::text is null or coalesce(ssp.display_name, s.slug) ilike $3 or ('PO-' || p.public_number) ilike $3 or pa.external_transfer_id ilike $3)
+        order by p.requested_at desc limit ${Math.min(Math.max(q.limit ?? 100, 1), 300)}`,
+      [q.status ?? null, q.statuses?.length ? q.statuses : null, search],
     );
     // Payouts in an open or sent batch are paid from Pagos por lote, not one by one.
     const batches = new Map<string, { id: string; number: string }>();
@@ -862,10 +877,33 @@ export class AdminService {
         batches.set(b.payout_id, { id: b.id, number: b.number });
     return rows.map((r: any) => ({
       id: r.id, number: r.number, seller: { id: r.seller_id, name: r.seller }, amount: r.amount, currency: r.currency, status: r.status,
-      requestedAt: r.requested_at, approvedAt: r.approved_at, paidAt: r.paid_at, failureDetail: r.failure_detail,
+      requestedAt: r.requested_at, approvedAt: r.approved_at, paidAt: r.paid_at, cancelledAt: r.cancelled_at, failedAt: r.failed_at,
+      failureDetail: r.failure_detail, cancellationReason: r.cancellation_reason,
+      // Bank reference typed at «Liquidar»; payouts paid in a batch carry the batch's bank reference (if any) instead.
+      reference: r.paid_via === 'BATCH_FILE' ? r.batch_bank_ref || null : r.transfer_ref || null,
       account: { id: r.account_id, label: r.account_label, last4: r.account_last4, method: r.method_code },
       batch: batches.get(r.id) ?? null,
     }));
+  }
+
+  /** Admin → Solicitudes de retiro: seller payouts by stage, with the count and total of each stage. */
+  async payoutRequests(q: { stage?: string; q?: string }) {
+    const currency = await this.settings.currency();
+    const stage = q.stage && q.stage in PAYOUT_STAGES ? (q.stage as PayoutStage) : 'pending';
+    const [byStatus, payouts] = await Promise.all([
+      this.db.many<{ status: string; n: number; amount: string }>(
+        `select status, count(*)::int as n, coalesce(sum(requested_amount),0)::text as amount from public.payouts where currency_code = $1 group by status`,
+        [currency],
+      ),
+      this.payouts({ statuses: stage === 'all' ? undefined : PAYOUT_STAGES[stage], search: q.q, limit: 300 }),
+    ]);
+    const stages = Object.fromEntries(
+      (Object.keys(PAYOUT_STAGES) as PayoutStage[]).map((k) => {
+        const rows = byStatus.filter((r) => k === 'all' || PAYOUT_STAGES[k].includes(r.status));
+        return [k, { count: rows.reduce((a, r) => a + r.n, 0), amount: fromMinor(rows.reduce((a, r) => a + toMinor(r.amount), 0n)) }];
+      }),
+    );
+    return { currency, stage, stages, payouts };
   }
 
   async payoutAction(admin: RequestUser, payoutId: string, action: 'APPROVE' | 'MARK_PAID' | 'FAIL' | 'CANCEL', input: { reference?: string; reason?: string }) {
@@ -1055,7 +1093,6 @@ export class AdminService {
       processorFeeSync: feeSync ? { ...feeSync, items: feeReview } : null,
       kpis: { ...k, payoutsPaid: paid!.paid, processorFees: fees!.fees, activeSellers: sellers!.active, sellersWithSales: sellers!.with_sales, avgCommissionRate: Number(k!.products) > 0 ? Number(k!.commission) / Number(k!.products) : null },
       series,
-      payouts: (await this.payouts({})).slice(0, 8),
       pendingTransfers: await this.pendingTransfers(),
       taxes: await this.taxSummary(currency, period),
     };
