@@ -703,6 +703,10 @@ export const PT: Record<string, string> = {
   "El lote ya fue enviado o está cerrado.": "O lote já foi enviado ou está fechado.",
   "Marca primero el lote como enviado al banco.": "Marque primeiro o lote como enviado ao banco.",
   "Uno de los retiros marcados como fallidos no está en este lote.": "Um dos saques marcados como falhos não está neste lote.",
+  "Los retiros no están disponibles en este momento. Avisamos al equipo; inténtalo más tarde.": "Os saques não estão disponíveis no momento. Avisamos a equipe; tente novamente mais tarde.",
+  "Los retiros en esta moneda no están disponibles en este momento.": "Os saques nesta moeda não estão disponíveis no momento.",
+  "Este método de cobro aún no está verificado o está inactivo. Elige otro o espera la verificación.": "Este método de recebimento ainda não foi verificado ou está inativo. Escolha outro ou aguarde a verificação.",
+  "Este método de cobro no acepta esta moneda.": "Este método de recebimento não aceita esta moeda.",
   "Configuración de los pagos por lote inválida.": "Configuração de pagamentos em lote inválida.",
   "El máximo de pagos por lote debe estar entre 1 y 500.": "O máximo de pagamentos por lote deve estar entre 1 e 500.",
   "El monto máximo por lote debe ser 0 (sin límite) o un monto positivo.": "O valor máximo por lote deve ser 0 (sem limite) ou um valor positivo."

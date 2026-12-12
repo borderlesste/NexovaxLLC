@@ -55,6 +55,10 @@ const DOMAIN_MESSAGES: Record<string, [number, string]> = {
   INSUFFICIENT_AVAILABLE_BALANCE: [409, 'Saldo disponible insuficiente para el retiro.'],
   PAYOUT_BLOCKED_OPEN_INCIDENT: [409, 'Tienes un contracargo, disputa o reembolso externo abierto. Los retiros se reanudan cuando se resuelva.'],
   PAYOUT_BELOW_MINIMUM: [409, 'El monto es menor al mínimo permitido para retiros.'],
+  ACTIVE_PAYOUT_PROVIDER_CONFIGURATION_NOT_FOUND: [503, 'Los retiros no están disponibles en este momento. Avisamos al equipo; inténtalo más tarde.'],
+  PAYOUT_POLICY_NOT_FOUND_FOR_SELLER_CURRENCY: [503, 'Los retiros en esta moneda no están disponibles en este momento.'],
+  SELLER_PAYOUT_ACCOUNT_NOT_USABLE: [409, 'Este método de cobro aún no está verificado o está inactivo. Elige otro o espera la verificación.'],
+  SELLER_PAYOUT_ACCOUNT_CURRENCY_NOT_ENABLED: [409, 'Este método de cobro no acepta esta moneda.'],
 };
 
 const dbLog = new Logger('DbError');
@@ -67,6 +71,8 @@ export function translateDbError(e: any): Error {
   const firstToken = msg.split(/[:\s]/)[0];
   if (firstToken && /^[A-Z][A-Z0-9_]+$/.test(firstToken)) {
     const known = DOMAIN_MESSAGES[firstToken];
+    // Setup gaps (no payout provider / policy for the environment) block every store: make them visible.
+    if (firstToken === 'ACTIVE_PAYOUT_PROVIDER_CONFIGURATION_NOT_FOUND' || firstToken === 'PAYOUT_POLICY_NOT_FOUND_FOR_SELLER_CURRENCY') dbLog.error(`payout setup missing: ${firstToken}`);
     if (known) return new AppError(firstToken, known[1], known[0]);
     const status =
       code === 'P0002' ? 404 : code === '42501' ? 403 : code === '22023' || code === '23514' ? 400 : 409;

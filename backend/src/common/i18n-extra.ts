@@ -284,6 +284,10 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'Configuración de los pagos por lote inválida.': ['Invalid batch payout settings.', 'Configuration des versements groupés non valable.', 'Konfigirasyon peman an gwoup yo pa valab.'],
   'El máximo de pagos por lote debe estar entre 1 y 500.': ['The maximum payouts per batch must be between 1 and 500.', 'Le maximum de versements par lot doit être entre 1 et 500.', 'Maksimòm peman pa gwoup la dwe ant 1 ak 500.'],
   'El monto máximo por lote debe ser 0 (sin límite) o un monto positivo.': ['The maximum amount per batch must be 0 (no limit) or a positive amount.', 'Le montant maximum par lot doit être 0 (sans limite) ou un montant positif.', 'Montan maksimòm pa gwoup la dwe 0 (san limit) oswa yon montan pozitif.'],
+  'Los retiros no están disponibles en este momento. Avisamos al equipo; inténtalo más tarde.': ['Payouts are not available right now. We told the team; please try again later.', 'Les versements ne sont pas disponibles pour le moment. Nous avons prévenu l’équipe ; réessayez plus tard.', 'Retrè pa disponib kounye a. Nou avèti ekip la; eseye ankò pita.'],
+  'Los retiros en esta moneda no están disponibles en este momento.': ['Payouts in this currency are not available right now.', 'Les versements dans cette devise ne sont pas disponibles pour le moment.', 'Retrè nan lajan sa a pa disponib kounye a.'],
+  'Este método de cobro aún no está verificado o está inactivo. Elige otro o espera la verificación.': ['This payout method is not verified yet or is inactive. Choose another or wait for verification.', 'Ce moyen de versement n’est pas encore vérifié ou est inactif. Choisissez-en un autre ou attendez la vérification.', 'Metòd peman sa a poko verifye oswa li inaktif. Chwazi yon lòt oswa tann verifikasyon an.'],
+  'Este método de cobro no acepta esta moneda.': ['This payout method does not accept this currency.', 'Ce moyen de versement n’accepte pas cette devise.', 'Metòd peman sa a pa aksepte lajan sa a.'],
 };
 
 /** Words that appear inside the sentences below. */
