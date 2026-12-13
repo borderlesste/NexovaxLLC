@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { ORDER_PREFIX } from '../common/refs';
+import { affiliatePaymentsSql } from './affiliate-payments.sql';
 
 /** Every kind of money movement that carries a bank reference typed by the team. */
 export const BANK_REFERENCE_TYPES = ['SELLER_PAYOUT', 'PAYOUT_BATCH', 'AFFILIATE_PAYOUT', 'TAX_REMITTANCE', 'CUSTOMER_TRANSFER', 'SELLER_DEBT_PAYMENT'] as const;
@@ -58,12 +59,9 @@ export class BankReferencesService {
               p.status, ${who("nullif(pa.provider_evidence->>'recorded_by','')::uuid")} as recorded_by, pa.environment
          from public.payout_attempts pa join public.payouts p on p.id = pa.payout_id
         where pa.provider_evidence->>'method' = 'MANUAL_BANK_TRANSFER' and pa.external_transfer_id is not null`,
-      // Affiliate commissions paid outside the platform: one row per payment (reference + affiliate + date).
-      `select min(r.reservation_id::text) as id, 'AFFILIATE_PAYOUT', 'OUT', max(r.paid_at), r.approval_reference, ${who('sr.owner_user_id')}, sr.owner_user_id::text,
-              sum(sr.amount), sr.currency_code, null, null, 'PAID', ${who('max(r.actor_user_id::text)::uuid')}, null
-         from public.referral_user_settlement_results r join public.referral_user_settlement_reservations sr on sr.id = r.reservation_id
-        where r.result = 'SETTLED' and r.approval_reference is not null
-        group by sr.owner_user_id, r.approval_reference, r.paid_at, sr.currency_code`,
+      `select ap.id, 'AFFILIATE_PAYOUT', 'OUT', ap.paid_at, ap.reference, ${who('ap.owner_user_id')}, ap.owner_user_id::text,
+              ap.amount, ap.currency_code, null, null, 'PAID', ${who('ap.actor_user_id')}, null
+         from (${affiliatePaymentsSql}) ap where ap.reference is not null`,
       // Sales tax paid to the authority (Finanzas → Registrar pago de impuestos).
       `select lb.id::text, 'TAX_REMITTANCE', 'OUT', lb.posted_at, lb.metadata->>'reference', null, null,
               lb.debit_total, lb.currency_code, null, null, 'POSTED', ${who('lb.actor_user_id')}, null

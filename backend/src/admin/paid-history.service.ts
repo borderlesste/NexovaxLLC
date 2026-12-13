@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { ORDER_PREFIX } from '../common/refs';
 import { fromMinor, toMinor } from '../common/money';
+import { affiliatePaymentsSql } from './affiliate-payments.sql';
 
 /** Every kind of payment the marketplace makes (money that leaves the platform). */
 export const PAID_TYPES = ['SELLER_PAYOUT', 'CUSTOMER_REFUND', 'AFFILIATE_PAYOUT', 'TAX_REMITTANCE', 'SHIPPING_LABEL'] as const;
@@ -83,12 +84,10 @@ export class PaidHistoryService {
          from public.refunds r left join public.payments pay on pay.id = r.payment_id left join public.orders o on o.id = r.order_id
         where r.status = 'COMPLETED'`,
       // Affiliate commissions paid outside the platform: one row per payment (all the earnings settled together).
-      `select min(r.reservation_id::text), 'AFFILIATE_PAYOUT', max(r.paid_at), ${who('sr.owner_user_id')}, sr.owner_user_id::text,
-              sum(sr.amount), sr.currency_code::text, 'MANUAL', max(r.approval_reference), null, null, null, null, 'PAID',
-              ${who('max(r.actor_user_id::text)::uuid')}, null, null, null, null
-         from public.referral_user_settlement_results r join public.referral_user_settlement_reservations sr on sr.id = r.reservation_id
-        where r.result = 'SETTLED'
-        group by sr.owner_user_id, sr.currency_code, coalesce(r.correlation_id::text, r.reservation_id::text)`,
+      `select ap.id, 'AFFILIATE_PAYOUT', ap.paid_at, ${who('ap.owner_user_id')}, ap.owner_user_id::text,
+              ap.amount, ap.currency_code::text, 'MANUAL', ap.reference, null, null, null, null, 'PAID',
+              ${who('ap.actor_user_id')}, null, null, null, null
+         from (${affiliatePaymentsSql}) ap`,
       // Sales tax paid to the tax authority (Finanzas → Registrar pago de impuestos).
       `select lb.id::text, 'TAX_REMITTANCE', lb.posted_at, null, null, lb.debit_total, lb.currency_code::text, 'MANUAL', lb.metadata->>'reference',
               null, null, null, null, 'PAID', ${who('lb.actor_user_id')}, null, lb.metadata->>'notes', lb.metadata->>'periodFrom', lb.metadata->>'periodTo'
