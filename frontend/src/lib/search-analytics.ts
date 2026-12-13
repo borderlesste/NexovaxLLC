@@ -1,5 +1,5 @@
 'use client';
-import { post } from './api';
+import { api, post } from './api';
 import { analyticsAllowed } from './consent';
 
 /**
@@ -7,13 +7,15 @@ import { analyticsAllowed } from './consent';
  * where it was typed; the API stores it without any identity. Then marks the first product opened
  * from that search and, if it is bought, the purchase. Errors are ignored: it never blocks shopping.
  */
-export type SearchSource = 'HOME' | 'CATALOG' | 'HEADER' | 'SHORTCUT' | 'SUGGEST';
+/** TYPED: written in a search box and left without pressing Buscar or opening a suggestion. */
+export type SearchSource = 'HOME' | 'CATALOG' | 'HEADER' | 'SHORTCUT' | 'SUGGEST' | 'TYPED';
 
 const SRC = 'nx.search.src';
 const LAST = 'nx.search.last';
 const PENDING = 'nx.search.pending';
 const CLICKS = 'nx.search.clicks';
-const DEDUPE_MS = 30 * 60_000;
+/** Only absorbs double firing (re-render, back button); the real rule is the API's (Admin → Búsquedas → Ajustes). */
+const DEDUPE_MS = 60_000;
 const CLICK_MS = 24 * 3600_000;
 const PURCHASE_MS = 7 * 24 * 3600_000;
 
@@ -46,7 +48,8 @@ export function markSearchSource(source: SearchSource) {
 }
 
 /**
- * Records a search once (the same term again within 30 minutes in this tab is not counted twice).
+ * Records a search (the API counts the same term from the same connection once per the minutes set in
+ * Admin → Búsquedas → Ajustes).
  * `slugs`: products offered directly (suggestions) whose opening counts as a click on this search.
  */
 export function logSearch(term: string, results: number, source?: SearchSource, slugs?: string[]) {
@@ -60,7 +63,12 @@ export function logSearch(term: string, results: number, source?: SearchSource, 
   write(s, LAST, { term: key, at: Date.now() });
   const pending: Pending = { id: null, at: Date.now(), slugs };
   write(s, PENDING, pending);
-  inflight = post<{ id: string | null }>('/search/log', { term: term.trim().slice(0, 200), results: Math.max(0, Math.round(results)), source: src })
+  // keepalive: a search typed just before closing the tab still arrives.
+  inflight = api<{ id: string | null }>('/search/log', {
+    method: 'POST',
+    keepalive: true,
+    json: { term: term.trim().slice(0, 200), results: Math.max(0, Math.round(results)), source: src },
+  })
     .then((r) => {
       const cur = read<Pending>(s, PENDING);
       if (cur && cur.at === pending.at) write(s, PENDING, { ...cur, id: r?.id ?? null });

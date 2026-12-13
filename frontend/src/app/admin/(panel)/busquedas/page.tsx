@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, ExternalLink, MousePointerClick, Search, SearchX, Settings, ShoppingBag, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, put } from '@/lib/api';
-import { fmtDate } from '@/lib/utils';
+import { fmtDate, fmtDateTime } from '@/lib/utils';
 import { countryName, getIntlLocale, t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 import { PageHeader } from '@/components/layout/dashboard-shell';
@@ -17,6 +17,16 @@ import { AreaTrend } from '@/components/charts/charts';
 
 type Period = '24h' | '7d' | '30d' | '90d';
 type Row = { term: string; searches: number; avg_results?: number; last_results?: number; clicked?: number; purchased?: number; last_at?: string; zero_searches?: number; countries?: string[]; previous?: number };
+
+/** Where each search was made (source saved with it). */
+const SOURCE_LABELS: Record<string, string> = {
+  HOME: 'Buscador de la portada',
+  CATALOG: 'Catálogo (incluye enlaces con búsqueda)',
+  HEADER: 'Buscador de la cabecera',
+  SHORTCUT: 'Atajo Ctrl+K',
+  SUGGEST: 'Sugerencia elegida',
+  TYPED: 'Escrita sin buscar',
+};
 
 const n = (v: number) => Number(v ?? 0).toLocaleString(getIntlLocale());
 const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)} %` : '—');
@@ -104,6 +114,29 @@ function SearchSettings() {
         <Field label="Mínimo de búsquedas para mostrar un término a las tiendas" hint="Entre 2 y 100. Así ninguna tienda ve búsquedas sueltas.">
           <Input inputMode="numeric" value={String(v.sellerMinSearches ?? '')} onChange={num('sellerMinSearches')} />
         </Field>
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-line p-4 md:col-span-2">
+          <div>
+            <p className="font-semibold">{t('Registrar lo que se escribe sin pulsar Buscar')}</p>
+            <p className="text-sm text-muted">{t('La mayoría de los visitantes escribe en el buscador, mira las sugerencias y se va sin pulsar Buscar. Activado, ese texto también se guarda (origen «Escrita sin buscar») con el número de sugerencias que vio.')}</p>
+          </div>
+          <Switch checked={v.logTyped !== false} onCheckedChange={(x) => setV({ ...v, logTyped: x })} />
+        </div>
+        <Field label="Caracteres mínimos de una búsqueda escrita" hint="Entre 2 y 20. Lo escrito sin pulsar Buscar se guarda solo si tiene al menos estos caracteres.">
+          <Input inputMode="numeric" value={String(v.typedMinChars ?? '')} onChange={num('typedMinChars')} />
+        </Field>
+        <Field label="Minutos para no contar dos veces el mismo término" hint="Entre 1 y 1440. El mismo término desde la misma conexión cuenta una sola vez en estos minutos.">
+          <Input inputMode="numeric" value={String(v.dedupeMinutes ?? '')} onChange={num('dedupeMinutes')} />
+        </Field>
+        <Field label="Máximo de búsquedas por conexión y hora" hint="Entre 10 y 5000. En datos móviles muchas personas comparten la misma conexión; súbelo si ves pocas búsquedas desde un país.">
+          <Input inputMode="numeric" value={String(v.ipHourlyLimit ?? '')} onChange={num('ipHourlyLimit')} />
+        </Field>
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-line p-4">
+          <div>
+            <p className="font-semibold">{t('No contar las búsquedas del personal')}</p>
+            <p className="text-sm text-muted">{t('Las búsquedas de administradores, moderadores y soporte con sesión iniciada no se guardan (por ejemplo mientras prueban la tienda).')}</p>
+          </div>
+          <Switch checked={v.excludeStaff === true} onCheckedChange={(x) => setV({ ...v, excludeStaff: x })} />
+        </div>
         <Field label="Palabras ignoradas" hint="Una por línea. Las búsquedas que las contienen no se guardan ni se muestran (por ejemplo pruebas internas o palabras ofensivas)." className="md:col-span-2">
           <Textarea rows={4} value={words} onChange={(e) => setWords(e.target.value)} />
         </Field>
@@ -166,12 +199,35 @@ export default function AdminSearches() {
       {!d.enabled && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{t('El registro de búsquedas está apagado: no se guardan búsquedas nuevas. Actívalo en los ajustes al final de esta página.')}</div>
       )}
+      {d.status && (
+        <div className="mb-4 rounded-xl border border-line bg-surface p-4 text-sm">
+          {d.status.last_at
+            ? t('Registro funcionando: {a} búsquedas guardadas en total; la última, el {b}.', { a: n(d.status.stored), b: fmtDateTime(d.status.last_at) })
+            : t('Todavía no se ha guardado ninguna búsqueda. Se guardan cuando alguien escribe en el buscador de la portada, del catálogo o de la cabecera.')}
+          {!tot.searches && d.status.last_at ? ` ${t('En este período nadie buscó: prueba un período más largo.')}` : ''}
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Búsquedas" value={n(tot.searches)} icon={<Search />} change={change} hint={t('vs. período anterior')} />
         <StatCard label="Sin resultados" value={pct(tot.zero_results, tot.searches)} icon={<SearchX />} tone="red" hint={t('{a} búsquedas no encontraron productos', { a: n(tot.zero_results) })} />
         <StatCard label="Con clic en un producto" value={pct(tot.clicked, tot.searches)} icon={<MousePointerClick />} tone="amber" hint={t('{a} búsquedas', { a: n(tot.clicked) })} />
         <StatCard label="Terminan en compra" value={pct(tot.purchased, tot.searches)} icon={<ShoppingBag />} tone="green" hint={t('{a} búsquedas', { a: n(tot.purchased) })} />
       </div>
+
+      {(d.sources ?? []).length > 0 && (
+        <Card className="mt-5">
+          <CardHeader icon={<Search />} title={t('Dónde se busca')} subtitle={t('Búsquedas del período por lugar. «Escrita sin buscar»: el visitante escribió y se fue sin pulsar Buscar; su número de resultados son las sugerencias que vio.')} />
+          <div className="flex flex-wrap gap-3 p-5">
+            {(d.sources as { source: string; searches: number; zero_results: number }[]).map((r) => (
+              <div key={r.source} className="min-w-[180px] rounded-xl border border-line p-3">
+                <p className="text-xs text-muted">{t(SOURCE_LABELS[r.source] ?? r.source)}</p>
+                <p className="text-lg font-bold">{n(r.searches)}</p>
+                <p className="text-xs text-muted">{t('{a} sin resultados', { a: n(r.zero_results) })}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Card className="mt-5">
         <CardHeader title={t('Búsquedas en el tiempo')} subtitle={t('{a} términos distintos en el período', { a: n(tot.terms) })} />
