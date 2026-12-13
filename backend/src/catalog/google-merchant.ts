@@ -31,7 +31,7 @@ export function validGtin(code: string | null | undefined): string | null {
 }
 
 type Row = {
-  id: string; slug: string; title: string; short_description: string | null; description: string | null; requires_shipping: boolean;
+  id: string; slug: string; seller_id: string; seller_slug: string; title: string; short_description: string | null; description: string | null; requires_shipping: boolean;
   item_condition: 'NEW' | 'USED' | null; brand: string | null; store: string; origin: string | null; category_path: string | null;
   price: string | null; compare_at: string | null; sku: string | null; barcode: string | null; stock: number;
   weight_value: string | null; weight_unit: string | null; images: string[];
@@ -45,10 +45,28 @@ const allowed = (mode: string | null, countries: string[] | null, dest: string, 
   return !(countries ?? []).includes(dest);
 };
 
+/**
+ * Google's external_seller_id: 1-50 characters of [A-Za-z0-9._~-], unique per store and stable over
+ * time. ID (default) uses the store's internal id, which never changes; SLUG uses its public address.
+ */
+export function externalSellerId(sellerId: string, sellerSlug: string | null | undefined, source: GoogleSettings['merchantSellerIdSource'] | undefined) {
+  const fromSlug = source === 'SLUG' ? String(sellerSlug ?? '').replace(/[^A-Za-z0-9._~-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) : '';
+  return fromSlug || sellerId.replace(/[^A-Za-z0-9._~-]/g, '').slice(0, 50);
+}
+
+/** Stores left out of the feed in Admin → Configuración → Google (by store id). */
+const excluded = (g: Partial<GoogleSettings>) =>
+  (Array.isArray(g.merchantExcludedSellers) ? g.merchantExcludedSellers : []).map(String).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+
 /** Published products of active stores with the variant the product page shows first (one row each). */
-function loadRows(db: DbService, currency: string, slug?: string) {
+function loadRows(db: DbService, currency: string, opts: { slug?: string; sellerSlug?: string; excludeSellers?: string[] } = {}) {
+  const args: unknown[] = [currency];
+  const where: string[] = [];
+  if (opts.slug) where.push(`p.slug = $${args.push(opts.slug)}`);
+  if (opts.sellerSlug) where.push(`s.slug = $${args.push(opts.sellerSlug)}`);
+  if (opts.excludeSellers?.length) where.push(`not (p.seller_id = any($${args.push(opts.excludeSellers)}::uuid[]))`);
   return db.many<Row>(
-    `select p.id, p.slug, p.title, p.short_description, p.description, p.requires_shipping, p.item_condition,
+    `select p.id, p.slug, p.seller_id, s.slug as seller_slug, p.title, p.short_description, p.description, p.requires_shipping, p.item_condition,
             b.name as brand, coalesce(ssp.display_name, s.slug) as store,
             (select a.country_code from public.seller_ship_from_addresses a where a.seller_id = p.seller_id and a.status = 'ACTIVE'
               order by a.is_default desc, a.created_at limit 1) as origin,
@@ -80,10 +98,10 @@ function loadRows(db: DbService, currency: string, slug?: string) {
                    pv.is_default desc, pv.created_at
           limit 1) v on true
       where p.status in ('ACTIVE', 'OUT_OF_STOCK') and s.status = 'ACTIVE' and v.amount > 0
-      ${slug ? 'and p.slug = $2' : ''}
+      ${where.map((w) => `and ${w}`).join(' ')}
       order by p.published_at desc nulls last
-      limit ${slug ? 1 : 45000}`,
-    slug ? [currency, slug] : [currency],
+      limit ${opts.slug ? 1 : 45000}`,
+    args,
   );
 }
 
@@ -142,13 +160,34 @@ function facts(r: Row, c: Ctx) {
  * active store. Price and stock are those of the variant the product page shows first, so they match
  * the landing page. Shipping per country comes from the marketplace flat rates when one covers the route;
  * otherwise Merchant Center's own shipping settings apply.
+ *
+ * Marketplace structure (Admin → Configuración → Google → Marketplace):
+ * · merchantMultiSeller: every item carries g:external_seller_id, as Google requires for a multi-seller
+ *   account. Only for that account type: a normal account must not receive it.
+ * · merchantPerSellerFeeds: /feeds/google-merchant/<store>.xml with only that store's products, for a
+ *   Marketplace advanced account with one sub-account per store.
+ * · merchantExcludedSellers: stores kept out of every feed.
+ * `sellerSlug` builds one store's feed; null when per-store feeds are off or the store is unknown/excluded.
  */
-export async function googleMerchantFeed(db: DbService, settings: SettingsService): Promise<string | null> {
+export async function googleMerchantFeed(db: DbService, settings: SettingsService, sellerSlug?: string): Promise<string | null> {
   const s = await settings.all();
   if (!s['google.integrations']?.merchantFeedEnabled) return null;
   const c = context(s);
   const { g, currency, base, name, times } = c;
-  const rows = await loadRows(db, currency);
+  if (sellerSlug && !g.merchantPerSellerFeeds) return null;
+  const rows = await loadRows(db, currency, { sellerSlug, excludeSellers: excluded(g) });
+  let title = name;
+  if (sellerSlug) {
+    // An active store with nothing publishable gets an empty feed; an unknown or excluded one gets 404.
+    const store = await db.one<{ id: string; name: string }>(
+      `select s.id, coalesce(ssp.display_name, s.slug) as name from public.sellers s
+         left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+        where s.slug = $1 and s.status = 'ACTIVE'`,
+      [sellerSlug],
+    );
+    if (!store || excluded(g).includes(store.id)) return null;
+    title = `${name} · ${store.name}`;
+  }
 
   const items: string[] = [];
   for (const r of rows) {
@@ -173,6 +212,7 @@ export async function googleMerchantFeed(db: DbService, settings: SettingsServic
       ...(!x.gtin && !x.mpn ? ['<g:identifier_exists>no</g:identifier_exists>'] : []),
       ...(r.category_path ? [`<g:product_type>${xml(clip(r.category_path, 750))}</g:product_type>`] : []),
       `<g:custom_label_0>${xml(clip(r.store, 100))}</g:custom_label_0>`,
+      ...(g.merchantMultiSeller ? [`<g:external_seller_id>${xml(externalSellerId(r.seller_id, r.seller_slug, g.merchantSellerIdSource))}</g:external_seller_id>`] : []),
     ];
     if (r.weight_value && Number(r.weight_value) > 0 && ['kg', 'g', 'lb', 'oz'].includes((r.weight_unit ?? '').toLowerCase()))
       f.push(`<g:shipping_weight>${Number(r.weight_value)} ${(r.weight_unit ?? '').toLowerCase()}</g:shipping_weight>`);
@@ -188,7 +228,7 @@ export async function googleMerchantFeed(db: DbService, settings: SettingsServic
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">',
     '<channel>',
-    `<title>${xml(name)}</title>`,
+    `<title>${xml(title)}</title>`,
     `<link>${xml(base || '/')}</link>`,
     `<description>${xml(`${name} · Google Merchant Center`)}</description>`,
     ...items,
@@ -236,7 +276,7 @@ export function returnPolicyJsonLd(p: ResolvedPolicy, countries: string[], origi
 export async function productJsonLd(db: DbService, settings: SettingsService, policy: () => Promise<ResolvedPolicy | null>, slug: string) {
   const s = await settings.all();
   const c = context(s);
-  const [r] = await loadRows(db, c.currency, slug);
+  const [r] = await loadRows(db, c.currency, { slug });
   if (!r) return null;
   const x = facts(r, c);
   const p = await policy().catch(() => null);
@@ -284,4 +324,26 @@ export async function productJsonLd(db: DbService, settings: SettingsService, po
       ...(p && countries.length ? { hasMerchantReturnPolicy: returnPolicyJsonLd(p, countries, r.origin, c.base) } : {}),
     },
   };
+}
+
+/**
+ * Stores as Google sees them (Admin → Configuración → Google → Marketplace): their external_seller_id,
+ * their own feed address and how many products could go in the feed (published, with a photo).
+ */
+export async function merchantStores(db: DbService, settings: SettingsService) {
+  const s = await settings.all();
+  const g: Partial<GoogleSettings> = s['google.integrations'] ?? {};
+  const rows = await db.many<{ id: string; slug: string; name: string; products: number }>(
+    `select s.id, s.slug, coalesce(ssp.display_name, s.slug) as name,
+            (select count(*)::int from public.products p
+              where p.seller_id = s.id and p.status in ('ACTIVE', 'OUT_OF_STOCK')
+                and exists (select 1 from public.product_media pm where pm.product_id = p.id and pm.media_role in ('COVER','GALLERY'))) as products
+       from public.sellers s
+       left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+      where s.status = 'ACTIVE'
+      order by products desc, name
+      limit 2000`,
+  );
+  const ex = excluded(g);
+  return rows.map((r) => ({ ...r, externalSellerId: externalSellerId(r.id, r.slug, g.merchantSellerIdSource), excluded: ex.includes(r.id) }));
 }

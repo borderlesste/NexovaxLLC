@@ -43,6 +43,7 @@ import { StripeService } from '../payments/stripe.service';
 import { PaypalService } from '../payments/paypal.service';
 import { paymentsLive, realOrder, TEST_PENDING } from '../common/live-orders';
 import { inPreviousWindow, inWindow, orderRefunds, orderSellerNetExpr, sellerNetExpr, sellerOrderRefunds, soldOrder, soldSellerOrder } from '../common/sales-sql';
+import { merchantStores } from '../catalog/google-merchant';
 
 export type SellerAdminAction = 'APPROVE' | 'REJECT' | 'SUSPEND' | 'REACTIVATE' | 'VERIFY' | 'REJECT_VERIFICATION' | 'REVOKE_IDENTITY';
 
@@ -1117,6 +1118,11 @@ export class AdminService {
     return { id, ...(await this.taxSummary(currency)) };
   }
 
+  /** Stores as Google Merchant Center sees them (Admin → Configuración → Google → Marketplace). */
+  merchantStores() {
+    return merchantStores(this.db, this.settings);
+  }
+
   // ------------------------------------------------------------------ settings
   async getSettings() {
     const [settings, commission, system] = await Promise.all([this.settings.all(), this.currentCommission(), this.systemStatus()]);
@@ -1296,7 +1302,7 @@ export class AdminService {
     validateSeo(s);
     const gi = s['google.integrations'];
     if (gi != null) {
-      if (typeof gi !== 'object' || Array.isArray(gi) || !Array.isArray(gi.merchantShippingCountries ?? []) || (gi.merchantShippingCountries ?? []).length > 50)
+      if (typeof gi !== 'object' || Array.isArray(gi) || !Array.isArray(gi.merchantShippingCountries ?? []) || (gi.merchantShippingCountries ?? []).length > 50 || !Array.isArray(gi.merchantExcludedSellers ?? []))
         throw badRequest('SETTING_INVALID', 'Configuración de Google inválida.');
       const id = String(gi.ga4MeasurementId ?? '').trim().toUpperCase();
       if (id && !/^G-[A-Z0-9]{4,20}$/.test(id)) throw badRequest('GA4_ID_INVALID', 'El ID de medición de GA4 tiene la forma G-XXXXXXXXXX.');
@@ -1323,6 +1329,10 @@ export class AdminService {
         merchantCondition: (['new', 'used', 'refurbished'] as const).includes(gi.merchantCondition) ? gi.merchantCondition : 'new',
         merchantIncludeOutOfStock: gi.merchantIncludeOutOfStock === true,
         merchantStoreAsBrand: gi.merchantStoreAsBrand === true,
+        merchantMultiSeller: gi.merchantMultiSeller === true,
+        merchantSellerIdSource: gi.merchantSellerIdSource === 'SLUG' ? 'SLUG' : 'ID',
+        merchantPerSellerFeeds: gi.merchantPerSellerFeeds === true,
+        merchantExcludedSellers: [...new Set((gi.merchantExcludedSellers ?? []).map(String))].filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 2000),
       };
     }
     const g = s['geo.delivery'];

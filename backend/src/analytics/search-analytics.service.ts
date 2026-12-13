@@ -212,7 +212,10 @@ export class SearchAnalyticsService {
                 (array_agg(results order by occurred_at desc))[1] as last_results,
                 count(*) filter (where clicked_at is not null)::int as clicked,
                 count(*) filter (where purchased_at is not null)::int as purchased,
-                max(occurred_at) as last_at
+                max(occurred_at) as last_at,
+                -- Language and country help compare each term with Google Trends (same word, same region).
+                array_remove(array_agg(distinct locale), null) as locales,
+                array_remove(array_agg(distinct country), null) as countries
            from public.nx_search_queries q where ${span} and ${notIgnored}
           group by term order by searches desc, last_at desc limit ${limit}`,
         args,
@@ -252,7 +255,11 @@ export class SearchAnalyticsService {
         args,
       ),
     ]);
-    return { hours, enabled: cfg.enabled, retentionDays: cfg.retentionDays, trendingMinSearches: cfg.trendingMinSearches, totals, top, zero, trending, series, countries };
+    // Proof the recording works even when the period is empty: everything kept and the latest search received.
+    const health = await this.db.one<{ stored: number; last_at: string | null }>(
+      `select count(*)::int as stored, max(occurred_at) as last_at from public.nx_search_queries`,
+    );
+    return { hours, enabled: cfg.enabled, retentionDays: cfg.retentionDays, trendingMinSearches: cfg.trendingMinSearches, totals, top, zero, trending, series, countries, health };
   }
 }
 

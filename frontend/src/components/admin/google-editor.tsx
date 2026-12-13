@@ -1,6 +1,8 @@
 'use client';
-import { BarChart3, Copy, ExternalLink, ShoppingBag, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { BarChart3, Copy, ExternalLink, ShoppingBag, Store, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { get } from '@/lib/api';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
@@ -20,12 +22,19 @@ export interface GoogleIntegrations {
   merchantHandlingMaxDays: number;
   merchantTransitMinDays: number;
   merchantTransitMaxDays: number;
+  merchantMultiSeller: boolean;
+  merchantSellerIdSource: 'ID' | 'SLUG';
+  merchantPerSellerFeeds: boolean;
+  merchantExcludedSellers: string[];
 }
+
+type MerchantStore = { id: string; slug: string; name: string; products: number; externalSellerId: string; excluded: boolean };
 
 const DEFAULTS: GoogleIntegrations = {
   ga4Enabled: false, ga4MeasurementId: '', merchantFeedEnabled: false, merchantShippingCountries: [],
   merchantCondition: 'new', merchantIncludeOutOfStock: false, merchantStoreAsBrand: false,
   merchantHandlingMinDays: 1, merchantHandlingMaxDays: 3, merchantTransitMinDays: 3, merchantTransitMaxDays: 7,
+  merchantMultiSeller: false, merchantSellerIdSource: 'ID', merchantPerSellerFeeds: false, merchantExcludedSellers: [],
 };
 
 type DayKey = 'merchantHandlingMinDays' | 'merchantHandlingMaxDays' | 'merchantTransitMinDays' | 'merchantTransitMaxDays';
@@ -47,7 +56,14 @@ export function GoogleEditor({ value, siteUrl, defaultCountry, onChange }: { val
   const list = v.merchantShippingCountries ?? [];
   const base = (siteUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '');
   const feedUrl = `${base}/feeds/google-merchant.xml`;
-  const copy = () => navigator.clipboard.writeText(feedUrl).then(() => toast.success(t('Copiado.')));
+  const copyText = (text: string) => navigator.clipboard.writeText(text).then(() => toast.success(t('Copiado.')));
+  const copy = () => copyText(feedUrl);
+  const stores = useQuery({ queryKey: ['admin-merchant-stores'], queryFn: () => get<MerchantStore[]>('/admin/google/merchant-stores') });
+  const excludedIds = v.merchantExcludedSellers ?? [];
+  // The external_seller_id shown follows the source chosen here, even before saving.
+  const sellerId = (st: MerchantStore) =>
+    v.merchantSellerIdSource === 'SLUG' ? st.slug.replace(/[^A-Za-z0-9._~-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || st.id : st.id;
+  const storeFeed = (st: MerchantStore) => `${base}/feeds/google-merchant/${st.slug}.xml`;
   return (
     <>
       <Card>
@@ -112,6 +128,62 @@ export function GoogleEditor({ value, siteUrl, defaultCountry, onChange }: { val
                 </span>
               ))}
             </div>
+          </div>
+        </div>
+      </Card>
+      <Card>
+        <CardHeader icon={<Store />} title={t('Marketplace: productos por vendedor')} subtitle={t('Google pide que un marketplace identifique al vendedor de cada producto. Hay dos formas: una cuenta multivendedor (un solo feed donde cada producto lleva el ID de su tienda) o una cuenta avanzada de marketplace con una subcuenta por tienda (un feed por tienda). Google tiene que habilitar el tipo de cuenta; mientras tanto deja esto apagado.')} />
+        <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
+          <Toggle title={t('Cuenta multivendedor (external_seller_id)')} desc={t('Cada producto del feed lleva el ID de su tienda. Actívalo solo cuando Google haya convertido tu cuenta de Merchant Center en multivendedor: en una cuenta normal este dato no se debe enviar.')} checked={v.merchantMultiSeller} onChange={(x) => set('merchantMultiSeller', x)} />
+          <Field label={t('ID de cada tienda para Google')} hint={t('Debe ser único y no cambiar nunca. El ID interno no cambia aunque la tienda cambie de nombre o de dirección.')}>
+            <Select value={v.merchantSellerIdSource} onChange={(e) => set('merchantSellerIdSource', e.target.value === 'SLUG' ? 'SLUG' : 'ID')}>
+              <option value="ID">{t('ID interno de la tienda (recomendado)')}</option>
+              <option value="SLUG">{t('Dirección pública de la tienda')}</option>
+            </Select>
+          </Field>
+          <Toggle title={t('Un feed por tienda')} desc={t('Publica /feeds/google-merchant/<tienda>.xml con los productos de cada tienda, para registrarlo en la subcuenta de esa tienda. El feed general sigue funcionando.')} checked={v.merchantPerSellerFeeds} onChange={(x) => set('merchantPerSellerFeeds', x)} />
+          <div className="rounded-xl border border-line p-4 text-xs text-muted">
+            {t('Las tiendas desmarcadas abajo quedan fuera de todos los feeds (por ejemplo, si Google rechaza sus productos). Guarda los cambios para aplicarlos; el feed se actualiza en 15 minutos.')}
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-line sm:col-span-2">
+            {stores.isLoading ? (
+              <p className="p-4 text-sm text-muted">{t('Cargando…')}</p>
+            ) : !stores.data?.length ? (
+              <p className="p-4 text-sm text-muted">{t('No hay tiendas activas.')}</p>
+            ) : (
+              <table className="w-full text-sm" data-merchant-stores>
+                <thead className="bg-surface text-left text-xs text-muted">
+                  <tr>
+                    <th className="px-4 py-2.5">{t('En el feed')}</th>
+                    <th>{t('Tienda')}</th>
+                    <th className="text-right">{t('Productos')}</th>
+                    <th className="pl-4">{t('ID para Google')}</th>
+                    {v.merchantPerSellerFeeds && <th className="pl-4 pr-4">{t('Feed de la tienda')}</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {stores.data.map((st) => {
+                    const on = !excludedIds.includes(st.id);
+                    return (
+                      <tr key={st.id} className={on ? '' : 'opacity-60'}>
+                        <td className="px-4 py-2"><Switch checked={on} onCheckedChange={(x) => set('merchantExcludedSellers', x ? excludedIds.filter((id) => id !== st.id) : [...excludedIds, st.id])} /></td>
+                        <td className="font-semibold">{st.name}</td>
+                        <td className="text-right">{st.products}</td>
+                        <td className="pl-4"><code className="rounded bg-surface px-1.5 py-0.5 text-xs">{sellerId(st)}</code></td>
+                        {v.merchantPerSellerFeeds && (
+                          <td className="pl-4 pr-4">
+                            <div className="flex items-center gap-1.5">
+                              <code className="max-w-[16rem] truncate rounded bg-surface px-1.5 py-0.5 text-xs">{storeFeed(st)}</code>
+                              <Button type="button" variant="outline" size="sm" onClick={() => copyText(storeFeed(st))} aria-label={t('Copiar')}><Copy /></Button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
       </Card>

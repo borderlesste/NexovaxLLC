@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, ExternalLink, MousePointerClick, Search, SearchX, Settings, ShoppingBag, TrendingUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, put } from '@/lib/api';
-import { fmtDate } from '@/lib/utils';
+import { fmtDate, fmtDateTime } from '@/lib/utils';
 import { countryName, getIntlLocale, t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 import { PageHeader } from '@/components/layout/dashboard-shell';
@@ -16,7 +16,7 @@ import { Empty, ErrorBox, PageLoader, Pills, Switch } from '@/components/ui/misc
 import { AreaTrend } from '@/components/charts/charts';
 
 type Period = '24h' | '7d' | '30d' | '90d';
-type Row = { term: string; searches: number; avg_results?: number; last_results?: number; clicked?: number; purchased?: number; last_at?: string; zero_searches?: number; countries?: string[]; previous?: number };
+type Row = { term: string; searches: number; avg_results?: number; last_results?: number; clicked?: number; purchased?: number; last_at?: string; zero_searches?: number; countries?: string[]; locales?: string[]; previous?: number };
 
 const n = (v: number) => Number(v ?? 0).toLocaleString(getIntlLocale());
 const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)} %` : '—');
@@ -115,6 +115,26 @@ function SearchSettings() {
   );
 }
 
+/**
+ * Whether searches are really being recorded: everything kept and the latest one received. Tells an empty
+ * period (no one searched) apart from a recording problem.
+ */
+function RecordingStatus({ health, enabled }: { health?: { stored: number; last_at: string | null }; enabled: boolean }) {
+  if (!health || !enabled) return null;
+  const stale = !health.last_at || Date.now() - new Date(health.last_at).getTime() > 3 * 24 * 3600_000;
+  return (
+    <div className={`mb-4 rounded-xl border p-4 text-sm ${stale ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`} data-search-health>
+      <b>{health.last_at ? t('Registro activo: última búsqueda recibida el {d}.', { d: fmtDateTime(health.last_at) }) : t('Registro activo, pero todavía no se ha recibido ninguna búsqueda.')}</b>{' '}
+      {t('{a} búsquedas guardadas en total.', { a: n(health.stored) })}
+      {stale && (
+        <span className="mt-1 block text-xs">
+          {t('Solo cuentan las búsquedas escritas en el buscador de la tienda (portada, cabecera o catálogo). Las visitas que llegan desde Google directamente a un producto o que navegan por categorías no son búsquedas. Pocas búsquedas significa pocas visitas: comparte enlaces de la tienda y activa el feed de Google para atraer tráfico.')}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export default function AdminSearches() {
   const [period, setPeriod] = useState<Period>('7d');
   const q = useQuery({ queryKey: ['admin-search-analytics', period], queryFn: () => get(`/admin/search-analytics?period=${period}`) });
@@ -137,8 +157,8 @@ export default function AdminSearches() {
               variant="outline"
               onClick={() =>
                 download(`busquedas-${period}.csv`, [
-                  [t('Término'), t('Búsquedas'), t('Resultados'), t('Con clic'), t('Con compra')],
-                  ...(q.data.top as Row[]).map((r) => [r.term, r.searches, r.last_results ?? 0, r.clicked ?? 0, r.purchased ?? 0]),
+                  [t('Término'), t('Búsquedas'), t('Resultados'), t('Con clic'), t('Con compra'), t('Idiomas'), t('Países')],
+                  ...(q.data.top as Row[]).map((r) => [r.term, r.searches, r.last_results ?? 0, r.clicked ?? 0, r.purchased ?? 0, (r.locales ?? []).join(' '), (r.countries ?? []).join(' ')]),
                   [],
                   [t('Sin resultados'), t('Búsquedas'), t('Países')],
                   ...(q.data.zero as Row[]).map((r) => [r.term, r.searches, (r.countries ?? []).join(' ')]),
@@ -166,6 +186,7 @@ export default function AdminSearches() {
       {!d.enabled && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{t('El registro de búsquedas está apagado: no se guardan búsquedas nuevas. Actívalo en los ajustes al final de esta página.')}</div>
       )}
+      <RecordingStatus health={d.health} enabled={d.enabled} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Búsquedas" value={n(tot.searches)} icon={<Search />} change={change} hint={t('vs. período anterior')} />
         <StatCard label="Sin resultados" value={pct(tot.zero_results, tot.searches)} icon={<SearchX />} tone="red" hint={t('{a} búsquedas no encontraron productos', { a: n(tot.zero_results) })} />

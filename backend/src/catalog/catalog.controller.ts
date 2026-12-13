@@ -191,6 +191,22 @@ export class CatalogController {
     res.send(body);
   }
 
+  /**
+   * One store's feed (/feeds/google-merchant/<store>.xml) for a Marketplace advanced account with a
+   * sub-account per store. 404 while per-store feeds are off, or for an unknown or excluded store.
+   */
+  @Get('feeds/google-merchant/:file')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  async googleMerchantStore(@Param('file') file: string, @Res() res: Response) {
+    const slug = /^([a-z0-9][a-z0-9-]{0,99})\.xml$/.exec(String(file ?? '').toLowerCase())?.[1];
+    if (!slug) throw new NotFoundException('Feed no encontrado.');
+    const body = await cached(`feed:google-merchant:${slug}`, 15 * 60_000, () => googleMerchantFeed(this.db, this.settings, slug));
+    if (body == null) throw new NotFoundException('Feed no encontrado.');
+    res.setHeader('content-type', 'application/xml; charset=utf-8');
+    res.setHeader('cache-control', 'public, max-age=900');
+    res.send(body);
+  }
+
   @Throttle({ default: { limit: 90, ttl: 60_000 } })
   @Get('search/suggest')
   suggest(@Query('q') q: string) {

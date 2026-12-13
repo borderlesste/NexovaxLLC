@@ -124,6 +124,17 @@ export interface GoogleSettings {
   /** Days the carrier takes once dispatched (feed min/max_transit_time, product page transitTime). */
   merchantTransitMinDays: number;
   merchantTransitMaxDays: number;
+  /**
+   * The Merchant Center account is a multi-seller (marketplace) account: each item carries
+   * g:external_seller_id. Google converts the account on request; never send it to a normal account.
+   */
+  merchantMultiSeller: boolean;
+  /** What identifies a store to Google: its internal id (never changes) or its public address (slug). */
+  merchantSellerIdSource: 'ID' | 'SLUG';
+  /** Publish one feed per store at /feeds/google-merchant/<store>.xml (Marketplace advanced account with sub-accounts). */
+  merchantPerSellerFeeds: boolean;
+  /** Store ids kept out of every feed (e.g. a store whose products Google disapproves). */
+  merchantExcludedSellers: string[];
 }
 
 /**
@@ -294,6 +305,7 @@ const DEFAULTS: PlatformSettings = {
     ga4Enabled: false, ga4MeasurementId: '', merchantFeedEnabled: false, merchantShippingCountries: [],
     merchantCondition: 'new', merchantIncludeOutOfStock: false, merchantStoreAsBrand: false,
     merchantHandlingMinDays: 1, merchantHandlingMaxDays: 3, merchantTransitMinDays: 3, merchantTransitMaxDays: 7,
+    merchantMultiSeller: false, merchantSellerIdSource: 'ID', merchantPerSellerFeeds: false, merchantExcludedSellers: [],
   },
   'company.info': { legalName: '', jurisdiction: '', address: '', registrationNumber: '', taxId: '', legalRepresentative: '', phone: '', supportHours: '', footerText: '' },
   'home.layout': defaultHomeLayout(),
