@@ -19,6 +19,19 @@ export interface SearchAnalyticsSettings {
   sellerMinSearches: number;
   /** Weekly notice (bell + e-mail) to each store with the most searched terms in its categories. */
   sellerWeeklyNotice: boolean;
+  /**
+   * Also save what a visitor types in a search box and leaves without pressing Buscar or opening a
+   * suggestion (source TYPED). Most visitors never submit, so without it little demand is seen.
+   */
+  logTyped: boolean;
+  /** Minimum characters for a typed (not submitted) search to be saved. */
+  typedMinChars: number;
+  /** The same term from the same connection counts once within these minutes. */
+  dedupeMinutes: number;
+  /** Most searches saved per connection (IP) and hour; many people can share one IP on mobile data. */
+  ipHourlyLimit: number;
+  /** Do not save searches made by signed-in staff (admin, moderators, support), e.g. while testing. */
+  excludeStaff: boolean;
 }
 
 export const SEARCH_ANALYTICS_LIMITS = {
@@ -26,6 +39,9 @@ export const SEARCH_ANALYTICS_LIMITS = {
   trendingMinSearches: [1, 1000],
   reportLimit: [10, 200],
   sellerMinSearches: [2, 100],
+  typedMinChars: [2, 20],
+  dedupeMinutes: [1, 1440],
+  ipHourlyLimit: [10, 5000],
   ignoredTerms: 300,
   ignoredTermLength: 60,
 } as const;
@@ -39,6 +55,11 @@ export const DEFAULT_SEARCH_ANALYTICS: SearchAnalyticsSettings = {
   sellersEnabled: true,
   sellerMinSearches: 3,
   sellerWeeklyNotice: true,
+  logTyped: true,
+  typedMinChars: 3,
+  dedupeMinutes: 30,
+  ipHourlyLimit: 300,
+  excludeStaff: false,
 };
 
 /** Search key: lower case, no accents, single spaces, at most 100 characters (same as the stored term). */
@@ -72,6 +93,11 @@ export function normalizeSearchAnalytics(v: any): SearchAnalyticsSettings {
     sellersEnabled: typeof v?.sellersEnabled === 'boolean' ? v.sellersEnabled : d.sellersEnabled,
     sellerMinSearches: clampInt(v?.sellerMinSearches, L.sellerMinSearches, d.sellerMinSearches),
     sellerWeeklyNotice: typeof v?.sellerWeeklyNotice === 'boolean' ? v.sellerWeeklyNotice : d.sellerWeeklyNotice,
+    logTyped: typeof v?.logTyped === 'boolean' ? v.logTyped : d.logTyped,
+    typedMinChars: clampInt(v?.typedMinChars, L.typedMinChars, d.typedMinChars),
+    dedupeMinutes: clampInt(v?.dedupeMinutes, L.dedupeMinutes, d.dedupeMinutes),
+    ipHourlyLimit: clampInt(v?.ipHourlyLimit, L.ipHourlyLimit, d.ipHourlyLimit),
+    excludeStaff: typeof v?.excludeStaff === 'boolean' ? v.excludeStaff : d.excludeStaff,
   };
 }
 
@@ -79,11 +105,14 @@ export function normalizeSearchAnalytics(v: any): SearchAnalyticsSettings {
 export function invalidSearchAnalytics(v: any): string | null {
   const L = SEARCH_ANALYTICS_LIMITS;
   if (!v || typeof v !== 'object' || Array.isArray(v)) return 'Configuración de búsquedas inválida.';
-  for (const k of ['enabled', 'sellersEnabled', 'sellerWeeklyNotice']) if (v[k] != null && typeof v[k] !== 'boolean') return 'Configuración de búsquedas inválida.';
+  for (const k of ['enabled', 'sellersEnabled', 'sellerWeeklyNotice', 'logTyped', 'excludeStaff']) if (v[k] != null && typeof v[k] !== 'boolean') return 'Configuración de búsquedas inválida.';
   const int = (x: unknown, [min, max]: readonly [number, number]) => x == null || (Number.isInteger(x) && (x as number) >= min && (x as number) <= max);
   if (!int(v.retentionDays, L.retentionDays)) return `Los días que se conservan las búsquedas deben estar entre ${L.retentionDays[0]} y ${L.retentionDays[1]}.`;
   if (!int(v.trendingMinSearches, L.trendingMinSearches)) return `El mínimo de búsquedas para «En alza» debe estar entre ${L.trendingMinSearches[0]} y ${L.trendingMinSearches[1]}.`;
   if (!int(v.sellerMinSearches, L.sellerMinSearches)) return `El mínimo de búsquedas para mostrar un término a las tiendas debe estar entre ${L.sellerMinSearches[0]} y ${L.sellerMinSearches[1]}.`;
+  if (!int(v.typedMinChars, L.typedMinChars)) return `Los caracteres mínimos de una búsqueda escrita deben estar entre ${L.typedMinChars[0]} y ${L.typedMinChars[1]}.`;
+  if (!int(v.dedupeMinutes, L.dedupeMinutes)) return `Los minutos para no contar dos veces el mismo término deben estar entre ${L.dedupeMinutes[0]} y ${L.dedupeMinutes[1]}.`;
+  if (!int(v.ipHourlyLimit, L.ipHourlyLimit)) return `El máximo de búsquedas por conexión y hora debe estar entre ${L.ipHourlyLimit[0]} y ${L.ipHourlyLimit[1]}.`;
   if (!int(v.reportLimit, L.reportLimit)) return `Las filas por lista deben estar entre ${L.reportLimit[0]} y ${L.reportLimit[1]}.`;
   if (v.ignoredTerms != null) {
     if (!Array.isArray(v.ignoredTerms) || v.ignoredTerms.length > L.ignoredTerms) return `Puedes ignorar hasta ${L.ignoredTerms} palabras.`;

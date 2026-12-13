@@ -16,7 +16,17 @@ import { Empty, ErrorBox, PageLoader, Pills, Switch } from '@/components/ui/misc
 import { AreaTrend } from '@/components/charts/charts';
 
 type Period = '24h' | '7d' | '30d' | '90d';
-type Row = { term: string; searches: number; avg_results?: number; last_results?: number; clicked?: number; purchased?: number; last_at?: string; zero_searches?: number; countries?: string[]; locales?: string[]; previous?: number };
+type Row = { term: string; searches: number; avg_results?: number; last_results?: number; clicked?: number; purchased?: number; last_at?: string; zero_searches?: number; countries?: string[]; previous?: number };
+
+/** Where each search was made (source saved with it). */
+const SOURCE_LABELS: Record<string, string> = {
+  HOME: 'Buscador de la portada',
+  CATALOG: 'Catálogo (incluye enlaces con búsqueda)',
+  HEADER: 'Buscador de la cabecera',
+  SHORTCUT: 'Atajo Ctrl+K',
+  SUGGEST: 'Sugerencia elegida',
+  TYPED: 'Escrita sin buscar',
+};
 
 const n = (v: number) => Number(v ?? 0).toLocaleString(getIntlLocale());
 const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)} %` : '—');
@@ -104,6 +114,29 @@ function SearchSettings() {
         <Field label="Mínimo de búsquedas para mostrar un término a las tiendas" hint="Entre 2 y 100. Así ninguna tienda ve búsquedas sueltas.">
           <Input inputMode="numeric" value={String(v.sellerMinSearches ?? '')} onChange={num('sellerMinSearches')} />
         </Field>
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-line p-4 md:col-span-2">
+          <div>
+            <p className="font-semibold">{t('Registrar lo que se escribe sin pulsar Buscar')}</p>
+            <p className="text-sm text-muted">{t('La mayoría de los visitantes escribe en el buscador, mira las sugerencias y se va sin pulsar Buscar. Activado, ese texto también se guarda (origen «Escrita sin buscar») con el número de sugerencias que vio.')}</p>
+          </div>
+          <Switch checked={v.logTyped !== false} onCheckedChange={(x) => setV({ ...v, logTyped: x })} />
+        </div>
+        <Field label="Caracteres mínimos de una búsqueda escrita" hint="Entre 2 y 20. Lo escrito sin pulsar Buscar se guarda solo si tiene al menos estos caracteres.">
+          <Input inputMode="numeric" value={String(v.typedMinChars ?? '')} onChange={num('typedMinChars')} />
+        </Field>
+        <Field label="Minutos para no contar dos veces el mismo término" hint="Entre 1 y 1440. El mismo término desde la misma conexión cuenta una sola vez en estos minutos.">
+          <Input inputMode="numeric" value={String(v.dedupeMinutes ?? '')} onChange={num('dedupeMinutes')} />
+        </Field>
+        <Field label="Máximo de búsquedas por conexión y hora" hint="Entre 10 y 5000. En datos móviles muchas personas comparten la misma conexión; súbelo si ves pocas búsquedas desde un país.">
+          <Input inputMode="numeric" value={String(v.ipHourlyLimit ?? '')} onChange={num('ipHourlyLimit')} />
+        </Field>
+        <div className="flex items-start justify-between gap-4 rounded-xl border border-line p-4">
+          <div>
+            <p className="font-semibold">{t('No contar las búsquedas del personal')}</p>
+            <p className="text-sm text-muted">{t('Las búsquedas de administradores, moderadores y soporte con sesión iniciada no se guardan (por ejemplo mientras prueban la tienda).')}</p>
+          </div>
+          <Switch checked={v.excludeStaff === true} onCheckedChange={(x) => setV({ ...v, excludeStaff: x })} />
+        </div>
         <Field label="Palabras ignoradas" hint="Una por línea. Las búsquedas que las contienen no se guardan ni se muestran (por ejemplo pruebas internas o palabras ofensivas)." className="md:col-span-2">
           <Textarea rows={4} value={words} onChange={(e) => setWords(e.target.value)} />
         </Field>
@@ -112,26 +145,6 @@ function SearchSettings() {
         <Button onClick={save} disabled={busy}>{busy ? t('Guardando…') : t('Guardar cambios')}</Button>
       </div>
     </Card>
-  );
-}
-
-/**
- * Whether searches are really being recorded: everything kept and the latest one received. Tells an empty
- * period (no one searched) apart from a recording problem.
- */
-function RecordingStatus({ health, enabled }: { health?: { stored: number; last_at: string | null }; enabled: boolean }) {
-  if (!health || !enabled) return null;
-  const stale = !health.last_at || Date.now() - new Date(health.last_at).getTime() > 3 * 24 * 3600_000;
-  return (
-    <div className={`mb-4 rounded-xl border p-4 text-sm ${stale ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-900'}`} data-search-health>
-      <b>{health.last_at ? t('Registro activo: última búsqueda recibida el {d}.', { d: fmtDateTime(health.last_at) }) : t('Registro activo, pero todavía no se ha recibido ninguna búsqueda.')}</b>{' '}
-      {t('{a} búsquedas guardadas en total.', { a: n(health.stored) })}
-      {stale && (
-        <span className="mt-1 block text-xs">
-          {t('Solo cuentan las búsquedas escritas en el buscador de la tienda (portada, cabecera o catálogo). Las visitas que llegan desde Google directamente a un producto o que navegan por categorías no son búsquedas. Pocas búsquedas significa pocas visitas: comparte enlaces de la tienda y activa el feed de Google para atraer tráfico.')}
-        </span>
-      )}
-    </div>
   );
 }
 
@@ -157,8 +170,8 @@ export default function AdminSearches() {
               variant="outline"
               onClick={() =>
                 download(`busquedas-${period}.csv`, [
-                  [t('Término'), t('Búsquedas'), t('Resultados'), t('Con clic'), t('Con compra'), t('Idiomas'), t('Países')],
-                  ...(q.data.top as Row[]).map((r) => [r.term, r.searches, r.last_results ?? 0, r.clicked ?? 0, r.purchased ?? 0, (r.locales ?? []).join(' '), (r.countries ?? []).join(' ')]),
+                  [t('Término'), t('Búsquedas'), t('Resultados'), t('Con clic'), t('Con compra')],
+                  ...(q.data.top as Row[]).map((r) => [r.term, r.searches, r.last_results ?? 0, r.clicked ?? 0, r.purchased ?? 0]),
                   [],
                   [t('Sin resultados'), t('Búsquedas'), t('Países')],
                   ...(q.data.zero as Row[]).map((r) => [r.term, r.searches, (r.countries ?? []).join(' ')]),
@@ -186,13 +199,35 @@ export default function AdminSearches() {
       {!d.enabled && (
         <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{t('El registro de búsquedas está apagado: no se guardan búsquedas nuevas. Actívalo en los ajustes al final de esta página.')}</div>
       )}
-      <RecordingStatus health={d.health} enabled={d.enabled} />
+      {d.status && (
+        <div className="mb-4 rounded-xl border border-line bg-surface p-4 text-sm">
+          {d.status.last_at
+            ? t('Registro funcionando: {a} búsquedas guardadas en total; la última, el {b}.', { a: n(d.status.stored), b: fmtDateTime(d.status.last_at) })
+            : t('Todavía no se ha guardado ninguna búsqueda. Se guardan cuando alguien escribe en el buscador de la portada, del catálogo o de la cabecera.')}
+          {!tot.searches && d.status.last_at ? ` ${t('En este período nadie buscó: prueba un período más largo.')}` : ''}
+        </div>
+      )}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Búsquedas" value={n(tot.searches)} icon={<Search />} change={change} hint={t('vs. período anterior')} />
         <StatCard label="Sin resultados" value={pct(tot.zero_results, tot.searches)} icon={<SearchX />} tone="red" hint={t('{a} búsquedas no encontraron productos', { a: n(tot.zero_results) })} />
         <StatCard label="Con clic en un producto" value={pct(tot.clicked, tot.searches)} icon={<MousePointerClick />} tone="amber" hint={t('{a} búsquedas', { a: n(tot.clicked) })} />
         <StatCard label="Terminan en compra" value={pct(tot.purchased, tot.searches)} icon={<ShoppingBag />} tone="green" hint={t('{a} búsquedas', { a: n(tot.purchased) })} />
       </div>
+
+      {(d.sources ?? []).length > 0 && (
+        <Card className="mt-5">
+          <CardHeader icon={<Search />} title={t('Dónde se busca')} subtitle={t('Búsquedas del período por lugar. «Escrita sin buscar»: el visitante escribió y se fue sin pulsar Buscar; su número de resultados son las sugerencias que vio.')} />
+          <div className="flex flex-wrap gap-3 p-5">
+            {(d.sources as { source: string; searches: number; zero_results: number }[]).map((r) => (
+              <div key={r.source} className="min-w-[180px] rounded-xl border border-line p-3">
+                <p className="text-xs text-muted">{t(SOURCE_LABELS[r.source] ?? r.source)}</p>
+                <p className="text-lg font-bold">{n(r.searches)}</p>
+                <p className="text-xs text-muted">{t('{a} sin resultados', { a: n(r.zero_results) })}</p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
 
       <Card className="mt-5">
         <CardHeader title={t('Búsquedas en el tiempo')} subtitle={t('{a} términos distintos en el período', { a: n(tot.terms) })} />

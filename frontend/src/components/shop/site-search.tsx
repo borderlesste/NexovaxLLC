@@ -39,7 +39,42 @@ export function SiteSearch({ className, size = 'md', initial = '', autoFocus, on
     enabled: q.trim().length >= 2,
     staleTime: 30_000,
   });
+  // Typed and left without searching (Admin → Búsquedas, source TYPED): most visitors never press
+  // Buscar, so what they wrote is saved once they leave the box. The API applies the admin settings
+  // (on/off, minimum characters) and the count is the suggestions they saw (0 = nothing offered).
+  const done = useRef(false);
+  const typed = useRef<{ q: string; found: number } | null>(null);
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushTyped = () => {
+    if (leaveTimer.current) clearTimeout(leaveTimer.current);
+    leaveTimer.current = null;
+    const v = typed.current;
+    typed.current = null;
+    if (v && !done.current && v.q.trim().length >= 2) logSearch(v.q, v.found, 'TYPED');
+  };
+  useEffect(() => {
+    const v = q.trim();
+    if (typed.current && typed.current.q !== q) typed.current = null;
+    // Only once the suggestions for this exact text arrived, so "0" really means nothing was offered.
+    if (v.length < 2 || v === initial.trim() || !sugg.isSuccess || !sugg.data) {
+      if (v.length < 2 || v === initial.trim()) typed.current = null;
+      return;
+    }
+    done.current = false;
+    const d = sugg.data;
+    typed.current = { q, found: (d.products?.length ?? 0) + (d.stores?.length ?? 0) + (d.categories?.length ?? 0) };
+  }, [q, initial, sugg.isSuccess, sugg.data]);
+  useEffect(() => {
+    const onHide = () => flushTyped();
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      window.removeEventListener('pagehide', onHide);
+      flushTyped();
+    };
+  }, []);
   const go = (term: string) => {
+    done.current = true;
+    typed.current = null;
     setOpen(false);
     onDone?.();
     markSearchSource(src);
@@ -49,6 +84,8 @@ export function SiteSearch({ className, size = 'md', initial = '', autoFocus, on
   const hasSugg = s && (s.products.length || s.stores.length || s.categories.length);
   // Opening a suggestion is a search too (its results are the suggestions shown).
   const pick = () => {
+    done.current = true;
+    typed.current = null;
     if (s) logSearch(q, s.products.length + s.stores.length + s.categories.length, 'SUGGEST', s.products.map((p: any) => p.slug));
     onDone?.();
   };
@@ -72,8 +109,15 @@ export function SiteSearch({ className, size = 'md', initial = '', autoFocus, on
             setQ(e.target.value);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onFocus={() => {
+            setOpen(true);
+            if (leaveTimer.current) clearTimeout(leaveTimer.current);
+          }}
+          onBlur={() => {
+            setTimeout(() => setOpen(false), 150);
+            // Wait for a click on a suggestion or "Ver todos" before counting it as typed-only.
+            leaveTimer.current = setTimeout(flushTyped, 1500);
+          }}
           placeholder={t('Buscar productos, marcas o tiendas...')}
           aria-label={t('Buscar')}
           className={cn(

@@ -3,7 +3,7 @@ import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsString, IsUUID, Length, Max, Min } from 'class-validator';
-import { CurrentUser, Public, RequestUser, Roles, requireSeller } from '../auth/auth';
+import { CurrentUser, Public, RequestUser, RoleCode, Roles, requireSeller } from '../auth/auth';
 import { requestLocale } from '../common/i18n-errors';
 import { fromTrustedProxy } from '../common/client-ip';
 import { IP_COUNTRY_HEADER } from '../geo/delivery-context';
@@ -22,6 +22,9 @@ export class SearchPurchaseDto {
   @IsUUID() orderId: string;
 }
 
+/** Signed-in roles whose searches are skipped when «excludeStaff» is on (testing, support). */
+const STAFF_ROLES: RoleCode[] = ['SUPPORT', 'MODERATOR', 'ADMIN', 'SUPER_ADMIN'];
+
 /** Hours of each report period offered in Admin → Búsquedas. */
 const PERIODS: Record<string, number> = { '24h': 24, '7d': 7 * 24, '30d': 30 * 24, '90d': 90 * 24 };
 
@@ -34,11 +37,12 @@ export class SearchAnalyticsController {
   @Public()
   @Throttle({ default: { limit: 40, ttl: 60_000 } })
   @Post('search/log')
-  log(@Body() dto: SearchLogDto, @Req() req: any, @Headers('user-agent') ua?: string) {
+  log(@Body() dto: SearchLogDto, @Req() req: any, @CurrentUser() u?: RequestUser, @Headers('user-agent') ua?: string) {
     const v = req.headers?.[IP_COUNTRY_HEADER];
     const country = fromTrustedProxy(req) ? String((Array.isArray(v) ? v[0] : v) ?? '').trim().toUpperCase() : '';
     const locale = typeof req.headers?.['x-locale'] === 'string' ? requestLocale(req) : null;
-    return this.searches.record(dto, { locale, country: country || null, userAgent: ua });
+    const staff = !!u?.roles?.some((r) => STAFF_ROLES.includes(r));
+    return this.searches.record(dto, { locale, country: country || null, userAgent: ua, staff });
   }
 
   @Public()
