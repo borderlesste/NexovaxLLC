@@ -19,6 +19,18 @@ jobs:
     name: API (NestJS)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: nexovax_test
+          POSTGRES_DB: nexovax_test
+          POSTGRES_PASSWORD: local-ci-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U nexovax_test -d nexovax_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -30,6 +42,9 @@ jobs:
       - name: Typecheck
         run: pnpm --filter @rd/backend typecheck
       - name: Tests
+        env:
+          MARKETPLACE_TEST_PG_PORT: ${{ job.services.postgres.ports[5432] }}
+          PGPASSWORD: local-ci-only
         run: pnpm --filter @rd/backend test
       - name: Build
         run: pnpm --filter @rd/backend build
