@@ -1,13 +1,14 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
 import { SettingsService } from '../settings/settings.service';
 import { MailService } from '../mail/mail.service';
 import { RequestUser } from '../auth/auth';
-import { badRequest, conflict, notFound } from '../common/errors';
+import { AppError, badRequest, conflict, notFound } from '../common/errors';
 import { decrypt } from '../common/crypto';
 import { planBatches, PayoutBatchSettings } from './payout-batch-settings';
+import { buildFile, PayoutFilePlan, PayoutFileRow, planPayoutFiles } from './payout-files';
 
 type Candidate = {
   id: string; number: string; amount: string; currency: string; method: string; requestedAt: Date; status: string;
@@ -183,7 +184,7 @@ export class PayoutBatchesService {
     const items = await this.db.many(
       `select i.payout_id as "payoutId", 'PO-' || p.public_number as number, i.amount::text as amount, i.status, i.failure_reason as "failureReason",
               p.status as "payoutStatus", p.seller_id as "sellerId", coalesce(ssp.display_name, s.slug) as seller,
-              a.display_label as "accountLabel", a.display_last4 as "accountLast4"
+              a.display_label as "accountLabel", a.display_last4 as "accountLast4", a.country_code as "accountCountry", a.method_code as "accountMethod"
          from public.nx_payout_batch_items i join public.payouts p on p.id = i.payout_id
          join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          left join public.seller_payout_accounts a on a.id = p.seller_payout_account_id
@@ -213,47 +214,90 @@ export class PayoutBatchesService {
     );
   }
 
-  /**
-   * Rows of the file to upload to the bank / PayPal (full destination, decrypted). Every download is audited.
-   */
-  async file(admin: RequestUser, id: string) {
-    await this.requireReady();
+  /** Payouts of the batch with their destination decrypted (kept in memory only). */
+  private async fileRows(id: string) {
     const b = await this.db.one<{ number: string; status: string; currency_code: string; method_code: string }>(
       `select number, status, currency_code, method_code from public.nx_payout_batches where id = $1`,
       [id],
     );
     if (!b) throw notFound('Lote de pagos');
-    if (!['OPEN', 'SENT'].includes(b.status)) throw conflict('BATCH_CLOSED', 'Este lote ya está cerrado.');
-    const rows = await this.db.many<{ number: string; seller: string; amount: string; method_code: string; country_code: string; ct: Buffer | null; external: string | null; metadata: any }>(
-      `select 'PO-' || p.public_number as number, coalesce(ssp.display_name, s.slug) as seller, i.amount::text as amount,
+    return { batch: b, rows: await this.itemRows(id) };
+  }
+
+  private async itemRows(id: string, c?: PoolClient): Promise<PayoutFileRow[]> {
+    const rows = await this.db.many<{ id: string; number: string; seller: string; amount: string; method_code: string; country_code: string | null; ct: Buffer | null; external: string | null; metadata: any }>(
+      `select p.id, 'PO-' || p.public_number as number, coalesce(ssp.display_name, s.slug) as seller, i.amount::text as amount,
               a.method_code, a.country_code, a.destination_details_ciphertext as ct, a.external_destination_id as external, a.metadata
          from public.nx_payout_batch_items i join public.payouts p on p.id = i.payout_id
          join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          join public.seller_payout_accounts a on a.id = p.seller_payout_account_id
         where i.batch_id = $1 and i.status = 'INCLUDED' order by p.requested_at`,
       [id],
+      c,
     );
-    if (!rows.length) throw conflict('BATCH_EMPTY', 'El lote no tiene retiros.');
-    const header = ['reference', 'payout', 'store', 'method', 'holder_name', 'email', 'phone', 'bank_name', 'routing_or_swift', 'account_number', 'account_type', 'document_id', 'country', 'amount', 'currency', 'memo'];
-    const data = rows.map((r) => {
-      let d: Record<string, string | undefined> = {};
+    return rows.map((r) => {
+      let details: Record<string, string | undefined> | null = {};
       if (r.ct) {
         try {
-          d = JSON.parse(decrypt(r.ct));
+          details = JSON.parse(decrypt(r.ct));
         } catch {
-          throw conflict('PAYOUT_DETAILS_UNREADABLE', `No se pudieron leer los datos cifrados del retiro ${r.number}.`);
+          details = null;
         }
       }
-      return [
-        `${b.number}/${r.number}`, r.number, r.seller, r.method_code, d.holder_name ?? r.metadata?.holder_name ?? '', d.email ?? (r.method_code === 'PAYPAL' ? r.external ?? '' : ''),
-        d.phone ?? '', d.bank_name ?? '', d.routing_or_swift ?? '', d.account_number ?? '', d.account_type ?? '', d.document_id ?? '', r.country_code ?? '',
-        r.amount, b.currency_code, `Nexovax ${r.number}`,
-      ];
+      if (details && !details.holder_name && r.metadata?.holder_name) details.holder_name = r.metadata.holder_name;
+      return { payoutId: r.id, number: r.number, seller: r.seller, amount: r.amount, method: r.method_code, country: r.country_code, details, external: r.external };
     });
+  }
+
+  /** Public view of a file plan: no account data, only counts, totals and the reasons a payout is left out. */
+  private planView(plan: PayoutFilePlan) {
+    return {
+      files: plan.files.map((f) => ({ format: f.format, country: f.country, count: f.count, total: f.total })),
+      excluded: plan.excluded,
+      errors: plan.errors,
+      ready: !plan.excluded.length && !plan.errors.length && plan.files.length > 0,
+    };
+  }
+
+  /**
+   * Which files the batch will produce (one per format and account country) and which payouts are left out
+   * and why. No account data is returned, so it is not audited.
+   */
+  async checkFiles(id: string) {
+    await this.requireReady();
+    const s = await this.settings.get('finance.payout_batches');
+    const { batch, rows } = await this.fileRows(id);
+    const plan = planPayoutFiles(rows, batch.currency_code, s.files);
+    return { ...this.planView(plan), requireMfa: s.files.requireMfa };
+  }
+
+  /**
+   * The files to upload to the bank / PayPal (NACHA, ISO 20022 pain.001 or CSV, one per account country),
+   * with the full destination decrypted. Admin only, second factor when the setting asks for it; every
+   * download is audited.
+   */
+  async file(admin: RequestUser, id: string) {
+    await this.requireReady();
+    const s = await this.settings.get('finance.payout_batches');
+    if (s.files.requireMfa && admin.aal !== 'aal2')
+      throw new AppError('MFA_REQUIRED', 'Para descargar los archivos de pago escribe el código de tu app de autenticación.', HttpStatus.FORBIDDEN);
+    const { batch: b, rows } = await this.fileRows(id);
+    if (!['OPEN', 'SENT'].includes(b.status)) throw conflict('BATCH_CLOSED', 'Este lote ya está cerrado.');
+    if (!rows.length) throw conflict('BATCH_EMPTY', 'El lote no tiene retiros.');
+    const plan = planPayoutFiles(rows, b.currency_code, s.files);
+    if (!plan.files.length) throw conflict('NO_PAYOUT_FILES', 'Ningún retiro del lote puede ir en un archivo. Revisa los motivos y la configuración de los archivos.');
+    const now = new Date();
+    const files = plan.files.map((f) => buildFile(f, b.number, b.method_code, b.currency_code, s.files, now));
     await this.db.exec(`update public.nx_payout_batches set file_downloaded_at = now(), file_downloaded_by = $2 where id = $1`, [id, admin.id]);
-    await this.audit(admin.id, 'PAYOUT.BATCH.FILE_DOWNLOADED', id, { number: b.number, rows: rows.length });
-    this.logger.log(`payout batch ${b.number} file downloaded by ${admin.id}`);
-    return { filename: `${b.number}-${b.method_code.toLowerCase()}-${b.currency_code.toLowerCase()}.csv`, header, rows: data };
+    await this.audit(admin.id, 'PAYOUT.BATCH.FILE_DOWNLOADED', id, {
+      number: b.number,
+      rows: files.reduce((n, f) => n + f.count, 0),
+      files: files.map((f) => ({ name: f.filename, format: f.format, country: f.country, count: f.count, total: f.total })),
+      excluded: plan.excluded.map((e) => ({ payout: e.number, reason: e.reason })),
+      mfa: admin.aal === 'aal2',
+    });
+    this.logger.log(`payout batch ${b.number} files (${files.map((f) => f.filename).join(', ')}) downloaded by ${admin.id}`);
+    return { ...this.planView(plan), files };
   }
 
   /** Takes a payout out of an OPEN batch (it goes back to the ready list). */
@@ -288,6 +332,11 @@ export class PayoutBatchesService {
     await this.db.tx(async (c) => {
       const b = await this.lockBatch(id, c);
       if (b.status !== 'OPEN') throw conflict('BATCH_NOT_OPEN', 'El lote ya fue enviado o está cerrado.');
+      // Every payout must be in a bank file: otherwise it would go PROCESSING without being paid.
+      const fs = await this.settings.get('finance.payout_batches');
+      const plan = planPayoutFiles(await this.itemRows(id, c), b.currency_code, fs.files);
+      if (plan.excluded.length || plan.errors.length)
+        throw conflict('BATCH_HAS_EXCLUDED', 'Hay retiros que no entran en ningún archivo para el banco. Corrige sus datos o quítalos del lote antes de marcarlo como enviado.');
       const items = await this.db.many<{ payout_id: string; number: string }>(
         `select i.payout_id, 'PO-' || p.public_number as number from public.nx_payout_batch_items i join public.payouts p on p.id = i.payout_id
           where i.batch_id = $1 and i.status = 'INCLUDED' order by p.requested_at for update of p`,

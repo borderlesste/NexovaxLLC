@@ -3,11 +3,10 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Ban, CheckCircle2, Download, Send, X } from 'lucide-react';
+import { AlertTriangle, Ban, CheckCircle2, Download, FileText, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { toCsv } from '@/lib/csv';
 import { fmtDate, money } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -15,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Input, Textarea } from '@/components/ui/input';
 import { Checkbox, Dialog, Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
-import { BATCH_STATUS, ITEM_STATUS, methodLabel } from '@/components/admin/payout-batch-labels';
+import { BATCH_STATUS, EXCLUDED_REASON, FILE_FORMAT_SHORT, ITEM_STATUS, methodLabel, SETUP_FIELD } from '@/components/admin/payout-batch-labels';
 
 /**
  * One payout batch: download the file for the bank / PayPal (audited), take payouts out while it is open,
@@ -24,6 +23,8 @@ import { BATCH_STATUS, ITEM_STATUS, methodLabel } from '@/components/admin/payou
 export default function AdminPayoutBatchPage() {
   const { id } = useParams<{ id: string }>();
   const q = useQuery({ queryKey: ['admin-payout-batch', id], queryFn: () => get(`/admin/payout-batches/${id}`) });
+  const open = q.data && ['OPEN', 'SENT'].includes(q.data.status);
+  const fq = useQuery({ queryKey: ['admin-payout-batch-files', id], queryFn: () => get(`/admin/payout-batches/${id}/files`), enabled: !!open });
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<'send' | 'settle' | 'cancel' | null>(null);
   const [reference, setReference] = useState('');
@@ -37,19 +38,26 @@ export default function AdminPayoutBatchPage() {
       toast.success(ok);
       setDialog(null);
       q.refetch();
+      fq.refetch();
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
       setBusy(null);
     }
   };
+  // One file per account country and format (NACHA / ISO 20022 pain.001 / CSV), built and audited by the API.
   const download = () => run('file', async () => {
-    const f = await post(`/admin/payout-batches/${id}/file`, {});
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['﻿' + toCsv([f.header, ...f.rows])], { type: 'text/csv' }));
-    a.download = f.filename;
-    a.click();
-  }, t('Archivo descargado.'));
+    const r = await post(`/admin/payout-batches/${id}/file`, {});
+    for (const f of r.files as { filename: string; mime: string; content: string }[]) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([f.content], { type: f.mime }));
+      a.download = f.filename;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    }
+  }, t('Archivos descargados.'));
+  const fc = fq.data;
+  const reasonOf = (payoutId: string) => fc?.excluded?.find((e: any) => e.payoutId === payoutId);
   const included = (b?.items ?? []).filter((i: any) => i.status === 'INCLUDED');
   const failedList = Object.entries(failed).map(([payoutId, r]) => ({ payoutId, reason: r.trim() }));
   const failedOk = failedList.every((f) => f.reason.length >= 3);
@@ -61,17 +69,40 @@ export default function AdminPayoutBatchPage() {
         description={b ? `${methodLabel(b.method)} · ${b.currency} · ${t('Creado el {d}', { d: fmtDate(b.createdAt) })}` : undefined}
         actions={b && ['OPEN', 'SENT'].includes(b.status) ? (
           <>
-            <Button variant="secondary" onClick={download} loading={busy === 'file'}><Download /> {t('Descargar archivo')}</Button>
-            {b.status === 'OPEN' && <Button onClick={() => { setReference(''); setDialog('send'); }} disabled={!included.length}><Send /> {t('Marcar como enviado')}</Button>}
+            <Button variant="secondary" onClick={download} loading={busy === 'file'}><Download /> {fc?.files?.length > 1 ? t('Descargar {n} archivos', { n: fc.files.length }) : t('Descargar archivo')}</Button>
+            {b.status === 'OPEN' && <Button onClick={() => { setReference(''); setDialog('send'); }} disabled={!included.length || (fc && !fc.ready)}><Send /> {t('Marcar como enviado')}</Button>}
             {b.status === 'SENT' && <Button onClick={() => { setReference(b.bankReference ?? ''); setFailed({}); setDialog('settle'); }}><CheckCircle2 /> {t('Registrar resultado del banco')}</Button>}
             {b.status === 'OPEN' && <Button variant="ghost" onClick={() => { setReason(''); setDialog('cancel'); }}><Ban /> {t('Cancelar lote')}</Button>}
           </>
         ) : undefined} />
       {q.isLoading ? <PageLoader /> : q.error || !b ? <ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} /> : (
         <div className="grid gap-5">
+          {open && fc && (
+            <Card data-payout-files>
+              <CardHeader icon={<FileText />} title={t('Archivos para el banco')}
+                subtitle={fc.ready ? t('Todos los retiros entran en un archivo. Se descarga uno por cada país de las cuentas.')
+                  : t('Hay retiros que no entran en ningún archivo. Corrige sus datos o quítalos del lote: hasta entonces no se puede marcar como enviado.')} />
+              <ul className="grid gap-2 px-5 pb-4 text-sm">
+                {fc.files.map((f: any) => (
+                  <li key={`${f.format}:${f.country}`} className="flex flex-wrap items-center gap-2">
+                    <Badge tone="blue">{t(FILE_FORMAT_SHORT[f.format] ?? f.format)}</Badge>
+                    <span>{f.country ? t('Cuentas de {c}', { c: f.country }) : methodLabel(b.method)}</span>
+                    <span className="text-muted">· {t('{n} retiros', { n: f.count })} · {money(f.total, b.currency)}</span>
+                  </li>
+                ))}
+                {fc.errors.map((e: any) => (
+                  <li key={`${e.format}:${e.country}`} className="flex items-start gap-2 text-red-600">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                    <span>{t('{f} para {c}: faltan datos de tu empresa en Configuración → Comisiones → Pagos por lote ({m}). {n} retiros esperan.', {
+                      f: t(FILE_FORMAT_SHORT[e.format] ?? e.format), c: e.country ?? methodLabel(b.method), m: e.missing.map((x: string) => t(SETUP_FIELD[x] ?? x)).join(', '), n: e.payouts })}</span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
           <Card>
             <CardHeader title={<span className="flex items-center gap-2">{money(b.total, b.currency)} <Badge tone={tone}>{t(label)}</Badge>{b.oversize && <Badge tone="amber">{t('Supera el monto máximo')}</Badge>}</span>}
-              subtitle={b.status === 'OPEN' ? t('1. Descarga el archivo y súbelo a tu banco o a PayPal. 2. Marca el lote como enviado. 3. Cuando el banco confirme, registra el resultado.')
+              subtitle={b.status === 'OPEN' ? t('1. Descarga los archivos y súbelos a tu banco o a PayPal. 2. Marca el lote como enviado. 3. Cuando el banco confirme, registra el resultado.')
                 : b.status === 'SENT' ? t('Enviado el {d}. Cuando el banco confirme, registra el resultado: los retiros no marcados como rechazados quedan pagados.', { d: fmtDate(b.sentAt) })
                 : b.status === 'COMPLETED' ? t('Completado el {d}.', { d: fmtDate(b.completedAt) })
                 : t('Cancelado el {d}: {r}', { d: fmtDate(b.cancelledAt), r: b.cancelReason ?? '' })} />
@@ -85,8 +116,9 @@ export default function AdminPayoutBatchPage() {
                     <tr key={i.payoutId} className={i.status === 'REMOVED' ? 'opacity-60' : undefined}>
                       <td className="px-5 py-3 font-mono">{i.number}</td>
                       <td><Link className="font-semibold hover:underline" href={`/admin/vendedores/${i.sellerId}`}>{i.seller}</Link></td>
-                      <td className="text-muted">{i.accountLabel}{i.accountLast4 ? ` **** ${i.accountLast4}` : ''}</td>
-                      <td><Badge tone={it}>{t(il)}</Badge>{i.failureReason && <span className="block text-xs text-red-600">{i.failureReason}</span>}</td>
+                      <td className="text-muted">{i.accountLabel}{i.accountLast4 ? ` **** ${i.accountLast4}` : ''}{i.accountCountry ? ` · ${i.accountCountry}` : ''}</td>
+                      <td><Badge tone={it}>{t(il)}</Badge>{i.failureReason && <span className="block text-xs text-red-600">{i.failureReason}</span>}
+                        {i.status === 'INCLUDED' && reasonOf(i.payoutId) && <span className="block text-xs text-red-600">{t('Fuera del archivo')}: {t(EXCLUDED_REASON[reasonOf(i.payoutId).reason] ?? reasonOf(i.payoutId).reason)}</span>}</td>
                       <td className="text-right tabular-nums">{money(i.amount, b.currency)}</td>
                       <td className="pr-5 text-right">{b.status === 'OPEN' && i.status === 'INCLUDED' && (
                         <Button size="sm" variant="ghost" loading={busy === i.payoutId} aria-label={t('Quitar del lote')}

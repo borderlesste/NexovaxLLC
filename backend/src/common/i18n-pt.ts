@@ -709,7 +709,22 @@ export const PT: Record<string, string> = {
   "Este método de cobro no acepta esta moneda.": "Este método de recebimento não aceita esta moeda.",
   "Configuración de los pagos por lote inválida.": "Configuração de pagamentos em lote inválida.",
   "El máximo de pagos por lote debe estar entre 1 y 500.": "O máximo de pagamentos por lote deve estar entre 1 e 500.",
-  "El monto máximo por lote debe ser 0 (sin límite) o un monto positivo.": "O valor máximo por lote deve ser 0 (sem limite) ou um valor positivo."
+  "El monto máximo por lote debe ser 0 (sin límite) o un monto positivo.": "O valor máximo por lote deve ser 0 (sem limite) ou um valor positivo.",
+  "Para descargar los archivos de pago escribe el código de tu app de autenticación.": "Para baixar os arquivos de pagamento, digite o código do seu app autenticador.",
+  "Ningún retiro del lote puede ir en un archivo. Revisa los motivos y la configuración de los archivos.": "Nenhum saque do lote pode entrar em um arquivo. Revise os motivos e a configuração dos arquivos.",
+  "Hay retiros que no entran en ningún archivo para el banco. Corrige sus datos o quítalos del lote antes de marcarlo como enviado.": "Há saques que não entram em nenhum arquivo para o banco. Corrija os dados ou retire-os do lote antes de marcá-lo como enviado.",
+  "Configuración de los archivos para el banco inválida.": "Configuração dos arquivos para o banco inválida.",
+  "Cada país debe tener su código de 2 letras (ej.: US, DO).": "Cada país deve ter seu código de 2 letras (ex.: US, DO).",
+  "El número de ruta del banco destino (NACHA) no es válido.": "O número de roteamento do banco de destino (NACHA) não é válido.",
+  "El número de ruta del banco ordenante (NACHA) no es válido.": "O número de roteamento do banco ordenante (NACHA) não é válido.",
+  "El Company ID (NACHA) debe tener 10 letras o números.": "O Company ID (NACHA) deve ter 10 letras ou números.",
+  "El origen inmediato (NACHA) debe tener 9 o 10 letras o números.": "A origem imediata (NACHA) deve ter 9 ou 10 letras ou números.",
+  "El IBAN de la cuenta ordenante no es válido.": "O IBAN da conta ordenante não é válido.",
+  "El BIC de la cuenta ordenante no es válido.": "O BIC da conta ordenante não é válido.",
+  "La plantilla CSV necesita al menos una columna.": "O modelo CSV precisa de pelo menos uma coluna.",
+  "La plantilla CSV admite hasta 40 columnas.": "O modelo CSV aceita até 40 colunas.",
+  "Cada columna de la plantilla CSV necesita un encabezado.": "Cada coluna do modelo CSV precisa de um cabeçalho.",
+  "Una columna de la plantilla CSV tiene un dato desconocido.": "Uma coluna do modelo CSV tem um dado desconhecido.",
 };
 
 const NOUN_PT: Record<string, string> = {

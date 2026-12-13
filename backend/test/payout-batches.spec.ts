@@ -60,6 +60,7 @@ function setup(o: { rows?: any[]; cfg?: any; batchStatus?: string; items?: any[]
       if (sql.includes('insert into public.nx_payout_batches')) return { id: `b${++ids}` };
       if (sql.includes('from public.nx_payout_batches where id = $1 for update')) return { id: 'b1', number: 'NXP-2026-0001', status: o.batchStatus ?? 'OPEN', currency_code: 'USD', method_code: 'BANK_ACCOUNT' };
       if (sql.includes('from public.nx_payout_batches b where id = $1')) return { id: 'b1', number: 'NXP-2026-0001', status: o.batchStatus ?? 'OPEN' };
+      if (sql.includes('from public.nx_payout_batches where id = $1')) return { number: 'NXP-2026-0001', status: o.batchStatus ?? 'OPEN', currency_code: 'USD', method_code: 'PAYPAL' };
       if (sql.includes('select status from public.payouts')) return { status: 'APPROVED' };
       if (sql.includes('begin_payout_processing')) return { id: `att-${params[0]}` };
       if (sql.includes('from public.payout_attempts')) return { id: `att-${params[0]}` };
@@ -112,12 +113,39 @@ describe('PayoutBatchesService', () => {
     await expect(setup({ rows: [po(1)], cfg: { enabled: false } }).svc.build(ADMIN)).rejects.toMatchObject({ code: 'PAYOUT_BATCHES_DISABLED' });
   });
 
+  const paypal = (id: string, extra: any = {}) => ({ payout_id: id, id, number: `PO-${id}`, seller: 'S', amount: '10.00', method_code: 'PAYPAL', country_code: 'US', ct: null, external: `${id}@x.com`, metadata: { holder_name: 'Ana' }, ...extra });
+
   it('marks sent: every payout starts processing with the batch reference', async () => {
-    const { svc, calls } = setup({ items: [{ payout_id: 'p1', number: 'PO-1' }, { payout_id: 'p2', number: 'PO-2' }] });
+    const { svc, calls } = setup({ items: [paypal('p1', { number: 'PO-1' }), paypal('p2', { number: 'PO-2' })] });
     await svc.markSent(ADMIN, 'b1', 'ACH-55');
     expect(calls.filter((c) => c.sql.includes('begin_payout_processing'))).toHaveLength(2);
     expect(calls.find((c) => c.sql.includes('record_payout_provider_submission'))!.params[2]).toBe('NXP-2026-0001/PO-1');
     expect(calls.some((c) => c.sql.includes("status = 'SENT'"))).toBe(true);
+  });
+
+  it('will not mark sent while a payout cannot go into a bank file', async () => {
+    const { svc, calls } = setup({ items: [paypal('p1'), paypal('p2', { external: null })] });
+    await expect(svc.markSent(ADMIN, 'b1')).rejects.toMatchObject({ code: 'BATCH_HAS_EXCLUDED' });
+    expect(calls.some((c) => c.sql.includes('begin_payout_processing'))).toBe(false);
+  });
+
+  it('asks for the second factor before giving the files, and audits the download', async () => {
+    const { svc, calls } = setup({ items: [paypal('p1')] });
+    await expect(svc.file({ ...ADMIN, aal: 'aal1' }, 'b1')).rejects.toMatchObject({ code: 'MFA_REQUIRED' });
+    const r = await svc.file({ ...ADMIN, aal: 'aal2' }, 'b1');
+    expect(r.files).toHaveLength(1);
+    expect(r.files[0].content).toContain('p1@x.com');
+    const audit = calls.find((c) => c.sql.includes('record_audit_event'))!;
+    expect(audit.params[1]).toBe('PAYOUT.BATCH.FILE_DOWNLOADED');
+    expect(audit.params[3]).not.toContain('p1@x.com');
+  });
+
+  it('checks files without account data', async () => {
+    const { svc } = setup({ items: [paypal('p1'), paypal('p2', { external: null })] });
+    const r = await svc.checkFiles('b1');
+    expect(r.ready).toBe(false);
+    expect(r.excluded).toEqual([expect.objectContaining({ payoutId: 'p2', reason: 'DESTINATION_MISSING' })]);
+    expect(JSON.stringify(r)).not.toContain('@x.com');
   });
 
   it('settles: paid except the failed ones, and tells each store', async () => {

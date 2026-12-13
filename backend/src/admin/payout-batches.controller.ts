@@ -56,7 +56,14 @@ export class AdminPayoutBatchesController {
     return this.batches.get(id);
   }
 
-  /** Rows of the file for the bank / PayPal, with full payout details (audited). */
+  /** Files the batch will produce (per format and account country) and payouts left out, without account data. */
+  @Roles('ADMIN')
+  @Get(':id/files')
+  files(@Param('id', ParseUUIDPipe) id: string) {
+    return this.batches.checkFiles(id);
+  }
+
+  /** Bank files (NACHA / ISO 20022 pain.001 / CSV) with full payout details: second factor + audited. */
   @Roles('ADMIN')
   @Post(':id/file')
   file(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
