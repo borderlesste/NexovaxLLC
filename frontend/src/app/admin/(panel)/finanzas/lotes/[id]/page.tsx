@@ -124,7 +124,7 @@ export default function AdminPayoutBatchPage() {
                 {fc.errors.map((e: any) => (
                   <li key={`${e.format}:${e.country}`} className="flex items-start gap-2 text-red-600">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                    <span>{t('{f} para {c}: faltan datos de tu empresa en Configuración → Comisiones → Pagos por lote ({m}). {n} retiros esperan.', {
+                    <span>{t('{f} para {c}: faltan datos de tu empresa en Admin → Pagos por lote ({m}). {n} retiros esperan.', {
                       f: t(FILE_FORMAT_SHORT[e.format] ?? e.format), c: e.country ?? methodLabel(b.method), m: e.missing.map((x: string) => t(SETUP_FIELD[x] ?? x)).join(', '), n: e.payouts })}</span>
                   </li>
                 ))}

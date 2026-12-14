@@ -1,5 +1,5 @@
 /**
- * Batch payouts (Admin → Configuración → Comisiones → Pagos por lote).
+ * Batch payouts (Admin → Pagos por lote, /admin/pagos-lote).
  *
  * Due payouts are grouped by currency and payout method (a bank file holds one of each) and cut into batches:
  * - `maxPayoutsPerBatch`: at most this many payouts in one batch (default 10). With 23 due payouts the team

@@ -5027,7 +5027,7 @@
 "Ruta (9 dígitos) del banco que origina los pagos. Llénala solo si tu banco te da una distinta de la ruta del banco destino. Vacío = la misma.": "Número de roteamento (9 dígitos) do banco que origina os pagamentos. Preencha só se o seu banco der um diferente do banco destino. Vazio = o mesmo.",
 "Versión": "Versão",
 "Zona horaria de las fechas del archivo": "Fuso horário das datas do arquivo",
-"{f} para {c}: faltan datos de tu empresa en Configuración → Comisiones → Pagos por lote ({m}). {n} retiros esperan.": "{f} para {c}: faltam dados da sua empresa em Configuração → Comissões → Pagamentos em lote ({m}). {n} saques aguardam.",
+"{f} para {c}: faltan datos de tu empresa en Admin → Pagos por lote ({m}). {n} retiros esperan.": "{f} para {c}: faltam dados da sua empresa em Admin → Pagamentos em lote ({m}). {n} saques aguardam.",
 "{n} retiros": "{n} saques",
 "Tu banco te da estos datos cuando activa el servicio de pagos ACH (originación ACH). Sin ellos no se pueden descargar los archivos de las cuentas de EE. UU.": "Seu banco fornece esses dados ao ativar os pagamentos ACH (originação ACH). Sem eles, não é possível baixar os arquivos das contas dos EUA.",
 "Nombre del banco que recibe el archivo, como lo escribe tu banco. Hasta 23 caracteres.": "Nome do banco que recebe o arquivo, como o seu banco o escreve. Até 23 caracteres.",
@@ -5035,5 +5035,8 @@
 "Nombre de quien paga. Es el que ve la tienda en su estado de cuenta. Hasta 16 caracteres.": "Nome de quem paga. É o que a loja vê no extrato bancário. Até 16 caracteres.",
 "Palabra que acompaña el pago en el estado de cuenta de la tienda. Ej.: PAYOUT. Hasta 10 caracteres.": "Palavra que acompanha o pagamento no extrato da loja. Ex.: PAYOUT. Até 10 caracteres.",
 "Días hábiles entre la descarga del archivo y la fecha en que el banco acredita el pago (fecha efectiva). Tu banco te dice el mínimo. De 0 a 5.": "Dias úteis entre o download do arquivo e a data em que o banco credita o pagamento (data efetiva). O seu banco informa o mínimo. De 0 a 5.",
-"Cómo se separan las líneas del archivo. Usa CRLF salvo que tu banco pida LF.": "Como as linhas do arquivo são separadas. Use CRLF, a menos que o seu banco peça LF."
+"Cómo se separan las líneas del archivo. Usa CRLF salvo que tu banco pida LF.": "Como as linhas do arquivo são separadas. Use CRLF, a menos que o seu banco peça LF.",
+"Cómo se agrupan los retiros de las tiendas en lotes y los datos de tu empresa para los archivos del banco o PayPal.": "Como os saques das lojas são agrupados em lotes e os dados da sua empresa para os arquivos do banco ou do PayPal.",
+"Ver los lotes": "Ver os lotes",
+"Configurar pagos por lote": "Configurar pagamentos em lote"
 }

@@ -7,7 +7,7 @@ import { Switch } from '@/components/ui/misc';
 import { PayoutFileSettings } from '@/components/admin/payout-file-settings';
 
 /**
- * Setting finance.payout_batches (Admin → Configuración → Comisiones): how due payouts are cut into batches
+ * Setting finance.payout_batches (Admin → Pagos por lote, /admin/pagos-lote): how due payouts are cut into batches
  * for the bank or PayPal. Limits are enforced by the API (backend/src/admin/payout-batch-settings.ts).
  */
 export function PayoutBatchSettingsCard({ value, onChange }: { value: any; onChange: (v: any) => void }) {

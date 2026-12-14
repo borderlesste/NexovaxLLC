@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Layers, Plus } from 'lucide-react';
+import { AlertTriangle, Layers, Plus, Settings } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { t } from '@/lib/i18n';
@@ -42,7 +42,8 @@ export default function AdminPayoutBatchesPage() {
   return (
     <>
       <PageHeader crumbs={[{ label: t('Panel de administración') }, { label: t('Finanzas'), href: '/admin/finanzas' }, { label: t('Pagos por lote') }]} title={t('Pagos por lote')}
-        description={t('Agrupa los retiros listos para pagar en lotes (uno por moneda y método de cobro), descarga el archivo de cada lote, súbelo a tu banco o a PayPal y registra el resultado.')} />
+        description={t('Agrupa los retiros listos para pagar en lotes (uno por moneda y método de cobro), descarga el archivo de cada lote, súbelo a tu banco o a PayPal y registra el resultado.')}
+        actions={<Button variant="secondary" asChild><Link href="/admin/pagos-lote"><Settings /> {t('Configurar pagos por lote')}</Link></Button>} />
       {preview.isLoading || list.isLoading ? <PageLoader /> : preview.error || list.error || !p ? (
         <ErrorBox message={errorMessage(preview.error ?? list.error)} onRetry={() => { preview.refetch(); list.refetch(); }} />
       ) : (

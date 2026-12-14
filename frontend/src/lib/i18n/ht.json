@@ -5026,7 +5026,7 @@
 "Ruta (9 dígitos) del banco que origina los pagos. Llénala solo si tu banco te da una distinta de la ruta del banco destino. Vacío = la misma.": "Nimewo wout (9 chif) bank ki voye peman yo. Ranpli l sèlman si bank ou ba ou youn ki diferan de wout bank destinasyon an. Vid = menm nan.",
 "Versión": "Vèsyon",
 "Zona horaria de las fechas del archivo": "Fizo orè pou dat fichye a",
-"{f} para {c}: faltan datos de tu empresa en Configuración → Comisiones → Pagos por lote ({m}). {n} retiros esperan.": "{f} pou {c}: done konpayi ou manke nan Konfigirasyon → Komisyon → Peman an gwoup ({m}). {n} peman ap tann.",
+"{f} para {c}: faltan datos de tu empresa en Admin → Pagos por lote ({m}). {n} retiros esperan.": "{f} pou {c}: done konpayi ou manke nan Admin → Peman an gwoup ({m}). {n} peman ap tann.",
 "{n} retiros": "{n} peman",
 "Tu banco te da estos datos cuando activa el servicio de pagos ACH (originación ACH). Sin ellos no se pueden descargar los archivos de las cuentas de EE. UU.": "Bank ou ba w done sa yo lè li aktive peman ACH (orijinasyon ACH). San yo, ou pa ka telechaje fichye kont Etazini yo.",
 "Nombre del banco que recibe el archivo, como lo escribe tu banco. Hasta 23 caracteres.": "Non bank ki resevwa fichye a, jan bank ou ekri l. Jiska 23 karaktè.",
@@ -5034,5 +5034,8 @@
 "Nombre de quien paga. Es el que ve la tienda en su estado de cuenta. Hasta 16 caracteres.": "Non moun k ap peye a. Se sa boutik la wè sou relve kont li. Jiska 16 karaktè.",
 "Palabra que acompaña el pago en el estado de cuenta de la tienda. Ej.: PAYOUT. Hasta 10 caracteres.": "Mo ki parèt akote peman an sou relve kont boutik la. Egz.: PAYOUT. Jiska 10 karaktè.",
 "Días hábiles entre la descarga del archivo y la fecha en que el banco acredita el pago (fecha efectiva). Tu banco te dice el mínimo. De 0 a 5.": "Jou ouvrab ant telechajman fichye a ak dat bank la kredite peman an (dat efektif). Bank ou di ou minimòm nan. Soti 0 rive 5.",
-"Cómo se separan las líneas del archivo. Usa CRLF salvo que tu banco pida LF.": "Fason liy fichye a separe. Sèvi ak CRLF sof si bank ou mande LF."
+"Cómo se separan las líneas del archivo. Usa CRLF salvo que tu banco pida LF.": "Fason liy fichye a separe. Sèvi ak CRLF sof si bank ou mande LF.",
+"Cómo se agrupan los retiros de las tiendas en lotes y los datos de tu empresa para los archivos del banco o PayPal.": "Kijan peman boutik yo mete an gwoup, ak done konpayi ou pou fichye bank la oswa PayPal.",
+"Ver los lotes": "Wè gwoup yo",
+"Configurar pagos por lote": "Konfigire peman an gwoup"
 }

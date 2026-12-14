@@ -2,7 +2,7 @@
  * Bank files for batch payouts (Admin → Finanzas → Pagos por lote → Descargar archivos).
  *
  * A batch is split into one file per country of the payee's bank account, in the format the admin chose for
- * that country (Admin → Configuración → Comisiones → Pagos por lote → Archivos para el banco):
+ * that country (Admin → Pagos por lote → Archivos para el banco):
  * - NACHA (ACH, US accounts in USD only): fixed 94-character records, credits only (service class 220).
  * - ISO 20022 pain.001 (credit transfer XML, international / wires / SEPA), version 001.001.03 or 001.001.09.
  * - CSV with the columns the admin defines (for banks that take their own template, PayPal Payouts, Zelle…).

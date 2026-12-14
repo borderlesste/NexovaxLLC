@@ -35,6 +35,8 @@ const RULES = {
   bankReferences: [],
   /** Admin → Pagados: history of every payment the marketplace has made. Administrators only. */
   paidHistory: [],
+  /** Admin → Pagos por lote: batch limits and company data for bank files (finance.payout_batches). Administrators only. */
+  payoutBatches: [],
   users: [],
   settings: [],
   policies: [],
@@ -75,6 +77,7 @@ export const SECTIONS: { href: string; label: string; perm: Permission }[] = [
   { href: '/admin/solicitudes', label: 'Solicitudes de retiro', perm: 'payoutRequests' },
   { href: '/admin/pagados', label: 'Pagados', perm: 'paidHistory' },
   { href: '/admin/referencias-bancarias', label: 'Referencias bancarias', perm: 'bankReferences' },
+  { href: '/admin/pagos-lote', label: 'Pagos por lote', perm: 'payoutBatches' },
   { href: '/admin/usuarios', label: 'Usuarios', perm: 'users' },
   { href: '/admin/busquedas', label: 'Búsquedas', perm: 'searchStats' },
   { href: '/admin/captacion', label: 'Captación de vendedores', perm: 'recruitment' },

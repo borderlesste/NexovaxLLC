@@ -48,7 +48,7 @@ function CsvTemplate({ csv, onChange, reset }: { csv: Csv; onChange: (v: Csv) =>
 }
 
 /**
- * finance.payout_batches.files (Admin → Configuración → Comisiones → Pagos por lote): which bank file each
+ * finance.payout_batches.files (Admin → Pagos por lote, /admin/pagos-lote): which bank file each
  * country of the payee's account gets, the company data each format needs and the CSV template. Validated by
  * the API (backend/src/admin/payout-files.ts).
  */
