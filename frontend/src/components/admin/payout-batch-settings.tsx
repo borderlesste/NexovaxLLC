@@ -4,6 +4,7 @@ import { t } from '@/lib/i18n';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/misc';
+import { PayoutFileSettings } from '@/components/admin/payout-file-settings';
 
 /**
  * Setting finance.payout_batches (Admin → Configuración → Comisiones): how due payouts are cut into batches
@@ -39,6 +40,7 @@ export function PayoutBatchSettingsCard({ value, onChange }: { value: any; onCha
           <span><b>{t('Solo métodos de cobro verificados')}</b><span className="block text-muted">{t('Los retiros a un método sin verificar quedan fuera del lote hasta que lo verifiques.')}</span></span>
           <Switch checked={v.requireVerifiedAccount !== false} onCheckedChange={(x) => set('requireVerifiedAccount', x)} />
         </label>
+        <PayoutFileSettings value={v.files} onChange={(x) => set('files', x)} />
       </div>
     </Card>
   );

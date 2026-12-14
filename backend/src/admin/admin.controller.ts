@@ -168,6 +168,13 @@ export class AdminController {
     throw new Error(`Sentry test error ${Date.now()}`);
   }
 
+  /** Stores in the Google Merchant Center feed: external_seller_id, own feed and products. */
+  @Roles('ADMIN')
+  @Get('google/merchant-stores')
+  merchantStores() {
+    return this.admin.merchantStores();
+  }
+
   /** Shippo carrier accounts and whether they can issue labels (blocked ones aren't offered at checkout). */
   @Roles('ADMIN')
   @Get('shipping/carriers')
@@ -373,6 +380,13 @@ export class AdminController {
   @Get('payouts')
   payouts(@Query('status') status?: string) {
     return this.admin.payouts({ status });
+  }
+
+  /** Admin → Solicitudes de retiro: payouts by stage (pending, approved, paid, closed, all) with counts and totals. */
+  @Roles('ADMIN')
+  @Get('payout-requests')
+  payoutRequests(@Query('stage') stage?: string, @Query('q') q?: string) {
+    return this.admin.payoutRequests({ stage, q: q?.slice(0, 80) });
   }
 
   @Roles('ADMIN')

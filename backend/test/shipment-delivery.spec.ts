@@ -9,6 +9,8 @@ import { OrdersController } from '../src/orders/orders.controller';
 import { OrdersService } from '../src/orders/orders.service';
 import { SellerController, TrackingDto } from '../src/seller/seller.controller';
 import { ShippingService } from '../src/shipping/shipping.service';
+import { WebhooksController } from '../src/shipping/webhooks.controller';
+import { config } from '../src/config';
 
 const customer = { kind: 'customer' as const, userId: 'buyer' };
 const seller = { kind: 'seller' as const, sellerId: 'shop', userId: 'seller-member' };
@@ -145,5 +147,42 @@ describe('delivery authority', () => {
     await orders.ingestShippoTrack({ data: { carrier: 'ups', tracking_number: 'guide', tracking_status: { status: 'DELIVERED' } } });
     expect(shippo.track).toHaveBeenCalledWith('ups', 'guide');
     expect(apply).toHaveBeenCalledWith(expect.anything(), [event]);
+  });
+
+  it('links a test label to its Shippo tracking update and ignores a replay', async () => {
+    const { orders, shipping, shippo, db } = fixture();
+    const address = { country_code: 'US', email: 'fixture@example.com' };
+    const rate = { object_id: 'rate', provider: 'UPS', amount: '4.50', currency: 'USD', servicelevel: { token: 'ground', name: 'Ground' } };
+    const buyLabel = jest.fn().mockResolvedValue({ status: 'SUCCESS', transactionId: 'tx', trackingNumber: 'TRACK1', messages: [] });
+    Object.assign(shippo, { shipment: jest.fn().mockResolvedValue({ shipmentId: 'quote', rates: [rate] }), buyLabel });
+    db.one.mockResolvedValueOnce({ status: 'READY_TO_SHIP', shipping_provider_code: 'SHIPPO', service_token: 'ground', public_number: 42 })
+      .mockResolvedValueOnce(null) // No purchased label.
+      .mockResolvedValueOnce(address).mockResolvedValueOnce(address)
+      .mockResolvedValueOnce({ weight_value: 1, length_value: 20, width_value: 10, height_value: 5 })
+      .mockResolvedValueOnce({ id: 'shipment' }).mockResolvedValueOnce(null) // Shipment locked, no pending purchase.
+      .mockResolvedValueOnce({ id: 'label' }).mockResolvedValueOnce({ id: 'tracking' });
+    await expect(shipping.buyLabel('shipment')).resolves.toMatchObject({ labelId: 'label', trackingNumber: 'TRACK1' });
+    expect(buyLabel).toHaveBeenCalledWith('rate', 'NX-42');
+    expect(db.exec).toHaveBeenCalledWith(expect.stringContaining('set provider_tracking_id'), ['tracking', 'ups'], expect.anything());
+
+    const webhook = new WebhooksController(orders, db as any);
+    const token = jest.replaceProperty(config, 'shippoWebhookToken', 'fixture-token');
+    try {
+      const payload = { event: 'track_updated', data: { carrier: 'ups', tracking_number: 'TRACK1',
+        tracking_status: { object_id: 'evt1', status: 'TRANSIT', status_date: '2026-12-10T13:00:00Z' } } };
+      const tracking = { id: 'tracking', shipment_id: 'shipment', order_id: 'order' };
+      const shipped = { status: 'SHIPPED', platform_label: 'label' };
+      db.one.mockResolvedValueOnce(tracking).mockResolvedValueOnce(shipped).mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(tracking).mockResolvedValueOnce(shipped).mockResolvedValueOnce({ exists: true });
+      await expect(webhook.shippo('fixture-token', payload)).resolves.toEqual({ applied: 1 });
+      await expect(webhook.shippo('fixture-token', payload)).resolves.toEqual({ applied: 0 });
+      expect(db.one).toHaveBeenCalledWith(expect.stringContaining('st.tracking_number = $1'), ['TRACK1', 'ups']);
+      const events = db.exec.mock.calls.filter(([query]) => query.includes('apply_tracking_event'));
+      expect(events).toHaveLength(1);
+      expect(events[0][1].slice(0, 3)).toEqual(['tracking', 'shippo:evt1', 'IN_TRANSIT']);
+      expect(shippo.track).not.toHaveBeenCalled();
+    } finally {
+      token.restore();
+    }
   });
 });

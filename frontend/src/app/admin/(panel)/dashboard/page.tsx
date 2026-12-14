@@ -41,7 +41,7 @@ export default function AdminDashboard() {
     a.products_pending && { icon: Box, title: t('Productos por revisar'), detail: t('{a} publicaciones esperan moderación.', { a: a.products_pending }), href: '/admin/moderacion' },
     a.sellers_pending && { icon: Users, title: t('Nuevas solicitudes'), detail: t('{a} tiendas solicitan aprobación.', { a: a.sellers_pending }), href: '/admin/vendedores?status=PENDING_VERIFICATION' },
     a.transfers_pending && { icon: Landmark, title: t('Transferencias por confirmar'), detail: t('{a} pagos por transferencia esperan validación.', { a: a.transfers_pending }), href: '/admin/finanzas' },
-    a.payouts_pending && { icon: Wallet, title: t('Retiros pendientes'), detail: t('{a} solicitudes de retiro por aprobar.', { a: a.payouts_pending }), href: '/admin/comisiones' },
+    a.payouts_pending && { icon: Wallet, title: t('Retiros pendientes'), detail: t('{a} solicitudes de retiro por aprobar.', { a: a.payouts_pending }), href: '/admin/solicitudes' },
     a.payout_accounts_pending && { icon: CreditCard, title: t('Métodos de cobro'), detail: t('{a} cuentas bancarias por verificar.', { a: a.payout_accounts_pending }), href: '/admin/comisiones' },
     a.cancellations_pending && { icon: Ban, title: t('Cancelaciones por reembolsar'), detail: t('{a} compras canceladas esperan el reembolso.', { a: a.cancellations_pending }), href: '/admin/pedidos?status=CANCELLING' },
     a.affiliates_payable && { icon: Wallet, title: t('Afiliados por pagar'), detail: t('{a} afiliados tienen comisiones disponibles.', { a: a.affiliates_payable }), href: '/admin/comisiones' },

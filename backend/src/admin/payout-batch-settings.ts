@@ -9,7 +9,11 @@
  * - `approvePendingOnBuild`: when building batches, payouts still waiting for approval are approved and included.
  * - `requireVerifiedAccount`: only payouts to a verified payout method go into a batch.
  * - `numberPrefix`: batches are numbered PREFIX-YYYY-0001.
+ * - `files`: bank file format per country of the payee's account, originator data and CSV template
+ *   (see payout-files.ts).
  */
+import { DEFAULT_PAYOUT_FILES, invalidPayoutFiles, normalizePayoutFiles, PayoutFileSettings } from './payout-files';
+
 export interface PayoutBatchSettings {
   enabled: boolean;
   maxPayoutsPerBatch: number;
@@ -17,6 +21,7 @@ export interface PayoutBatchSettings {
   approvePendingOnBuild: boolean;
   requireVerifiedAccount: boolean;
   numberPrefix: string;
+  files: PayoutFileSettings;
 }
 
 export const PAYOUT_BATCH_LIMITS = { maxPayoutsPerBatch: [1, 500], maxAmountPerBatch: [0, 10_000_000] } as const;
@@ -29,6 +34,7 @@ export const DEFAULT_PAYOUT_BATCHES: PayoutBatchSettings = {
   approvePendingOnBuild: false,
   requireVerifiedAccount: true,
   numberPrefix: 'NXP',
+  files: DEFAULT_PAYOUT_FILES,
 };
 
 export function normalizePayoutBatches(v: unknown): PayoutBatchSettings {
@@ -45,6 +51,7 @@ export function normalizePayoutBatches(v: unknown): PayoutBatchSettings {
     approvePendingOnBuild: o.approvePendingOnBuild === true,
     requireVerifiedAccount: o.requireVerifiedAccount !== false,
     numberPrefix: PREFIX.test(prefix) ? prefix : d.numberPrefix,
+    files: normalizePayoutFiles((o as any).files),
   };
 }
 
@@ -62,7 +69,7 @@ export function invalidPayoutBatches(v: unknown): string | null {
     if (!Number.isFinite(n) || n < 0 || n > L.maxAmountPerBatch[1]) return 'El monto máximo por lote debe ser 0 (sin límite) o un monto positivo.';
   }
   if (o.numberPrefix != null && !PREFIX.test(String(o.numberPrefix).trim().toUpperCase())) return 'El prefijo debe tener de 2 a 10 letras o números, sin espacios.';
-  return null;
+  return invalidPayoutFiles(o.files);
 }
 
 export type BatchCandidate = { id: string; amount: string; currency: string; method: string; requestedAt: string | Date };

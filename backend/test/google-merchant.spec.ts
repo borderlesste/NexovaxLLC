@@ -1,7 +1,7 @@
-import { googleMerchantFeed, productJsonLd, validGtin } from '../src/catalog/google-merchant';
+import { externalSellerId, googleMerchantFeed, productJsonLd, validGtin } from '../src/catalog/google-merchant';
 
 const row = (over: Record<string, any> = {}) => ({
-  id: 'p1', slug: 'bolso-rojo', title: 'Bolso <rojo> & negro', short_description: null, description: '<p>Bolso de **cuero**</p>', requires_shipping: true,
+  id: 'p1', slug: 'bolso-rojo', seller_id: '5b0c1e8a-1f2d-4c3b-9a8e-0d1c2b3a4f5e', seller_slug: 'clif-store', title: 'Bolso <rojo> & negro', short_description: null, description: '<p>Bolso de **cuero**</p>', requires_shipping: true,
   brand: null, store: 'Clif', origin: 'US', category_path: 'Moda > Bolsos', price: '35.96000000', compare_at: '45.00000000', sku: 'BOL-1', barcode: null,
   stock: 2, weight_value: '1.5', weight_unit: 'kg', images: ['a1', 'a2'], store_mode: null, store_countries: null, product_mode: null, product_countries: null, ...over,
 });
@@ -15,7 +15,7 @@ const settings = (google: Record<string, any>, extra: Record<string, any> = {}) 
     ...extra,
   }),
 });
-const db = (rows: any[]) => ({ many: async () => rows }) as any;
+const db = (rows: any[], store: any = null) => ({ many: async (_sql: string, _args?: any[]) => rows, one: async () => store }) as any;
 
 describe('Google Merchant feed', () => {
   it('is off unless enabled', async () => {
@@ -64,6 +64,43 @@ describe('Google Merchant feed', () => {
     const x = (await googleMerchantFeed(db([row()]), settings(times) as any))!;
     expect(x).toContain('<g:price>9.50 USD</g:price><g:min_transit_time>3</g:min_transit_time><g:max_transit_time>7</g:max_transit_time></g:shipping>');
     expect(x).toContain('<g:min_handling_time>1</g:min_handling_time><g:max_handling_time>3</g:max_handling_time>');
+  });
+});
+
+describe('Google Merchant feed for a marketplace', () => {
+  const SELLER = '5b0c1e8a-1f2d-4c3b-9a8e-0d1c2b3a4f5e';
+
+  it('sends external_seller_id only for a multi-seller account', async () => {
+    const off = (await googleMerchantFeed(db([row()]), settings({}) as any))!;
+    expect(off).not.toContain('external_seller_id');
+    const on = (await googleMerchantFeed(db([row()]), settings({ merchantMultiSeller: true }) as any))!;
+    expect(on).toContain(`<g:external_seller_id>${SELLER}</g:external_seller_id>`);
+    const slug = (await googleMerchantFeed(db([row()]), settings({ merchantMultiSeller: true, merchantSellerIdSource: 'SLUG' }) as any))!;
+    expect(slug).toContain('<g:external_seller_id>clif-store</g:external_seller_id>');
+  });
+
+  it('keeps external_seller_id within Google format (1-50 of [A-Za-z0-9._~-])', () => {
+    expect(externalSellerId(SELLER, 'mi tienda (rd)', 'SLUG')).toBe('mi-tienda-rd');
+    expect(externalSellerId(SELLER, '', 'SLUG')).toBe(SELLER);
+    expect(externalSellerId(SELLER, 'x'.repeat(80), 'SLUG')).toHaveLength(50);
+    expect(externalSellerId(SELLER, 'clif', 'ID')).toMatch(/^[A-Za-z0-9._~-]{1,50}$/);
+  });
+
+  it('serves one store feed only when per-store feeds are on and the store is not excluded', async () => {
+    const store = { id: SELLER, name: 'Clif' };
+    expect(await googleMerchantFeed(db([row()], store), settings({}) as any, 'clif-store')).toBeNull();
+    const x = (await googleMerchantFeed(db([row()], store), settings({ merchantPerSellerFeeds: true }) as any, 'clif-store'))!;
+    expect(x).toContain('<title>NEXOVAX · Clif</title>');
+    expect(x.match(/<item>/g)).toHaveLength(1);
+    expect(await googleMerchantFeed(db([], null), settings({ merchantPerSellerFeeds: true }) as any, 'nadie')).toBeNull();
+    expect(await googleMerchantFeed(db([], store), settings({ merchantPerSellerFeeds: true, merchantExcludedSellers: [SELLER] }) as any, 'clif-store')).toBeNull();
+  });
+
+  it('passes excluded stores and the store filter to the query', async () => {
+    const calls: any[][] = [];
+    const spy = { many: async (_sql: string, args: any[]) => (calls.push(args), []), one: async () => ({ id: 'x', name: 'Clif' }) } as any;
+    await googleMerchantFeed(spy, settings({ merchantPerSellerFeeds: true, merchantExcludedSellers: [SELLER, 'not-a-uuid'] }) as any, 'clif-store');
+    expect(calls[0]).toEqual(['USD', 'clif-store', [SELLER]]);
   });
 });
 

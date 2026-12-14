@@ -13,7 +13,7 @@ import { PayoutBatchesService } from './payout-batches.service';
 import { invalidPeriodClose, normalizePeriodClose } from './period-close-settings';
 import { invalidRollingReserve, normalizeRollingReserve } from '../seller/rolling-reserve-settings';
 import { defaultHomeLayout } from '../catalog/home-layout';
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { decrypt } from '../common/crypto';
 import { NotificationsService } from '../notifications/notifications.service';
 import { randomUUID } from 'node:crypto';
@@ -28,7 +28,7 @@ import { normalizeCountry, REAL_COUNTRY } from '../common/geo';
 import { ORDER_PREFIX } from '../common/refs';
 import { config } from '../config';
 
-import { badRequest, conflict, forbidden, notFound } from '../common/errors';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { clampPage } from '../common/paging';
 import { fromMinor, toMinor } from '../common/money';
 import { slugify } from '../common/slug';
@@ -43,8 +43,19 @@ import { StripeService } from '../payments/stripe.service';
 import { PaypalService } from '../payments/paypal.service';
 import { paymentsLive, realOrder, TEST_PENDING } from '../common/live-orders';
 import { inPreviousWindow, inWindow, orderRefunds, orderSellerNetExpr, sellerNetExpr, sellerOrderRefunds, soldOrder, soldSellerOrder } from '../common/sales-sql';
+import { merchantStores } from '../catalog/google-merchant';
 
 export type SellerAdminAction = 'APPROVE' | 'REJECT' | 'SUSPEND' | 'REACTIVATE' | 'VERIFY' | 'REJECT_VERIFICATION' | 'REVOKE_IDENTITY';
+
+/** Stages of a seller payout in Admin → Solicitudes de retiro (REQUESTED only lasts inside the request). */
+const PAYOUT_STAGES = {
+  pending: ['REQUESTED', 'APPROVAL_REQUIRED'],
+  approved: ['APPROVED', 'PROCESSING'],
+  paid: ['PAID'],
+  closed: ['CANCELLED', 'FAILED', 'REVERSED'],
+  all: [] as string[],
+};
+type PayoutStage = keyof typeof PAYOUT_STAGES;
 
 const pct = (a: string | number, b: string | number) => (Number(b) > 0 ? Math.round(((Number(a) - Number(b)) / Number(b)) * 1000) / 10 : null);
 
@@ -499,6 +510,9 @@ export class AdminService {
       [accountId],
     );
     if (!r) throw notFound('Método de cobro');
+    // Same second-factor rule as the batch bank files: both show full account numbers.
+    if ((await this.settings.get('finance.payout_batches')).files.requireMfa && admin.aal !== 'aal2')
+      throw new AppError('MFA_REQUIRED', 'Para ver los datos completos de la cuenta escribe el código de tu app de autenticación.', HttpStatus.FORBIDDEN);
     this.payoutLog.log(`payout account ${accountId} details viewed by ${admin.id}`);
     let d: Record<string, string | undefined> = {};
     if (r.destination_details_ciphertext) {
@@ -653,6 +667,7 @@ export class AdminService {
         `select s.id, s.public_number, coalesce(ssp.display_name, s.slug) as name, coalesce(sum(x.sales),0)::text as sales,
                 coalesce(sum(x.commission),0)::text as commission, coalesce(sum(x.net),0)::text as net,
                 coalesce(bp.available_amount,0)::text as available, (coalesce(bp.pending_amount,0) - ${TEST_PENDING('s.id')})::text as pending,
+                coalesce(bp.reserve_amount,0)::text as in_payout,
                 (select max(p.paid_at) from public.payouts p where p.seller_id = s.id and p.status = 'PAID') as last_paid_at,
                 (select p.status from public.payouts p where p.seller_id = s.id order by p.requested_at desc limit 1) as last_payout_status
            from public.sellers s left join public.seller_store_profiles ssp on ssp.seller_id = s.id
@@ -663,7 +678,7 @@ export class AdminService {
                        where ${soldSellerOrder('so', 'o')} and so.currency_code = $3 and o.placed_at >= $1 and o.placed_at < $2) x on x.seller_id = s.id
            left join public.seller_balance_projections bp on bp.seller_id = s.id and bp.currency_code = $3
           where s.status in ('ACTIVE','SUSPENDED')
-          group by s.id, ssp.display_name, bp.available_amount, bp.pending_amount order by sum(x.sales) desc nulls last`,
+          group by s.id, ssp.display_name, bp.available_amount, bp.pending_amount, bp.reserve_amount order by sum(x.sales) desc nulls last`,
         [from, to, currency],
       ),
       this.db.one(
@@ -671,7 +686,10 @@ export class AdminService {
                   ${orderRefunds('o')} where o.placed_at >= date_trunc('month', now()) and ${soldOrder('o')} and o.currency_code = $1) as month_commission,
                 (select coalesce(sum(requested_amount),0)::text from public.payouts where status in ('REQUESTED','APPROVAL_REQUIRED','APPROVED','PROCESSING') and currency_code = $1) as payouts_pending,
                 (select coalesce(sum(requested_amount),0)::text from public.payouts where status = 'PAID' and currency_code = $1) as payouts_paid,
-                (select count(*) from public.seller_balance_projections where available_amount > 0 and currency_code = $1)::int as sellers_with_balance`,
+                (select count(*) from public.payouts where status in ('REQUESTED','APPROVAL_REQUIRED','APPROVED','PROCESSING') and currency_code = $1)::int as payouts_pending_count,
+                (select count(*) from public.payouts where status = 'PAID' and currency_code = $1)::int as payouts_paid_count,
+                (select count(*) from public.seller_balance_projections where available_amount > 0 and currency_code = $1)::int as sellers_with_balance,
+                (select coalesce(sum(available_amount),0)::text from public.seller_balance_projections where available_amount > 0 and currency_code = $1) as sellers_available`,
         [currency],
       ),
       this.db.many(
@@ -685,19 +703,38 @@ export class AdminService {
       ),
       this.currentCommission(),
     ]);
-    const payouts = await this.payouts({});
+    const [payouts, held] = await Promise.all([this.payouts({}), this.reserveHeldBySeller(currency)]);
+    // Part of the available balance may be held by the rolling reserve: the store cannot withdraw it yet.
+    const heldTotal = [...held.values()].reduce((a, b) => a + toMinor(b), 0n);
     return {
       currency,
       period: { from, to },
-      kpis,
+      kpis: { ...kpis, sellers_held: fromMinor(heldTotal) },
       commissionRate: rule?.rate ?? null,
       sellers: rows.map((r: any) => ({
         id: r.id, code: `VND-${String(r.public_number).padStart(3, '0')}`, name: r.name, sales: r.sales, commission: r.commission, net: r.net,
-        available: r.available, pending: r.pending, lastPaidAt: r.last_paid_at, lastPayoutStatus: r.last_payout_status,
+        available: r.available, held: held.get(r.id) ?? '0', inPayout: r.in_payout, pending: r.pending, lastPaidAt: r.last_paid_at, lastPayoutStatus: r.last_payout_status,
       })),
       monthly,
       payouts,
     };
+  }
+
+  /** Rolling-reserve money still held per store (part of its available balance it cannot withdraw yet). */
+  private async reserveHeldBySeller(currency: string) {
+    const out = new Map<string, string>();
+    const ready = await this.db.one<{ ok: boolean }>(`select to_regclass('public.nx_seller_reserve_holds') is not null as ok`);
+    if (!ready?.ok) return out;
+    for (const r of await this.db.many<{ seller_id: string; held: string }>(
+      // Never more than the available balance (debt recovery may already have used held money).
+      `select h.seller_id, least(sum(h.amount), greatest(coalesce(max(bp.available_amount),0),0))::numeric(18,2)::text as held
+         from public.nx_seller_reserve_holds h
+         left join public.seller_balance_projections bp on bp.seller_id = h.seller_id and bp.currency_code = h.currency_code
+        where h.currency_code = $1 and h.released_early_at is null and h.release_at > now() group by h.seller_id`,
+      [currency],
+    ))
+      out.set(r.seller_id, r.held);
+    return out;
   }
 
   async currentCommission() {
@@ -819,15 +856,20 @@ export class AdminService {
     return this.sellerCommission(sellerId);
   }
 
-  async payouts(q: { status?: string }) {
+  async payouts(q: { status?: string; statuses?: string[]; search?: string; limit?: number }) {
+    const search = q.search?.trim() ? `%${q.search.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
     const rows = await this.db.many(
       `select p.id, 'PO-' || p.public_number as number, p.seller_id, coalesce(ssp.display_name, s.slug) as seller, p.requested_amount::text as amount,
-              p.currency_code as currency, p.status, p.requested_at, p.approved_at, p.paid_at, p.failure_detail,
-              a.id as account_id, a.display_label as account_label, a.display_last4 as account_last4, a.method_code
+              p.currency_code as currency, p.status, p.requested_at, p.approved_at, p.paid_at, p.cancelled_at, p.failed_at, p.failure_detail,
+              p.cancellation_reason, a.id as account_id, a.display_label as account_label, a.display_last4 as account_last4, a.method_code,
+              pa.external_transfer_id as transfer_ref, pa.provider_evidence->>'method' as paid_via, pa.provider_evidence->>'bank_reference' as batch_bank_ref
          from public.payouts p join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          left join public.seller_payout_accounts a on a.id = p.seller_payout_account_id
-        where ($1::text is null or p.status = $1) order by p.requested_at desc limit 100`,
-      [q.status ?? null],
+         left join lateral (select x.external_transfer_id, x.provider_evidence from public.payout_attempts x where x.payout_id = p.id order by x.created_at desc limit 1) pa on true
+        where ($1::text is null or p.status = $1) and ($2::text[] is null or p.status = any($2::text[]))
+          and ($3::text is null or coalesce(ssp.display_name, s.slug) ilike $3 or ('PO-' || p.public_number) ilike $3 or pa.external_transfer_id ilike $3)
+        order by p.requested_at desc limit ${Math.min(Math.max(q.limit ?? 100, 1), 300)}`,
+      [q.status ?? null, q.statuses?.length ? q.statuses : null, search],
     );
     // Payouts in an open or sent batch are paid from Pagos por lote, not one by one.
     const batches = new Map<string, { id: string; number: string }>();
@@ -839,10 +881,33 @@ export class AdminService {
         batches.set(b.payout_id, { id: b.id, number: b.number });
     return rows.map((r: any) => ({
       id: r.id, number: r.number, seller: { id: r.seller_id, name: r.seller }, amount: r.amount, currency: r.currency, status: r.status,
-      requestedAt: r.requested_at, approvedAt: r.approved_at, paidAt: r.paid_at, failureDetail: r.failure_detail,
+      requestedAt: r.requested_at, approvedAt: r.approved_at, paidAt: r.paid_at, cancelledAt: r.cancelled_at, failedAt: r.failed_at,
+      failureDetail: r.failure_detail, cancellationReason: r.cancellation_reason,
+      // Bank reference typed at «Liquidar»; payouts paid in a batch carry the batch's bank reference (if any) instead.
+      reference: r.paid_via === 'BATCH_FILE' ? r.batch_bank_ref || null : r.transfer_ref || null,
       account: { id: r.account_id, label: r.account_label, last4: r.account_last4, method: r.method_code },
       batch: batches.get(r.id) ?? null,
     }));
+  }
+
+  /** Admin → Solicitudes de retiro: seller payouts by stage, with the count and total of each stage. */
+  async payoutRequests(q: { stage?: string; q?: string }) {
+    const currency = await this.settings.currency();
+    const stage = q.stage && q.stage in PAYOUT_STAGES ? (q.stage as PayoutStage) : 'pending';
+    const [byStatus, payouts] = await Promise.all([
+      this.db.many<{ status: string; n: number; amount: string }>(
+        `select status, count(*)::int as n, coalesce(sum(requested_amount),0)::text as amount from public.payouts where currency_code = $1 group by status`,
+        [currency],
+      ),
+      this.payouts({ statuses: stage === 'all' ? undefined : PAYOUT_STAGES[stage], search: q.q, limit: 300 }),
+    ]);
+    const stages = Object.fromEntries(
+      (Object.keys(PAYOUT_STAGES) as PayoutStage[]).map((k) => {
+        const rows = byStatus.filter((r) => k === 'all' || PAYOUT_STAGES[k].includes(r.status));
+        return [k, { count: rows.reduce((a, r) => a + r.n, 0), amount: fromMinor(rows.reduce((a, r) => a + toMinor(r.amount), 0n)) }];
+      }),
+    );
+    return { currency, stage, stages, payouts };
   }
 
   async payoutAction(admin: RequestUser, payoutId: string, action: 'APPROVE' | 'MARK_PAID' | 'FAIL' | 'CANCEL', input: { reference?: string; reason?: string }) {
@@ -1032,7 +1097,6 @@ export class AdminService {
       processorFeeSync: feeSync ? { ...feeSync, items: feeReview } : null,
       kpis: { ...k, payoutsPaid: paid!.paid, processorFees: fees!.fees, activeSellers: sellers!.active, sellersWithSales: sellers!.with_sales, avgCommissionRate: Number(k!.products) > 0 ? Number(k!.commission) / Number(k!.products) : null },
       series,
-      payouts: (await this.payouts({})).slice(0, 8),
       pendingTransfers: await this.pendingTransfers(),
       taxes: await this.taxSummary(currency, period),
     };
@@ -1117,6 +1181,11 @@ export class AdminService {
     return { id, ...(await this.taxSummary(currency)) };
   }
 
+  /** Stores as Google Merchant Center sees them (Admin → Configuración → Google → Marketplace). */
+  merchantStores() {
+    return merchantStores(this.db, this.settings);
+  }
+
   // ------------------------------------------------------------------ settings
   async getSettings() {
     const [settings, commission, system] = await Promise.all([this.settings.all(), this.currentCommission(), this.systemStatus()]);
@@ -1146,6 +1215,7 @@ export class AdminService {
   async updateSettings(admin: RequestUser, patch: Partial<PlatformSettings> & { commissionRate?: number }) {
     const { commissionRate, ...rest } = patch;
     await this.validateSettings(rest);
+    await this.requireAal2ForSensitive(admin, rest);
     if (rest['marketplace.currency']) await this.ensurePayoutPolicy(admin, rest['marketplace.currency']);
     if (Object.keys(rest).length) await this.settings.update(admin.id, rest);
     invalidateCached('feed:');
@@ -1172,6 +1242,22 @@ export class AdminService {
       }
     }
     return this.getSettings();
+  }
+
+  /**
+   * Turning off a second-factor control or changing how payouts leave the platform (batch payout files,
+   * originator accounts) needs a session that already passed the second factor, whatever the other MFA
+   * switches say: a session without it must not be able to lift the control that stops it.
+   */
+  private async requireAal2ForSensitive(admin: RequestUser, s: Partial<PlatformSettings>) {
+    if (admin.aal === 'aal2') return;
+    let off = false;
+    for (const k of ['features.mfa_staff_required', 'features.mfa_seller_payouts_required'] as const)
+      if (s[k] === false && (await this.settings.get(k)) !== false) off = true;
+    const pb = s['finance.payout_batches'];
+    const payouts = pb != null && JSON.stringify(pb) !== JSON.stringify(await this.settings.get('finance.payout_batches'));
+    if (off || payouts)
+      throw new AppError('MFA_REQUIRED', 'Para cambiar este ajuste de seguridad o de pagos escribe el código de tu app de autenticación.', HttpStatus.FORBIDDEN);
   }
 
   private async validateSettings(s: Partial<PlatformSettings>) {
@@ -1296,7 +1382,7 @@ export class AdminService {
     validateSeo(s);
     const gi = s['google.integrations'];
     if (gi != null) {
-      if (typeof gi !== 'object' || Array.isArray(gi) || !Array.isArray(gi.merchantShippingCountries ?? []) || (gi.merchantShippingCountries ?? []).length > 50)
+      if (typeof gi !== 'object' || Array.isArray(gi) || !Array.isArray(gi.merchantShippingCountries ?? []) || (gi.merchantShippingCountries ?? []).length > 50 || !Array.isArray(gi.merchantExcludedSellers ?? []))
         throw badRequest('SETTING_INVALID', 'Configuración de Google inválida.');
       const id = String(gi.ga4MeasurementId ?? '').trim().toUpperCase();
       if (id && !/^G-[A-Z0-9]{4,20}$/.test(id)) throw badRequest('GA4_ID_INVALID', 'El ID de medición de GA4 tiene la forma G-XXXXXXXXXX.');
@@ -1323,6 +1409,10 @@ export class AdminService {
         merchantCondition: (['new', 'used', 'refurbished'] as const).includes(gi.merchantCondition) ? gi.merchantCondition : 'new',
         merchantIncludeOutOfStock: gi.merchantIncludeOutOfStock === true,
         merchantStoreAsBrand: gi.merchantStoreAsBrand === true,
+        merchantMultiSeller: gi.merchantMultiSeller === true,
+        merchantSellerIdSource: gi.merchantSellerIdSource === 'SLUG' ? 'SLUG' : 'ID',
+        merchantPerSellerFeeds: gi.merchantPerSellerFeeds === true,
+        merchantExcludedSellers: [...new Set((gi.merchantExcludedSellers ?? []).map(String))].filter((x) => /^[0-9a-f-]{36}$/i.test(x)).slice(0, 2000),
       };
     }
     const g = s['geo.delivery'];
