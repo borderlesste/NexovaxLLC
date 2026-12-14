@@ -58,12 +58,15 @@ function productJsonLd(p: any, base: string, api: Record<string, any> | null) {
 
 export default async function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const [p, ld, seo] = await Promise.all([
+  const ldPath = `/products/${encodeURIComponent(slug)}/structured-data`;
+  const [p, first, seo] = await Promise.all([
     serverGet<any>(`/products/${encodeURIComponent(slug)}`, 0),
-    serverGet<Record<string, any>>(`/products/${encodeURIComponent(slug)}/structured-data`, 300),
+    serverGet<Record<string, any>>(ldPath, 300),
     getSeo(),
   ]);
   if (!p) notFound();
+  // The basic fallback lacks shipping and returns (Search Console flags it), so try the API once more first.
+  const ld = first ?? (await serverGet<Record<string, any>>(ldPath, 0));
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: productJsonLd(p, seo.base, ld) }} />

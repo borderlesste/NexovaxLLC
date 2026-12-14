@@ -129,20 +129,37 @@ export function deliveryTimes(g: Partial<GoogleSettings>) {
   return { handling: range(g.merchantHandlingMinDays, g.merchantHandlingMaxDays), transit: range(g.merchantTransitMinDays, g.merchantTransitMaxDays) };
 }
 
+/** Cheapest flat rate per destination the store and the product both ship to (in-store pickup excluded). */
+function shippingTo(r: Row, c: Ctx, countries: string[]) {
+  const shipping: { country: string; service: string; amount: number }[] = [];
+  if (r.requires_shipping === false) return shipping;
+  for (const cc of countries) {
+    if (!allowed(r.store_mode, r.store_countries, cc, r.origin) || !allowed(r.product_mode, r.product_countries, cc, r.origin)) continue;
+    const cover = c.rates.filter((x) => rateCoversRoute({ ...x, regions: undefined }, r.origin, { country_code: cc }));
+    if (!cover.length) continue;
+    const best = cover.reduce((a, b) => (Number(b.amount) < Number(a.amount) ? b : a));
+    shipping.push({ country: cc, service: clip(best.name || 'Standard', 100), amount: Number(best.amount) });
+  }
+  return shipping;
+}
+
+/**
+ * Where the product really ships when none of the Merchant countries applies (e.g. a store that only
+ * sells in its own country): the countries listed in its own or its store's destination rule, or the
+ * origin for domestic-only. Only the product page uses it, so the page never claims a country the
+ * product can't reach; the feed keeps to the Merchant countries.
+ */
+function ownDestinations(r: Row) {
+  const listed = (mode: string | null, list: string[] | null) => (mode === 'ONLY' ? list ?? [] : mode === 'DOMESTIC' && r.origin ? [r.origin] : []);
+  const own = listed(r.product_mode, r.product_countries);
+  return [...new Set((own.length ? own : listed(r.store_mode, r.store_countries)).map((x) => x.toUpperCase()))].slice(0, 20);
+}
+
 /** What Google is told about one product: text, identifiers and the cheapest flat rate per destination. */
 function facts(r: Row, c: Ctx) {
   const brand = r.brand || (c.g.merchantStoreAsBrand ? r.store : null);
   const gtin = validGtin(r.barcode);
-  const shipping: { country: string; service: string; amount: number }[] = [];
-  if (r.requires_shipping !== false) {
-    for (const cc of c.shipCountries) {
-      if (!allowed(r.store_mode, r.store_countries, cc, r.origin) || !allowed(r.product_mode, r.product_countries, cc, r.origin)) continue;
-      const cover = c.rates.filter((x) => rateCoversRoute({ ...x, regions: undefined }, r.origin, { country_code: cc }));
-      if (!cover.length) continue;
-      const best = cover.reduce((a, b) => (Number(b.amount) < Number(a.amount) ? b : a));
-      shipping.push({ country: cc, service: clip(best.name || 'Standard', 100), amount: Number(best.amount) });
-    }
-  }
+  const shipping = shippingTo(r, c, c.shipCountries);
   return {
     description: clip(plain(r.description) || plain(r.short_description) || r.title, 5000),
     brand: brand ? clip(brand, 70) : null,
@@ -263,6 +280,8 @@ export function returnPolicyJsonLd(p: ResolvedPolicy, countries: string[], origi
     // The store pays the label when the problem is the store's; otherwise the customer pays the return.
     out.customerRemorseReturnFees = RETURN_FEES.CUSTOMER;
     out.itemDefectReturnFees = RETURN_FEES.STORE;
+    // Google also wants the general returnFees; the two fields above override it per reason.
+    out.returnFees = RETURN_FEES.CUSTOMER;
   } else out.returnFees = RETURN_FEES[p.labelPayer] ?? RETURN_FEES.CUSTOMER;
   if (p.restockingFeePercent > 0) out.restockingFee = p.restockingFeePercent;
   return out;
@@ -282,7 +301,8 @@ export async function productJsonLd(db: DbService, settings: SettingsService, po
   const p = await policy().catch(() => null);
   const url = `${c.base}/producto/${encodeURIComponent(r.slug)}`;
   const { handling, transit } = c.times;
-  const shippingDetails = x.shipping.map((sh) => ({
+  const ships = x.shipping.length ? x.shipping : shippingTo(r, c, ownDestinations(r));
+  const shippingDetails = ships.map((sh) => ({
     '@type': 'OfferShippingDetails',
     shippingRate: { '@type': 'MonetaryAmount', value: sh.amount.toFixed(2), currency: c.currency },
     shippingDestination: { '@type': 'DefinedRegion', addressCountry: sh.country },
@@ -296,7 +316,7 @@ export async function productJsonLd(db: DbService, settings: SettingsService, po
         }
       : {}),
   }));
-  const countries = x.shipping.length ? x.shipping.map((sh) => sh.country) : c.shipCountries;
+  const countries = ships.length ? ships.map((sh) => sh.country) : c.shipCountries;
   const condition = { new: 'NewCondition', used: 'UsedCondition', refurbished: 'RefurbishedCondition' }[x.condition] ?? 'NewCondition';
   const gtinKey = x.gtin ? `gtin${x.gtin.length}` : null;
   return {

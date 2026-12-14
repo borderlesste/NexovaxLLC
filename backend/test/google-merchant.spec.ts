@@ -144,9 +144,21 @@ describe('Product page structured data', () => {
   it('describes returns paid by reason or not accepted', async () => {
     const a: any = await productJsonLd(db([row()]), settings({}) as any, async () => ({ ...policy, labelPayer: 'BY_REASON' }), 'x');
     expect(a.offers.hasMerchantReturnPolicy).toMatchObject({
+      returnFees: 'https://schema.org/ReturnFeesCustomerResponsibility',
       customerRemorseReturnFees: 'https://schema.org/ReturnFeesCustomerResponsibility', itemDefectReturnFees: 'https://schema.org/FreeReturn',
     });
     const b: any = await productJsonLd(db([row()]), settings({}) as any, async () => ({ ...policy, windowDays: 0 }), 'x');
     expect(b.offers.hasMerchantReturnPolicy.returnPolicyCategory).toBe('https://schema.org/MerchantReturnNotPermitted');
+  });
+
+  it('describes where a product sold only outside the Merchant countries really ships', async () => {
+    const r = row({ origin: 'DO', product_mode: 'ONLY', product_countries: ['DO'] });
+    const d: any = await productJsonLd(db([r]), settings({}) as any, async () => policy, 'x');
+    expect(d.offers.shippingDetails).toHaveLength(1);
+    expect(d.offers.shippingDetails[0]).toMatchObject({ shippingRate: { value: '9.50' }, shippingDestination: { addressCountry: 'DO' } });
+    expect(d.offers.hasMerchantReturnPolicy.applicableCountry).toBe('DO');
+    // The feed stays limited to the Merchant countries: no shipping line for DO.
+    const feed = await googleMerchantFeed(db([r]), settings({}) as any);
+    expect(feed).not.toContain('<g:country>DO</g:country>');
   });
 });
