@@ -455,6 +455,8 @@ export class CheckoutService {
       [userId, input.idempotencyKey],
     );
     if (prior) return this.resultFor(prior.id, userId);
+    // Database clock at the start of this attempt: only payments older than this are "abandoned".
+    const startedAt = (await this.db.one<{ t: Date }>(`select clock_timestamp() as t`))?.t ?? null;
 
     const online = input.paymentMethod === 'BANK_TRANSFER' ? null : this.payments.providerFor(input.paymentMethod);
     if (input.paymentMethod === 'CARD' && !online) {
@@ -481,8 +483,15 @@ export class CheckoutService {
     await this.coupons.guardAttempts(userId, input.coupons ?? []);
     const address = await this.buyerAddress(userId, input.addressId);
     if (!address || checkoutAddressVersion(address) !== input.addressVersion) throw addressChanged();
-    // Earlier card/PayPal attempts the buyer abandoned must not block the new checkout.
-    await this.payments.releaseAbandoned(userId);
+    // Earlier card/PayPal attempts the buyer abandoned must not block the new checkout. A twin of this
+    // request (same key) may have finished meanwhile: answer with its attempt instead of cancelling it,
+    // and never touch attempts created after this one started (they are not abandoned, they are newer).
+    const twin = await this.db.one<{ id: string }>(
+      `select cs.id as id from public.checkout_sessions cs where cs.idempotency_key = $2 and cs.customer_id = $1 limit 1`,
+      [userId, input.idempotencyKey],
+    );
+    if (twin) return this.resultFor(twin.id, userId);
+    await this.payments.releaseAbandoned(userId, { keepIdempotencyKey: input.idempotencyKey, createdBefore: startedAt ?? undefined });
 
     // Live shipping options are fetched before the transaction (external API calls).
     const preCart = await this.carts.getCart(userId);

@@ -317,15 +317,22 @@ export class PaymentsService {
    * payments, simulated (sandbox) card payments and, once real payments are live, any TEST
    * payment. A pending bank transfer is kept (the buyer may already have sent the money): the
    * buyer cancels it explicitly from the cart, or it expires.
+   *
+   * A new checkout passes `scope`: it only replaces attempts that already existed when it started
+   * (`createdBefore`, database clock) and never the attempt of its own idempotency key, so a twin
+   * request (double submit, network retry) can't cancel the payment the other one just created.
    */
-  async releaseAbandoned(userId: string) {
+  async releaseAbandoned(userId: string, scope?: { keepIdempotencyKey?: string; createdBefore?: Date | string }) {
     const rows = await this.db.many(
       `select p.checkout_session_id from public.payments p
+         left join public.checkout_sessions cs on cs.id = p.checkout_session_id
         where p.customer_id = $1 and p.status in ('REQUIRES_ACTION','REQUIRES_PAYMENT_METHOD')
           and (p.provider_code in ('STRIPE','PAYPAL')
                or (p.provider_code = 'RD_SANDBOX' and not ${BANK_TRANSFER_SQL})
-               or ($2::boolean and p.environment = 'TEST'))`,
-      [userId, paymentsLive()],
+               or ($2::boolean and p.environment = 'TEST'))
+          and ($3::text is null or cs.idempotency_key is distinct from $3::text)
+          and ($4::timestamptz is null or p.created_at < $4::timestamptz)`,
+      [userId, paymentsLive(), scope?.keepIdempotencyKey ?? null, scope?.createdBefore ?? null],
     );
     for (const r of rows) await this.cancelPending(r.checkout_session_id, userId).catch((e) => this.logger.warn(`release ${r.checkout_session_id}: ${e?.message}`));
   }

@@ -164,6 +164,39 @@ describe('checkout address version', () => {
     expect(f.payments.startProviderPayment).not.toHaveBeenCalled();
   });
 
+  it('answers with the twin request\'s attempt instead of cancelling it (same key, finished meanwhile)', async () => {
+    const f = checkout();
+    const q = await f.quote();
+    let lookups = 0;
+    (f.db.one as jest.Mock).mockImplementation(async (sql: string): Promise<any> => {
+      if (sql.includes('from public.addresses')) return { ...address };
+      // 1st lookup: nothing yet. 2nd lookup (just before releasing abandoned payments): the twin committed.
+      if (sql.includes('cs.idempotency_key')) return ++lookups >= 2 ? { id: 'twin-checkout' } : null;
+      if (sql.includes('clock_timestamp')) return { t: new Date('2026-12-14T08:00:00Z') };
+      return { id: 'x' };
+    });
+    await expect(f.place(q.addressVersion)).resolves.toMatchObject({ checkoutId: 'checkout' });
+    expect(f.svc.resultFor).toHaveBeenCalledWith('twin-checkout', buyer);
+    expect(f.payments.releaseAbandoned).not.toHaveBeenCalled();
+    expect(f.db.tx).not.toHaveBeenCalled();
+    expect(f.payments.startProviderPayment).not.toHaveBeenCalled();
+  });
+
+  it('only releases attempts older than this one and never its own key', async () => {
+    const f = checkout();
+    const q = await f.quote();
+    const started = new Date('2026-12-14T08:00:00Z');
+    (f.db.one as jest.Mock).mockImplementation(async (sql: string): Promise<any> => {
+      if (sql.includes('from public.addresses')) return { ...address };
+      if (sql.includes('cs.idempotency_key')) return null;
+      if (sql.includes('clock_timestamp')) return { t: started };
+      if (sql.includes('seller_ship_from_addresses')) return { id: 'origin', country_code: 'US' };
+      return { id: 'checkout', currency_code: 'USD', amount: '15.00', cfg_id: 'config', acc_id: 'account' };
+    });
+    await expect(f.place(q.addressVersion)).resolves.toMatchObject({ checkoutId: 'checkout' });
+    expect(f.payments.releaseAbandoned).toHaveBeenCalledWith(buyer, { keepIdempotencyKey: 'checkout-attempt', createdBefore: started });
+  });
+
   it('returns a previously created checkout on an idempotent retry without a version', async () => {
     const f = checkout();
     f.db.one.mockResolvedValueOnce({ id: 'previous', currency_code: 'USD', amount: '15.00', cfg_id: 'config', acc_id: 'account' });

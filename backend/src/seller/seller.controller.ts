@@ -174,6 +174,8 @@ export class AdjustDto {
   @ToNumber() @IsInt({ message: 'La cantidad debe ser un número entero.' }) @Min(0) @Max(1_000_000) quantity: number;
   @IsOptional() @IsCleanText(0, 40) reason?: string;
   @IsOptional() @ToNumber() @IsInt({ message: 'El stock mínimo debe ser un número entero.' }) @Min(0) @Max(1_000_000) minStock?: number;
+  /** One id per adjustment the seller submits: a retry of the same request is applied only once. */
+  @IsOptional() @IsUUID() requestId?: string;
 }
 
 export class ShipDto {

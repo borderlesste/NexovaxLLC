@@ -1124,9 +1124,18 @@ export class SellerService {
     return pv!.id as string;
   }
 
+  /**
+   * Serialises stock changes of one variant at one location until the transaction ends (re-entrant
+   * within it). Needed because the stock row may not exist yet, so FOR UPDATE alone can't cover it.
+   */
+  private async lockStock(c: PoolClient, variantId: string, locationId: string) {
+    await this.db.one(`select pg_advisory_xact_lock(hashtext('nexovax:stock:' || $1::text || ':' || $2::text)) as locked`, [variantId, locationId], c);
+  }
+
   /** Sets on-hand stock to `target` through an audited, applied inventory adjustment. */
-  async setStock(c: PoolClient, actor: string, sellerId: string, variantId: string, locationId: string, target: number, type: string, reason: string, note?: string) {
+  async setStock(c: PoolClient, actor: string, sellerId: string, variantId: string, locationId: string, target: number, type: string, reason: string, note?: string, correlationId?: string) {
     if (!Number.isInteger(target) || target < 0) throw badRequest('STOCK_INVALID', 'El stock debe ser un número entero positivo.');
+    await this.lockStock(c, variantId, locationId);
     let item = await this.db.one(
       `select id, on_hand::int as on_hand, reserved::int as reserved from public.inventory_items where variant_id = $1 and location_id = $2 for update`,
       [variantId, locationId],
@@ -1147,7 +1156,7 @@ export class SellerService {
       `insert into public.inventory_adjustments (seller_id, adjustment_type, status, reason_code, reason_text, requested_by_user_id,
                approved_by_user_id, requested_at, approved_at, correlation_id)
        values ($1,$2,'APPROVED',$3,$4,$5,$5,now(),now(),$6) returning id`,
-      [sellerId, adjType, reason, note ?? null, actor, randomUUID()],
+      [sellerId, adjType, reason, note ?? null, actor, correlationId ?? randomUUID()],
       c,
     );
     await this.db.exec(
@@ -1156,7 +1165,7 @@ export class SellerService {
       [adj!.id, item!.id, sellerId, delta, item!.on_hand],
       c,
     );
-    await this.db.exec(`select public.apply_inventory_adjustment($1,$2,$3)`, [adj!.id, actor, randomUUID()], c);
+    await this.db.exec(`select public.apply_inventory_adjustment($1,$2,$3)`, [adj!.id, actor, correlationId ?? randomUUID()], c);
   }
 
   // ------------------------------------------------------------------ inventory
@@ -1230,22 +1239,32 @@ export class SellerService {
     return { summary, items, movements, trend };
   }
 
-  async adjustStock(user: RequestUser, sellerId: string, input: { variantId: string; mode: 'SET' | 'ADD' | 'REMOVE'; quantity: number; reason?: string; minStock?: number }) {
+  async adjustStock(user: RequestUser, sellerId: string, input: { variantId: string; mode: 'SET' | 'ADD' | 'REMOVE'; quantity: number; reason?: string; minStock?: number; requestId?: string }) {
+    let replayed = false;
     await this.db.tx(async (c) => {
       const v = await this.db.one(`select id from public.product_variants where id = $1 and seller_id = $2`, [input.variantId, sellerId], c);
       if (!v) throw notFound('Variante');
       const loc = await this.db.one(`select id from public.inventory_locations where seller_id = $1 and status = 'ACTIVE' order by fulfillment_priority limit 1`, [sellerId], c);
-      const cur = await this.db.one(`select on_hand::int as on_hand from public.inventory_items where variant_id = $1 and location_id = $2`, [v.id, loc!.id], c);
+      if (!loc) throw conflict('INVENTORY_LOCATION_MISSING', 'Tu tienda no tiene un almacén activo.');
+      // ADD/REMOVE are relative: read the stock only once nobody else can change it, or two
+      // simultaneous "+1" both read 10 and both write 11. The advisory lock also covers the first
+      // adjustment of a variant (no stock row yet to lock); setStock takes the same lock again.
+      await this.lockStock(c, v.id, loc.id);
+      // A retried request (same requestId, e.g. the response was lost) was already applied: do nothing.
+      if (input.requestId && (await this.db.one(
+        `select 1 as ok from public.inventory_adjustments where seller_id = $1 and correlation_id = $2::uuid limit 1`, [sellerId, input.requestId], c)))
+      { replayed = true; return; }
+      const cur = await this.db.one(`select on_hand::int as on_hand from public.inventory_items where variant_id = $1 and location_id = $2 for update`, [v.id, loc.id], c);
       const onHand = cur?.on_hand ?? 0;
       const target = input.mode === 'SET' ? input.quantity : input.mode === 'ADD' ? onHand + input.quantity : onHand - input.quantity;
       if (input.mode === 'REMOVE' && input.quantity > onHand)
         throw badRequest('STOCK_REMOVE_TOO_MUCH', 'No puedes retirar más unidades de las que hay en stock.');
       const type = input.mode === 'ADD' ? 'STOCK_IN' : input.mode === 'REMOVE' ? (input.reason === 'DAMAGE' ? 'DAMAGE' : input.reason === 'LOSS' ? 'LOSS' : 'STOCK_CORRECTION') : 'STOCK_CORRECTION';
-      await this.setStock(c, user.id, sellerId, v.id, loc!.id, target, type, input.reason && /^[A-Z_]+$/.test(input.reason) ? input.reason : 'MANUAL_ADJUSTMENT');
+      await this.setStock(c, user.id, sellerId, v.id, loc.id, target, type, input.reason && /^[A-Z_]+$/.test(input.reason) ? input.reason : 'MANUAL_ADJUSTMENT', undefined, input.requestId);
       if (input.minStock != null)
-        await this.db.exec(`update public.inventory_items set low_stock_threshold = $3 where variant_id = $1 and location_id = $2`, [v.id, loc!.id, input.minStock], c);
+        await this.db.exec(`update public.inventory_items set low_stock_threshold = $3 where variant_id = $1 and location_id = $2`, [v.id, loc.id, input.minStock], c);
     });
-    return { ok: true };
+    return replayed ? { ok: true, replayed: true } : { ok: true };
   }
 
   // ------------------------------------------------------------------ dashboard

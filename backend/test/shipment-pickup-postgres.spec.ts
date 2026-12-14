@@ -1,24 +1,23 @@
-// PICKUP_TEST_POSTGRES=1 enables this suite. It starts a disposable PostgreSQL 17 container, loads
+// PICKUP_TEST_POSTGRES=1 enables this suite. It uses a disposable PostgreSQL (test/support/disposable-postgres.ts), loads
 // test/fixtures/pickup-postgres.sql (production functions for tracking and fund release) plus the two
 // store-pickup migrations, and drives OrdersService through separate pool connections, so the row
 // locks, counters and unique keys are PostgreSQL's own, not a mock's.
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() }));
 
-import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
 import { DbService } from '../src/db/db.service';
 import { OrdersService } from '../src/orders/orders.service';
+import { DisposablePostgres, startDisposablePostgres } from './support/disposable-postgres';
 
 const withPostgres = process.env.PICKUP_TEST_POSTGRES === '1' ? describe : describe.skip;
 const sql = (file: string) => readFileSync(resolve(__dirname, file), 'utf8');
 
 withPostgres('store pickup in PostgreSQL', () => {
   jest.setTimeout(120_000);
-  let container: string;
+  let pg: DisposablePostgres;
   let admin: Pool;
   let runtime: Pool;
   let orders: OrdersService;
@@ -74,22 +73,16 @@ withPostgres('store pickup in PostgreSQL', () => {
   const reasons = (rs: PromiseSettledResult<unknown>[]) => rs.map((r) => (r.status === 'fulfilled' ? 'OK' : (r.reason as any)?.code ?? String((r.reason as any)?.message)));
 
   beforeAll(async () => {
-    const password = randomUUID();
-    container = execFileSync('docker', ['run', '--rm', '-d', '-e', `POSTGRES_PASSWORD=${password}`, '-p', '127.0.0.1::5432', 'postgres:17-alpine'], { encoding: 'utf8' }).trim();
-    const port = Number(execFileSync('docker', ['port', container, '5432/tcp'], { encoding: 'utf8' }).trim().split(':').pop());
-    admin = new Pool({ host: '127.0.0.1', port, user: 'postgres', password, database: 'postgres' });
-    for (let attempt = 0; ; attempt++) {
-      try { await admin.query('select 1'); break; } catch (err) {
-        if (attempt >= 100) throw err;
-        await delay(150);
-      }
-    }
+    pg = await startDisposablePostgres();
+    admin = new Pool(pg.connection);
+    admin.on('error', () => undefined);
     await admin.query(sql('fixtures/pickup-postgres.sql'));
     await admin.query(sql('../../supabase/migrations/20261204120000_nexovax_shipment_pickup.sql'));
     await admin.query(sql('../../supabase/migrations/20261205010000_nexovax_store_pickup_code.sql'));
     await admin.query(`insert into public.currencies values ('USD', 2)`);
     await admin.query(`insert into public.payout_policy_definitions (rule_version_id, release_trigger_code, hold_period_seconds) values ($1,'DELIVERED',0)`, [randomUUID()]);
-    runtime = new Pool({ host: '127.0.0.1', port, user: 'postgres', password, database: 'postgres', max: 20 });
+    runtime = new Pool({ ...pg.connection, max: 20 });
+    runtime.on('error', () => undefined);
     const db = Object.assign(Object.create(DbService.prototype), { pool: runtime, logger: { error() {}, warn() {} } }) as DbService;
     const mail = { fire: (job: () => unknown) => job(), shipmentDelivered: async (id: string) => { delivered.push(id); } };
     const settings = { get: async () => ({ payoutHoldDays: HOLD_DAYS }) };
@@ -98,9 +91,7 @@ withPostgres('store pickup in PostgreSQL', () => {
   });
 
   afterAll(async () => {
-    try { await Promise.all([runtime?.end(), admin?.end()]); } finally {
-      if (container) execFileSync('docker', ['rm', '-f', container]);
-    }
+    try { await Promise.all([runtime?.end(), admin?.end()]); } finally { await pg?.stop(); }
   });
 
   it('P1: parallel wrong codes never get past the limit of 5', async () => {

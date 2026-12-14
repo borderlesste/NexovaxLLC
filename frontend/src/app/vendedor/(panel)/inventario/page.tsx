@@ -36,7 +36,9 @@ function Inventory() {
   const [adj, setAdj] = useState<any>(null);
   const [form, setForm] = useState({ mode: 'ADD', quantity: '', reason: 'STOCK_IN', minStock: '' });
   const [busy, setBusy] = useState(false);
-  const open = (i: any) => { setAdj(i); setForm({ mode: 'ADD', quantity: '', reason: 'RESTOCK', minStock: String(i.minStock) }); };
+  // One id per opened adjustment: if the answer is lost and the seller presses Guardar again, the API applies it once.
+  const [requestId, setRequestId] = useState('');
+  const open = (i: any) => { setAdj(i); setRequestId(crypto.randomUUID()); setForm({ mode: 'ADD', quantity: '', reason: 'RESTOCK', minStock: String(i.minStock) }); };
   const save = async () => {
     const qty = Number(form.quantity || 0);
     const minChanged = form.minStock !== '' && Number(form.minStock) !== adj.minStock;
@@ -45,7 +47,7 @@ function Inventory() {
     if (form.mode === 'REMOVE' && qty > adj.onHand) { toast.error(t('No puedes retirar más unidades de las que hay en stock ({a}).', { a: adj.onHand })); return; }
     setBusy(true);
     try {
-      await post('/seller/inventory/adjust', { variantId: adj.variantId, mode: form.mode, quantity: Number(form.quantity || 0), reason: form.mode === 'REMOVE' ? form.reason : form.mode === 'ADD' ? 'RESTOCK' : 'MANUAL_ADJUSTMENT', minStock: form.minStock ? Number(form.minStock) : undefined });
+      await post('/seller/inventory/adjust', { variantId: adj.variantId, mode: form.mode, quantity: Number(form.quantity || 0), reason: form.mode === 'REMOVE' ? form.reason : form.mode === 'ADD' ? 'RESTOCK' : 'MANUAL_ADJUSTMENT', minStock: form.minStock ? Number(form.minStock) : undefined, requestId });
       toast.success(t('Inventario actualizado.'));
       setAdj(null);
       qc.invalidateQueries({ queryKey: ['inventory'] });

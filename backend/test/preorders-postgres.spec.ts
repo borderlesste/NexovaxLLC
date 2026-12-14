@@ -1,6 +1,5 @@
-// PREORDER_TEST_POSTGRES=1 enables this suite. It creates its own local, disposable
-// PostgreSQL container and exercises the migration and service through distinct pool connections.
-import { execFileSync } from 'node:child_process';
+// PREORDER_TEST_POSTGRES=1 enables this suite. It uses its own disposable PostgreSQL
+// (test/support/disposable-postgres.ts) and exercises the migration and service through distinct pool connections.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -9,11 +8,12 @@ import { Pool } from 'pg';
 import { DbService } from '../src/db/db.service';
 import { productHasPreorderSql } from '../src/preorders/preorders.sql';
 import { PreordersService } from '../src/preorders/preorders.service';
+import { DisposablePostgres, startDisposablePostgres } from './support/disposable-postgres';
 
 const withPostgres = process.env.PREORDER_TEST_POSTGRES === '1' ? describe : describe.skip;
 withPostgres('preorders in PostgreSQL', () => {
   jest.setTimeout(60_000);
-  let container: string;
+  let pg: DisposablePostgres;
   let postgres: Pool;
   let runtime: Pool;
   let preorders: PreordersService;
@@ -33,20 +33,18 @@ withPostgres('preorders in PostgreSQL', () => {
   }
 
   beforeAll(async () => {
+    pg = await startDisposablePostgres();
     const password = randomUUID();
-    container = execFileSync('docker', ['run', '--rm', '-d', '-e', `POSTGRES_PASSWORD=${password}`,
-      '-p', '127.0.0.1::5432', 'postgres:17-alpine'], { encoding: 'utf8' }).trim();
-    const port = Number(execFileSync('docker', ['port', container, '5432/tcp'], { encoding: 'utf8' }).trim().split(':').pop());
-    postgres = new Pool({ host: '127.0.0.1', port, user: 'postgres', password, database: 'postgres' });
-    for (let attempt = 0; ; attempt++) {
-      try { await postgres.query('select 1'); break; } catch (err) {
-        if (attempt >= 100) throw err;
-        await delay(150);
-      }
-    }
+    postgres = new Pool(pg.connection);
+    postgres.on('error', () => undefined);
     await postgres.query(`
-      create role anon; create role authenticated; create role nexovax_api_runtime;
-      create role fixture_api login password '${password}' in role nexovax_api_runtime;
+      do $$ begin
+        if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
+        if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
+        if not exists (select 1 from pg_roles where rolname = 'nexovax_api_runtime') then create role nexovax_api_runtime; end if;
+        if not exists (select 1 from pg_roles where rolname = 'fixture_api') then create role fixture_api login in role nexovax_api_runtime; end if;
+      end $$;
+      alter role fixture_api password '${password}';
       create table public.users (id uuid primary key);
       create table public.sellers (id uuid primary key, owner_user_id uuid, status text);
       create table public.products (id uuid primary key, seller_id uuid, title text, slug text, status text);
@@ -63,14 +61,13 @@ withPostgres('preorders in PostgreSQL', () => {
     await postgres.query('insert into public.users values ($1),($2),($3)', [owner, buyer, other]);
     await postgres.query("insert into public.sellers values ($1,$2,'ACTIVE')", [seller, owner]);
     await postgres.query("insert into public.products values ($1,$2,'Producto','producto','ACTIVE')", [product, seller]);
-    runtime = new Pool({ host: '127.0.0.1', port, user: 'fixture_api', password, database: 'postgres' });
+    runtime = new Pool({ ...pg.connection, user: 'fixture_api', password });
+    runtime.on('error', () => undefined);
     const db = Object.assign(Object.create(DbService.prototype), { pool: runtime }) as DbService;
     preorders = new PreordersService(db, { fire: (job: () => unknown) => fired.push(job) } as any);
   });
   afterAll(async () => {
-    try { await Promise.all([runtime?.end(), postgres?.end()]); } finally {
-      if (container) execFileSync('docker', ['rm', '-f', container]);
-    }
+    try { await Promise.all([runtime?.end(), postgres?.end()]); } finally { await pg?.stop(); }
   });
 
   it('serializes two buyers, makes retries idempotent and frees cancelled capacity', async () => {
