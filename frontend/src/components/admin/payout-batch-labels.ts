@@ -46,6 +46,20 @@ export const EXCLUDED_REASON: Record<string, string> = {
   BIC_INVALID: 'Código SWIFT/BIC inválido',
   BIC_COUNTRY_MISMATCH: 'El SWIFT/BIC es de otro país que la cuenta',
   DESTINATION_MISSING: 'Falta el correo o teléfono de destino',
+  DESTINATION_INVALID: 'El correo o teléfono de destino no es válido',
+  HOLDER_NOT_LATIN: 'El nombre del titular no tiene letras que acepte este formato (pide la versión en letras latinas)',
+  NACHA_COUNTRY_NOT_US: 'NACHA solo paga cuentas de EE. UU.',
+  TEXT_FORMULA: 'Un dato empieza por = + - @ y una hoja de cálculo lo leería como fórmula: corrígelo',
+  PAYOUT_NOT_APPROVED: 'El retiro ya no está aprobado',
+  ACCOUNT_NOT_ACTIVE: 'Método de cobro inactivo',
+  ACCOUNT_NOT_VERIFIED: 'Método de cobro sin verificar',
+};
+
+/** State of a file issued for the bank. */
+export const EXPORT_FILE_STATUS: Record<string, [string, 'green' | 'amber' | 'red' | 'blue' | 'violet' | 'gray']> = {
+  PENDING: ['Por subir al banco', 'amber'],
+  SUBMITTED: ['Subido al banco', 'blue'],
+  VOIDED: ['Anulado', 'gray'],
 };
 
 /** Originator fields missing for a format. */
@@ -61,6 +75,9 @@ export const SETUP_FIELD: Record<string, string> = {
   debtorName: 'Titular de la cuenta ordenante',
   debtorAccount: 'IBAN o número de la cuenta ordenante',
   debtorBic: 'BIC del banco ordenante',
+  debtorIban: 'IBAN válido de la cuenta ordenante',
+  sepaCurrency: 'SEPA solo paga en euros (EUR)',
+  sepaChargeBearer: 'SEPA usa comisiones «Según el servicio (SLEV)»',
 };
 
 /** Data a CSV column can take. */

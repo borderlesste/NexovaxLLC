@@ -2,13 +2,50 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
-import { Field, Input, Select } from '@/components/ui/input';
+import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Switch } from '@/components/ui/misc';
 import { CSV_FIELD, FILE_FORMAT } from '@/components/admin/payout-batch-labels';
 
 const FORMATS = ['NACHA', 'PAIN001', 'CSV'];
 const DEFAULT_COLUMNS = ['reference', 'payout', 'store', 'method', 'holder_name', 'email', 'phone', 'bank_name', 'routing_or_swift', 'account_number', 'account_type', 'document_id', 'country', 'amount', 'currency', 'memo']
   .map((f) => ({ header: f, field: f }));
+/** PayPal Payouts (web upload) order: recipient, amount, currency, sender item id, note. */
+const PAYPAL_COLUMNS = [{ header: 'recipient', field: 'email' }, { header: 'amount', field: 'amount' }, { header: 'currency', field: 'currency' }, { header: 'reference', field: 'payout' }, { header: 'note', field: 'memo' }];
+
+type Csv = { delimiter: string; includeHeader: boolean; columns: { header: string; field: string }[] };
+
+/** Columns, delimiter and header row of one CSV template. */
+function CsvTemplate({ csv, onChange, reset }: { csv: Csv; onChange: (v: Csv) => void; reset: { label: string; columns: { header: string; field: string }[] }[] }) {
+  const columns = csv.columns ?? [];
+  const setC = (k: string, x: any) => onChange({ ...csv, [k]: x });
+  const updCol = (i: number, patch: any) => setC('columns', columns.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  return (
+    <div className="mt-3 grid gap-3">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label={t('Separador')}>
+          <Select value={csv.delimiter ?? ','} onChange={(e) => setC('delimiter', e.target.value)}>
+            <option value=",">{t('Coma (,)')}</option><option value=";">{t('Punto y coma (;)')}</option><option value={'\t'}>{t('Tabulador')}</option><option value="|">|</option>
+          </Select>
+        </Field>
+        <label className="flex items-center justify-between gap-4 text-sm"><span>{t('Primera fila con los encabezados')}</span><Switch checked={csv.includeHeader !== false} onCheckedChange={(x) => setC('includeHeader', x)} /></label>
+      </div>
+      {columns.map((c, i) => (
+        <div key={i} className="flex flex-wrap items-center gap-2">
+          <span className="w-6 text-xs text-muted">{i + 1}</span>
+          <Input className="w-48" maxLength={60} aria-label={t('Encabezado')} value={c.header} onChange={(e) => updCol(i, { header: e.target.value })} />
+          <Select className="min-w-56 flex-1" aria-label={t('Dato')} value={c.field} onChange={(e) => updCol(i, { field: e.target.value })}>
+            {Object.entries(CSV_FIELD).map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}
+          </Select>
+          <Button size="sm" variant="ghost" aria-label={t('Quitar')} disabled={columns.length <= 1} onClick={() => setC('columns', columns.filter((_, j) => j !== i))}><Trash2 /></Button>
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" disabled={columns.length >= 40} onClick={() => setC('columns', [...columns, { header: '', field: 'amount' }])}><Plus /> {t('Agregar columna')}</Button>
+        {reset.map((r) => <Button key={r.label} size="sm" variant="ghost" onClick={() => setC('columns', r.columns)}>{t(r.label)}</Button>)}
+      </div>
+    </div>
+  );
+}
 
 /**
  * finance.payout_batches.files (Admin → Configuración → Comisiones → Pagos por lote): which bank file each
@@ -21,13 +58,11 @@ export function PayoutFileSettings({ value, onChange }: { value: any; onChange: 
   const nacha = v.nacha ?? {};
   const pain = v.pain001 ?? {};
   const csv = v.csv ?? { delimiter: ',', includeHeader: true, columns: DEFAULT_COLUMNS };
+  const nonBankCsv = v.nonBankCsv ?? { delimiter: ',', includeHeader: false, columns: PAYPAL_COLUMNS };
   const setN = (k: string, x: any) => set('nacha', { ...nacha, [k]: x });
   const setP = (k: string, x: any) => set('pain001', { ...pain, [k]: x });
-  const setC = (k: string, x: any) => set('csv', { ...csv, [k]: x });
   const countries: { country: string; format: string }[] = v.countryFormats ?? [];
-  const columns: { header: string; field: string }[] = csv.columns ?? [];
   const upd = (i: number, patch: any) => set('countryFormats', countries.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const updCol = (i: number, patch: any) => setC('columns', columns.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const digits = (s: string, n: number) => s.replace(/\D/g, '').slice(0, n);
   const alnum = (s: string, n: number) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, n);
   return (
@@ -67,8 +102,17 @@ export function PayoutFileSettings({ value, onChange }: { value: any; onChange: 
         <span><b>{t('Pedir el código de verificación para descargar')}</b><span className="block text-muted">{t('Los archivos llevan los números de cuenta completos. Cada descarga queda en la auditoría.')}</span></span>
         <Switch checked={v.requireMfa !== false} onCheckedChange={(x) => set('requireMfa', x)} />
       </label>
-      <Field label={t('Zona horaria de las fechas del archivo')} hint={t('Ej.: America/New_York. Las fechas de pago saltan sábados y domingos; los feriados bancarios no.')}>
+      <Field label={t('Zona horaria de las fechas del archivo')} hint={t('Ej.: America/New_York. Las fechas de pago saltan sábados, domingos y los feriados bancarios de abajo.')}>
         <Input value={v.timezone ?? ''} onChange={(e) => set('timezone', e.target.value.trim())} />
+      </Field>
+      <Field label={t('Feriados bancarios')} hint={t('Una fecha por línea (AAAA-MM-DD), según el calendario de tu banco. Ej.: 2026-12-25.')}>
+        <Textarea rows={4} value={(v.bankHolidays ?? []).join('\n')} onChange={(e) => set('bankHolidays', e.target.value.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean))} />
+      </Field>
+      <Field label={t('Datos que una hoja de cálculo leería como fórmula')} hint={t('Valores que empiezan por = + - @ en los archivos CSV. «Dejar fuera» no cambia los datos que recibe el banco.')}>
+        <Select value={v.csvFormulaGuard ?? 'REJECT'} onChange={(e) => set('csvFormulaGuard', e.target.value)}>
+          <option value="REJECT">{t('Dejar fuera el retiro hasta que se corrija (recomendado)')}</option>
+          <option value="PREFIX">{t('Escribirlos con un apóstrofo delante (solo si una persona abre el archivo)')}</option>
+        </Select>
       </Field>
 
       <details className="rounded-xl border border-line p-4">
@@ -106,7 +150,7 @@ export function PayoutFileSettings({ value, onChange }: { value: any; onChange: 
               <option value="SHAR">{t('Compartidas (SHAR)')}</option><option value="DEBT">{t('NEXOVAX (DEBT)')}</option><option value="CRED">{t('La tienda (CRED)')}</option><option value="SLEV">{t('Según el servicio (SLEV, SEPA)')}</option>
             </Select>
           </Field>
-          <Field label={t('Nivel de servicio')}>
+          <Field label={t('Nivel de servicio')} hint={t('SEPA exige euros, comisiones SLEV e IBAN en las dos cuentas.')}>
             <Select value={pain.serviceLevel ?? ''} onChange={(e) => setP('serviceLevel', e.target.value)}>
               <option value="">{t('Sin indicar')}</option><option value="SEPA">SEPA</option><option value="URGP">{t('Urgente (URGP)')}</option><option value="NURG">{t('No urgente (NURG)')}</option>
             </Select>
@@ -120,31 +164,14 @@ export function PayoutFileSettings({ value, onChange }: { value: any; onChange: 
       </details>
 
       <details className="rounded-xl border border-line p-4">
-        <summary className="cursor-pointer text-sm font-semibold">{t('Plantilla CSV')}</summary>
-        <div className="mt-3 grid gap-3">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('Separador')}>
-              <Select value={csv.delimiter ?? ','} onChange={(e) => setC('delimiter', e.target.value)}>
-                <option value=",">{t('Coma (,)')}</option><option value=";">{t('Punto y coma (;)')}</option><option value={'\t'}>{t('Tabulador')}</option><option value="|">|</option>
-              </Select>
-            </Field>
-            <label className="flex items-center justify-between gap-4 text-sm"><span>{t('Primera fila con los encabezados')}</span><Switch checked={csv.includeHeader !== false} onCheckedChange={(x) => setC('includeHeader', x)} /></label>
-          </div>
-          {columns.map((c, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-2">
-              <span className="w-6 text-xs text-muted">{i + 1}</span>
-              <Input className="w-48" maxLength={60} aria-label={t('Encabezado')} value={c.header} onChange={(e) => updCol(i, { header: e.target.value })} />
-              <Select className="min-w-56 flex-1" aria-label={t('Dato')} value={c.field} onChange={(e) => updCol(i, { field: e.target.value })}>
-                {Object.entries(CSV_FIELD).map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}
-              </Select>
-              <Button size="sm" variant="ghost" aria-label={t('Quitar')} disabled={columns.length <= 1} onClick={() => setC('columns', columns.filter((_, j) => j !== i))}><Trash2 /></Button>
-            </div>
-          ))}
-          <div className="flex gap-2">
-            <Button size="sm" variant="secondary" disabled={columns.length >= 40} onClick={() => setC('columns', [...columns, { header: '', field: 'amount' }])}><Plus /> {t('Agregar columna')}</Button>
-            <Button size="sm" variant="ghost" onClick={() => setC('columns', DEFAULT_COLUMNS)}>{t('Restablecer columnas')}</Button>
-          </div>
-        </div>
+        <summary className="cursor-pointer text-sm font-semibold">{t('Plantilla CSV para cuentas bancarias')}</summary>
+        <CsvTemplate csv={csv} onChange={(x) => set('csv', x)} reset={[{ label: 'Restablecer columnas', columns: DEFAULT_COLUMNS }]} />
+      </details>
+
+      <details className="rounded-xl border border-line p-4">
+        <summary className="cursor-pointer text-sm font-semibold">{t('Plantilla CSV para PayPal, Zelle y billeteras')}</summary>
+        <p className="mt-2 text-sm text-muted">{t('Por defecto sigue el orden de PayPal Payouts: destinatario, monto, moneda, referencia y nota. Comprueba la plantilla vigente en tu cuenta de PayPal antes de subirla.')}</p>
+        <CsvTemplate csv={nonBankCsv} onChange={(x) => set('nonBankCsv', x)} reset={[{ label: 'Plantilla PayPal Payouts', columns: PAYPAL_COLUMNS }, { label: 'Restablecer columnas', columns: DEFAULT_COLUMNS }]} />
       </details>
     </div>
   );

@@ -13,7 +13,7 @@ import { PayoutBatchesService } from './payout-batches.service';
 import { invalidPeriodClose, normalizePeriodClose } from './period-close-settings';
 import { invalidRollingReserve, normalizeRollingReserve } from '../seller/rolling-reserve-settings';
 import { defaultHomeLayout } from '../catalog/home-layout';
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { decrypt } from '../common/crypto';
 import { NotificationsService } from '../notifications/notifications.service';
 import { randomUUID } from 'node:crypto';
@@ -28,7 +28,7 @@ import { normalizeCountry, REAL_COUNTRY } from '../common/geo';
 import { ORDER_PREFIX } from '../common/refs';
 import { config } from '../config';
 
-import { badRequest, conflict, forbidden, notFound } from '../common/errors';
+import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { clampPage } from '../common/paging';
 import { fromMinor, toMinor } from '../common/money';
 import { slugify } from '../common/slug';
@@ -510,6 +510,9 @@ export class AdminService {
       [accountId],
     );
     if (!r) throw notFound('Método de cobro');
+    // Same second-factor rule as the batch bank files: both show full account numbers.
+    if ((await this.settings.get('finance.payout_batches')).files.requireMfa && admin.aal !== 'aal2')
+      throw new AppError('MFA_REQUIRED', 'Para ver los datos completos de la cuenta escribe el código de tu app de autenticación.', HttpStatus.FORBIDDEN);
     this.payoutLog.log(`payout account ${accountId} details viewed by ${admin.id}`);
     let d: Record<string, string | undefined> = {};
     if (r.destination_details_ciphertext) {
@@ -1212,6 +1215,7 @@ export class AdminService {
   async updateSettings(admin: RequestUser, patch: Partial<PlatformSettings> & { commissionRate?: number }) {
     const { commissionRate, ...rest } = patch;
     await this.validateSettings(rest);
+    await this.requireAal2ForSensitive(admin, rest);
     if (rest['marketplace.currency']) await this.ensurePayoutPolicy(admin, rest['marketplace.currency']);
     if (Object.keys(rest).length) await this.settings.update(admin.id, rest);
     invalidateCached('feed:');
@@ -1238,6 +1242,22 @@ export class AdminService {
       }
     }
     return this.getSettings();
+  }
+
+  /**
+   * Turning off a second-factor control or changing how payouts leave the platform (batch payout files,
+   * originator accounts) needs a session that already passed the second factor, whatever the other MFA
+   * switches say: a session without it must not be able to lift the control that stops it.
+   */
+  private async requireAal2ForSensitive(admin: RequestUser, s: Partial<PlatformSettings>) {
+    if (admin.aal === 'aal2') return;
+    let off = false;
+    for (const k of ['features.mfa_staff_required', 'features.mfa_seller_payouts_required'] as const)
+      if (s[k] === false && (await this.settings.get(k)) !== false) off = true;
+    const pb = s['finance.payout_batches'];
+    const payouts = pb != null && JSON.stringify(pb) !== JSON.stringify(await this.settings.get('finance.payout_batches'));
+    if (off || payouts)
+      throw new AppError('MFA_REQUIRED', 'Para cambiar este ajuste de seguridad o de pagos escribe el código de tu app de autenticación.', HttpStatus.FORBIDDEN);
   }
 
   private async validateSettings(s: Partial<PlatformSettings>) {

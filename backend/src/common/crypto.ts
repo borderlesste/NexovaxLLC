@@ -1,4 +1,4 @@
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { config } from '../config';
 import { AppError } from './errors';
 
@@ -32,3 +32,9 @@ export function decrypt(blob: Buffer): string {
 }
 
 export const last4 = (v: string) => v.replace(/[^A-Za-z0-9]/g, '').slice(-4);
+
+/**
+ * Keyed fingerprint (HMAC-SHA-256 with the data key) of a sensitive value: lets us tell later whether a
+ * destination changed without storing it, and cannot be reversed by trying every account number.
+ */
+export const fingerprint = (plain: string) => createHmac('sha256', key()).update(plain, 'utf8').digest('hex');

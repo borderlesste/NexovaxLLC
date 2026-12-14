@@ -9,10 +9,14 @@
  * PayPal, Zelle and wallets are not bank accounts: they go to one CSV for the whole batch (nonBankFormat).
  *
  * Every payout is checked before it goes into a file (ABA routing checksum, account number, IBAN checksum,
- * BIC format and country, holder name, currency). A payout that does not pass is left out with its reason, so
- * the team fixes its data or takes it out of the batch; the batch cannot be marked as sent until every payout
- * is in a file. Nothing here touches the database: the service passes the decrypted rows and keeps them in
- * memory only.
+ * BIC format and country, holder name as it will be written, currency, destination e-mail / phone). A payout
+ * that does not pass is left out with its reason, so the team fixes its data or takes it out of the batch; the
+ * files are only issued when every payout of the batch fits in one.
+ *
+ * Nothing here touches the database: the service passes the decrypted rows, keeps them in memory only and
+ * stores the built files (encrypted, with their SHA-256) as an immutable export (payout-batches.service.ts).
+ * Identifiers that must be unique at the bank (NACHA file id modifier, pain.001 MsgId) are assigned by the
+ * service and passed in, so the same export always has the same bytes.
  */
 
 export const FILE_FORMATS = ['NACHA', 'PAIN001', 'CSV'] as const;
@@ -65,8 +69,21 @@ export interface PayoutFileSettings {
     requireIbanWhereUsed: boolean;
     requireCreditorBic: boolean;
   };
-  csv: { delimiter: ',' | ';' | '\t' | '|'; includeHeader: boolean; columns: { header: string; field: CsvField }[] };
+  /** Template for bank accounts that go by CSV. */
+  csv: CsvTemplate;
+  /** Template for PayPal, Zelle and wallets (default: PayPal Payouts order: recipient, amount, currency, id, note). */
+  nonBankCsv: CsvTemplate;
+  /**
+   * Cells that a spreadsheet would read as a formula (start with = + - @ tab or CR):
+   * REJECT = the payout is left out until its data is fixed (the file keeps the real values);
+   * PREFIX = the cell gets a leading apostrophe (only for files a person opens; some importers keep it).
+   */
+  csvFormulaGuard: 'REJECT' | 'PREFIX';
+  /** Days banks do not work (YYYY-MM-DD), skipped like weekends for execution / effective dates. */
+  bankHolidays: string[];
 }
+
+export type CsvTemplate = { delimiter: ',' | ';' | '\t' | '|'; includeHeader: boolean; columns: { header: string; field: CsvField }[] };
 
 export const DEFAULT_CSV_COLUMNS: { header: string; field: CsvField }[] = [
   { header: 'reference', field: 'reference' }, { header: 'payout', field: 'payout' }, { header: 'store', field: 'store' }, { header: 'method', field: 'method' },
@@ -74,6 +91,12 @@ export const DEFAULT_CSV_COLUMNS: { header: string; field: CsvField }[] = [
   { header: 'routing_or_swift', field: 'routing_or_swift' }, { header: 'account_number', field: 'account_number' }, { header: 'account_type', field: 'account_type' },
   { header: 'document_id', field: 'document_id' }, { header: 'country', field: 'country' }, { header: 'amount', field: 'amount' }, { header: 'currency', field: 'currency' },
   { header: 'memo', field: 'memo' },
+];
+
+/** PayPal Payouts (web upload) column order: recipient, amount, currency, sender item id, note. */
+export const PAYPAL_CSV_COLUMNS: { header: string; field: CsvField }[] = [
+  { header: 'recipient', field: 'email' }, { header: 'amount', field: 'amount' }, { header: 'currency', field: 'currency' },
+  { header: 'reference', field: 'payout' }, { header: 'note', field: 'memo' },
 ];
 
 export const DEFAULT_PAYOUT_FILES: PayoutFileSettings = {
@@ -91,6 +114,9 @@ export const DEFAULT_PAYOUT_FILES: PayoutFileSettings = {
     chargeBearer: 'SHAR', serviceLevel: '', executionDays: 1, requireIbanWhereUsed: true, requireCreditorBic: true,
   },
   csv: { delimiter: ',', includeHeader: true, columns: DEFAULT_CSV_COLUMNS },
+  nonBankCsv: { delimiter: ',', includeHeader: false, columns: PAYPAL_CSV_COLUMNS },
+  csvFormulaGuard: 'REJECT',
+  bankHolidays: [],
 };
 
 // ---------- Validators (standards, not configuration) ----------
@@ -162,13 +188,9 @@ export function normalizePayoutFiles(v: unknown): PayoutFileSettings {
     : d.countryFormats;
   const n = o.nacha ?? {};
   const p = o.pain001 ?? {};
-  const c = o.csv ?? {};
-  const columns = Array.isArray(c.columns)
-    ? (c.columns as any[])
-        .map((x) => ({ header: str(x?.header, 60), field: pick(x?.field, CSV_FIELDS, 'reference') }))
-        .filter((x) => x.header)
-        .slice(0, 40)
-    : d.csv.columns;
+  const holidays = Array.isArray(o.bankHolidays)
+    ? [...new Set((o.bankHolidays as unknown[]).map((x) => str(x, 10)).filter(isIsoDate))].sort().slice(-400)
+    : d.bankHolidays;
   return {
     countryFormats,
     otherCountries: pick(o.otherCountries, [...FILE_FORMATS, 'NONE'] as const, d.otherCountries),
@@ -194,7 +216,8 @@ export function normalizePayoutFiles(v: unknown): PayoutFileSettings {
       initiatingPartyId: str(p.initiatingPartyId, 35),
       debtorName: str(p.debtorName, 70),
       debtorCountry: /^[A-Z]{2}$/.test(up(p.debtorCountry, 2)) ? up(p.debtorCountry, 2) : d.pain001.debtorCountry,
-      debtorIban: up(p.debtorIban, 34).replace(/\s/g, ''),
+      // Spaces out first, then the value is kept whole: a cut IBAN would point to another account.
+      debtorIban: up(p.debtorIban, 80).replace(/\s/g, ''),
       debtorAccount: up(p.debtorAccount, 34).replace(/[^A-Z0-9]/g, ''),
       debtorBic: up(p.debtorBic, 11).replace(/\s/g, ''),
       chargeBearer: pick(p.chargeBearer, ['SLEV', 'SHAR', 'DEBT', 'CRED'] as const, d.pain001.chargeBearer),
@@ -203,12 +226,40 @@ export function normalizePayoutFiles(v: unknown): PayoutFileSettings {
       requireIbanWhereUsed: p.requireIbanWhereUsed !== false,
       requireCreditorBic: p.requireCreditorBic !== false,
     },
-    csv: {
-      delimiter: pick(c.delimiter, [',', ';', '\t', '|'] as const, d.csv.delimiter),
-      includeHeader: c.includeHeader !== false,
-      columns: columns.length ? columns : d.csv.columns,
-    },
+    csv: normalizeCsv(o.csv, d.csv),
+    nonBankCsv: normalizeCsv(o.nonBankCsv, d.nonBankCsv),
+    csvFormulaGuard: pick(o.csvFormulaGuard, ['REJECT', 'PREFIX'] as const, d.csvFormulaGuard),
+    bankHolidays: holidays,
   };
+}
+
+const isIsoDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
+
+function normalizeCsv(v: any, d: CsvTemplate): CsvTemplate {
+  const c = v ?? {};
+  const columns = Array.isArray(c.columns)
+    ? (c.columns as any[])
+        .map((x) => ({ header: str(x?.header, 60), field: pick(x?.field, CSV_FIELDS, 'reference') }))
+        .filter((x) => x.header)
+        .slice(0, 40)
+    : d.columns;
+  return {
+    delimiter: pick(c.delimiter, [',', ';', '\t', '|'] as const, d.delimiter),
+    includeHeader: c.includeHeader === undefined ? d.includeHeader : c.includeHeader !== false,
+    columns: columns.length ? columns : d.columns,
+  };
+}
+
+function invalidCsv(cols: unknown): string | null {
+  if (cols == null) return null;
+  if (!Array.isArray(cols) || !cols.length) return 'La plantilla CSV necesita al menos una columna.';
+  if (cols.length > 40) return 'La plantilla CSV admite hasta 40 columnas.';
+  for (const x of cols) {
+    if (!String(x?.header ?? '').trim()) return 'Cada columna de la plantilla CSV necesita un encabezado.';
+    if (/^[=+\-@\t\r]/.test(String(x.header).trim())) return 'Un encabezado de la plantilla CSV no puede empezar por = + - @.';
+    if (!CSV_FIELDS.includes(x?.field)) return 'Una columna de la plantilla CSV tiene un dato desconocido.';
+  }
+  return null;
 }
 
 /** Message for the admin when a value is invalid (null = valid). Empty originator data is allowed until a file needs it. */
@@ -225,7 +276,14 @@ export function invalidPayoutFiles(v: unknown): string | null {
       if (seen.has(c)) return `El país ${c} está repetido.`;
       seen.add(c);
       if (!FILE_FORMATS.includes(r?.format)) return `Elige el formato de ${c}.`;
+      if (r.format === 'NACHA' && c !== 'US') return 'NACHA solo sirve para cuentas de EE. UU. (US). Elige pain.001 o CSV para los demás países.';
     }
+  }
+  if (o.otherCountries === 'NACHA') return 'NACHA solo sirve para cuentas de EE. UU. (US). Elige pain.001 o CSV para los demás países.';
+  if (o.csvFormulaGuard != null && !['REJECT', 'PREFIX'].includes(o.csvFormulaGuard)) return 'Configuración de los archivos para el banco inválida.';
+  if (o.bankHolidays != null) {
+    if (!Array.isArray(o.bankHolidays) || o.bankHolidays.length > 400) return 'Los feriados bancarios deben ser una lista de fechas (AAAA-MM-DD).';
+    for (const h of o.bankHolidays) if (typeof h !== 'string' || !isIsoDate(h.trim())) return 'Los feriados bancarios deben ser una lista de fechas (AAAA-MM-DD).';
   }
   const n = o.nacha ?? {};
   if (n.immediateDestination && !isAbaRouting(String(n.immediateDestination).replace(/\D/g, ''))) return 'El número de ruta del banco destino (NACHA) no es válido.';
@@ -235,16 +293,16 @@ export function invalidPayoutFiles(v: unknown): string | null {
   const p = o.pain001 ?? {};
   if (p.debtorIban && !isIban(String(p.debtorIban))) return 'El IBAN de la cuenta ordenante no es válido.';
   if (p.debtorBic && !isBic(String(p.debtorBic).replace(/\s/g, '').toUpperCase())) return 'El BIC de la cuenta ordenante no es válido.';
-  const cols = o.csv?.columns;
-  if (cols != null) {
-    if (!Array.isArray(cols) || !cols.length) return 'La plantilla CSV necesita al menos una columna.';
-    if (cols.length > 40) return 'La plantilla CSV admite hasta 40 columnas.';
-    for (const x of cols) {
-      if (!String(x?.header ?? '').trim()) return 'Cada columna de la plantilla CSV necesita un encabezado.';
-      if (!CSV_FIELDS.includes(x?.field)) return 'Una columna de la plantilla CSV tiene un dato desconocido.';
-    }
+  if (p.serviceLevel === 'SEPA') {
+    // EPC SEPA Credit Transfer: euros, charges shared by service level (SLEV), IBAN on both sides.
+    if (p.chargeBearer != null && p.chargeBearer !== 'SLEV') return 'Con el nivel de servicio SEPA las comisiones deben ser «Según el servicio (SLEV)».';
+    if (!p.debtorIban) return 'Con el nivel de servicio SEPA la cuenta ordenante necesita IBAN.';
   }
-  return null;
+  // Names are checked as they will be written: a name the format cannot carry would go out blank.
+  const latin = 'Un nombre de tu empresa (NACHA o pain.001) no tiene letras que el banco acepte. Escríbelo con letras latinas.';
+  for (const v of [p.initiatingPartyName, p.debtorName]) if (v && !isoText(String(v), 70)) return latin;
+  for (const v of [n.companyName, n.immediateOriginName, n.immediateDestinationName]) if (v && !achText(String(v), 23).trim()) return latin;
+  return invalidCsv(o.csv?.columns) ?? invalidCsv(o.nonBankCsv?.columns);
 }
 
 // ---------- Planning and building ----------
@@ -262,12 +320,15 @@ export type PayoutFileRow = {
 
 export type ExcludedCode =
   | 'DETAILS_UNREADABLE' | 'COUNTRY_NO_FORMAT' | 'NON_BANK_NO_FORMAT' | 'CURRENCY_NOT_USD' | 'HOLDER_MISSING' | 'ROUTING_INVALID' | 'ACCOUNT_INVALID'
-  | 'IBAN_INVALID' | 'IBAN_REQUIRED' | 'IBAN_COUNTRY_MISMATCH' | 'BIC_MISSING' | 'BIC_INVALID' | 'BIC_COUNTRY_MISMATCH' | 'DESTINATION_MISSING';
+  | 'IBAN_INVALID' | 'IBAN_REQUIRED' | 'IBAN_COUNTRY_MISMATCH' | 'BIC_MISSING' | 'BIC_INVALID' | 'BIC_COUNTRY_MISMATCH' | 'DESTINATION_MISSING'
+  | 'DESTINATION_INVALID' | 'HOLDER_NOT_LATIN' | 'NACHA_COUNTRY_NOT_US' | 'TEXT_FORMULA'
+  // Checked by the service when the files are issued (state may have changed since the batch was built).
+  | 'PAYOUT_NOT_APPROVED' | 'ACCOUNT_NOT_ACTIVE' | 'ACCOUNT_NOT_VERIFIED';
 
 export type Excluded = { payoutId: string; number: string; seller: string; amount: string; country: string | null; format: CountryFormat; reason: ExcludedCode };
 export type FileGroupError = { format: FileFormat; country: string | null; code: 'NACHA_SETUP_INCOMPLETE' | 'PAIN001_SETUP_INCOMPLETE'; missing: string[]; payouts: number };
-export type PlannedFile = { key: string; format: FileFormat; country: string | null; count: number; total: string; rows: Ready[] };
-type Ready = PayoutFileRow & { d: Record<string, string>; iban?: string; bic?: string; routing?: string; account: string };
+export type PlannedFile = { key: string; format: FileFormat; country: string | null; nonBank: boolean; count: number; total: string; rows: Ready[] };
+export type Ready = PayoutFileRow & { d: Record<string, string>; iban?: string; bic?: string; routing?: string; account: string };
 
 export type PayoutFilePlan = { files: PlannedFile[]; excluded: Excluded[]; errors: FileGroupError[] };
 
@@ -285,27 +346,41 @@ export function formatFor(row: Pick<PayoutFileRow, 'method' | 'country'>, s: Pay
   return s.countryFormats.find((r) => r.country === c)?.format ?? s.otherCountries;
 }
 
-/** Missing originator data for a format (labels shown to the admin). */
-export function missingSetup(format: FileFormat, s: PayoutFileSettings): string[] {
+/**
+ * Missing or incompatible originator data for a format (labels shown to the admin). Names are checked as
+ * they will be written in the file, so a name the bank's character set cannot carry counts as missing.
+ */
+export function missingSetup(format: FileFormat, s: PayoutFileSettings, currency?: string): string[] {
   const out: string[] = [];
   if (format === 'NACHA') {
     const n = s.nacha;
     if (!isAbaRouting(n.immediateDestination)) out.push('immediateDestination');
     if (!/^[A-Z0-9]{9,10}$/.test(n.immediateOrigin)) out.push('immediateOrigin');
-    if (!n.immediateDestinationName) out.push('immediateDestinationName');
-    if (!n.immediateOriginName) out.push('immediateOriginName');
-    if (!n.companyName) out.push('companyName');
+    if (!achText(n.immediateDestinationName, 23).trim()) out.push('immediateDestinationName');
+    if (!achText(n.immediateOriginName, 23).trim()) out.push('immediateOriginName');
+    if (!achText(n.companyName, 16).trim()) out.push('companyName');
     if (!/^[A-Z0-9]{10}$/.test(n.companyId)) out.push('companyId');
     if (n.odfiRouting && !isAbaRouting(n.odfiRouting)) out.push('odfiRouting');
   } else if (format === 'PAIN001') {
     const p = s.pain001;
-    if (!p.initiatingPartyName) out.push('initiatingPartyName');
-    if (!p.debtorName) out.push('debtorName');
-    if (!(p.debtorIban && isIban(p.debtorIban)) && !p.debtorAccount) out.push('debtorAccount');
+    if (!isoText(p.initiatingPartyName, 70)) out.push('initiatingPartyName');
+    if (!isoText(p.debtorName, 70)) out.push('debtorName');
+    // A typed IBAN must be valid: never fall back to another account silently.
+    if (p.debtorIban && !isIban(p.debtorIban)) out.push('debtorIban');
+    else if (!p.debtorIban && !p.debtorAccount) out.push('debtorAccount');
     if (!isBic(p.debtorBic)) out.push('debtorBic');
+    if (p.serviceLevel === 'SEPA') {
+      if (currency && currency !== 'EUR') out.push('sepaCurrency');
+      if (p.chargeBearer !== 'SLEV') out.push('sepaChargeBearer');
+      if (!p.debtorIban) out.push('debtorIban');
+    }
   }
   return out;
 }
+
+const FORMULA = /^[=+\-@\t\r]/;
+const EMAIL = /^[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}$/;
+const PHONE = /^\+?[0-9][0-9 ()\-]{5,24}$/;
 
 /** Checks one payout for its format; returns the reason it cannot go in the file, or the cleaned data. */
 export function checkRow(row: PayoutFileRow, format: FileFormat, currency: string, s: PayoutFileSettings): { reason: ExcludedCode } | Ready {
@@ -313,14 +388,26 @@ export function checkRow(row: PayoutFileRow, format: FileFormat, currency: strin
   const d = Object.fromEntries(Object.entries(row.details).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : ''])) as Record<string, string>;
   const holder = d.holder_name ?? '';
   if (!holder) return { reason: 'HOLDER_MISSING' };
+  // The name as it will be written: a name in a script the format cannot carry would end up blank.
+  if (format === 'NACHA' && !achText(holder, 22).trim()) return { reason: 'HOLDER_NOT_LATIN' };
+  if (format === 'PAIN001' && !isoText(holder, 70)) return { reason: 'HOLDER_NOT_LATIN' };
   const country = (row.country ?? '').toUpperCase();
   const account = (d.account_number ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
   const code = (d.routing_or_swift ?? '').toUpperCase().replace(/\s/g, '');
+  if (format === 'CSV' && s.csvFormulaGuard === 'REJECT') {
+    // Values a spreadsheet would run as a formula are not written: the data has to be fixed first.
+    const phoneOk = !d.phone || PHONE.test(d.phone);
+    for (const [k, v] of [['seller', row.seller], ...Object.entries(d), ['external', row.external ?? '']] as [string, string][])
+      if (v && FORMULA.test(v) && !(k === 'phone' && phoneOk)) return { reason: 'TEXT_FORMULA' };
+  }
   if (row.method !== BANK) {
-    if (!d.email && !d.phone && !row.external) return { reason: 'DESTINATION_MISSING' };
+    const email = d.email || (row.method === 'PAYPAL' ? row.external ?? '' : '');
+    if (!email && !d.phone && !row.external) return { reason: 'DESTINATION_MISSING' };
+    if ((email && !EMAIL.test(email)) || (d.phone && !PHONE.test(d.phone))) return { reason: 'DESTINATION_INVALID' };
     return { ...row, d, account };
   }
   if (format === 'NACHA') {
+    if (country !== 'US') return { reason: 'NACHA_COUNTRY_NOT_US' };
     if (currency !== 'USD') return { reason: 'CURRENCY_NOT_USD' };
     if (!isAbaRouting(code)) return { reason: 'ROUTING_INVALID' };
     if (!/^\d{4,17}$/.test(account)) return { reason: 'ACCOUNT_INVALID' };
@@ -347,6 +434,7 @@ export function checkRow(row: PayoutFileRow, format: FileFormat, currency: strin
     return { ...row, d, account, iban, bic, routing };
   }
   // pain.001
+  if (!iban && s.pain001.serviceLevel === 'SEPA') return { reason: 'IBAN_REQUIRED' };
   if (!iban && s.pain001.requireIbanWhereUsed && country && IBAN_LENGTHS[country]) return { reason: 'IBAN_REQUIRED' };
   if (!bic && !routing && (s.pain001.requireCreditorBic || !iban)) return { reason: 'BIC_MISSING' };
   return { ...row, d, account, iban, bic, routing };
@@ -366,7 +454,7 @@ export function planPayoutFiles(rows: PayoutFileRow[], currency: string, s: Payo
       continue;
     }
     const key = `${format}:${country ?? 'ALL'}`;
-    const missing = missingSetup(format, s);
+    const missing = missingSetup(format, s, currency);
     if (missing.length) {
       const e = errors.get(key) ?? { format, country, code: format === 'NACHA' ? 'NACHA_SETUP_INCOMPLETE' : 'PAIN001_SETUP_INCOMPLETE', missing, payouts: 0 };
       e.payouts++;
@@ -378,7 +466,7 @@ export function planPayoutFiles(rows: PayoutFileRow[], currency: string, s: Payo
       excluded.push({ ...base, reason: r.reason });
       continue;
     }
-    const g = groups.get(key) ?? { key, format, country, count: 0, total: '0.00', rows: [] };
+    const g = groups.get(key) ?? { key, format, country, nonBank: row.method !== BANK, count: 0, total: '0.00', rows: [] };
     g.rows.push(r);
     g.count++;
     g.total = fmtCents(cents(g.total) + cents(r.amount));
@@ -398,12 +486,13 @@ function localParts(now: Date, tz: string) {
   return { y: p.year, m: p.month, d: p.day, hh: p.hour, mm: p.minute, ss: p.second };
 }
 
-/** Local date plus N business days (Saturday and Sunday skipped; bank holidays are not known here). */
-export function businessDate(now: Date, tz: string, days: number): string {
+/** Local date plus N business days (Saturday, Sunday and the bank holidays typed in the admin are skipped). */
+export function businessDate(now: Date, tz: string, days: number, holidays: string[] = []): string {
   const { y, m, d } = localParts(now, tz);
   const dt = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d)));
+  const off = new Set(holidays);
   const skipWeekend = () => {
-    while (dt.getUTCDay() === 0 || dt.getUTCDay() === 6) dt.setUTCDate(dt.getUTCDate() + 1);
+    while (dt.getUTCDay() === 0 || dt.getUTCDay() === 6 || off.has(dt.toISOString().slice(0, 10))) dt.setUTCDate(dt.getUTCDate() + 1);
   };
   skipWeekend();
   for (let i = 0; i < days; i++) {
@@ -426,21 +515,35 @@ const num = (v: bigint | number | string, len: number) => {
   return s.padStart(len, '0');
 };
 
-/** Letter A–Z that changes with the batch number, so two batches sent the same day are different files. */
-export function fileIdModifier(batchNumber: string): string {
-  const n = Number(batchNumber.match(/(\d+)$/)?.[1] ?? 1);
-  return String.fromCharCode(65 + ((Math.max(1, n) - 1) % 26));
+/** NACHA allows 36 files per origin, destination and day: A–Z, then 0–9. */
+export const NACHA_FILE_IDS = 36;
+
+/**
+ * File id modifier for the nth file (1-based) of the day for the same origin and destination. The service
+ * hands out n atomically and never reuses it (see nx_payout_file_id_counters), so two files never share it.
+ */
+export function fileIdModifier(n: number): string {
+  if (!Number.isInteger(n) || n < 1 || n > NACHA_FILE_IDS) throw new Error(`NACHA file id ${n} out of range`);
+  return n <= 26 ? String.fromCharCode(64 + n) : String(n - 27);
 }
 
-export function buildNacha(file: PlannedFile, batchNumber: string, s: PayoutFileSettings, now: Date): string {
+/** Scope in which a NACHA file id must be unique (origin + destination). */
+export const nachaScope = (s: PayoutFileSettings) => `NACHA:${s.nacha.immediateOrigin}:${s.nacha.immediateDestination}`;
+/** Local file date (YYYY-MM-DD) used for the file id. */
+export const fileDate = (now: Date, tz: string) => {
+  const t = localParts(now, tz);
+  return `${t.y}-${t.m}-${t.d}`;
+};
+
+export function buildNacha(file: PlannedFile, batchNumber: string, s: PayoutFileSettings, now: Date, fileId: string): string {
   const n = s.nacha;
   const t = localParts(now, s.timezone);
   const yymmdd = `${t.y.slice(2)}${t.m}${t.d}`;
-  const eff = businessDate(now, s.timezone, n.effectiveDays).replace(/-/g, '').slice(2);
+  const eff = businessDate(now, s.timezone, n.effectiveDays, s.bankHolidays).replace(/-/g, '').slice(2);
   const odfi = (n.odfiRouting || n.immediateDestination).slice(0, 8);
   const lines: string[] = [];
   lines.push(
-    '1' + '01' + ` ${n.immediateDestination}` + n.immediateOrigin.padStart(10, ' ') + yymmdd + `${t.hh}${t.mm}` + fileIdModifier(batchNumber) + '094' + '10' + '1' +
+    '1' + '01' + ` ${n.immediateDestination}` + n.immediateOrigin.padStart(10, ' ') + yymmdd + `${t.hh}${t.mm}` + fileId + '094' + '10' + '1' +
       achText(n.immediateDestinationName, 23) + achText(n.immediateOriginName, 23) + achText(batchNumber.replace(/[^A-Z0-9]/gi, '').slice(-8), 8),
   );
   lines.push(
@@ -479,13 +582,15 @@ export function isoText(v: string, len: number): string {
 const xml = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
 const id35 = (v: string) => v.replace(/[^A-Za-z0-9/\-?:().,'+]/g, '').slice(0, 35);
 
-export function buildPain001(file: PlannedFile, batchNumber: string, currency: string, s: PayoutFileSettings, now: Date): string {
+/** MsgId / PmtInfId of a file: batch, export revision and file number, so every issued file has its own. */
+export const painMessageId = (batchNumber: string, revision: number, seq: number) => id35(`${batchNumber}-R${revision}-F${seq}`);
+
+export function buildPain001(file: PlannedFile, batchNumber: string, currency: string, s: PayoutFileSettings, now: Date, msgId: string): string {
   const p = s.pain001;
   const v09 = p.version === '001.001.09';
   const bicTag = v09 ? 'BICFI' : 'BIC';
   const t = localParts(now, s.timezone);
-  const msgId = id35(`${batchNumber}-${file.country ?? 'ALL'}-${t.y}${t.m}${t.d}${t.hh}${t.mm}`);
-  const exec = businessDate(now, s.timezone, p.executionDays);
+  const exec = businessDate(now, s.timezone, p.executionDays, s.bankHolidays);
   const created = `${t.y}-${t.m}-${t.d}T${t.hh}:${t.mm}:${t.ss}`;
   const agent = (r: { bic?: string; routing?: string }) =>
     r.bic ? `<FinInstnId><${bicTag}>${r.bic}</${bicTag}></FinInstnId>`
@@ -506,7 +611,8 @@ export function buildPain001(file: PlannedFile, batchNumber: string, currency: s
     .join('');
   const initgId = p.initiatingPartyId ? `<Id><OrgId><Othr><Id>${xml(id35(p.initiatingPartyId))}</Id></Othr></OrgId></Id>` : '';
   const svc = p.serviceLevel ? `<PmtTpInf><SvcLvl><Cd>${p.serviceLevel}</Cd></SvcLvl></PmtTpInf>` : '';
-  const debtorAcct = p.debtorIban && isIban(p.debtorIban) ? `<Id><IBAN>${p.debtorIban}</IBAN></Id>` : `<Id><Othr><Id>${xml(p.debtorAccount)}</Id></Othr></Id>`;
+  if (p.debtorIban && !isIban(p.debtorIban)) throw new Error('pain.001 debtor IBAN invalid');
+  const debtorAcct = p.debtorIban ? `<Id><IBAN>${p.debtorIban}</IBAN></Id>` : `<Id><Othr><Id>${xml(p.debtorAccount)}</Id></Othr></Id>`;
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n` +
     `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.${p.version}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">` +
@@ -523,12 +629,12 @@ export function buildPain001(file: PlannedFile, batchNumber: string, currency: s
 
 // ---------- CSV ----------
 
-const FORMULA = /^[=+\-@\t\r]/;
-const TEXT_FIELDS: CsvField[] = ['store', 'holder_name', 'bank_name', 'memo', 'document_id'];
+/** Fields we generate ourselves as numbers / codes: never start with a formula character. */
+const SAFE_FIELDS: CsvField[] = ['amount', 'amount_cents', 'currency', 'execution_date', 'reference', 'payout', 'batch', 'country'];
 
 export function buildCsv(file: PlannedFile, batchNumber: string, currency: string, s: PayoutFileSettings, now: Date): string {
-  const c = s.csv;
-  const exec = businessDate(now, s.timezone, 0);
+  const c = file.nonBank ? s.nonBankCsv : s.csv;
+  const exec = businessDate(now, s.timezone, 0, s.bankHolidays);
   const value = (r: Ready, f: CsvField): string => {
     switch (f) {
       case 'reference': return `${batchNumber}/${r.number}`;
@@ -557,7 +663,11 @@ export function buildCsv(file: PlannedFile, batchNumber: string, currency: strin
   };
   const cell = (v: string, f?: CsvField) => {
     let s2 = v ?? '';
-    if (f && TEXT_FIELDS.includes(f) && FORMULA.test(s2)) s2 = `'${s2}`;
+    // Every cell is checked (headers included). A valid phone (+1 809…) is a number, not a formula.
+    if (FORMULA.test(s2) && !(f && SAFE_FIELDS.includes(f)) && !(f === 'phone' && PHONE.test(s2))) {
+      if (s.csvFormulaGuard === 'REJECT') throw new Error('CSV cell would be read as a formula');
+      s2 = `'${s2}`;
+    }
     return /["\n\r]/.test(s2) || s2.includes(c.delimiter) ? `"${s2.replace(/"/g, '""')}"` : s2;
   };
   const lines: string[] = [];
@@ -566,13 +676,31 @@ export function buildCsv(file: PlannedFile, batchNumber: string, currency: strin
   return '﻿' + lines.join('\r\n') + '\r\n';
 }
 
-export type BuiltFile = { filename: string; mime: string; format: FileFormat; country: string | null; count: number; total: string; content: string };
+export type BuiltFile = { filename: string; mime: string; format: FileFormat; country: string | null; count: number; total: string; content: string; bankFileId: string | null };
 
-export function buildFile(file: PlannedFile, batchNumber: string, method: string, currency: string, s: PayoutFileSettings, now: Date): BuiltFile {
+/**
+ * Builds one file. `ids` carries what the bank uses to tell files apart: the NACHA file id modifier and the
+ * pain.001 MsgId, assigned by the service (unique, stored with the export).
+ */
+export function buildFile(
+  file: PlannedFile, batchNumber: string, method: string, currency: string, s: PayoutFileSettings, now: Date,
+  ids: { nachaFileId?: string; msgId?: string; revision?: number } = {},
+): BuiltFile {
   const where = (file.country ?? method).toLowerCase();
-  const base = `${batchNumber}-${where}-${currency.toLowerCase()}`;
+  const rev = ids.revision && ids.revision > 1 ? `-r${ids.revision}` : '';
+  const base = `${batchNumber}-${where}-${currency.toLowerCase()}${rev}`;
   const meta = { format: file.format, country: file.country, count: file.count, total: file.total };
-  if (file.format === 'NACHA') return { ...meta, filename: `${base}-nacha.ach`, mime: 'text/plain', content: buildNacha(file, batchNumber, s, now) };
-  if (file.format === 'PAIN001') return { ...meta, filename: `${base}-pain001.xml`, mime: 'application/xml', content: buildPain001(file, batchNumber, currency, s, now) };
-  return { ...meta, filename: `${base}.csv`, mime: 'text/csv', content: buildCsv(file, batchNumber, currency, s, now) };
+  if (file.format === 'NACHA') {
+    if (!ids.nachaFileId) throw new Error('NACHA file id missing');
+    return { ...meta, bankFileId: ids.nachaFileId, filename: `${base}-nacha.ach`, mime: 'text/plain', content: buildNacha(file, batchNumber, s, now, ids.nachaFileId) };
+  }
+  if (file.format === 'PAIN001') {
+    const msgId = ids.msgId ?? painMessageId(batchNumber, ids.revision ?? 1, 1);
+    return { ...meta, bankFileId: msgId, filename: `${base}-pain001.xml`, mime: 'application/xml', content: buildPain001(file, batchNumber, currency, s, now, msgId) };
+  }
+  return { ...meta, bankFileId: null, filename: `${base}.csv`, mime: 'text/csv', content: buildCsv(file, batchNumber, currency, s, now) };
 }
+
+/** Destination of a ready payout, as written to the file (for a fingerprint stored with the export). */
+export const destinationOf = (r: Ready) =>
+  [r.method, r.country ?? '', r.routing ?? '', r.bic ?? '', r.iban ?? '', r.account ?? '', r.d.email ?? '', r.d.phone ?? '', r.external ?? '', r.d.holder_name ?? ''].join('|');
