@@ -1,5 +1,6 @@
 import 'server-only';
 import { unstable_cache } from 'next/cache';
+import { after } from 'next/server';
 
 const API = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
 
@@ -8,7 +9,21 @@ const API = process.env.API_INTERNAL_URL ?? 'http://localhost:4000';
  * ("other side closed" on a reused connection). A timeout is not retried: the page must not wait twice.
  * Throws on any failure or non-200 answer, so a cache never stores a failed answer.
  */
-export async function apiJson<T>(path: string, headers: Record<string, string>, timeoutMs: number): Promise<T> {
+export function apiJson<T>(path: string, headers: Record<string, string>, timeoutMs: number): Promise<T> {
+  const call = fetchApiJson<T>(path, headers, timeoutMs);
+  // A stale cache entry is refreshed in the background, sometimes after Next has already handed its pending
+  // work to Vercel. Vercel then pauses the function with this call still open; on the next visit its time
+  // limit has long passed and it fails at once ("TimeoutError" in under 0.5 s). Keep the function awake
+  // until the call ends. Outside a request (build) there is nothing to keep awake.
+  try {
+    after(call.catch(() => undefined));
+  } catch {
+    /* no request scope */
+  }
+  return call;
+}
+
+async function fetchApiJson<T>(path: string, headers: Record<string, string>, timeoutMs: number): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
       const res = await fetch(`${API}/api${path}`, { cache: 'no-store', headers, signal: AbortSignal.timeout(timeoutMs) });
