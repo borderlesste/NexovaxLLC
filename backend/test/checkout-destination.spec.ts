@@ -1,7 +1,9 @@
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() }));
+import { Logger } from '@nestjs/common';
 import { CheckoutService } from '../src/checkout/checkout.service';
 import { SELLER_FREE_SHIPPING } from '../src/shipping/free-shipping';
 import { ShippingService } from '../src/shipping/shipping.service';
+import { DEFAULT_FX_RATES, FxRateSettings } from '../src/fx/fx-settings';
 
 // Checkout validates restrictions with the confirmed address country (NX-GEO-001 §5).
 describe('checkout destination check', () => {
@@ -40,6 +42,9 @@ describe('checkout address version', () => {
     let freeShipping: { product_id: string; country_codes: string[]; minimum_subtotal: string | null; currency_code: string } | null = null;
     let checkoutUnitPrice = '10.00';
     let beforeTx: (() => void) | undefined;
+    // Daily FX (local-currency equivalent saved after the order): off unless a test turns it on.
+    let fxRates: FxRateSettings = DEFAULT_FX_RATES;
+    let fxRows: { code: string; rate: string; rate_at: string; fetched_at: string; provider: string }[] = [];
     const client = {};
     const db = {
       one: jest.fn(async (sql: string, _params?: unknown[], _client?: object) => {
@@ -50,6 +55,7 @@ describe('checkout address version', () => {
       }),
       many: jest.fn(async (sql: string) => {
         if (sql.includes('nx_product_free_shipping')) return freeShipping ? [freeShipping] : [];
+        if (sql.includes('from public.nx_fx_rates')) return fxRows;
         if (sql.includes('from public.checkout_items')) {
           return [{ id: 'item', seller_id: 'seller', variant_id: 'variant', product_id: 'product', quantity: 1, seller_group_id: 'seller-group', unit_price: checkoutUnitPrice }];
         }
@@ -81,13 +87,23 @@ describe('checkout address version', () => {
     const payments = {
       providerFor: jest.fn(() => ({ code: 'STRIPE', environment: 'TEST' })), releaseAbandoned: jest.fn(), startProviderPayment: jest.fn(),
     };
-    const svc = new CheckoutService(db as any, { get: jest.fn() } as any, carts as any, {} as any,
+    // Same surface the checkout uses from SettingsService: get(key) and the marketplace currency.
+    const settings = {
+      get: jest.fn(async (key: string) => (key === 'fx.rates' ? fxRates : undefined)),
+      currency: jest.fn(async () => 'USD'),
+    };
+    const svc = new CheckoutService(db as any, settings as any, carts as any, {} as any,
       tax as any, shipping as any, payments as any, { evaluate: async () => ({ errors: [], results: [] }), lockCodes: async () => undefined, guardAttempts: async () => undefined, recordFailures: async () => undefined } as any,
       {} as any, {} as any, availability as any);
     jest.spyOn(svc as any, 'calculate').mockResolvedValue(undefined);
     jest.spyOn(svc, 'resultFor').mockResolvedValue({ checkoutId: 'checkout' } as any);
     return {
-      svc, db, shipping, availability, payments, rateFor, client,
+      svc, db, settings, shipping, availability, payments, rateFor, client,
+      enableLocalCurrency: (code: string, countries: string[], rate: string) => {
+        fxRates = { ...DEFAULT_FX_RATES, enabled: true, showToBuyers: true, currencies: [{ code, marginPercent: 0, countries }] } as FxRateSettings;
+        const now = new Date().toISOString();
+        fxRows = [{ code, rate, rate_at: now, fetched_at: now, provider: 'OPEN_EXCHANGE_RATES' }];
+      },
       updateAddress: (next: typeof address | null) => { storedAddress = next; },
       enableFreeShipping: (minimum = '10.00') => { freeShipping = { product_id: 'product', country_codes: ['US'], minimum_subtotal: minimum, currency_code: 'USD' }; },
       changeInTransaction: (change: 'disable' | 'reprice' | 'destination') => { beforeTx = () => {
@@ -125,6 +141,33 @@ describe('checkout address version', () => {
     expect(f.db.exec).toHaveBeenCalledWith(expect.stringContaining('select_checkout_shipping_rate'),
       expect.arrayContaining(['9.00']), f.client);
     expect(f.payments.startProviderPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it('places the order with daily FX off without saving a local-currency equivalent or logging a warning', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const f = checkout();
+      const q = await f.quote();
+      await expect(f.place(q.addressVersion)).resolves.toMatchObject({ checkoutId: 'checkout' });
+      expect(f.settings.get).toHaveBeenCalledWith('fx.rates');
+      expect(f.db.exec).not.toHaveBeenCalledWith(expect.stringContaining('nx_checkout_fx_snapshots'), expect.anything());
+      expect(warn).not.toHaveBeenCalled();
+    } finally { warn.mockRestore(); }
+  });
+
+  it('records the local-currency equivalent of the delivery country when daily FX is on', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      const f = checkout();
+      f.updateAddress({ ...address, country_code: 'DO', region: 'DN', postal_code: '10101', city: 'Santo Domingo' });
+      f.enableLocalCurrency('DOP', ['DO'], '60.5');
+      const q = await f.quote();
+      await expect(f.place(q.addressVersion)).resolves.toMatchObject({ checkoutId: 'checkout' });
+      // 15.00 USD charged × 60.5 = 907.50 DOP, frozen once for this checkout.
+      expect(f.db.exec).toHaveBeenCalledWith(expect.stringContaining('insert into public.nx_checkout_fx_snapshots'),
+        ['checkout', 'DO', 'USD', 'DOP', 60.5, expect.any(String), '15.00', '907.50']);
+      expect(warn).not.toHaveBeenCalled();
+    } finally { warn.mockRestore(); }
   });
 
   it('refuses the order when the amount to charge is not the total the buyer accepted', async () => {

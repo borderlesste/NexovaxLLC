@@ -8,7 +8,7 @@ import { errorMessage, get, put } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Button } from '@/components/ui/button';
-import { PageLoader } from '@/components/ui/misc';
+import { ErrorBox, PageLoader } from '@/components/ui/misc';
 import { PayoutBatchSettingsCard } from '@/components/admin/payout-batch-settings';
 
 const KEY = 'finance.payout_batches';
@@ -32,7 +32,9 @@ export default function PayoutBatchesPage() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
-  if (q.isLoading || v === undefined) return <PageLoader />;
+  // The first read failed (after the client's retries): show the error with a retry instead of an endless spinner.
+  if (q.isError && !q.isFetching && v === undefined) return <div className="card p-6"><ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} /></div>;
+  if (v === undefined) return <PageLoader />;
   const reset = () => setV(structuredClone(saved ?? null));
   const save = async () => {
     setBusy(true);
