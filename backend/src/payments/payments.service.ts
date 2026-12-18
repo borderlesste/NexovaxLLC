@@ -304,11 +304,18 @@ export class PaymentsService {
   }
 
   /** Pending payment by id, with what cancelLocally needs. */
-  private async pendingPayment(paymentId: string | null | undefined, provider: ProviderCode) {
+  /**
+   * The payment a provider event speaks of. The event must come from the same mode (TEST/LIVE) as
+   * the payment and, for Stripe, name a PaymentIntent this payment really created: a test-mode
+   * event, or an intent made elsewhere that copies our metadata, never moves a payment.
+   */
+  private async pendingPayment(paymentId: string | null | undefined, provider: ProviderCode, environment: 'TEST' | 'LIVE', intentId: string | null = null) {
     if (!paymentId || !/^[0-9a-f-]{36}$/i.test(paymentId)) return null;
     return this.db.one(
-      `select id, status, customer_id, checkout_session_id from public.payments where id = $1 and provider_code = $2`,
-      [paymentId, provider],
+      `select p.id, p.status, p.customer_id, p.checkout_session_id from public.payments p
+        where p.id = $1 and p.provider_code = $2 and p.environment = $3
+          and ($4::text is null or exists (select 1 from public.payment_provider_intents i where i.payment_id = p.id and i.external_intent_id = $4))`,
+      [paymentId, provider, environment, intentId],
     );
   }
 
@@ -384,7 +391,7 @@ export class PaymentsService {
     const o: any = event.data.object;
     switch (event.type) {
       case 'payment_intent.succeeded': {
-        const own = await this.pendingPayment(o.metadata?.payment_id, 'STRIPE');
+        const own = await this.pendingPayment(o.metadata?.payment_id, 'STRIPE', env, typeof o.id === 'string' ? o.id : '');
         if (!own) return false;
         await this.cards.recordFromIntent(own.customer_id, o);
         await this.finalize(own.id, {
@@ -397,14 +404,14 @@ export class PaymentsService {
         return true;
       }
       case 'payment_intent.processing': {
-        const own = await this.pendingPayment(o.metadata?.payment_id, 'STRIPE');
+        const own = await this.pendingPayment(o.metadata?.payment_id, 'STRIPE', env, typeof o.id === 'string' ? o.id : '');
         if (!own) return false;
         await this.markProcessing(own.id);
         return true;
       }
       case 'payment_intent.payment_failed':
       case 'payment_intent.canceled': {
-        const own = await this.pendingPayment(o.metadata?.payment_id, 'STRIPE');
+        const own = await this.pendingPayment(o.metadata?.payment_id, 'STRIPE', env, typeof o.id === 'string' ? o.id : '');
         // A declined card leaves the intent open for another attempt; only a delayed payment that failed, or a cancelled intent, ends it.
         if (!own || (event.type === 'payment_intent.payment_failed' && own.status !== 'PROCESSING')) return false;
         if (!['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD', 'PROCESSING', 'AUTHORIZED'].includes(own.status)) return false;
@@ -515,20 +522,20 @@ export class PaymentsService {
         return true;
       }
       case 'PAYMENT.CAPTURE.COMPLETED': {
-        const own = await this.pendingPayment(r.custom_id, 'PAYPAL');
+        const own = await this.pendingPayment(r.custom_id, 'PAYPAL', env);
         if (!own) return false;
         await this.finalizePaypalCapture(own.id, { externalChargeId: r.id, amount: Number(r.amount.value).toFixed(2), currency: r.amount.currency_code, eventAt: new Date(r.create_time ?? Date.now()), webhookReceiptId: receiptId }, null);
         return true;
       }
       case 'PAYMENT.CAPTURE.PENDING': {
-        const own = await this.pendingPayment(r.custom_id, 'PAYPAL');
+        const own = await this.pendingPayment(r.custom_id, 'PAYPAL', env);
         if (!own) return false;
         await this.markProcessing(own.id);
         return true;
       }
       case 'PAYMENT.CAPTURE.DENIED':
       case 'PAYMENT.CAPTURE.DECLINED': {
-        const own = await this.pendingPayment(r.custom_id, 'PAYPAL');
+        const own = await this.pendingPayment(r.custom_id, 'PAYPAL', env);
         if (!own || !['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD', 'PROCESSING', 'AUTHORIZED'].includes(own.status)) return false;
         await this.cancelLocally(own, 'PROVIDER_DECLINED');
         await this.paymentFailedNotice(own.customer_id, own.id, 'PayPal');

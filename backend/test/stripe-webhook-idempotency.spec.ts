@@ -26,7 +26,8 @@ function harness(opts: { expected?: string } = {}) {
         receipts.set(key, row);
         return { id: row.id, status: row.status };
       }
-      if (sql.includes('from public.payments where id = $1 and provider_code')) {
+      if (sql.includes('from public.payments p') && sql.includes('p.provider_code = $2')) {
+        if (params[2] !== 'LIVE' || params[3] !== 'pi_1') return null;
         return { id: payment.id, status: payment.status, customer_id: 'buyer', checkout_session_id: 'checkout' };
       }
       if (sql.includes('from public.payments p where p.id = $1 for update')) {
@@ -60,9 +61,9 @@ function harness(opts: { expected?: string } = {}) {
   const stripeTax = { fire: jest.fn() };
   const svc = new PaymentsService(db as any, stripe as any, {} as any, mail as any, cards as any, {} as any, {} as any, stripeTax as any);
 
-  const succeeded = (eventId: string, amountCents = 2500) => Buffer.from(JSON.stringify({
-    id: eventId, type: 'payment_intent.succeeded', livemode: true, created: 1765900000,
-    data: { object: { id: 'pi_1', amount_received: amountCents, currency: 'usd', latest_charge: 'ch_1', metadata: { payment_id: PAYMENT } } },
+  const succeeded = (eventId: string, amountCents = 2500, livemode = true, intentId = 'pi_1') => Buffer.from(JSON.stringify({
+    id: eventId, type: 'payment_intent.succeeded', livemode, created: 1765900000,
+    data: { object: { id: intentId, amount_received: amountCents, currency: 'usd', latest_charge: 'ch_1', metadata: { payment_id: PAYMENT } } },
   }));
   const deliver = (raw: Buffer) => svc.handleStripeWebhook(raw, 'signature');
   return { svc, db, payment, receipts, calls, mail, stripeTax, succeeded, deliver };
@@ -99,6 +100,14 @@ describe('Stripe webhook idempotency', () => {
     await expect(h.svc.finalize(PAYMENT, { externalChargeId: 'ch_1', amount: '25.00', currency: 'USD' } as any, null)).resolves.toBe('order-1');
     expect(h.calls).toEqual({ confirm: 1, ledger: 1 });
     expect(h.mail.fire).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a test-mode event or a foreign PaymentIntent that carries a live payment id', async () => {
+    const h = harness();
+    await expect(h.deliver(h.succeeded('evt_test', 2500, false))).resolves.toEqual({ received: true, ignored: true });
+    await expect(h.deliver(h.succeeded('evt_other', 2500, true, 'pi_other'))).resolves.toEqual({ received: true, ignored: true });
+    expect(h.calls).toEqual({ confirm: 0, ledger: 0 });
+    expect(h.payment.status).toBe('REQUIRES_ACTION');
   });
 
   it('refuses a charge that does not match the order total and posts nothing', async () => {
