@@ -5044,5 +5044,17 @@
 "Avisar a la tienda de fotos sin color": "Avèti boutik la pou foto ki pa gen koulè",
 "Una vez al día, la tienda recibe en la campana y por correo los productos publicados en varios colores con fotos sin color asignado. Al pasar esas fotos, la ficha no sabe qué color muestran y mantiene el último color elegido. Funciona con o sin la IA.": "Yon fwa pa jou, boutik la resevwa nan klòch la ak pa imèl pwodwi li pibliye an plizyè koulè ki gen foto san koulè. Lè achtè a pase foto sa yo, paj la pa konnen ki koulè yo montre epi li kenbe dènye koulè yo te chwazi a. Li mache avèk oswa san IA.",
 "Horas de espera antes de avisar": "Konbyen èdtan pou tann anvan avèti",
-"Tiempo para que la IA o el vendedor asignen los colores tras cambiar las fotos. Entre {a} y {b}.": "Tan pou IA a oswa vandè a bay koulè yo apre foto yo chanje. Ant {a} ak {b}."
+"Tiempo para que la IA o el vendedor asignen los colores tras cambiar las fotos. Entre {a} y {b}.": "Tan pou IA a oswa vandè a bay koulè yo apre foto yo chanje. Ant {a} ak {b}.",
+"Recomendaciones": "Rekòmandasyon",
+"Cómo se eligen los productos de «También te puede interesar», «Recomendado para ti» y «Completa tu compra».": "Kijan yo chwazi pwodwi pou « Ou ka renmen tou », « Rekòmande pou ou » ak « Konplete acha w ».",
+"Candidatos entre los que se elige": "Kandida pou chwazi ladan yo",
+"Se muestran productos al azar entre los mejores candidatos, dando más probabilidad a los más relevantes, para que no salgan siempre los mismos. Entre {a} y {b}.": "Pwodwi yo parèt o aza pami pi bon kandida yo, sa ki pi enpòtan yo gen plis chans, pou se pa toujou menm yo ki parèt. Ant {a} ak {b}.",
+"Peso de la misma categoría": "Pwa menm kategori",
+"Cuánto cuenta ser de la misma categoría frente a «vistos juntos». Más alto = productos más parecidos. Entre {a} y {b}.": "Konbyen sa konte pou yo nan menm kategori parapò ak « gade ansanm ». Pi wo = pwodwi ki pi sanble. Ant {a} ak {b}.",
+"Personas mínimas para relacionar dos productos": "Kantite moun minimòm pou mete de pwodwi ansanm",
+"Dos productos solo se consideran «vistos juntos» si al menos este número de personas distintas vio ambos. Se aplica en el siguiente recálculo (cada 6 horas). Entre {a} y {b}.": "De pwodwi konte kòm « gade ansanm » sèlman si omwen kantite moun diferan sa a te gade tou de. Sa aplike nan pwochen kalkil la (chak 6 èdtan). Ant {a} ak {b}.",
+"Días que cuenta lo ya visto": "Jou « deja gade » konte",
+"En la página del producto y el carrito, lo que el comprador abrió en estos días aparece menos. 0 = desactivado. Entre {a} y {b}.": "Sou paj pwodwi a ak nan panye a, sa achtè a te louvri pandan jou sa yo parèt mwens. 0 = dezaktive. Ant {a} ak {b}.",
+"Rebaja de lo ya visto": "Rediksyon pou sa ki deja gade",
+"Cuánto baja la puntuación de lo ya visto. 100 = solo aparece si no queda nada más.": "Konbyen nòt sa ki deja gade yo bese. 100 = li parèt sèlman si pa gen anyen ankò."
 }

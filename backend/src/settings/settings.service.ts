@@ -182,6 +182,51 @@ export interface CatalogListingSettings {
    * longest side is at most maxSide px (never up). quality is 50..100. Off = photos go up as they are.
    */
   imageCompression: { enabled: boolean; maxSide: number; quality: number };
+  /** How the «También te puede interesar» / «Recomendado para ti» strips pick products. */
+  recommendations: RecommendationSettings;
+}
+export interface RecommendationSettings {
+  /** The shown products are drawn at random (weighted by score) from this many best candidates, so the strip changes between visits. */
+  poolSize: number;
+  /** Weight of «same category as what is being viewed» relative to «viewed together» (the old fixed value was 0.6). */
+  categoryWeight: number;
+  /** Two products are related by «viewed together» only when at least this many different people viewed both (nightly model). */
+  minCoViewers: number;
+  /** On the product page and the cart, products the viewer opened in the last N days score lower (0 = off). */
+  seenDays: number;
+  /** How much lower, in percent (100 = they only appear when nothing else is left). */
+  seenPenalty: number;
+}
+export const RECO_BOUNDS = {
+  poolSize: [4, 48], categoryWeight: [0, 5], minCoViewers: [1, 10], seenDays: [0, 30], seenPenalty: [0, 100],
+} as const satisfies Record<keyof RecommendationSettings, readonly [number, number]>;
+export const RECO_DEFAULTS: RecommendationSettings = { poolSize: 16, categoryWeight: 1.5, minCoViewers: 2, seenDays: 3, seenPenalty: 70 };
+/** Admin-saved values clamped to their bounds; missing or broken values take the default. */
+export function normalizeRecommendations(v: any): RecommendationSettings {
+  const out: any = {};
+  for (const k of Object.keys(RECO_DEFAULTS) as (keyof RecommendationSettings)[]) {
+    const n = Number(v?.[k]);
+    const [lo, hi] = RECO_BOUNDS[k];
+    out[k] = Number.isFinite(n) && v?.[k] !== '' && v?.[k] != null ? Math.min(Math.max(k === 'categoryWeight' ? Math.round(n * 10) / 10 : Math.round(n), lo), hi) : RECO_DEFAULTS[k];
+  }
+  return out;
+}
+/** Problem with an admin's recommendation settings (out of bounds or not a number), or null. */
+export function invalidRecommendations(v: any): string | null {
+  if (v == null) return null;
+  if (typeof v !== 'object') return 'Ajustes de recomendaciones inválidos.';
+  const names: Record<keyof RecommendationSettings, string> = {
+    poolSize: 'Candidatos entre los que se elige', categoryWeight: 'Peso de la misma categoría', minCoViewers: 'Personas mínimas para relacionar dos productos',
+    seenDays: 'Días que cuenta lo ya visto', seenPenalty: 'Rebaja de lo ya visto',
+  };
+  for (const k of Object.keys(RECO_DEFAULTS) as (keyof RecommendationSettings)[]) {
+    if (v[k] == null) continue;
+    const n = v[k];
+    const [lo, hi] = RECO_BOUNDS[k];
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < lo || n > hi || (k !== 'categoryWeight' && !Number.isInteger(n)))
+      return `${names[k]}: debe ser un número${k === 'categoryWeight' ? '' : ' entero'} entre ${lo} y ${hi}.`;
+  }
+  return null;
 }
 export const CATALOG_IMAGE_PX_MIN = 100;
 export const CATALOG_IMAGE_PX_MAX = 6000;
@@ -309,7 +354,7 @@ const DEFAULTS: PlatformSettings = {
   },
   'company.info': { legalName: '', jurisdiction: '', address: '', registrationNumber: '', taxId: '', legalRepresentative: '', phone: '', supportHours: '', footerText: '' },
   'home.layout': defaultHomeLayout(),
-  'catalog.listing': { pageSize: 12, imageFit: 'COVER', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 } },
+  'catalog.listing': { pageSize: 12, imageFit: 'COVER', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 }, recommendations: RECO_DEFAULTS },
   'catalog.translation': DEFAULT_PRODUCT_TRANSLATION,
   'catalog.ai_assistant': DEFAULT_PRODUCT_AI,
   'fx.rates': DEFAULT_FX_RATES,
@@ -358,6 +403,7 @@ export class SettingsService {
     if (!(CATALOG_IMAGE_FITS as readonly string[]).includes(out['catalog.listing'].imageFit)) out['catalog.listing'].imageFit = DEFAULTS['catalog.listing'].imageFit;
     out['catalog.listing'].imageGuide = { ...DEFAULTS['catalog.listing'].imageGuide, ...(out['catalog.listing'].imageGuide ?? {}) };
     out['catalog.listing'].imageCompression = { ...DEFAULTS['catalog.listing'].imageCompression, ...(out['catalog.listing'].imageCompression ?? {}) };
+    out['catalog.listing'].recommendations = normalizeRecommendations(out['catalog.listing'].recommendations);
     out['catalog.translation'] = normalizeProductTranslation(out['catalog.translation']);
     out['catalog.ai_assistant'] = normalizeProductAi(out['catalog.ai_assistant']);
     out['fx.rates'] = normalizeFxRates(out['fx.rates']);

@@ -198,6 +198,9 @@ export default function SettingsPage() {
   if (q.isLoading || !s) return <PageLoader />;
   const d = q.data;
   const set = (k: string, v: any) => setS({ ...s, [k]: v });
+  /** Empty box stays empty (the API then explains the allowed range); otherwise a number. */
+  const numOrBlank = (v: string) => (v === '' || v === '.' ? '' : v.endsWith('.') || !Number.isFinite(Number(v)) ? v : Number(v));
+  const setReco = (patch: Record<string, any>) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), recommendations: { ...(s['catalog.listing']?.recommendations ?? {}), ...patch } });
   const save = async () => {
     const changed = Object.fromEntries(Object.entries(s).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(d.settings[k])));
     if (changed['marketplace.currency'] && !confirm(t('Cambiar la moneda del marketplace retira los carritos activos y los productos necesitarán precios en {c}. ¿Continuar?', { c: changed['marketplace.currency'] as string })))
@@ -290,6 +293,22 @@ export default function SettingsPage() {
                   </Field>
                   <Field label={t('Calidad de compresión')} hint={t('Entre 50 y 100. Con 85 la diferencia no se nota y el archivo pesa mucho menos.')}>
                     <Input inputMode="numeric" suffix="%" value={String(s['catalog.listing']?.imageCompression?.quality ?? '')} onChange={(e) => ((patch: any) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageCompression: { ...(s['catalog.listing']?.imageCompression ?? {}), ...patch } }))({ quality: Number(e.target.value.replace(/[^\d]/g, '')) || '' })} />
+                  </Field>
+                  <div className="sm:col-span-2 border-t border-line pt-4"><b className="block text-sm">{t('Recomendaciones')}</b><span className="text-xs text-muted">{t('Cómo se eligen los productos de «También te puede interesar», «Recomendado para ti» y «Completa tu compra».')}</span></div>
+                  <Field label={t('Candidatos entre los que se elige')} hint={t('Se muestran productos al azar entre los mejores candidatos, dando más probabilidad a los más relevantes, para que no salgan siempre los mismos. Entre {a} y {b}.', { a: 4, b: 48 })}>
+                    <Input inputMode="numeric" value={String(s['catalog.listing']?.recommendations?.poolSize ?? '')} onChange={(e) => setReco({ poolSize: numOrBlank(e.target.value.replace(/[^\d]/g, '')) })} />
+                  </Field>
+                  <Field label={t('Peso de la misma categoría')} hint={t('Cuánto cuenta ser de la misma categoría frente a «vistos juntos». Más alto = productos más parecidos. Entre {a} y {b}.', { a: 0, b: 5 })}>
+                    <Input inputMode="decimal" value={String(s['catalog.listing']?.recommendations?.categoryWeight ?? '')} onChange={(e) => setReco({ categoryWeight: numOrBlank(e.target.value.replace(/[^\d.]/g, '')) })} />
+                  </Field>
+                  <Field label={t('Personas mínimas para relacionar dos productos')} hint={t('Dos productos solo se consideran «vistos juntos» si al menos este número de personas distintas vio ambos. Se aplica en el siguiente recálculo (cada 6 horas). Entre {a} y {b}.', { a: 1, b: 10 })}>
+                    <Input inputMode="numeric" value={String(s['catalog.listing']?.recommendations?.minCoViewers ?? '')} onChange={(e) => setReco({ minCoViewers: numOrBlank(e.target.value.replace(/[^\d]/g, '')) })} />
+                  </Field>
+                  <Field label={t('Días que cuenta lo ya visto')} hint={t('En la página del producto y el carrito, lo que el comprador abrió en estos días aparece menos. 0 = desactivado. Entre {a} y {b}.', { a: 0, b: 30 })}>
+                    <Input inputMode="numeric" value={String(s['catalog.listing']?.recommendations?.seenDays ?? '')} onChange={(e) => setReco({ seenDays: numOrBlank(e.target.value.replace(/[^\d]/g, '')) })} />
+                  </Field>
+                  <Field label={t('Rebaja de lo ya visto')} hint={t('Cuánto baja la puntuación de lo ya visto. 100 = solo aparece si no queda nada más.')}>
+                    <Input inputMode="numeric" suffix="%" value={String(s['catalog.listing']?.recommendations?.seenPenalty ?? '')} onChange={(e) => setReco({ seenPenalty: numOrBlank(e.target.value.replace(/[^\d]/g, '')) })} />
                   </Field>
                 </div>
               </Card>

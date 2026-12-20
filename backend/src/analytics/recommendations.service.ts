@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { SettingsService } from '../settings/settings.service';
+import { pickWeighted } from './reco-pick';
 import { mapProductCard, PRODUCT_CARD_JOINS, PRODUCT_CARD_SELECT } from '../catalog/catalog.sql';
 
 export type RecoContext = 'home' | 'product' | 'cart';
@@ -20,7 +21,10 @@ const PER_STORE = 3;
  *  - the context anchors (the product being viewed, the cart lines);
  *  - product affinities (co-viewed / co-bought), same-category similarity and popularity.
  * Out of stock, already bought, already in the cart and the viewer's own store are excluded,
- * and no store takes more than a few slots.
+ * and no store takes more than a few slots. On the product page and the cart, what the viewer opened in
+ * the last days scores lower. The strip is drawn at random (weighted by score) from the best candidates,
+ * so it changes between visits instead of always showing the same top few.
+ * Tunables: Admin → Configuración → General → Catálogo (catalog.listing.recommendations).
  */
 @Injectable()
 export class RecommendationsService {
@@ -32,7 +36,8 @@ export class RecommendationsService {
   ) {}
 
   async rebuild(days = 90) {
-    return (await this.db.one<{ r: any }>(`select public.nx_rebuild_recommendations($1) as r`, [days]))!.r;
+    const { minCoViewers } = (await this.settings.get('catalog.listing')).recommendations;
+    return (await this.db.one<{ r: any }>(`select public.nx_rebuild_recommendations($1, $2) as r`, [days, minCoViewers]))!.r;
   }
 
   async recommend(ctx: RecoContext, viewer: Viewer, opts: { productId?: string; limit?: number } = {}) {
@@ -62,6 +67,7 @@ export class RecommendationsService {
         ))!.n
       : 0;
     const currency = await this.settings.currency();
+    const reco = (await this.settings.get('catalog.listing')).recommendations;
     const rows = await this.db.many(
       `with sig as (
          select e.product_id, max(1.0 / (1 + extract(epoch from now() - e.occurred_at) / 604800.0)) as w
@@ -81,11 +87,15 @@ export class RecommendationsService {
        cand as (
          select pid, sum(sc) as sc from (
            select pid, sc from aff
-           union all select p.id, c.w * 0.6 from public.products p join cats c on c.category_id = p.category_id where p.status = 'ACTIVE'
+           union all select p.id, c.w * $9::numeric from public.products p join cats c on c.category_id = p.category_id where p.status = 'ACTIVE'
            union all select pp.product_id, ln(1 + pp.score) * 0.3 from public.nx_product_popularity pp
            union all select p.id, 0.001 from public.products p where p.status = 'ACTIVE'
          ) x group by pid)
-       select ${PRODUCT_CARD_SELECT('$1')}, cand.sc as score
+       select ${PRODUCT_CARD_SELECT('$1')},
+              cand.sc * case when $5 and not $8 and $10::int > 0 and exists (
+                  select 1 from public.nx_product_events e where e.product_id = p.id and e.consented and e.event_type = 'VIEW'
+                     and (e.user_id = $2 or e.visitor_id = $3) and e.occurred_at > now() - make_interval(days => $10::int))
+                then 1 - $11::numeric / 100 else 1 end as score
          from cand join public.products p on p.id = cand.pid ${PRODUCT_CARD_JOINS('$1')}
         where p.status = 'ACTIVE' and s.status = 'ACTIVE' and pr.min_amount is not null and coalesce(st.available, 0) > 0
           and p.id <> all($4::uuid[])
@@ -97,20 +107,23 @@ export class RecommendationsService {
           and not ($5 and $8 and exists (select 1 from public.nx_product_events e where e.product_id = p.id and e.consented and e.event_type = 'VIEW'
                                            and (e.user_id = $2 or e.visitor_id = $3) and e.occurred_at > now() - interval '2 days'))
           and not ($5 and $8 and $2::uuid is not null and exists (select 1 from public.customer_favorites cf where cf.user_id = $2 and cf.product_id = p.id))
-        order by cand.sc desc, coalesce(sold.qty, 0) desc, p.published_at desc nulls last
-        limit 60`,
-      [currency, personal ? userId : null, visitorId, anchors, personal, anchorWeight, userId, ctx === 'home'],
+        order by score desc, coalesce(sold.qty, 0) desc, p.published_at desc nulls last
+        limit 80`,
+      [currency, personal ? userId : null, visitorId, anchors, personal, anchorWeight, userId, ctx === 'home',
+       reco.categoryWeight, reco.seenDays, reco.seenPenalty],
     );
-    // Diversity: a few products per store at most.
+    rows.sort((a: any, b: any) => Number(b.score) - Number(a.score));
+    // Diversity: a few products per store at most, over a pool larger than the strip.
     const perStore = new Map<string, number>();
-    const items: any[] = [];
+    const pool: any[] = [];
     for (const r of rows) {
       const n = perStore.get(r.seller_id) ?? 0;
       if (n >= PER_STORE) continue;
       perStore.set(r.seller_id, n + 1);
-      items.push(mapProductCard(r));
-      if (items.length >= limit) break;
+      pool.push(r);
+      if (pool.length >= Math.max(reco.poolSize, limit)) break;
     }
+    const items = pickWeighted(pool, limit, (r) => Number(r.score)).map(mapProductCard);
     const personalized = signals > 0;
     const title =
       ctx === 'cart' ? 'COMPLETE_CART'

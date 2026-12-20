@@ -5045,5 +5045,17 @@
 "Avisar a la tienda de fotos sin color": "Avisar a loja sobre fotos sem cor",
 "Una vez al día, la tienda recibe en la campana y por correo los productos publicados en varios colores con fotos sin color asignado. Al pasar esas fotos, la ficha no sabe qué color muestran y mantiene el último color elegido. Funciona con o sin la IA.": "Uma vez por dia, a loja recebe no sino e por e-mail os produtos publicados em várias cores com fotos sem cor definida. Ao passar essas fotos, a página não sabe qual cor elas mostram e mantém a última cor escolhida. Funciona com ou sem a IA.",
 "Horas de espera antes de avisar": "Horas de espera antes de avisar",
-"Tiempo para que la IA o el vendedor asignen los colores tras cambiar las fotos. Entre {a} y {b}.": "Tempo para a IA ou o vendedor definirem as cores depois de mudar as fotos. Entre {a} e {b}."
+"Tiempo para que la IA o el vendedor asignen los colores tras cambiar las fotos. Entre {a} y {b}.": "Tempo para a IA ou o vendedor definirem as cores depois de mudar as fotos. Entre {a} e {b}.",
+"Recomendaciones": "Recomendações",
+"Cómo se eligen los productos de «También te puede interesar», «Recomendado para ti» y «Completa tu compra».": "Como são escolhidos os produtos de “Você também pode se interessar”, “Recomendado para você” e “Complete sua compra”.",
+"Candidatos entre los que se elige": "Candidatos entre os quais escolher",
+"Se muestran productos al azar entre los mejores candidatos, dando más probabilidad a los más relevantes, para que no salgan siempre los mismos. Entre {a} y {b}.": "Os produtos aparecem ao acaso entre os melhores candidatos, com mais chance para os mais relevantes, para não aparecerem sempre os mesmos. Entre {a} e {b}.",
+"Peso de la misma categoría": "Peso da mesma categoria",
+"Cuánto cuenta ser de la misma categoría frente a «vistos juntos». Más alto = productos más parecidos. Entre {a} y {b}.": "Quanto conta ser da mesma categoria em relação a “vistos juntos”. Mais alto = produtos mais parecidos. Entre {a} e {b}.",
+"Personas mínimas para relacionar dos productos": "Pessoas mínimas para relacionar dois produtos",
+"Dos productos solo se consideran «vistos juntos» si al menos este número de personas distintas vio ambos. Se aplica en el siguiente recálculo (cada 6 horas). Entre {a} y {b}.": "Dois produtos só contam como “vistos juntos” se pelo menos este número de pessoas diferentes viu os dois. Vale no próximo recálculo (a cada 6 horas). Entre {a} e {b}.",
+"Días que cuenta lo ya visto": "Dias em que conta o já visto",
+"En la página del producto y el carrito, lo que el comprador abrió en estos días aparece menos. 0 = desactivado. Entre {a} y {b}.": "Na página do produto e no carrinho, o que o comprador abriu nesses dias aparece menos. 0 = desativado. Entre {a} e {b}.",
+"Rebaja de lo ya visto": "Redução do já visto",
+"Cuánto baja la puntuación de lo ya visto. 100 = solo aparece si no queda nada más.": "Quanto cai a pontuação do já visto. 100 = só aparece se não restar mais nada."
 }
