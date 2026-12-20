@@ -7,7 +7,7 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Field, Input, Textarea } from '@/components/ui/input';
+import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/misc';
 import { HeroProductPicker } from '@/components/shop/hero-product-picker';
@@ -32,8 +32,16 @@ export interface LandingHero {
   badge: string; badgeEn: string; badgeFr: string; badgeHt: string; badgePt: string;
   title: string; titleEn: string; titleFr: string; titleHt: string; titlePt: string;
   subtitle: string; subtitleEn: string; subtitleFr: string; subtitleHt: string; subtitlePt: string;
+  shopLabel: string; shopLabelEn: string; shopLabelFr: string; shopLabelHt: string; shopLabelPt: string;
+  sellLabel: string; sellLabelEn: string; sellLabelFr: string; sellLabelHt: string; sellLabelPt: string;
+  shareLabel: string; shareLabelEn: string; shareLabelFr: string; shareLabelHt: string; shareLabelPt: string;
+  shareEnabled: boolean;
+  shareTone: HeroShareTone;
   productIds: string[];
 }
+/** Colours of the «Comparte y gana» button (the API accepts the same keys). */
+export type HeroShareTone = 'pink' | 'accent' | 'brand';
+const SHARE_TONES: [HeroShareTone, string][] = [['pink', 'Fucsia'], ['accent', 'Naranja'], ['brand', 'Azul']];
 export interface HomeLayout { hero?: LandingHero; avoidRepeats: boolean; sections: HomeSection[] }
 
 /** Default wording of the landing hero: the same Spanish source text the home page translates. */
@@ -41,6 +49,9 @@ const HERO_TEXT = {
   badge: { label: 'Etiqueta', max: 60, def: 'Un carrito único para tus compras internacionales' },
   title: { label: 'Título', max: 90, def: 'Compra en tiendas de todo el mundo y recíbelo en tu puerta' },
   subtitle: { label: 'Subtítulo', max: 240, def: 'Explora productos seleccionados de tiendas registradas, con el costo de envío antes de pagar, seguimiento paso a paso e impuestos claros desde el primer momento.' },
+  shopLabel: { label: 'Botón de compra (lleva al catálogo)', max: 40, def: 'Comprar ahora' },
+  sellLabel: { label: 'Botón para vendedores (lleva a «Vende en NexovaX»)', max: 40, def: 'Vender en NexovaX' },
+  shareLabel: { label: 'Botón «Comparte y gana» (lleva a /comparte-y-gana)', max: 40, def: 'Comparte y gana' },
 } as const;
 const HERO_LANGS = [
   ['', 'Español'],
@@ -54,6 +65,11 @@ const EMPTY_HERO: LandingHero = {
   badge: '', badgeEn: '', badgeFr: '', badgeHt: '', badgePt: '',
   title: '', titleEn: '', titleFr: '', titleHt: '', titlePt: '',
   subtitle: '', subtitleEn: '', subtitleFr: '', subtitleHt: '', subtitlePt: '',
+  shopLabel: '', shopLabelEn: '', shopLabelFr: '', shopLabelHt: '', shopLabelPt: '',
+  sellLabel: '', sellLabelEn: '', sellLabelFr: '', sellLabelHt: '', sellLabelPt: '',
+  shareLabel: '', shareLabelEn: '', shareLabelFr: '', shareLabelHt: '', shareLabelPt: '',
+  shareEnabled: true,
+  shareTone: 'pink',
   productIds: [],
 };
 
@@ -100,6 +116,18 @@ function LandingHeroEditor({ value, onChange }: { value: LandingHero; onChange: 
               </Field>
             );
           })}
+        </div>
+        <div className="flex flex-wrap items-start gap-3 rounded-xl border border-line p-4" data-hero-share>
+          <span className="min-w-[200px] flex-1">
+            <b className="block text-sm">{t('Mostrar el botón «Comparte y gana»')}</b>
+            <span className="text-xs text-muted">{t('Lleva a una página que explica cómo ganar comisiones compartiendo enlaces de productos de tiendas con programa de afiliados. Si ninguna tienda tiene el programa activo, la página lo dice con honestidad.')}</span>
+          </span>
+          {value.shareEnabled && (
+            <Select value={value.shareTone} onChange={(e) => set({ shareTone: e.target.value as HeroShareTone })} className="w-36" aria-label={t('Color del botón')}>
+              {SHARE_TONES.map(([k, name]) => <option key={k} value={k}>{t(name)}</option>)}
+            </Select>
+          )}
+          <Switch checked={value.shareEnabled} onCheckedChange={(x) => set({ shareEnabled: x })} />
         </div>
         <div className="flex items-start gap-3 rounded-xl border border-line p-4">
           <span className="flex-1">
@@ -252,7 +280,7 @@ export function HomeLayoutEditor({ value, onChange, defaults }: { value?: HomeLa
   const active = v.sections.filter((s) => s.enabled).length;
   return (
     <div className="space-y-6">
-      <LandingHeroEditor value={v.hero ?? defaults?.hero ?? EMPTY_HERO} onChange={(hero) => onChange({ ...v, hero })} />
+      <LandingHeroEditor value={{ ...EMPTY_HERO, ...(v.hero ?? defaults?.hero) }} onChange={(hero) => onChange({ ...v, hero })} />
       <Card data-home-layout-editor>
         <CardHeader
           icon={<LayoutTemplate />}

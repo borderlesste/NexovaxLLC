@@ -23,6 +23,20 @@ describe('landing hero (Admin → Portada)', () => {
     expect(h.enabled).toBe(false);
   });
 
+  it('has editable button texts, the «Comparte y gana» button on by default and a known colour', () => {
+    const d = normalizeLandingHero({});
+    expect(d.shopLabel).toBe('');
+    expect(d.sellLabelPt).toBe('');
+    expect(d.shareEnabled).toBe(true);
+    expect(d.shareTone).toBe('pink');
+    const h = normalizeLandingHero({ shopLabel: ' Comprar   ahora ', shareLabelEn: 'y'.repeat(80), shareEnabled: false, shareTone: 'red' });
+    expect(h.shopLabel).toBe('Comprar ahora');
+    expect(h.shareLabelEn).toHaveLength(40);
+    expect(h.shareEnabled).toBe(false);
+    expect(h.shareTone).toBe('pink');
+    expect(normalizeLandingHero({ shareTone: 'accent' }).shareTone).toBe('accent');
+  });
+
   it('keeps valid product ids once, in order, up to the limit', () => {
     const ids = Array.from({ length: 15 }, (_, i) => id(i + 1));
     const h = normalizeLandingHero({ productIds: [id(3), 'not-an-id', id(3).toUpperCase(), 42, ...ids] });

@@ -235,6 +235,7 @@ function listingQuery(raw: Record<string, string | string[]>) {
     onSale: bool(one('onSale')),
     preorder: bool(one('preorder')),
     flash: bool(one('flash')),
+    affiliate: bool(one('affiliate')),
     ids: one('ids') ? String(one('ids')).split(',').map((x) => x.trim()).filter(Boolean).slice(0, 24) : undefined,
     sort: one('sort') as any,
     page: num(one('page')),

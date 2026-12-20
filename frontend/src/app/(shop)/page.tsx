@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, Globe2, Headphones, LayoutGrid, ShieldCheck, ShoppingCart, Store, Truck } from 'lucide-react';
+import { ArrowRight, Globe2, Link2, Headphones, LayoutGrid, ShieldCheck, ShoppingCart, Store, Truck } from 'lucide-react';
 import { serverGet } from '@/lib/server-api';
 import { Recommendations } from '@/components/shop/recommendations';
 import { ProductGrid } from '@/components/shop/product-card';
@@ -23,7 +23,17 @@ const HERO_DEFAULTS = {
   badge: 'Un carrito único para tus compras internacionales',
   title: 'Compra en tiendas de todo el mundo y recíbelo en tu puerta',
   subtitle: 'Explora productos seleccionados de tiendas registradas, con el costo de envío antes de pagar, seguimiento paso a paso e impuestos claros desde el primer momento.',
+  shopLabel: 'Comprar ahora',
+  sellLabel: 'Vender en NexovaX',
+  shareLabel: 'Comparte y gana',
 } as const;
+
+/** Colours the admin can pick for the «Comparte y gana» button (Admin → Portada). */
+const SHARE_TONE: Record<string, string> = {
+  pink: 'bg-pink-600 text-white hover:bg-pink-700',
+  accent: 'bg-accent-500 text-brand-950 hover:bg-accent-600',
+  brand: 'bg-brand-800 text-white hover:bg-brand-900',
+};
 
 /**
  * Landing hero (Admin → Configuración → Portada). The chosen products slide to the left on the right-hand side and
@@ -55,13 +65,19 @@ async function Hero({ hero, fallback }: { hero?: any; fallback: any[] }) {
           </span>
           <h1 className="mt-2.5 text-xl font-extrabold leading-tight tracking-tight text-balance text-brand-950 sm:text-[26px]">{pick('title')}</h1>
           <p className="mt-1 max-w-3xl text-sm text-muted">{pick('subtitle')}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2.5">
-            <Button asChild>
-              <Link href="/catalogo"><ShoppingCart /> {t('Explorar catálogo')} <ArrowRight /></Link>
+          {/* Phones: buy and sell side by side, «Comparte y gana» full width below; wider screens: one row. */}
+          <div className="mt-3 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center" data-hero-buttons>
+            <Button asChild className="min-w-0">
+              <Link href="/catalogo" data-hero-shop><ShoppingCart /> <span className="truncate">{pick('shopLabel')}</span></Link>
             </Button>
-            <Button variant="outline" asChild>
-              <Link href="/vendedor/registro"><Store /> {t('Abrir mi tienda')}</Link>
+            <Button asChild className="min-w-0 bg-accent-500 text-brand-950 hover:bg-accent-600">
+              <Link href="/vende-en-nexovax" data-hero-sell><Store /> <span className="truncate">{pick('sellLabel')}</span></Link>
             </Button>
+            {hero?.shareEnabled !== false && (
+              <Button asChild className={`col-span-2 min-w-0 ${SHARE_TONE[hero?.shareTone] ?? SHARE_TONE.pink}`}>
+                <Link href="/comparte-y-gana" data-hero-share><Link2 /> <span className="truncate">{pick('shareLabel')}</span></Link>
+              </Button>
+            )}
           </div>
         </div>
       </div>

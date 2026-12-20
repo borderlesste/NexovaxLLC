@@ -19,10 +19,20 @@ export interface LandingHero {
   badge: string; badgeEn: string; badgeFr: string; badgeHt: string; badgePt: string;
   title: string; titleEn: string; titleFr: string; titleHt: string; titlePt: string;
   subtitle: string; subtitleEn: string; subtitleFr: string; subtitleHt: string; subtitlePt: string;
+  /** Button texts (empty = default wording: «Comprar ahora», «Vender en NexovaX», «Comparte y gana»). */
+  shopLabel: string; shopLabelEn: string; shopLabelFr: string; shopLabelHt: string; shopLabelPt: string;
+  sellLabel: string; sellLabelEn: string; sellLabelFr: string; sellLabelHt: string; sellLabelPt: string;
+  shareLabel: string; shareLabelEn: string; shareLabelFr: string; shareLabelHt: string; shareLabelPt: string;
+  /** «Comparte y gana» button (to /comparte-y-gana): shown or not, and its colour. */
+  shareEnabled: boolean;
+  shareTone: HeroShareTone;
   productIds: string[];
 }
 
-export const LANDING_HERO_LIMITS = { badge: 60, title: 90, subtitle: 240 } as const;
+export const HERO_SHARE_TONES = ['pink', 'accent', 'brand'] as const;
+export type HeroShareTone = (typeof HERO_SHARE_TONES)[number];
+
+export const LANDING_HERO_LIMITS = { badge: 60, title: 90, subtitle: 240, shopLabel: 40, sellLabel: 40, shareLabel: 40 } as const;
 
 export function defaultLandingHero(): LandingHero {
   return normalizeLandingHero({});
@@ -33,6 +43,8 @@ export function normalizeLandingHero(raw: unknown): LandingHero {
   const out: Record<string, unknown> = { enabled: r.enabled !== false };
   for (const [field, max] of Object.entries(LANDING_HERO_LIMITS))
     for (const lang of ['', 'En', 'Fr', 'Ht', 'Pt']) out[field + lang] = text(r[field + lang], max);
+  out.shareEnabled = r.shareEnabled !== false;
+  out.shareTone = HERO_SHARE_TONES.includes(r.shareTone as HeroShareTone) ? r.shareTone : 'pink';
   out.productIds = heroProductIds(r.productIds);
   return out as unknown as LandingHero;
 }

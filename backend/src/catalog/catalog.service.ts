@@ -9,7 +9,7 @@ import { notFound } from '../common/errors';
 import { clampPage, clampPageSize } from '../common/paging';
 import { soldOrder } from '../common/sales-sql';
 import { productHasPreorderSql } from '../preorders/preorders.sql';
-import { FLASH_ENDS_SQL, mapProductCard, mediaUrl, MOST_VIEWED_SQL, PRODUCT_CARD_JOINS, PRODUCT_CARD_SELECT } from './catalog.sql';
+import { AFFILIATE_RATE_SQL, FLASH_ENDS_SQL, mapProductCard, mediaUrl, MOST_VIEWED_SQL, PRODUCT_CARD_JOINS, PRODUCT_CARD_SELECT } from './catalog.sql';
 import type { HomeSection, HomeSectionKey } from './home-layout';
 import { HERO_MAX_PRODUCTS, inChosenOrder, normalizeStoreHero } from './hero';
 import { publicSellerIdentity, SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
@@ -37,7 +37,9 @@ export interface ProductQuery {
   minDiscount?: number;
   /** Only products with a running store flash deal, ending soonest first (home "Ofertas relámpago"). */
   flash?: boolean;
-  sort?: 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'rating' | 'best_selling' | 'featured' | 'flash_ending' | 'most_viewed';
+  /** Only products whose store's affiliate program pays a commission on them («Comparte y gana»). */
+  affiliate?: boolean;
+  sort?: 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'rating' | 'best_selling' | 'featured' | 'flash_ending' | 'most_viewed' | 'commission';
   page?: number;
   pageSize?: number;
   /** Attribute filters: attribute code -> accepted values (option codes, free text or true/false). */
@@ -157,6 +159,7 @@ export class CatalogService {
     if (query.onSale) where.push(`pr.compare_at > pr.min_amount`);
     if (query.minDiscount) where.push(`pr.compare_at > 0 and pr.min_amount <= pr.compare_at * (1 - ${add(query.minDiscount)}::numeric / 100)`);
     if (query.flash) where.push(`${FLASH_ENDS_SQL('p')} is not null`);
+    if (query.affiliate) where.push(`${AFFILIATE_RATE_SQL('p')} is not null`);
     if (query.ids) where.push(`p.id = any(${add(query.ids.filter((x) => UUID.test(x)).slice(0, 24))}::uuid[])`);
     if (query.preorder) where.push(`coalesce(st.available, 0) <= 0 and ${productHasPreorderSql('p')}`);
     if (query.publishedDays) where.push(`p.published_at >= now() - make_interval(days => ${add(Math.trunc(query.publishedDays))}::int)`);
@@ -191,6 +194,8 @@ export class CatalogService {
         featured: '(select fp.sort_order from public.nx_featured_products fp where fp.product_id = p.id) asc nulls last, p.published_at desc',
         // Views of the last 30 days (daily totals from product analytics); ties: best sellers, then the newest.
         most_viewed: `${MOST_VIEWED_SQL('p')} desc, coalesce(sold.qty,0) desc, p.published_at desc nulls last`,
+        // Highest commission first (so the first card carries the best rate), then best sellers.
+        commission: `${AFFILIATE_RATE_SQL('p')}::numeric desc nulls last, coalesce(sold.qty,0) desc, p.published_at desc nulls last`,
       }[query.sort ?? 'relevance'] ?? 'p.published_at desc';
 
     // No ?pageSize → the admin's catalog page size (Admin → Configuración → General → Catálogo).

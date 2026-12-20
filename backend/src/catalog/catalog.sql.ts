@@ -28,6 +28,12 @@ export const MOST_VIEWED_SQL = (p: string) =>
   `coalesce((select sum(ds.views) from public.nx_product_daily_stats ds where ds.product_id = ${p}.id and ds.day > current_date - 30), 0)`;
 
 /** Card-level projection for a product (one row per product). */
+/** Commission rate (fraction, as text) the product's store pays affiliates on it, or null when none applies. */
+export const AFFILIATE_RATE_SQL = (alias: string) => `(
+    select affiliate.rate from (${activeAffiliateProgramSql(`${alias}.seller_id`)}) affiliate
+     where affiliate.product_ids is null or affiliate.product_ids ? ${alias}.id::text
+     limit 1)`;
+
 export const PRODUCT_CARD_SELECT = (currencyParam: string) => `
   p.id, p.slug, p.title, p.short_description, p.status, p.created_at, p.published_at,
   p.category_id, c.name as category_name, c.slug as category_slug,
@@ -43,11 +49,7 @@ export const PRODUCT_CARD_SELECT = (currencyParam: string) => `
   coalesce(sold.qty, 0)::int as sold_count,
   (p.status in ('ACTIVE','OUT_OF_STOCK') and s.status = 'ACTIVE' and coalesce(st.available, 0) <= 0
     and ${productHasPreorderSql('p')}) as preorder_available,
-  (case when p.status in ('ACTIVE','OUT_OF_STOCK') then (
-    select affiliate.rate from (${activeAffiliateProgramSql('p.seller_id')}) affiliate
-     where affiliate.product_ids is null or affiliate.product_ids ? p.id::text
-     limit 1
-  ) end) as affiliate_rate,
+  (case when p.status in ('ACTIVE','OUT_OF_STOCK') then ${AFFILIATE_RATE_SQL('p')} end) as affiliate_rate,
   ${FLASH_ENDS_SQL('p')} as flash_ends_at`;
 
 export const PRODUCT_CARD_JOINS = (currencyParam: string) => `
