@@ -32,7 +32,7 @@ import { post, errorMessage } from '@/lib/api';
 import { toast } from 'sonner';
 import { ProductGallery } from './product-gallery';
 import { isColorOption } from '@/lib/variant-words';
-import { photoFor, photoOptionId, pickVariant } from '@/lib/variant-selection';
+import { photoFor, photoOptionId, photoValue, pickVariant } from '@/lib/variant-selection';
 import { productMetadataLabels } from '@/lib/product-metadata';
 import { t, getIntlLocale, getLocale } from '@/lib/i18n';
 import { IdentityMark, SellerTrustBadges } from '@/components/shop/seller-trust';
@@ -72,9 +72,16 @@ export function ProductDetail({ initial }: { initial: any }) {
    * A color click moves to a buyable variant of that color (keeping the size when it has stock);
    * a size click keeps the color when that combination exists.
    */
-  const selectOption = (optionId: string, valueId: string) => {
+  const applyOption = (optionId: string, valueId: string) => {
     const next = pickVariant(p.variants, p.options, selected, optionId, valueId, buyable, optionId === colorOption?.id ? 'buyable' : 'keep');
     setChoice(next?.optionValues ? { ...selected, ...next.optionValues } : { ...selected, [optionId]: valueId });
+  };
+  // The photo the shopper moved to in the gallery (arrows, thumbnails, zoom); a click on a color clears it,
+  // so the gallery jumps to that color's photo.
+  const [shownUrl, setShownUrl] = useState<string | null>(null);
+  const selectOption = (optionId: string, valueId: string) => {
+    setShownUrl(null);
+    applyOption(optionId, valueId);
   };
   // A plain lookup: `selected` is a new object on most renders, so memoizing it saved nothing.
   const variant = !p.options.length ? p.variants[0] : p.variants.find((v: any) => p.options.every((o: any) => v.optionValues?.[o.id] === selected[o.id]));
@@ -94,7 +101,18 @@ export function ProductDetail({ initial }: { initial: any }) {
   const units = Math.min(qty, Math.max(stock, 1));
   const preorder = stock <= 0 ? offers.find((offer) => offer.variantId === variant?.id) : undefined;
   const hasReviews = p.reviewCount > 0;
-  const photo = photoFor(p.images, p.variants, selected, variant?.id, photoOptionId(p.options, p.variants, p.images, colorOption?.id));
+  const photoOption = photoOptionId(p.options, p.variants, p.images, colorOption?.id);
+  const photo = photoFor(p.images, p.variants, selected, variant?.id, photoOption);
+  /**
+   * Moving through the photos selects the color each photo shows, exactly as a click on that color would:
+   * reaching a photo of a color that can't be bought disables «Agregar al carrito» and «Comprar ahora»,
+   * and a photo of an available color enables them again. General photos (no color) keep the last choice.
+   */
+  const showPhoto = (url: string) => {
+    setShownUrl(url);
+    const value = photoValue(p.images.find((im: any) => im.url === url), p.variants, photoOption);
+    if (photoOption && value && value !== selected[photoOption]) applyOption(photoOption, value);
+  };
   const colorLabel = colorOption?.values.find((v: any) => v.id === selected[colorOption.id])?.label;
   const soldOut = !!variant && stock <= 0;
   const labels = productMetadataLabels(getLocale());
@@ -155,7 +173,7 @@ export function ProductDetail({ initial }: { initial: any }) {
     <div className="mx-auto max-w-[1400px] px-4 py-4 lg:px-8">
       <Breadcrumbs items={[...p.breadcrumbs.map((b: any) => ({ label: b.name, href: `/catalogo/categorias/${b.slug}` })), { label: p.title }]} />
       <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-7">
-        <ProductGallery key={JSON.stringify([p.id, selected])} product={p} photoUrl={photo?.url} />
+        <ProductGallery key={p.id} product={p} photoUrl={shownUrl ?? photo?.url} onShow={showPhoto} />
         <div className="min-w-0 space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div>
             <div className="flex flex-wrap items-center gap-2">

@@ -14,6 +14,20 @@ export const colorOptionName = (options: SavedOption[]) =>
   options.find((o) => isColorOption(o.name) || o.values.some((v) => v.swatch))?.name;
 
 /**
+ * Photos with no color, on a product sold in two or more colors: the store can't tell which color they
+ * show, so moving through them keeps the last color chosen. Empty when the product has fewer than two colors.
+ */
+export function photosWithoutColor<M extends { id: string; variantId: string | null }>(media: M[], variants: SavedVariant[], options: SavedOption[]): M[] {
+  const color = colorOptionName(options);
+  if (!color) return [];
+  const live = variants.filter((v) => !v.status || v.status === 'ACTIVE');
+  const colors = new Set(live.map((v) => v.optionValues[color]).filter(Boolean));
+  if (colors.size < 2) return [];
+  const liveIds = new Set(live.map((v) => v.id));
+  return media.filter((m) => !m.variantId || !liveIds.has(m.variantId));
+}
+
+/**
  * Which variants a photo belongs to. With a color option the seller picks a color: the store shows
  * the photo for every size of that color (it is saved on one live variant of the color). Without
  * one, the seller picks a single variant as before.

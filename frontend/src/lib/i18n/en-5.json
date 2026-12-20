@@ -2378,5 +2378,12 @@
 "Cómo se separan las líneas del archivo. Usa CRLF salvo que tu banco pida LF.": "How the file's lines are separated. Use CRLF unless your bank asks for LF.",
 "Cómo se agrupan los retiros de las tiendas en lotes y los datos de tu empresa para los archivos del banco o PayPal.": "How store payouts are grouped into batches, and your company details for the bank or PayPal files.",
 "Ver los lotes": "View batches",
-"Configurar pagos por lote": "Batch payout settings"
+"Configurar pagos por lote": "Batch payout settings",
+"1 foto no tiene color asignado. Elige en «Color de la foto» el color que muestra: así, cuando el comprador pase las fotos, verá si ese color está disponible.": "1 photo has no color. In “Photo color”, choose the color it shows, so shoppers browsing the photos see whether that color is available.",
+"{n} fotos no tienen color asignado. Elige en «Color de la foto» el color que muestra cada una: así, cuando el comprador pase las fotos, verá si ese color está disponible.": "{n} photos have no color. In “Photo color”, choose the color each one shows, so shoppers browsing the photos see whether that color is available.",
+"Sin color": "No color",
+"Avisar a la tienda de fotos sin color": "Tell stores about photos without a color",
+"Una vez al día, la tienda recibe en la campana y por correo los productos publicados en varios colores con fotos sin color asignado. Al pasar esas fotos, la ficha no sabe qué color muestran y mantiene el último color elegido. Funciona con o sin la IA.": "Once a day, the store gets a bell notice and an e-mail listing its products sold in several colors that have photos without a color. When shoppers browse those photos, the page can’t tell which color they show and keeps the last color chosen. Works with or without the AI.",
+"Horas de espera antes de avisar": "Hours to wait before notifying",
+"Tiempo para que la IA o el vendedor asignen los colores tras cambiar las fotos. Entre {a} y {b}.": "Time for the AI or the seller to assign colors after the photos change. Between {a} and {b}."
 }

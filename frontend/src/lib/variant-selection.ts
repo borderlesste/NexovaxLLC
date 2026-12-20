@@ -60,3 +60,13 @@ export function photoFor<P extends SelPhoto>(photos: P[], variants: SelVariant[]
   }
   return photos.find((p) => !p.variantId) ?? photos[0];
 }
+
+/**
+ * The option value a photo shows: the value of `photoOption` on the variant the photo is linked to.
+ * Undefined for a general photo (not linked to a variant) or when the product has no photo option;
+ * the product page then keeps the shopper's last choice.
+ */
+export function photoValue(photo: SelPhoto | undefined, variants: SelVariant[], photoOption: string | undefined): string | undefined {
+  if (!photo?.variantId || !photoOption) return undefined;
+  return valueOf(variants.find((v) => v.id === photo.variantId) ?? { id: '', stock: 0 }, photoOption);
+}

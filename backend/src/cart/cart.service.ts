@@ -204,9 +204,11 @@ export class CartService {
       [variantId],
       c,
     );
-    if (stock && stock.n > 0 && target > stock.s) {
-      const err: any = conflict('INSUFFICIENT_INVENTORY', stock.s > 0 ? `Solo hay ${stock.s} unidades disponibles.` : 'Producto agotado.');
-      err.stock = stock.s;
+    // A variant with no active inventory has nothing to sell (checkout would refuse it): it is sold out here too.
+    const available = stock?.s ?? 0;
+    if (target > available) {
+      const err: any = conflict('INSUFFICIENT_INVENTORY', available > 0 ? `Solo hay ${available} unidades disponibles.` : 'Producto agotado.');
+      err.stock = available;
       throw err;
     }
     await this.db.exec(`select public.add_or_update_cart_item($1, $2, $3, $4, $2, $5)`, [cartId, userId, variantId, Math.min(999, target), randomUUID()], c);

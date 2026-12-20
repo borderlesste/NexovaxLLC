@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Check, Eye, FileText, Globe, ImageIcon, Info, Layers, Link2, Plus, Save, SlidersHorizontal, Star, Tag, Trash2, Truck, UploadCloud, Wand2, X,
+  AlertTriangle, Check, Eye, FileText, Globe, ImageIcon, Info, Layers, Link2, Plus, Save, SlidersHorizontal, Star, Tag, Trash2, Truck, UploadCloud, Wand2, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { del, errorMessage, get, post, put, upload } from '@/lib/api';
@@ -16,7 +16,7 @@ import { StatusBadge } from '@/components/ui/badge';
 import { getLocale, t } from '@/lib/i18n';
 import { productMetadataLabels } from '@/lib/product-metadata';
 import { SellerProductPreorders } from '@/components/seller/product-preorders';
-import { MediaVariantSelect } from '@/components/seller/media-variant-select';
+import { MediaVariantSelect, photosWithoutColor } from '@/components/seller/media-variant-select';
 import { ProductCard, useCardImageFit } from '@/components/shop/product-card';
 import { compressImage, fileImageSize, isLowRes, isOffRatio, ratioLabel, useImageCompression, useImageGuide } from '@/lib/image-guide';
 import { ShippingDimensions } from '@/components/seller/shipping-dimensions';
@@ -383,6 +383,8 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
   const activeCount = variants.filter((v) => v.active).length;
   const media = (existing.data ?? product)?.media ?? [];
+  // Photos the store can't match to a color (the buyer's «Comprar» follows the color of the photo on screen).
+  const noColor = new Set(product ? photosWithoutColor(media, product.variants, product.options).map((m: any) => m.id) : []);
   const cardFit = useCardImageFit();
   // Card preview: what buyers see in the catalog (main photo, title, lowest active price).
   const previewVariant = variants.filter((v) => v.active && Number(v.price) > 0).sort((a, b) => Number(a.price) - Number(b.price))[0];
@@ -556,6 +558,14 @@ export function ProductEditor({ productId }: { productId?: string }) {
             <CardHeader icon={<ImageIcon />} title={t('Medios del producto')} subtitle={t('Imagen principal y galería (máx. 8).')} />
             <div className="p-5">
               <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden onChange={(e) => onFiles(e.target.files)} />
+              {noColor.size > 0 && (
+                <p role="status" className="mb-3 flex gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900" data-photos-without-color>
+                  <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  <span>{noColor.size === 1
+                    ? t('1 foto no tiene color asignado. Elige en «Color de la foto» el color que muestra: así, cuando el comprador pase las fotos, verá si ese color está disponible.')
+                    : t('{n} fotos no tienen color asignado. Elige en «Color de la foto» el color que muestra cada una: así, cuando el comprador pase las fotos, verá si ese color está disponible.', { n: noColor.size })}</span>
+                </p>
+              )}
               <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
                 <button onClick={() => fileRef.current?.click()} disabled={uploading}
                   className="col-span-2 row-span-2 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-brand-300 bg-brand-50/40 p-4 text-center text-sm hover:bg-brand-50"
@@ -579,6 +589,9 @@ export function ProductEditor({ productId }: { productId?: string }) {
                     <div className="relative">
                       <img src={m.url} alt="" className="aspect-square w-full object-contain"
                         onLoad={(e) => { const { naturalWidth: w, naturalHeight: h } = e.currentTarget; setMediaSize((x) => (x[m.id]?.w === w && x[m.id]?.h === h ? x : { ...x, [m.id]: { w, h } })); }} />
+                      {noColor.has(m.id) && (
+                        <span className="absolute right-1 top-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900" data-photo-no-color>{t('Sin color')}</span>
+                      )}
                       {guide && mediaSize[m.id] && isLowRes(guide, mediaSize[m.id].w, mediaSize[m.id].h) && (
                         <span title={t('{w} × {h} px. Mínimo recomendado: {mw} × {mh} px.', { w: mediaSize[m.id].w, h: mediaSize[m.id].h, mw: guide.minWidth, mh: guide.minHeight })}
                           className="absolute left-1 top-1 rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">{t('Baja resolución')}</span>

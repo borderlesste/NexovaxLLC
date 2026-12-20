@@ -5038,5 +5038,12 @@
 "Cómo se separan las líneas del archivo. Usa CRLF salvo que tu banco pida LF.": "Como as linhas do arquivo são separadas. Use CRLF, a menos que o seu banco peça LF.",
 "Cómo se agrupan los retiros de las tiendas en lotes y los datos de tu empresa para los archivos del banco o PayPal.": "Como os saques das lojas são agrupados em lotes e os dados da sua empresa para os arquivos do banco ou do PayPal.",
 "Ver los lotes": "Ver os lotes",
-"Configurar pagos por lote": "Configurar pagamentos em lote"
+"Configurar pagos por lote": "Configurar pagamentos em lote",
+"1 foto no tiene color asignado. Elige en «Color de la foto» el color que muestra: así, cuando el comprador pase las fotos, verá si ese color está disponible.": "1 foto não tem cor definida. Escolha em «Cor da foto» a cor que ela mostra: assim, ao passar as fotos, o comprador verá se essa cor está disponível.",
+"{n} fotos no tienen color asignado. Elige en «Color de la foto» el color que muestra cada una: así, cuando el comprador pase las fotos, verá si ese color está disponible.": "{n} fotos não têm cor definida. Escolha em «Cor da foto» a cor que cada uma mostra: assim, ao passar as fotos, o comprador verá se essa cor está disponível.",
+"Sin color": "Sem cor",
+"Avisar a la tienda de fotos sin color": "Avisar a loja sobre fotos sem cor",
+"Una vez al día, la tienda recibe en la campana y por correo los productos publicados en varios colores con fotos sin color asignado. Al pasar esas fotos, la ficha no sabe qué color muestran y mantiene el último color elegido. Funciona con o sin la IA.": "Uma vez por dia, a loja recebe no sino e por e-mail os produtos publicados em várias cores com fotos sem cor definida. Ao passar essas fotos, a página não sabe qual cor elas mostram e mantém a última cor escolhida. Funciona com ou sem a IA.",
+"Horas de espera antes de avisar": "Horas de espera antes de avisar",
+"Tiempo para que la IA o el vendedor asignen los colores tras cambiar las fotos. Entre {a} y {b}.": "Tempo para a IA ou o vendedor definirem as cores depois de mudar as fotos. Entre {a} e {b}."
 }

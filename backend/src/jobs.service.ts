@@ -221,6 +221,15 @@ export class JobsService {
     });
   }
 
+  /** Daily (9:15 AM US Eastern): stores hear which products sold in several colors have photos without a color. */
+  @Cron('15 13 * * *')
+  photosWithoutColorNotices() {
+    return this.run('photosWithoutColorNotices', 600, async () => {
+      const n = await this.alerts.photosWithoutColorNotices();
+      return n ? `Photos-without-color notices sent to ${n} store(s)` : null;
+    });
+  }
+
   /** Followers of a store hear about its newly published products (at most once per store and day). */
   @Cron('0 */15 * * * *')
   followerNewProductNotices() {

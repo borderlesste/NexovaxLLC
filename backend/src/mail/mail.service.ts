@@ -1155,6 +1155,34 @@ export class MailService {
     });
   }
 
+  /**
+   * Products sold in several colors with photos that have no color (see AlertsService.photosWithoutColorNotices).
+   * Returns the delivery result so the job can tell a repeated notice (same products and photos) from a new one.
+   */
+  async sellerPhotosWithoutColor(sellerId: string, items: { id: string; title: string; photos: number }[], total: number, dedupeKey: string) {
+    const s = await this.sellerContact(sellerId);
+    if (!s || !items.length) return 'SKIPPED' as const;
+    const t = tr(s.locale);
+    const list = items.map((x) => `«${x.title}» (${x.photos})`).join(', ');
+    const more = total - items.length;
+    const title = t('Fotos sin color asignado', 'Photos without a color', 'Photos sans couleur', 'Foto ki pa gen koulè', 'Fotos sem cor definida');
+    const line = t(
+      `${total} producto(s) de ${s.store} tienen fotos sin color asignado: ${list}${more > 0 ? ` y ${more} más` : ''}. Elige en «Color de la foto» el color que muestra cada una: así, cuando el comprador pase las fotos, verá si ese color está disponible.`,
+      `${total} product(s) of ${s.store} have photos without a color: ${list}${more > 0 ? ` and ${more} more` : ''}. Choose the color each photo shows in “Photo color”, so shoppers browsing the photos see whether that color is available.`,
+      `${total} produit(s) de ${s.store} ont des photos sans couleur : ${list}${more > 0 ? ` et ${more} de plus` : ''}. Choisissez dans « Couleur de la photo » la couleur que montre chacune : ainsi, en faisant défiler les photos, l’acheteur verra si cette couleur est disponible.`,
+      `${total} pwodwi nan ${s.store} gen foto ki pa gen koulè: ${list}${more > 0 ? ` ak ${more} lòt` : ''}. Chwazi nan «Koulè foto a» koulè chak foto montre: konsa, lè achtè a ap pase foto yo, l ap wè si koulè sa a disponib.`,
+      `${total} produto(s) de ${s.store} têm fotos sem cor definida: ${list}${more > 0 ? ` e mais ${more}` : ''}. Escolha em «Cor da foto» a cor que cada uma mostra: assim, ao passar as fotos, o comprador verá se essa cor está disponível.`,
+    );
+    const url = items.length === 1 && total === 1 ? `${webUrl()}/vendedor/productos/${items[0].id}/editar` : `${webUrl()}/vendedor/productos`;
+    return this.send({
+      template: 'PRODUCT_PHOTOS_NO_COLOR',
+      dedupeKey, to: s.email, userId: s.ownerUserId, entityType: 'SELLER', entityId: sellerId,
+      message: layout({ locale: s.locale, subject: title, preheader: line, title,
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`),
+        cta: { label: t('Asignar colores', 'Assign colors', 'Attribuer les couleurs', 'Bay koulè yo', 'Definir cores'), url }, text: line }),
+    });
+  }
+
   /** A store the buyer follows published something new (one notice per store and day). */
   async followedStoreNewProduct(userId: string, n: { sellerId: string; store: string; storeSlug: string; productSlug: string; productTitle: string; count: number }, dedupeKey: string) {
     const u = await this.userContact(userId);

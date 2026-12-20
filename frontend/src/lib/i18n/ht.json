@@ -5037,5 +5037,12 @@
 "Cómo se separan las líneas del archivo. Usa CRLF salvo que tu banco pida LF.": "Fason liy fichye a separe. Sèvi ak CRLF sof si bank ou mande LF.",
 "Cómo se agrupan los retiros de las tiendas en lotes y los datos de tu empresa para los archivos del banco o PayPal.": "Kijan peman boutik yo mete an gwoup, ak done konpayi ou pou fichye bank la oswa PayPal.",
 "Ver los lotes": "Wè gwoup yo",
-"Configurar pagos por lote": "Konfigire peman an gwoup"
+"Configurar pagos por lote": "Konfigire peman an gwoup",
+"1 foto no tiene color asignado. Elige en «Color de la foto» el color que muestra: así, cuando el comprador pase las fotos, verá si ese color está disponible.": "1 foto pa gen koulè. Chwazi nan «Koulè foto a» koulè li montre: konsa, lè achtè a ap pase foto yo, l ap wè si koulè sa a disponib.",
+"{n} fotos no tienen color asignado. Elige en «Color de la foto» el color que muestra cada una: así, cuando el comprador pase las fotos, verá si ese color está disponible.": "{n} foto pa gen koulè. Chwazi nan «Koulè foto a» koulè chak foto montre: konsa, lè achtè a ap pase foto yo, l ap wè si koulè sa a disponib.",
+"Sin color": "San koulè",
+"Avisar a la tienda de fotos sin color": "Avèti boutik la pou foto ki pa gen koulè",
+"Una vez al día, la tienda recibe en la campana y por correo los productos publicados en varios colores con fotos sin color asignado. Al pasar esas fotos, la ficha no sabe qué color muestran y mantiene el último color elegido. Funciona con o sin la IA.": "Yon fwa pa jou, boutik la resevwa nan klòch la ak pa imèl pwodwi li pibliye an plizyè koulè ki gen foto san koulè. Lè achtè a pase foto sa yo, paj la pa konnen ki koulè yo montre epi li kenbe dènye koulè yo te chwazi a. Li mache avèk oswa san IA.",
+"Horas de espera antes de avisar": "Konbyen èdtan pou tann anvan avèti",
+"Tiempo para que la IA o el vendedor asignen los colores tras cambiar las fotos. Entre {a} y {b}.": "Tan pou IA a oswa vandè a bay koulè yo apre foto yo chanje. Ant {a} ak {b}."
 }

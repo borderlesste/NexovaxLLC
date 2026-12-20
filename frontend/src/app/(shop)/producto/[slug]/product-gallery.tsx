@@ -11,24 +11,25 @@ import { cn } from '@/lib/utils';
 type Photo = { url: string; alt?: string | null; variantId?: string | null };
 type GalleryProduct = { id: string; slug: string; title: string; images: Photo[]; isFavorite?: boolean };
 
-/** `photoUrl` is the photo of the selected color/variant; the parent remounts the gallery when the selection changes. */
-export function ProductGallery({ product, photoUrl }: {
+/**
+ * `photoUrl` is the photo on screen: the one the shopper moved to, else the photo of the selected color.
+ * Every move (arrows, thumbnails, zoom) goes through `onShow`, so the page can select the photo's color.
+ */
+export function ProductGallery({ product, photoUrl, onShow }: {
   product: GalleryProduct;
   photoUrl?: string;
+  onShow: (url: string) => void;
 }) {
   const { images, title } = product;
-  const [manualUrl, setManualUrl] = useState<string | null>(null);
   const [zoom, setZoom] = useState(false);
   // The product page always shows the whole photo (collar, soles, straps…); the «cover» crop is only for cards.
   const fit = 'CONTAIN' as const;
   const fav = useToggleFavorite();
 
-  const current = images.find((im) => im.url === manualUrl)
-    ?? images.find((im) => im.url === photoUrl)
-    ?? images[0];
+  const current = images.find((im) => im.url === photoUrl) ?? images[0];
   const index = current ? images.indexOf(current) : 0;
   const multiple = images.length > 1;
-  const move = (step: number) => setManualUrl(images[(index + step + images.length) % images.length].url);
+  const move = (step: number) => onShow(images[(index + step + images.length) % images.length].url);
   const position = (i: number) => t('Foto {i} de {n}', { i: i + 1, n: images.length });
   const arrows = multiple && (
     <div className="pointer-events-none absolute inset-x-2 top-1/2 flex -translate-y-1/2 justify-between">
@@ -62,7 +63,7 @@ export function ProductGallery({ product, photoUrl }: {
       {multiple && (
         <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
           {images.map((im, i) => (
-            <button type="button" key={im.url} onClick={() => setManualUrl(im.url)} aria-label={position(i)} aria-pressed={i === index} className={cn('size-14 shrink-0 overflow-hidden rounded-lg border-2 sm:size-16', i === index ? 'border-brand-600' : 'border-line')}>
+            <button type="button" key={im.url} onClick={() => onShow(im.url)} aria-label={position(i)} aria-pressed={i === index} className={cn('size-14 shrink-0 overflow-hidden rounded-lg border-2 sm:size-16', i === index ? 'border-brand-600' : 'border-line')}>
               <ProductImage src={im.url} alt="" sizes="64px" fit={fit} className="size-full" />
             </button>
           ))}

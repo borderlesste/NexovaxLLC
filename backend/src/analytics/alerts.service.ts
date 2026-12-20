@@ -1,4 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { createHash } from 'crypto';
+import { isColorOption } from '../common/variant-options-i18n';
 import { DbService } from '../db/db.service';
 import { badRequest, conflict, notFound } from '../common/errors';
 import { MailService } from '../mail/mail.service';
@@ -8,6 +10,30 @@ import { SettingsService } from '../settings/settings.service';
 const MIN_DROP = 0.01;
 const PRICE_NOTICE_DAYS = 7;
 const MAX_PRICE_NOTICES_PER_USER_RUN = 5;
+/** Products named in the photos-without-color notice (the rest are counted). */
+const PHOTO_NOTICE_LIST = 5;
+
+export type PhotoNoticeRow = {
+  id: string; seller_id: string; title: string; media_ids: string[];
+  options: { name: string; display_type: string | null; values: number }[];
+};
+
+/**
+ * Products that need the notice: sold in two or more colors (the color option, found like the product page
+ * finds it: a color word, else swatches) and with photos the store can't match to a color.
+ */
+export function photoNoticeProducts(rows: PhotoNoticeRow[]): PhotoNoticeRow[] {
+  return rows.filter((r) => {
+    const color = r.options.find((o) => isColorOption(o.name)) ?? r.options.find((o) => o.display_type === 'SWATCH');
+    return !!color && color.values >= 2 && r.media_ids.length > 0;
+  });
+}
+
+/** Same products with the same unmatched photos → same key: the store hears about them once, again only if they change. */
+export function photoNoticeKey(sellerId: string, products: PhotoNoticeRow[]): string {
+  const fingerprint = products.map((p) => `${p.id}:${[...p.media_ids].sort().join(',')}`).sort().join('|');
+  return `photos-no-color:${sellerId}:${createHash('sha256').update(fingerprint).digest('hex').slice(0, 24)}`;
+}
 
 /** Current price of a product: its cheapest active variant price. */
 const PRICE_SQL = (p: string) => `(select min(vpv.amount) from public.product_variants v join public.variant_price_versions vpv on vpv.variant_id = v.id and vpv.status = 'ACTIVE'
@@ -56,6 +82,49 @@ export class AlertsService {
         .sellerLowStock(r.seller_id, r.items ?? [], r.total, `low-stock:${r.seller_id}:${day}`)
         .then(() => sent++)
         .catch((e) => this.logger.warn(`low stock ${r.seller_id}: ${e.message}`));
+    }
+    return sent;
+  }
+
+  /**
+   * Daily notice (bell + e-mail) to each store with published products sold in two or more colors whose photos
+   * have no color: when the buyer moves through the photos, the page can't tell which color those show, so
+   * «Comprar» keeps the last color chosen. Products whose photos changed in the last `photoNoticeGraceHours`
+   * wait (the AI «Fotos por color» or the seller may still link them). Admin: Asistente de IA → Fotos por color.
+   */
+  async photosWithoutColorNotices() {
+    const s = await this.settings.get('catalog.ai_assistant');
+    if (!s.photoNoticeEnabled) return 0;
+    const rows = await this.db.many<PhotoNoticeRow>(
+      `select p.id, p.seller_id, p.title,
+              (select coalesce(json_agg(m.id order by m.sort_order, m.id), '[]') from public.product_media m
+                where m.product_id = p.id and m.media_role in ('COVER','GALLERY')
+                  and not exists (select 1 from public.product_variants v where v.id = m.variant_id and v.status = 'ACTIVE')) as media_ids,
+              (select coalesce(json_agg(json_build_object('name', o.name, 'display_type', o.display_type,
+                        'values', (select count(distinct a.option_value_id) from public.product_option_values ov
+                                     join public.variant_option_assignments a on a.option_value_id = ov.id
+                                     join public.product_variants v on v.id = a.variant_id and v.status = 'ACTIVE'
+                                    where ov.option_id = o.id)) order by o.sort_order, o.id), '[]')
+                 from public.product_options o where o.product_id = p.id) as options
+         from public.products p
+         join public.sellers s on s.id = p.seller_id and s.status = 'ACTIVE' and s.owner_user_id is not null
+        where p.status in ('ACTIVE', 'OUT_OF_STOCK')
+          and (select count(*) from public.product_variants v where v.product_id = p.id and v.status = 'ACTIVE') > 1
+          and exists (select 1 from public.product_media m where m.product_id = p.id and m.media_role in ('COVER','GALLERY')
+                        and not exists (select 1 from public.product_variants v where v.id = m.variant_id and v.status = 'ACTIVE'))
+          and not exists (select 1 from public.product_media m where m.product_id = p.id
+                            and greatest(m.created_at, m.updated_at) > now() - make_interval(hours => $1::int))`,
+      [s.photoNoticeGraceHours],
+    );
+    const bySeller = new Map<string, PhotoNoticeRow[]>();
+    for (const r of photoNoticeProducts(rows)) bySeller.set(r.seller_id, [...(bySeller.get(r.seller_id) ?? []), r]);
+    let sent = 0;
+    for (const [sellerId, products] of bySeller) {
+      const items = products.slice(0, PHOTO_NOTICE_LIST).map((p) => ({ id: p.id, title: p.title, photos: p.media_ids.length }));
+      await this.mail
+        .sellerPhotosWithoutColor(sellerId, items, products.length, photoNoticeKey(sellerId, products))
+        .then((r) => { if (r !== 'DUPLICATE') sent++; })
+        .catch((e) => this.logger.warn(`photos without color ${sellerId}: ${e.message}`));
     }
     return sent;
   }

@@ -2,7 +2,7 @@
  * Product page: a color click shows that color's photo and its own stock decides Buy / Add to cart.
  * Pure helpers from the web app (frontend/src/lib/variant-selection.ts).
  */
-import { photoFor, photoOptionId, pickVariant, type SelVariant } from '../../frontend/src/lib/variant-selection';
+import { photoFor, photoOptionId, photoValue, pickVariant, type SelVariant } from '../../frontend/src/lib/variant-selection';
 
 const COLOR = 'opt-color';
 const SIZE = 'opt-size';
@@ -68,5 +68,40 @@ describe('photoFor', () => {
   it('finds the photo option when the color option is not named as a color', () => {
     expect(photoOptionId(options, variants, photos, undefined)).toBe(COLOR);
     expect(photoFor(photos, variants, sel('red', '40'), 'red-40', photoOptionId(options, variants, photos, undefined))?.url).toBe('red.jpg');
+  });
+});
+
+describe('moving through the photos selects the color each photo shows', () => {
+  const photoOpt = photoOptionId(options, variants, photos, COLOR);
+  // What the product page does on each arrow / thumbnail: the photo's color, then the same pick as a color click.
+  const browse = (selected: Record<string, string>, url: string) => {
+    const value = photoValue(photos.find((p) => p.url === url), variants, photoOpt);
+    if (!photoOpt || !value || value === selected[photoOpt]) return { selected, variant: variants.find((x) => x.optionValues?.[COLOR] === selected[COLOR] && x.optionValues?.[SIZE] === selected[SIZE]) };
+    const picked = pickVariant(variants, options, selected, photoOpt, value, buyable, 'buyable');
+    const next = { ...selected, ...(picked?.optionValues ?? {}) };
+    return { selected: next, variant: picked };
+  };
+
+  it('reaching the photo of a sold-out color selects it as sold out (buttons off)', () => {
+    const r = browse({ [COLOR]: 'red', [SIZE]: '40' }, 'black.jpg');
+    expect(r.selected[COLOR]).toBe('black');
+    expect(r.variant?.stock).toBe(0);
+  });
+
+  it('going back to the photo of an available color selects a variant with stock (buttons on)', () => {
+    const r = browse({ [COLOR]: 'black', [SIZE]: '40' }, 'blue.jpg');
+    expect(r.selected[COLOR]).toBe('blue');
+    expect(buyable(r.variant!)).toBe(true);
+  });
+
+  it('a photo without a color keeps the last color chosen', () => {
+    expect(photoValue(photos[0], variants, photoOpt)).toBeUndefined();
+    const r = browse({ [COLOR]: 'black', [SIZE]: '40' }, 'cover.jpg');
+    expect(r.selected[COLOR]).toBe('black');
+    expect(r.variant?.stock).toBe(0);
+  });
+
+  it('a photo linked to a variant that is gone counts as a photo without a color', () => {
+    expect(photoValue({ url: 'x.jpg', variantId: 'deleted' }, variants, photoOpt)).toBeUndefined();
   });
 });

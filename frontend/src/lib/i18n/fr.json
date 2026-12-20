@@ -5037,5 +5037,12 @@
 "Cómo se separan las líneas del archivo. Usa CRLF salvo que tu banco pida LF.": "Façon dont les lignes du fichier sont séparées. Utilisez CRLF sauf si votre banque demande LF.",
 "Cómo se agrupan los retiros de las tiendas en lotes y los datos de tu empresa para los archivos del banco o PayPal.": "Comment les versements des boutiques sont regroupés en lots, et les données de votre entreprise pour les fichiers de la banque ou de PayPal.",
 "Ver los lotes": "Voir les lots",
-"Configurar pagos por lote": "Configurer les versements groupés"
+"Configurar pagos por lote": "Configurer les versements groupés",
+"1 foto no tiene color asignado. Elige en «Color de la foto» el color que muestra: así, cuando el comprador pase las fotos, verá si ese color está disponible.": "1 photo n’a pas de couleur. Choisissez dans « Couleur de la photo » la couleur qu’elle montre : ainsi, en faisant défiler les photos, l’acheteur verra si cette couleur est disponible.",
+"{n} fotos no tienen color asignado. Elige en «Color de la foto» el color que muestra cada una: así, cuando el comprador pase las fotos, verá si ese color está disponible.": "{n} photos n’ont pas de couleur. Choisissez dans « Couleur de la photo » la couleur que montre chacune : ainsi, en faisant défiler les photos, l’acheteur verra si cette couleur est disponible.",
+"Sin color": "Sans couleur",
+"Avisar a la tienda de fotos sin color": "Prévenir la boutique des photos sans couleur",
+"Una vez al día, la tienda recibe en la campana y por correo los productos publicados en varios colores con fotos sin color asignado. Al pasar esas fotos, la ficha no sabe qué color muestran y mantiene el último color elegido. Funciona con o sin la IA.": "Une fois par jour, la boutique reçoit dans la cloche et par e-mail ses produits publiés en plusieurs couleurs avec des photos sans couleur. En faisant défiler ces photos, la fiche ne sait pas quelle couleur elles montrent et garde la dernière couleur choisie. Fonctionne avec ou sans l’IA.",
+"Horas de espera antes de avisar": "Heures d’attente avant de prévenir",
+"Tiempo para que la IA o el vendedor asignen los colores tras cambiar las fotos. Entre {a} y {b}.": "Délai pour que l’IA ou le vendeur attribue les couleurs après un changement de photos. Entre {a} et {b}."
 }

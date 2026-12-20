@@ -18,11 +18,13 @@ export interface ProductAiSettings {
   enabled: boolean; model: string; dailyLimit: Num;
   photoColorsEnabled: boolean; photoStoreDaily: Num; photoGlobalDaily: Num; photoBatchMax: Num;
   photoMaxAttempts: Num; photoConcurrency: Num; photoDebounceSeconds: Num;
+  photoNoticeEnabled: boolean; photoNoticeGraceHours: Num;
 }
 const DEFAULTS: ProductAiSettings = {
   enabled: true, model: 'claude-haiku-5-5', dailyLimit: 30,
   photoColorsEnabled: true, photoStoreDaily: 20, photoGlobalDaily: 300, photoBatchMax: 200,
   photoMaxAttempts: 3, photoConcurrency: 2, photoDebounceSeconds: 20,
+  photoNoticeEnabled: true, photoNoticeGraceHours: 2,
 };
 const num = (s: string): Num => Number(s.replace(/[^\d]/g, '')) || '';
 
@@ -138,6 +140,18 @@ function PhotoColors({ live, v, set }: { live: boolean; v: ProductAiSettings; se
         </Field>
         <Field label={t('Segundos de espera tras guardar')} hint={t('Un solo análisis para varios cambios seguidos. Entre {a} y {b}.', { a: 5, b: 600 })}>
           <Input inputMode="numeric" value={String(v.photoDebounceSeconds)} onChange={(e) => set({ photoDebounceSeconds: num(e.target.value) })} />
+        </Field>
+      </div>
+      <div className="grid grid-cols-1 gap-4 border-t border-line pt-4 sm:grid-cols-3" data-photo-notice>
+        <div className="flex items-start gap-3 sm:col-span-2">
+          <span className="min-w-0 flex-1">
+            <b className="block text-sm">{t('Avisar a la tienda de fotos sin color')}</b>
+            <span className="text-xs text-muted">{t('Una vez al día, la tienda recibe en la campana y por correo los productos publicados en varios colores con fotos sin color asignado. Al pasar esas fotos, la ficha no sabe qué color muestran y mantiene el último color elegido. Funciona con o sin la IA.')}</span>
+          </span>
+          <Switch checked={v.photoNoticeEnabled} onCheckedChange={(x) => set({ photoNoticeEnabled: x })} />
+        </div>
+        <Field label={t('Horas de espera antes de avisar')} hint={t('Tiempo para que la IA o el vendedor asignen los colores tras cambiar las fotos. Entre {a} y {b}.', { a: 0, b: 168 })}>
+          <Input inputMode="numeric" value={String(v.photoNoticeGraceHours)} onChange={(e) => set({ photoNoticeGraceHours: e.target.value.trim() === '0' ? 0 : num(e.target.value) })} />
         </Field>
       </div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
