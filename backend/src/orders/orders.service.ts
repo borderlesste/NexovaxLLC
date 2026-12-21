@@ -333,9 +333,11 @@ export class OrdersService {
     const ownIds = new Set(sellerOrders.map((so: any) => so.id));
     const scopedCancellations = Object.fromEntries(Object.entries(cancellations).filter(([soId]) => ownIds.has(soId)));
     const history = await this.orderHistory(scope, o, sellerOrders, scopedCancellations, activity.issues);
-    // Store pickup only (every store part chose it, or every shipment is a pickup): no carrier steps.
-    const pickupOnly = sellerOrders.length > 0 && sellerOrders.every((so: any) => so.service_token === 'PICKUP')
-      || (shipments.length > 0 && shipments.every((s: any) => s.actual_carrier_code === 'PICKUP'));
+    // Store pickup only: once shipped, what the seller actually registered decides (a pickup order sent
+    // with a carrier or a label keeps the carrier steps); before that, what the buyer chose at checkout.
+    const pickupOnly = shipments.length > 0
+      ? shipments.every((s: any) => s.actual_carrier_code === 'PICKUP')
+      : sellerOrders.length > 0 && sellerOrders.every((so: any) => so.service_token === 'PICKUP');
     const timeline = this.buildTimeline(o, shipments, pickupOnly);
     // A seller only sees its own part of a multi-store order: its seller-order totals,
     // never the whole basket, and no payment instrument details.

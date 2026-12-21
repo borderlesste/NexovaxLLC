@@ -24,8 +24,8 @@ import { OrderLocalEquivalent } from '@/components/shop/local-price';
 type Role = 'customer' | 'seller' | 'admin';
 
 const STEP_ICONS: Record<string, typeof Check> = { CONFIRMED: Check, PREPARING: Package, SHIPPED: Truck, OUT_FOR_DELIVERY: Truck, DELIVERED: PackageCheck };
-/** Store pickup: chosen at checkout (service PICKUP) or registered as a PICKUP shipment. */
-export const isStorePickup = (so: any) => so?.shippingMethod?.code === 'PICKUP' || (so?.shipments ?? []).some((s: any) => s.storePickup);
+/** Store pickup: once shipped, what the seller registered (a carrier or label shipment is not a pickup); before, the buyer's choice. */
+export const isStorePickup = (so: any) => (so?.shipments?.length ? so.shipments.every((s: any) => s.storePickup) : so?.shippingMethod?.code === 'PICKUP');
 /** One line with the store's address: street (only sent for pickup), city, region and country. */
 const pickupPlace = (o: any) => [o?.line1, o?.line2, cityLine(o ?? {})].filter(Boolean).join(' · ');
 /** A store part with an open or approved cancellation must not be prepared or shipped. */
