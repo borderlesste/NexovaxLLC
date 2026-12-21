@@ -23,7 +23,7 @@ import { OrderLocalEquivalent } from '@/components/shop/local-price';
 
 type Role = 'customer' | 'seller' | 'admin';
 
-const STEP_ICONS = [Check, Package, Truck, Truck, PackageCheck];
+const STEP_ICONS: Record<string, typeof Check> = { CONFIRMED: Check, PREPARING: Package, SHIPPED: Truck, OUT_FOR_DELIVERY: Truck, DELIVERED: PackageCheck };
 /** Store pickup: chosen at checkout (service PICKUP) or registered as a PICKUP shipment. */
 export const isStorePickup = (so: any) => so?.shippingMethod?.code === 'PICKUP' || (so?.shipments ?? []).some((s: any) => s.storePickup);
 /** One line with the store's address: street (only sent for pickup), city, region and country. */
@@ -108,7 +108,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
         <div className="card bg-brand-50/40 px-2 py-4 sm:p-5">
           <ol className="flex items-start justify-between">
             {order.timeline.steps.map((s: any, i: number) => {
-              const Icon = STEP_ICONS[i];
+              const Icon = STEP_ICONS[s.code] ?? Check;
               const current = order.timeline.current === s.code;
               return (
                 <li key={s.code} className="relative flex min-w-0 flex-1 flex-col items-center text-center">

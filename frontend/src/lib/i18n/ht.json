@@ -5139,5 +5139,10 @@
 "Este pedido está cancelado. Aquí tienes su detalle y su historial.": "Kòmand sa a anile. Men detay li ak istorik li.",
 "El comprador ya retiró este pedido en la tienda. Aquí tienes su detalle y su historial.": "Achtè a deja ranmase kòmand sa a nan boutik la. Men detay li ak istorik li.",
 "Este pedido ya fue entregado. Aquí tienes su detalle y su historial.": "Kòmand sa a deja livre. Men detay li ak istorik li.",
-"Prepara el pedido y confirma el retiro con el código que muestra el comprador.": "Prepare kòmand lan epi konfime ranmasaj la ak kòd achtè a montre w."
+"Prepara el pedido y confirma el retiro con el código que muestra el comprador.": "Prepare kòmand lan epi konfime ranmasaj la ak kòd achtè a montre w.",
+"Listo para retirar": "Pare pou ranmase",
+"Retirado en la tienda": "Ranmase nan boutik la",
+"La tienda dejó el pedido listo para retirar.": "Boutik la mete kòmand lan pare pou ranmase.",
+"El comprador confirmó que retiró el pedido en la tienda.": "Achtè a konfime li ranmase kòmand lan nan boutik la.",
+"El comprador confirmó que recibió el paquete.": "Achtè a konfime li resevwa koli a."
 }

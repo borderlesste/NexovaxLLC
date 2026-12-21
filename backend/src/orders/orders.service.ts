@@ -43,6 +43,16 @@ const TRACKING_LABELS: Record<string, string> = {
   RETURNED: 'Devuelto al remitente',
 };
 
+/** Store pickup reads as pickup, not as a parcel: labels and the sentences older events were saved with. */
+const PICKUP_LABELS: Record<string, string> = { IN_TRANSIT: 'Listo para retirar', OUT_FOR_DELIVERY: 'Listo para retirar', DELIVERED: 'Retirado en la tienda' };
+const PICKUP_READY_DETAIL = 'La tienda dejó el pedido listo para retirar.';
+const PICKUP_BUYER_CONFIRMED_DETAIL = 'El comprador confirmó que retiró el pedido en la tienda.';
+const pickupEventDetail = (detail: string | null) =>
+  !detail ? detail
+    : /^El vendedor despachó el paquete con /.test(detail) ? PICKUP_READY_DETAIL
+      : detail === 'El comprador confirmó que recibió el paquete.' ? PICKUP_BUYER_CONFIRMED_DETAIL
+        : detail;
+
 const RETURN_LABELS: Record<string, string> = {
   REQUESTED: 'Solicitada', UNDER_REVIEW: 'En revisión', APPROVED: 'Aprobada', AWAITING_SHIPMENT: 'Esperando envío del cliente', IN_TRANSIT: 'En camino a la tienda',
   RECEIVED: 'Recibida por la tienda', INSPECTING: 'En inspección', REFUND_PENDING: 'Reembolso pendiente', CLOSED: 'Cerrada', REJECTED: 'Rechazada', CANCELLED: 'Cancelada',
@@ -323,7 +333,10 @@ export class OrdersService {
     const ownIds = new Set(sellerOrders.map((so: any) => so.id));
     const scopedCancellations = Object.fromEntries(Object.entries(cancellations).filter(([soId]) => ownIds.has(soId)));
     const history = await this.orderHistory(scope, o, sellerOrders, scopedCancellations, activity.issues);
-    const timeline = this.buildTimeline(o, shipments);
+    // Store pickup only (every store part chose it, or every shipment is a pickup): no carrier steps.
+    const pickupOnly = sellerOrders.length > 0 && sellerOrders.every((so: any) => so.service_token === 'PICKUP')
+      || (shipments.length > 0 && shipments.every((s: any) => s.actual_carrier_code === 'PICKUP'));
+    const timeline = this.buildTimeline(o, shipments, pickupOnly);
     // A seller only sees its own part of a multi-store order: its seller-order totals,
     // never the whole basket, and no payment instrument details.
     const sum = (k: string) => fromMinor(sellerOrders.reduce((acc: bigint, so: any) => acc + BigInt(toMinor(so[k] ?? 0)), 0n));
@@ -426,7 +439,10 @@ export class OrdersService {
               return scope.kind === 'customer' ? { pickupCode: open ? s.pickup_code : null } : { canConfirmPickup: open };
             })(),
             deliveredAt: s.delivered_at,
-            events: (s.events ?? []).map((e: any) => ({ ...e, label: TRACKING_LABELS[e.status] ?? e.status })),
+            events: (s.events ?? []).map((e: any) =>
+              s.actual_carrier_code === 'PICKUP'
+                ? { ...e, label: PICKUP_LABELS[e.status] ?? TRACKING_LABELS[e.status] ?? e.status, detail: pickupEventDetail(e.detail) }
+                : { ...e, label: TRACKING_LABELS[e.status] ?? e.status }),
           })),
       })),
       timeline,
@@ -537,7 +553,7 @@ export class OrdersService {
     };
   }
 
-  private buildTimeline(o: any, shipments: any[]) {
+  private buildTimeline(o: any, shipments: any[], pickupOnly = false) {
     const steps = [
       { code: 'CONFIRMED', label: 'Pedido confirmado', at: o.paid_at },
       { code: 'PREPARING', label: 'Preparando', at: null as any },
@@ -552,7 +568,13 @@ export class OrdersService {
     if (steps[4].at && !steps[3].at) steps[3].at = steps[4].at;
     let current = 0;
     steps.forEach((s, i) => s.at && (current = i));
-    return { steps: steps.map((s, i) => ({ ...s, done: !!s.at || i < current })), current: steps[current].code };
+    const all = steps.map((s, i) => ({ ...s, done: !!s.at || i < current }));
+    if (!pickupOnly) return { steps: all, current: steps[current].code };
+    // Pickup: confirmed → preparing → ready for pickup → picked up (no "on the way" step).
+    const pickupSteps = all
+      .filter((s) => s.code !== 'OUT_FOR_DELIVERY')
+      .map((s) => (s.code === 'SHIPPED' ? { ...s, label: 'Listo para retirar' } : s.code === 'DELIVERED' ? { ...s, label: 'Retirado' } : s));
+    return { steps: pickupSteps, current: steps[current].code === 'OUT_FOR_DELIVERY' ? 'SHIPPED' : steps[current].code };
   }
 
   // ------------------------------------------------------------------ fulfillment (seller)
@@ -758,7 +780,7 @@ export class OrdersService {
           await this.db.exec(`select public.dispatch_shipment($1)`, [p.id], c);
           const tr = await this.db.one(`select id from public.shipment_trackings where shipment_id = $1 order by created_at desc limit 1`, [p.id], c);
           if (provider) await this.db.exec(`update public.shipment_trackings set provider_tracking_id = $2 where id = $1`, [tr!.id, provider], c);
-          await this.trackingEvent(c, tr!.id, 'IN_TRANSIT', `El vendedor despachó el paquete con ${carrierName}.`, p.from_city, { sellerUserId: actorUserId });
+          await this.trackingEvent(c, tr!.id, 'IN_TRANSIT', carrier.code === 'PICKUP' ? PICKUP_READY_DETAIL : `El vendedor despachó el paquete con ${carrierName}.`, p.from_city, { sellerUserId: actorUserId });
         });
         await this.settlement.settle(p.id, actorUserId);
         if (provider) this.shipping.watchManualTracking(provider, tracking, p.id).catch(() => undefined);
@@ -909,7 +931,7 @@ export class OrdersService {
     if (status === 'DELIVERED' ? scope.kind !== 'customer' : scope.kind === 'customer') throw forbidden();
     const applied = await this.db.tx(async (c) => {
       const s = await this.db.one(
-        `select sh.id, sh.seller_id, sh.order_id, sh.shipped_at, sh.status, o.customer_id,
+        `select sh.id, sh.seller_id, sh.order_id, sh.shipped_at, sh.status, sh.actual_carrier_code, o.customer_id,
                 st.id as tracking_id, st.provider_tracking_id, st.current_status,
                 (exists (select 1 from public.sellers own where own.id = sh.seller_id and own.owner_user_id = o.customer_id)
                  or exists (select 1 from public.seller_members m where m.seller_id = sh.seller_id and m.user_id = o.customer_id and m.status = 'ACTIVE'))
@@ -942,7 +964,8 @@ export class OrdersService {
         : scope.kind === 'seller'
           ? { sellerUserId: scope.userId }
           : undefined;
-      await this.trackingEvent(c, s.tracking_id, status, detail?.trim() || labels[status], city, actor);
+      const auto = s.actual_carrier_code === 'PICKUP' && status === 'DELIVERED' ? PICKUP_BUYER_CONFIRMED_DETAIL : labels[status];
+      await this.trackingEvent(c, s.tracking_id, status, detail?.trim() || auto, city, actor);
       if (status === 'DELIVERED') await this.releaseDeliveredFunds(c, s.order_id);
       return true;
     });

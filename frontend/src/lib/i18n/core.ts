@@ -52,7 +52,13 @@ export function translate(locale: Locale, es: string, vars: Record<string, strin
     const dict = d ?? EMPTY;
     s = dict.own[es] ?? dict.extra[es] ?? es;
   }
-  if (locale !== 'es' && s === es) for (const [re, rep] of PATTERNS[locale]) if (re.test(es)) { s = es.replace(re, rep); break; }
+  if (locale !== 'es' && s === es) {
+    // Values inside the sentence (e.g. a carrier name saved in Spanish) are translated too when known.
+    const dict = d ?? EMPTY;
+    const part = (v: string) => dict.own[v] ?? dict.extra[v] ?? v;
+    for (const [re, rep] of PATTERNS[locale])
+      if (re.test(es)) { s = es.replace(re, (...m) => rep.replace(/\$(\d)/g, (_, n) => part(String(m[Number(n)] ?? '')))); break; }
+  }
   if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined || vars[k] === null ? m : String(vars[k])));
   return s;
 }

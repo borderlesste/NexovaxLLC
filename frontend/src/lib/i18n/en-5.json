@@ -2480,5 +2480,10 @@
 "Este pedido está cancelado. Aquí tienes su detalle y su historial.": "This order is cancelled. Here are its details and history.",
 "El comprador ya retiró este pedido en la tienda. Aquí tienes su detalle y su historial.": "The buyer already picked up this order at the store. Here are its details and history.",
 "Este pedido ya fue entregado. Aquí tienes su detalle y su historial.": "This order has been delivered. Here are its details and history.",
-"Prepara el pedido y confirma el retiro con el código que muestra el comprador.": "Prepare the order and confirm the pickup with the code the buyer shows you."
+"Prepara el pedido y confirma el retiro con el código que muestra el comprador.": "Prepare the order and confirm the pickup with the code the buyer shows you.",
+"Listo para retirar": "Ready for pickup",
+"Retirado en la tienda": "Picked up at the store",
+"La tienda dejó el pedido listo para retirar.": "The store has the order ready for pickup.",
+"El comprador confirmó que retiró el pedido en la tienda.": "The buyer confirmed they picked up the order at the store.",
+"El comprador confirmó que recibió el paquete.": "The buyer confirmed they received the package."
 }

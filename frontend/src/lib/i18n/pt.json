@@ -5140,5 +5140,10 @@
 "Este pedido está cancelado. Aquí tienes su detalle y su historial.": "Este pedido está cancelado. Aqui estão os detalhes e o histórico.",
 "El comprador ya retiró este pedido en la tienda. Aquí tienes su detalle y su historial.": "O comprador já retirou este pedido na loja. Aqui estão os detalhes e o histórico.",
 "Este pedido ya fue entregado. Aquí tienes su detalle y su historial.": "Este pedido já foi entregue. Aqui estão os detalhes e o histórico.",
-"Prepara el pedido y confirma el retiro con el código que muestra el comprador.": "Prepare o pedido e confirme a retirada com o código que o comprador mostrar."
+"Prepara el pedido y confirma el retiro con el código que muestra el comprador.": "Prepare o pedido e confirme a retirada com o código que o comprador mostrar.",
+"Listo para retirar": "Pronto para retirada",
+"Retirado en la tienda": "Retirado na loja",
+"La tienda dejó el pedido listo para retirar.": "A loja deixou o pedido pronto para retirada.",
+"El comprador confirmó que retiró el pedido en la tienda.": "O comprador confirmou que retirou o pedido na loja.",
+"El comprador confirmó que recibió el paquete.": "O comprador confirmou que recebeu o pacote."
 }
