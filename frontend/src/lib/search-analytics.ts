@@ -42,6 +42,15 @@ const session = () => (typeof window === 'undefined' ? undefined : window.sessio
 /** Click → purchase links live for the tab only, or 7 days with analytics consent. */
 const clickStore = () => (typeof window === 'undefined' ? undefined : analyticsAllowed() ? window.localStorage : window.sessionStorage);
 
+/** Hash added by Admin → Búsquedas and Vendedor → Estadísticas to their term links: opening them to check results is not a search. */
+export const ADMIN_PREVIEW_HASH = '#vista-previa';
+const PREVIEW = 'nx.search.preview';
+/** The term opened from the admin report (kept for the tab, so filtering or paging it is not counted either). */
+function isAdminPreview(s: Storage | undefined, key: string) {
+  if (typeof window !== 'undefined' && window.location.hash === ADMIN_PREVIEW_HASH) write(s, PREVIEW, key);
+  return read<string>(s, PREVIEW) === key;
+}
+
 /** Where the next catalog search came from (set just before navigating to /catalogo?q=). */
 export function markSearchSource(source: SearchSource) {
   write(session(), SRC, source);
@@ -56,6 +65,7 @@ export function logSearch(term: string, results: number, source?: SearchSource, 
   const key = norm(term);
   if (key.length < 2) return;
   const s = session();
+  if (isAdminPreview(s, key)) return;
   const src = source ?? read<SearchSource>(s, SRC) ?? 'CATALOG';
   write(s, SRC, null);
   const last = read<{ term: string; at: number }>(s, LAST);

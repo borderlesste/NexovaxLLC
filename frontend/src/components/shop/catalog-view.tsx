@@ -15,6 +15,7 @@ import { cn, currencySymbol } from '@/lib/utils';
 import { t, getIntlLocale, getLocale } from '@/lib/i18n';
 import { SiteSearch } from '@/components/shop/site-search';
 import { logSearch } from '@/lib/search-analytics';
+import { rememberPath } from '@/lib/analytics';
 
 const SORTS = [
   ['relevance', 'Más relevantes'],
@@ -60,6 +61,10 @@ export function CatalogView({ categorySlug }: { categorySlug?: string }) {
   useEffect(() => {
     if (term && found != null) logSearch(term, found);
   }, [term, found]);
+  // A search typed on this same page only changes ?q=, not the path, so the layout does not see it:
+  // remember it here, or opening a product from these results would not count as a click on the search.
+  const query = sp.toString();
+  useEffect(() => rememberPath(window.location.pathname, window.location.search), [query]);
   const pageHref = (n: number) => {
     const p = new URLSearchParams(sp.toString());
     if (n > 1) p.set('page', String(n));

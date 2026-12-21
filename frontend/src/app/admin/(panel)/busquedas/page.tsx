@@ -8,6 +8,7 @@ import { errorMessage, get, put } from '@/lib/api';
 import { fmtDate, fmtDateTime } from '@/lib/utils';
 import { countryName, getIntlLocale, t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
+import { ADMIN_PREVIEW_HASH } from '@/lib/search-analytics';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -30,7 +31,8 @@ const SOURCE_LABELS: Record<string, string> = {
 
 const n = (v: number) => Number(v ?? 0).toLocaleString(getIntlLocale());
 const pct = (a: number, b: number) => (b ? `${((a / b) * 100).toFixed(1)} %` : '—');
-const catalogHref = (term: string) => `/catalogo?q=${encodeURIComponent(term)}`;
+// The hash tells the catalog this is the admin checking results, so it does not count as a search.
+const catalogHref = (term: string) => `/catalogo?q=${encodeURIComponent(term)}${ADMIN_PREVIEW_HASH}`;
 
 function download(name: string, rows: (string | number)[][]) {
   const a = document.createElement('a');

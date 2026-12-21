@@ -6,12 +6,13 @@ import { get } from '@/lib/api';
 import { getIntlLocale, t } from '@/lib/i18n';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Empty } from '@/components/ui/misc';
+import { ADMIN_PREVIEW_HASH } from '@/lib/search-analytics';
 
 const n = (v: number) => Number(v ?? 0).toLocaleString(getIntlLocale());
 
 function Term({ term }: { term: string }) {
   return (
-    <Link href={`/catalogo?q=${encodeURIComponent(term)}`} target="_blank" className="inline-flex items-center gap-1 font-semibold hover:text-brand-700" title={t('Ver lo que encuentra el comprador')}>
+    <Link href={`/catalogo?q=${encodeURIComponent(term)}${ADMIN_PREVIEW_HASH}`} target="_blank" className="inline-flex items-center gap-1 font-semibold hover:text-brand-700" title={t('Ver lo que encuentra el comprador')}>
       {term} <ExternalLink className="size-3 text-muted" />
     </Link>
   );
