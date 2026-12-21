@@ -6,16 +6,19 @@ import { get } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Empty, PageLoader } from '@/components/ui/misc';
 import { t } from '@/lib/i18n';
+import { usePublicConfig } from '@/lib/config';
 
 export default function FollowedStoresPage() {
   const q = useQuery({ queryKey: ['following'], queryFn: () => get('/me/following') });
+  // Without the public store directory, the way to find stores is through their products.
+  const storeDirectory = usePublicConfig()?.storeDirectory === true;
   if (q.isLoading) return <PageLoader />;
   return (
     <div>
       <h1 className="text-3xl font-extrabold">{t('Mis tiendas')}</h1>
       <p className="text-muted">{t('Tiendas que sigues.')}</p>
       {!q.data?.length ? (
-        <div className="card mt-6"><Empty icon={<Users />} title={t('No sigues ninguna tienda')} action={<Button asChild><Link href="/vendedores">{t('Descubrir tiendas')}</Link></Button>} /></div>
+        <div className="card mt-6"><Empty icon={<Users />} title={t('No sigues ninguna tienda')} action={<Button asChild>{storeDirectory ? <Link href="/vendedores">{t('Descubrir tiendas')}</Link> : <Link href="/catalogo">{t('Explorar productos')}</Link>}</Button>} /></div>
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {q.data.map((s: any) => (

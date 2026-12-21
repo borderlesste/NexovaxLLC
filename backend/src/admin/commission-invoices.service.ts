@@ -264,6 +264,20 @@ export class CommissionInvoicesService {
   }
 
   /** Voids an invoice (kept, with the reason) and, if asked, issues a new one for the same store and month. */
+  /** Admin → Finanzas → Facturas de comisión → «Enviar al vendedor»: e-mails the invoice again to the store owner. */
+  async sendToSeller(admin: RequestUser, id: string) {
+    const inv = await this.db.one<{ status: string }>(`select status from public.nx_commission_invoices where id = $1`, [id]);
+    if (!inv) throw notFound('Factura');
+    if (inv.status !== 'ISSUED') throw badRequest('INVOICE_NOT_ISSUED', 'Solo se pueden enviar facturas emitidas (no anuladas).');
+    if (!this.mail.enabled) throw badRequest('MAIL_DISABLED', 'El envío de correos no está configurado en el servidor.');
+    const r = await this.mail.commissionInvoiceIssued(id, { resend: true });
+    if (r === 'NO_CONTACT') throw badRequest('INVOICE_SELLER_NO_EMAIL', 'La tienda no tiene un correo de contacto al que enviar la factura.');
+    if (r === 'SKIPPED' || r === 'SUPPRESSED') throw badRequest('INVOICE_EMAIL_SKIPPED', 'El correo no se envió: la tienda desactivó estos avisos, su dirección rechaza correos o las notificaciones por correo están apagadas.');
+    if (r !== 'SENT') throw badRequest('INVOICE_EMAIL_FAILED', 'No se pudo enviar el correo. Inténtalo de nuevo en unos minutos.');
+    await this.audit(admin.id, 'FINANCE.COMMISSION_INVOICE.SENT', id, {});
+    return { sent: true };
+  }
+
   async void(admin: RequestUser, id: string, dto: { reason: string; reissue?: boolean }) {
     const reason = dto.reason?.trim() ?? '';
     if (reason.length < 10) throw badRequest('INVOICE_VOID_REASON_REQUIRED', 'Explica por qué anulas la factura (al menos 10 caracteres).');

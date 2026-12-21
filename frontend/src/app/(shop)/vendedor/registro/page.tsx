@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { BadgeCheck, Building2, Check, Clock, FileText, MapPin, Store, TrendingUp, Users } from 'lucide-react';
+import { Building2, Check, FileText, MapPin, Store, TrendingUp, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -52,6 +52,10 @@ export default function SellerOnboardingPage() {
     const { taxId: _omit, ...rest } = f;
     writeDraft(Object.values(rest).some((v) => v.trim()) ? { ...rest, shipCountry } : null);
   }, [f, shipCountry, restored, seller]);
+  // A store that already exists has nothing to do here: go straight to its panel (no extra «Go to dashboard» step).
+  useEffect(() => {
+    if (seller) router.replace('/vendedor/dashboard');
+  }, [seller, router]);
   const closed = !!cfg.data && !cfg.data.sellerRegistration;
   const missing = [
     [!f.storeName.trim(), t('Nombre de la tienda')],
@@ -64,17 +68,7 @@ export default function SellerOnboardingPage() {
   ].filter(([m]) => m).map(([, l]) => l as string);
   if (loading) return <PageLoader />;
   if (!seller && me?.sellerRoleRevoked) return <SellerRoleRevoked />;
-  if (seller)
-    return (
-      <div className="mx-auto max-w-xl px-4 py-16">
-        <div className="card p-8 text-center">
-          {seller.status === 'ACTIVE' ? <BadgeCheck className="mx-auto size-14 text-emerald-500" /> : <Clock className="mx-auto size-14 text-amber-500" />}
-          <h1 className="mt-4 text-2xl font-extrabold">{seller.status === 'ACTIVE' ? t('Tu tienda está activa') : t('Tu solicitud está en revisión')}</h1>
-          <p className="mt-2 text-muted">{seller.status === 'ACTIVE' ? t('Gestiona productos, pedidos y finanzas desde tu panel.') : t('Nuestro equipo está revisando tu tienda. Mientras tanto puedes preparar tus productos.')}</p>
-          <Button className="mt-6" asChild><Link href="/vendedor/dashboard">{t('Ir al panel de vendedor')}</Link></Button>
-        </div>
-      </div>
-    );
+  if (seller) return <PageLoader />;
   const submit = async () => {
     if (!session) return router.push('/auth/registrarse?next=/vendedor/registro');
     if (missing.length) return toast.error(t('Falta completar: {a}.', { a: missing.join(', ') }));

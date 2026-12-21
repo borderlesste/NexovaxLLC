@@ -18,6 +18,8 @@ const cols = [
 /** `initial`: the config read on the server, so company and contact data are in the first HTML. */
 export function ShopFooter({ initial }: { initial?: PublicConfig | null }) {
   const cfg = usePublicConfig() ?? initial ?? undefined;
+  // The store directory link shows only when the admin turned the directory on.
+  const linksOf = (c: (typeof cols)[number]) => c.links.filter(([, h]) => h !== '/vendedores' || cfg?.storeDirectory === true);
   const social = (cfg?.social ?? []).filter((l) => SOCIAL_ICONS[l.network]);
   // Company data and texts from Admin → Configuración → Ayuda y redes → Empresa y pie de página.
   const co: Record<string, string | undefined> = cfg?.company ?? {};
@@ -44,7 +46,7 @@ export function ShopFooter({ initial }: { initial?: PublicConfig | null }) {
           <div key={c.title} className="min-w-0">
             <p className="mb-2 font-bold text-white md:mb-3">{t(c.title)}</p>
             <ul className="space-y-1.5 text-sm">
-              {c.links.map(([l, h]) => (
+              {linksOf(c).map(([l, h]) => (
                 <li key={l}><Link href={h} className="block break-words py-0.5 text-brand-200 hover:text-white">{t(l)}</Link></li>
               ))}
             </ul>

@@ -76,6 +76,16 @@ export class OrdersService {
   ) {}
 
   // ------------------------------------------------------------------ listings
+  /**
+   * Whether this viewer sees the platform commission. Staff always do; a store only when the admin keeps
+   * «Mostrar el desglose de comisión al vendedor» on (Admin → Configuración → Comisiones). Buyers never.
+   */
+  private async seesCommission(scope: OrderScope) {
+    if (scope.kind === 'customer') return false;
+    if (scope.kind !== 'seller' || !this.settings) return true;
+    return (await this.settings.get('features.seller_commission_breakdown')) === true;
+  }
+
   async list(scope: OrderScope, q: { status?: string; search?: string; page?: number; pageSize?: number; from?: string; to?: string; sellerId?: string }) {
     const params: unknown[] = [];
     const add = (v: unknown) => (params.push(v), `$${params.length}`);
@@ -92,6 +102,7 @@ export class OrdersService {
     if (q.to) where.push(`o.placed_at < ${add(q.to)}`);
     const pageSize = clampPageSize(q.pageSize, 20, 100);
     const page = clampPage(q.page);
+    const showCommission = await this.seesCommission(scope);
     // One row per seller order (customer view groups them back by order).
     const rows = await this.db.many(
       `select so.id as seller_order_id, so.public_number as seller_order_number, so.lifecycle_status, so.fulfillment_status,
@@ -140,7 +151,7 @@ export class OrdersService {
         subtotal: r.subtotal,
         shipping: r.shipping,
         tax: r.tax,
-        commission: scope.kind === 'customer' ? undefined : r.commission,
+        commission: showCommission ? r.commission : undefined,
         sellerNet: scope.kind === 'customer' ? undefined : r.seller_net,
         itemLines: r.item_lines,
         units: r.units,
@@ -315,9 +326,10 @@ export class OrdersService {
     // A seller only sees its own part of a multi-store order: its seller-order totals,
     // never the whole basket, and no payment instrument details.
     const sum = (k: string) => fromMinor(sellerOrders.reduce((acc: bigint, so: any) => acc + BigInt(toMinor(so[k] ?? 0)), 0n));
+    const showCommission = await this.seesCommission(scope);
     const totals =
       scope.kind === 'seller'
-        ? { subtotal: sum('gross_subtotal'), discount: sum('discount'), shipping: sum('shipping'), tax: sum('tax'), total: sum('total'), commission: sum('commission'), affiliate: sum('affiliate') }
+        ? { subtotal: sum('gross_subtotal'), discount: sum('discount'), shipping: sum('shipping'), tax: sum('tax'), total: sum('total'), commission: showCommission ? sum('commission') : undefined, affiliate: sum('affiliate') }
         : { subtotal: o.gross_subtotal ?? o.subtotal, discount: o.discount_total ?? '0', shipping: o.shipping_total, tax: o.tax_total, total: o.grand_total, commission: scope.kind === 'customer' ? undefined : o.commission_total,
             affiliate: scope.kind === 'customer' ? undefined : sum('affiliate') };
     const paymentView = !payment
@@ -355,7 +367,7 @@ export class OrdersService {
         canCancel: !!so.cancellable && !['REQUESTED', 'APPROVED', 'REFUNDED'].includes(cancellations[so.id]?.status),
         cancelNeedsApproval: so.fulfillment_status !== 'UNFULFILLED',
         coupon: so.coupon ?? null,
-        totals: { subtotal: so.gross_subtotal ?? so.subtotal, discount: so.discount ?? '0', shipping: so.shipping, tax: so.tax, total: so.total, commission: scope.kind === 'customer' ? undefined : so.commission,
+        totals: { subtotal: so.gross_subtotal ?? so.subtotal, discount: so.discount ?? '0', shipping: so.shipping, tax: so.tax, total: so.total, commission: showCommission ? so.commission : undefined,
           affiliate: scope.kind === 'customer' ? undefined : so.affiliate,
           sellerNet: scope.kind === 'customer' ? undefined : fromMinor(toMinor(so.seller_net) - toMinor(so.affiliate ?? 0)) },
         shippingMethod: { name: so.service_name, carrier: so.carrier_name, code: so.service_token, provider: so.shipping_provider_code ?? 'MARKETPLACE', sellerArrangedFree: so.seller_free_shipping, amount: so.shipping_amount, estimatedDays: so.estimated_days },

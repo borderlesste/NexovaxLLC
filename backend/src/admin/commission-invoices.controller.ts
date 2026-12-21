@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { IsBoolean, IsOptional, IsUUID, Matches } from 'class-validator';
 import { CurrentUser, RequestUser, requireSeller, Roles } from '../auth/auth';
 import { IsCleanText } from '../common/validators';
@@ -45,6 +46,13 @@ export class AdminCommissionInvoicesController {
   @Post('issue')
   issue(@CurrentUser() user: RequestUser, @Body() dto: IssueInvoicesDto) {
     return this.invoices.issueMonth(dto.month, { actor: user, sellerId: dto.sellerId ?? null });
+  }
+
+  @Roles('ADMIN')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post(':id/send')
+  send(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.invoices.sendToSeller(user, id);
   }
 
   @Roles('ADMIN')

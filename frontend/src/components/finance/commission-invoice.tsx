@@ -1,8 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Printer } from 'lucide-react';
-import { errorMessage, get } from '@/lib/api';
+import { useState } from 'react';
+import { ArrowLeft, Printer, Send } from 'lucide-react';
+import { toast } from 'sonner';
+import { errorMessage, get, post } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { usePublicConfig } from '@/lib/config';
 import { fmtDate, money } from '@/lib/utils';
@@ -24,9 +26,23 @@ export const monthLabel = (m: string) => {
 };
 
 /** Printable monthly commission invoice (frozen copy kept by the API). Shared by admin and seller pages. */
-export function CommissionInvoiceView({ path, backHref, backLabel }: { path: string; backHref: string; backLabel: string }) {
+/** `sendPath` (admin only): POST endpoint that e-mails the invoice to the store again («Enviar al vendedor»). */
+export function CommissionInvoiceView({ path, backHref, backLabel, sendPath }: { path: string; backHref: string; backLabel: string; sendPath?: string }) {
   const q = useQuery({ queryKey: ['commission-invoice', path], queryFn: () => get(path) });
   const cfg = usePublicConfig();
+  const [sending, setSending] = useState(false);
+  const send = async () => {
+    if (!sendPath) return;
+    setSending(true);
+    try {
+      await post(sendPath, {});
+      toast.success(t('Factura enviada al vendedor.'));
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setSending(false);
+    }
+  };
   if (q.isLoading) return <PageLoader />;
   if (q.error || !q.data) return <ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} />;
   const d = q.data;
@@ -36,7 +52,10 @@ export function CommissionInvoiceView({ path, backHref, backLabel }: { path: str
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <Button variant="outline" size="sm" asChild><Link href={backHref}><ArrowLeft /> {backLabel}</Link></Button>
-        <Button size="sm" onClick={() => window.print()}><Printer /> {t('Imprimir o guardar PDF')}</Button>
+        <div className="flex flex-wrap gap-2">
+          {sendPath && d.status === 'ISSUED' && <Button size="sm" variant="secondary" loading={sending} onClick={send} data-send-invoice><Send /> {t('Enviar al vendedor')}</Button>}
+          <Button size="sm" onClick={() => window.print()}><Printer /> {t('Imprimir o guardar PDF')}</Button>
+        </div>
       </div>
       <article data-print-area data-commission-invoice className="card mx-auto max-w-3xl p-6 text-sm sm:p-10">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">

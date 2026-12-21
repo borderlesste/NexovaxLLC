@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePublicConfig } from '@/lib/config';
 import { BadgeCheck, Box, Calendar, Grid2X2, Headphones, Info, MessageSquare, Plus, Settings, Share2, Star, Tag, Truck, Users, Zap, Check } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
@@ -25,6 +26,7 @@ export function StoreView({ initial }: { initial: any }) {
   const { session } = useAuth();
   const router = useRouter();
   const qc = useQueryClient();
+  const storeDirectory = usePublicConfig()?.storeDirectory === true;
   const requireAuth = useRequireAuth();
   const store = useQuery({ queryKey: ['store', initial.slug, !!session], queryFn: () => get(`/stores/${initial.slug}`), initialData: initial }).data;
   const [tab, setTab] = useState<'products' | 'offers' | 'new' | 'reviews' | 'about'>('products');
@@ -90,7 +92,7 @@ export function StoreView({ initial }: { initial: any }) {
 
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-5 lg:px-8">
-      <Breadcrumbs items={[{ label: t('Vendedores'), href: '/vendedores' }, { label: store.name }]} />
+      <Breadcrumbs items={storeDirectory ? [{ label: t('Vendedores'), href: '/vendedores' }, { label: store.name }] : [{ label: store.name }]} />
       <section className="relative mt-4 overflow-hidden rounded-3xl bg-gradient-to-r from-brand-100 via-brand-200 to-brand-400">
         {store.bannerUrl && <img src={store.bannerUrl} alt="" className="absolute inset-0 size-full object-cover opacity-70" />}
         <div className="relative flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-6">

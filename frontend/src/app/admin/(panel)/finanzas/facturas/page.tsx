@@ -51,6 +51,19 @@ export default function AdminCommissionInvoicesPage() {
       setBusy(false);
     }
   };
+  const [sending, setSending] = useState<string | null>(null);
+  const sendToSeller = async (id: string) => {
+    setSending(id);
+    try {
+      await post(`/admin/commission-invoices/${id}/send`, {});
+      toast.success(t('Factura enviada al vendedor.'));
+      q.refetch();
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setSending(null);
+    }
+  };
   const doVoid = async () => {
     setBusy(true);
     try {
@@ -93,7 +106,7 @@ export default function AdminCommissionInvoicesPage() {
           <Card>
             <CardHeader title={t('Facturas emitidas')} />
             {d.invoices.length ? (
-              <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
+              <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm">
                 <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Número')}</th><th>{t('Tienda')}</th><th>{t('Emitida')}</th><th>{t('Estado')}</th><th className="text-right">{t('Total')}</th><th className="pr-5" /></tr></thead>
                 <tbody className="divide-y divide-line">{d.invoices.map((i: any) => (
                   <tr key={i.id}>
@@ -102,7 +115,7 @@ export default function AdminCommissionInvoicesPage() {
                     <td className="text-muted">{fmtDate(i.issuedAt)}{i.emailedAt ? ` · ${t('enviada')}` : ''}</td>
                     <td><Badge tone={i.status === 'VOID' ? 'red' : 'green'}>{i.status === 'VOID' ? t('Anulada') : t('Emitida')}</Badge></td>
                     <td className="text-right font-semibold tabular-nums">{money(i.total, i.currency)}</td>
-                    <td className="pr-5 text-right">{i.status === 'ISSUED' && <Button size="sm" variant="ghost" onClick={() => { setVoiding(i); setReason(''); setReissue(true); }}><Ban /> {t('Anular')}</Button>}</td>
+                    <td className="pr-5 text-right">{i.status === 'ISSUED' && <div className="flex justify-end gap-1"><Button size="sm" variant="ghost" asChild><Link href={`/admin/finanzas/facturas/${i.id}`}><FileText /> {t('PDF')}</Link></Button><Button size="sm" variant="ghost" loading={sending === i.id} onClick={() => sendToSeller(i.id)} data-send-invoice><Send /> {t('Enviar al vendedor')}</Button><Button size="sm" variant="ghost" onClick={() => { setVoiding(i); setReason(''); setReissue(true); }}><Ban /> {t('Anular')}</Button></div>}</td>
                   </tr>
                 ))}</tbody></table></div>
             ) : <Empty title={t('Aún no hay facturas de este mes.')} />}

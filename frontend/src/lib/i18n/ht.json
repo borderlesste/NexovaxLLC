@@ -5117,5 +5117,15 @@
 "Ver video ({d})": "Gade videyo a ({d})",
 "Video del producto": "Videyo pwodwi a",
 "Video eliminado.": "Videyo a retire.",
-"Video subido.": "Videyo a monte."
+"Video subido.": "Videyo a monte.",
+"Ver la foto en pantalla completa": "Wè foto a sou tout ekran an",
+"Factura enviada al vendedor.": "Fakti a voye bay vandè a.",
+"Enviar al vendedor": "Voye bay vandè a",
+"PDF": "PDF",
+"Mostrar el desglose de comisión al vendedor": "Montre vandè a detay komisyon an",
+"Apagado: en Finanzas de la tienda y en el correo de nueva venta el vendedor ve sus ventas y su ganancia neta, sin el monto ni el porcentaje de la comisión. El estado de cuenta y las facturas de comisión siguen mostrando el detalle, y los cálculos no cambian.": "Etenn: nan Finans boutik la ak nan imèl nouvo vant lan, vandè a wè vant li ak benefis nèt li, san montan ni pousantaj komisyon an. Relve kont lan ak fakti komisyon yo toujou montre detay la, epi kalkil yo pa chanje.",
+"Directorio de tiendas": "Anyè boutik yo",
+"Muestra la página pública «Vendedores» con el listado de tiendas y sus enlaces en el menú, el pie de página, la portada y las tiendas. Apagado, el listado no existe; la página de cada tienda sigue abierta.": "Montre paj piblik «Vandè» a ak lis boutik yo ak lyen li yo nan meni an, anba paj la, paj dakèy la ak boutik yo. Etenn, lis la pa egziste; paj chak boutik rete ouvè.",
+"Consulta tus ventas, ganancias y retiros.": "Gade vant ou, benefis ou ak retrè ou.",
+"lo que recibes por tus productos": "sa w resevwa pou pwodwi w yo"
 }

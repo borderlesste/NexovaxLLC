@@ -5118,5 +5118,15 @@
 "Ver video ({d})": "Ver vídeo ({d})",
 "Video del producto": "Vídeo do produto",
 "Video eliminado.": "Vídeo removido.",
-"Video subido.": "Vídeo enviado."
+"Video subido.": "Vídeo enviado.",
+"Ver la foto en pantalla completa": "Ver a foto em tela cheia",
+"Factura enviada al vendedor.": "Fatura enviada ao vendedor.",
+"Enviar al vendedor": "Enviar ao vendedor",
+"PDF": "PDF",
+"Mostrar el desglose de comisión al vendedor": "Mostrar o detalhamento da comissão ao vendedor",
+"Apagado: en Finanzas de la tienda y en el correo de nueva venta el vendedor ve sus ventas y su ganancia neta, sin el monto ni el porcentaje de la comisión. El estado de cuenta y las facturas de comisión siguen mostrando el detalle, y los cálculos no cambian.": "Desligado: nas Finanças da loja e no e-mail de nova venda, o vendedor vê suas vendas e seu ganho líquido, sem o valor nem a porcentagem da comissão. O extrato e as faturas de comissão continuam mostrando o detalhe, e os cálculos não mudam.",
+"Directorio de tiendas": "Diretório de lojas",
+"Muestra la página pública «Vendedores» con el listado de tiendas y sus enlaces en el menú, el pie de página, la portada y las tiendas. Apagado, el listado no existe; la página de cada tienda sigue abierta.": "Mostra a página pública «Vendedores» com a lista de lojas e seus links no menu, no rodapé, na página inicial e nas lojas. Desligado, a lista não existe; a página de cada loja continua aberta.",
+"Consulta tus ventas, ganancias y retiros.": "Consulte suas vendas, ganhos e saques.",
+"lo que recibes por tus productos": "o que você recebe pelos seus produtos"
 }

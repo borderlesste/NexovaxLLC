@@ -5117,5 +5117,15 @@
 "Ver video ({d})": "Voir la vidéo ({d})",
 "Video del producto": "Vidéo du produit",
 "Video eliminado.": "Vidéo supprimée.",
-"Video subido.": "Vidéo envoyée."
+"Video subido.": "Vidéo envoyée.",
+"Ver la foto en pantalla completa": "Voir la photo en plein écran",
+"Factura enviada al vendedor.": "Facture envoyée au vendeur.",
+"Enviar al vendedor": "Envoyer au vendeur",
+"PDF": "PDF",
+"Mostrar el desglose de comisión al vendedor": "Afficher le détail de la commission au vendeur",
+"Apagado: en Finanzas de la tienda y en el correo de nueva venta el vendedor ve sus ventas y su ganancia neta, sin el monto ni el porcentaje de la comisión. El estado de cuenta y las facturas de comisión siguen mostrando el detalle, y los cálculos no cambian.": "Désactivé : dans les Finances de la boutique et l’e-mail de nouvelle vente, le vendeur voit ses ventes et son gain net, sans le montant ni le pourcentage de la commission. Le relevé de compte et les factures de commission gardent le détail, et les calculs ne changent pas.",
+"Directorio de tiendas": "Annuaire des boutiques",
+"Muestra la página pública «Vendedores» con el listado de tiendas y sus enlaces en el menú, el pie de página, la portada y las tiendas. Apagado, el listado no existe; la página de cada tienda sigue abierta.": "Affiche la page publique « Vendeurs » avec la liste des boutiques et ses liens dans le menu, le pied de page, l’accueil et les boutiques. Désactivé, la liste n’existe pas ; la page de chaque boutique reste ouverte.",
+"Consulta tus ventas, ganancias y retiros.": "Consultez vos ventes, gains et retraits.",
+"lo que recibes por tus productos": "ce que vous recevez pour vos produits"
 }

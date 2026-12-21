@@ -60,7 +60,6 @@ export default async function SellOnNexovaxPage() {
         {closed && <p className="mt-4 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">{t('El registro de nuevos vendedores está cerrado temporalmente. Vuelve pronto.')}</p>}
         <div className="mt-6 flex flex-wrap gap-3">
           {cta}
-          <Button asChild size="lg" variant="outline"><Link href="/vendedores">{t('Ver tiendas')}</Link></Button>
         </div>
       </section>
 

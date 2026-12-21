@@ -28,6 +28,14 @@ const HERO_DEFAULTS = {
   shareLabel: 'Comparte y gana',
 } as const;
 
+/**
+ * Default wording that must differ from the shared translation of the Spanish source: «Comprar ahora» is «Buy now» on
+ * the product page, but the hero button opens the catalog, so English reads «Shop now». The admin text still wins.
+ */
+const HERO_LOCALE_DEFAULTS: Partial<Record<keyof typeof HERO_DEFAULTS, Partial<Record<string, string>>>> = {
+  shopLabel: { en: 'Shop now' },
+};
+
 /** Colours the admin can pick for the «Comparte y gana» button (Admin → Portada). */
 const SHARE_TONE: Record<string, string> = {
   pink: 'bg-pink-600 text-white hover:bg-pink-700',
@@ -45,6 +53,7 @@ async function Hero({ hero, fallback }: { hero?: any; fallback: any[] }) {
   const locale = await getServerLocale();
   const pick = (field: keyof typeof HERO_DEFAULTS) =>
     ({ es: hero?.[field], en: hero?.[`${field}En`], fr: hero?.[`${field}Fr`], ht: hero?.[`${field}Ht`], pt: hero?.[`${field}Pt`] } as Record<string, string | undefined>)[locale]?.trim() ||
+    HERO_LOCALE_DEFAULTS[field]?.[locale] ||
     t(HERO_DEFAULTS[field]);
   const items: any[] = hero ? hero.items ?? [] : fallback;
   return (
@@ -138,7 +147,9 @@ function withSearch(sections: any[], apiKnowsSearch: boolean) {
 export default async function HomePage() {
   const t = await getT();
   const locale = await getServerLocale();
-  const data = await serverGet<any>('/home', 30);
+  const [data, cfg] = await Promise.all([serverGet<any>('/home', 30), serverGet<{ storeDirectory?: boolean }>('/config/public', 60)]);
+  // «Ver todas las tiendas» only when the public store directory is on (Admin → Configuración → General → Opciones).
+  const storeDirectory = cfg?.storeDirectory === true;
   const categories = data?.categories ?? [];
   const featured = data?.featured ?? [];
   const sections: any[] = withSearch(data?.sections ?? legacySections(data), typeof data?.searchSection === 'boolean');
@@ -216,7 +227,7 @@ export default async function HomePage() {
       case 'top_stores':
         return s.stores?.length ? (
           <section key={s.key} className={SECTION} data-home-section={s.key}>
-            <SectionHeading title={titleOf(s)} subtitle={t('Vendedores con las mejores valoraciones')} href="/vendedores" linkLabel={t('Ver todas las tiendas')} />
+            <SectionHeading title={titleOf(s)} subtitle={t('Vendedores con las mejores valoraciones')} href={storeDirectory ? '/vendedores' : undefined} linkLabel={storeDirectory ? t('Ver todas las tiendas') : undefined} />
             <StoreCards stores={s.stores} labels={{ products: (n) => t('{n} productos', { n }), noReviews: t('Sin valoraciones'), identity: t('Identidad verificada'), payout: t('Cobro verificado') }} />
           </section>
         ) : null;

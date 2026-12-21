@@ -289,6 +289,10 @@ export interface PlatformSettings {
   'features.low_stock_notices': boolean;
   /** Followers of a store get a notice (bell + e-mail, at most one per store and day) when it publishes a new product. */
   'features.follower_new_product_notices': boolean;
+  /** Public store directory (/vendedores) and every link to it (menu, footer, home, breadcrumbs). Store pages always work. */
+  'features.store_directory': boolean;
+  /** Seller panel and «new sale» e-mail show the platform commission (amount and %). Off = sellers see sales and net only. */
+  'features.seller_commission_breakdown': boolean;
   'help.faq': HelpFaq[];
   'help.sellers': { sections: HelpSection[] };
   'help.commissions': HelpCommissions;
@@ -344,6 +348,8 @@ const DEFAULTS: PlatformSettings = {
   'features.mfa_seller_payouts_required': true,
   'features.low_stock_notices': true,
   'features.follower_new_product_notices': true,
+  'features.store_directory': false,
+  'features.seller_commission_breakdown': false,
   'help.faq': [
     { q: '¿Cómo compro en NEXOVAX?', a: 'Agrega productos al carrito desde cualquier tienda, ve a "Finalizar compra", elige tu dirección, el método de envío de cada tienda y paga con el método que prefieras.' },
     { q: '¿Qué métodos de pago aceptan?', a: 'En el checkout verás los métodos activos: tarjeta de crédito o débito, transferencia bancaria y PayPal cuando está habilitado. Con transferencia reservamos tu inventario por un tiempo limitado mientras validamos el pago.' },

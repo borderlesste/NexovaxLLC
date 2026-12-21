@@ -4,6 +4,7 @@ import { IsBoolean, IsOptional } from 'class-validator';
 import { CurrentUser, RequestUser, requireSeller, Roles } from '../auth/auth';
 import { SellerCommissionDto } from './admin.controller';
 import { CategoryCommissionsService } from './category-commissions.service';
+import { SettingsService } from '../settings/settings.service';
 
 class CategoryCommissionDto extends SellerCommissionDto {
   @IsOptional() @IsBoolean() includeDescendants?: boolean;
@@ -38,11 +39,16 @@ export class AdminCategoryCommissionsController {
 @ApiTags('seller')
 @Controller('seller')
 export class SellerCategoryCommissionsController {
-  constructor(private readonly commissions: CategoryCommissionsService) {}
+  constructor(
+    private readonly commissions: CategoryCommissionsService,
+    private readonly settings: SettingsService,
+  ) {}
 
   @Get('category-commissions')
-  rates(@CurrentUser() user: RequestUser) {
+  async rates(@CurrentUser() user: RequestUser) {
     requireSeller(user, undefined, 'FINANCE');
+    // Hidden with the rest of the commission breakdown (Admin → Configuración → Comisiones).
+    if ((await this.settings.get('features.seller_commission_breakdown')) !== true) return [];
     return this.commissions.activeRates();
   }
 }

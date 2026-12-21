@@ -5,6 +5,11 @@
  */
 import { PT } from './i18n-pt';
 export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
+  "Solo se pueden enviar facturas emitidas (no anuladas).": ["Only issued (not voided) invoices can be sent.", "Seules les factures émises (non annulées) peuvent être envoyées.", "Se sèlman fakti ki emèt (ki pa anile) ki ka voye."],
+  "El envío de correos no está configurado en el servidor.": ["E-mail sending is not configured on the server.", "L’envoi d’e-mails n’est pas configuré sur le serveur.", "Voye imèl pa konfigire sou sèvè a."],
+  "La tienda no tiene un correo de contacto al que enviar la factura.": ["The store has no contact e-mail to send the invoice to.", "La boutique n’a pas d’e-mail de contact auquel envoyer la facture.", "Boutik la pa gen imèl kontak pou voye fakti a."],
+  "El correo no se envió: la tienda desactivó estos avisos, su dirección rechaza correos o las notificaciones por correo están apagadas.": ["The e-mail was not sent: the store turned these notices off, its address rejects e-mails or e-mail notifications are off.", "L’e-mail n’a pas été envoyé : la boutique a désactivé ces avis, son adresse refuse les e-mails ou les notifications par e-mail sont désactivées.", "Imèl la pa t voye: boutik la dezaktive avi sa yo, adrès li refize imèl oswa notifikasyon pa imèl yo etenn."],
+  "No se pudo enviar el correo. Inténtalo de nuevo en unos minutos.": ["The e-mail could not be sent. Try again in a few minutes.", "L’e-mail n’a pas pu être envoyé. Réessayez dans quelques minutes.", "Nou pa t ka voye imèl la. Eseye ankò nan kèk minit."],
   "Esta categoría no tiene una comisión propia vigente.": ["This category has no own commission in force.", "Cette catégorie n’a pas de commission propre en vigueur.", "Kategori sa a pa gen pwòp komisyon li an vigè."],
   "El número de identificación fiscal de EE. UU. debe tener 9 dígitos.": ["The US taxpayer identification number must have 9 digits.", "Le numéro d’identification fiscale américain doit comporter 9 chiffres.", "Nimewo idantifikasyon fiskal Etazini an dwe gen 9 chif."],
   "Un ITIN empieza por 9.": ["An ITIN starts with 9.", "Un ITIN commence par 9.", "Yon ITIN kòmanse ak 9."],

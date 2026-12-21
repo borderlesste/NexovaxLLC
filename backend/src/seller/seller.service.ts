@@ -1365,6 +1365,9 @@ export class SellerService {
   // ------------------------------------------------------------------ finance
   async finance(sellerId: string, days = 30) {
     const currency = await this.settings.currency();
+    // Admin → Configuración → Comisiones → «Mostrar el desglose de comisión al vendedor». Off: the commission amount
+    // and rate are not sent, and each sale is listed already net of commission. The figures themselves don't change.
+    const breakdown = (await this.settings.get('features.seller_commission_breakdown')) === true;
     const bal = await this.db.one(
       `select (coalesce(pending_amount,0) - ${TEST_PENDING('$1::uuid')})::text as pending, coalesce(available_amount,0)::text as available, coalesce(reserve_amount,0)::text as reserve,
               coalesce(receivable_amount,0)::text as receivable
@@ -1403,13 +1406,13 @@ export class SellerService {
     // (before, the sale already had the commission taken off and it was subtracted twice).
     const movements = await this.db.many(
       `select * from (
-         select o.placed_at as at, 'SALE' as kind, 'Venta #V-' || so.public_number as concept, (sofs.seller_entitlement_estimate + sofs.platform_commission_total)::text as amount, so.currency_code as currency, '#V-' || so.public_number as ref, null::text as status
+         select o.placed_at as at, 'SALE' as kind, 'Venta #V-' || so.public_number as concept, (sofs.seller_entitlement_estimate + case when $2::boolean then sofs.platform_commission_total else 0 end)::text as amount, so.currency_code as currency, '#V-' || so.public_number as ref, null::text as status
            from public.seller_orders so join public.orders o on o.id = so.order_id
            join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id where so.seller_id = $1 and ${soldSellerOrder('so', 'o')}
          union all
          select o.placed_at, 'COMMISSION', 'Comisión de plataforma #V-' || so.public_number, (-sofs.platform_commission_total)::text, so.currency_code, '#V-' || so.public_number, null
            from public.seller_orders so join public.orders o on o.id = so.order_id
-           join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id where so.seller_id = $1 and ${soldSellerOrder('so', 'o')} and sofs.platform_commission_total > 0
+           join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id where so.seller_id = $1 and ${soldSellerOrder('so', 'o')} and sofs.platform_commission_total > 0 and $2::boolean
          union all
          select o.placed_at, 'AFFILIATE', 'Comisión de afiliado #V-' || so.public_number, (-sofs.referral_commission_total)::text, so.currency_code, '#V-' || so.public_number, null
            from public.seller_orders so join public.orders o on o.id = so.order_id
@@ -1426,7 +1429,7 @@ export class SellerService {
          select coalesce(p.paid_at, p.requested_at), 'PAYOUT', 'Retiro #PO-' || p.public_number || ' (' || lower(p.status) || ')', (-p.requested_amount)::text, p.currency_code, '#PO-' || p.public_number, p.status
            from public.payouts p where p.seller_id = $1 and p.status not in ('CANCELLED','FAILED','REVERSED')
        ) m order by at desc limit 15`,
-      [sellerId],
+      [sellerId, breakdown],
     );
     const policy = await this.db.one(
       `select ppd.minimum_payout_amount::text as minimum, ppd.approval_mode, ppd.hold_period_seconds
@@ -1477,10 +1480,11 @@ export class SellerService {
       balances: { pending: bal?.pending ?? '0.00', available: bal?.available ?? '0.00', reserve: bal?.reserve ?? '0.00', receivable: bal?.receivable ?? '0.00' },
       /** Owed money is taken from the next released sales when Admin → Configuración has it on. */
       debtAutoRecovery: (await this.settings.get('finance.seller_balance')).autoRecoverDebt,
-      period: { gross: agg!.gross, commission: agg!.commission, affiliate: agg!.affiliate, net: agg!.net, products: agg!.products, shipping: agg!.shipping, tax: agg!.tax, refunded: agg!.refunded, orders: agg!.orders },
-      commissionRate: commissionRate ? Number(commissionRate.rate) : null,
+      commissionBreakdown: breakdown,
+      period: { gross: agg!.gross, commission: breakdown ? agg!.commission : null, affiliate: agg!.affiliate, net: agg!.net, products: agg!.products, shipping: agg!.shipping, tax: agg!.tax, refunded: agg!.refunded, orders: agg!.orders },
+      commissionRate: breakdown && commissionRate ? Number(commissionRate.rate) : null,
       /** Set when the store has its own commission in force: until when, and the global rate that comes back after. */
-      ownCommission: commissionRate?.scope === 'SELLER' ? { rate: Number(commissionRate.rate), until: commissionRate.until, globalRate: globalRate ? Number(globalRate.rate) : null } : null,
+      ownCommission: breakdown && commissionRate?.scope === 'SELLER' ? { rate: Number(commissionRate.rate), until: commissionRate.until, globalRate: globalRate ? Number(globalRate.rate) : null } : null,
       series,
       movements,
       payoutPolicy: policy ? { minimum: policy.minimum, approvalMode: policy.approval_mode, holdDays: Math.round(Number(policy.hold_period_seconds ?? 0) / 86400) } : null,

@@ -6,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Box, Building2, Coins, FileText, Landmark, Percent, ShieldCheck, ShoppingCart, SlidersHorizontal, Undo2, Wallet, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
-import { fmtDate, fmtDateTime, money, uid } from '@/lib/utils';
+import { cn, fmtDate, fmtDateTime, money, uid } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -74,11 +74,13 @@ export default function SellerFinancePage() {
     : t('Retiro {a} ({b})', { a: m.ref, b: t(PAYOUT_STATUS[m.status] ?? String(m.status ?? '').toLowerCase()) });
   const pendingReleases: { orderId: string; orderNumber: string; amount: string; releaseAt: string | null; blocked: boolean }[] = d.pendingReleases ?? [];
   const nextRelease = pendingReleases.find((r) => r.releaseAt && !r.blocked);
-  const rate = Number(d.period.products) > 0 ? Number(d.period.commission) / Number(d.period.products) : d.commissionRate;
+  // Admin → Configuración → Comisiones decides whether the store sees the commission (amount and %); off, the API sends none.
+  const breakdown = d.commissionBreakdown !== false && d.period.commission != null;
+  const rate = !breakdown ? null : Number(d.period.products) > 0 ? Number(d.period.commission) / Number(d.period.products) : d.commissionRate;
   const pct = (r: number) => `${Number((r * 100).toFixed(1))} %`;
   return (
     <>
-      <PageHeader crumbs={[{ label: t('Mi tienda') }, { label: t('Finanzas') }]} title={t('Finanzas de mi tienda')} description={t('Consulta tus ventas, ganancias, comisiones y retiros.')}
+      <PageHeader crumbs={[{ label: t('Mi tienda') }, { label: t('Finanzas') }]} title={t('Finanzas de mi tienda')} description={breakdown ? t('Consulta tus ventas, ganancias, comisiones y retiros.') : t('Consulta tus ventas, ganancias y retiros.')}
         actions={<><Button variant="secondary" asChild><Link href="/vendedor/finanzas/datos-fiscales">{t('Datos fiscales')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/finanzas/estado-de-cuenta"><FileText /> {t('Estado de cuenta')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/finanzas/facturas">{t('Facturas de comisión')}</Link></Button><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option><option value={365}>{t('Último año')}</option></Select>
           <Button onClick={() => { setF({ accountId: verified[0]?.id ?? '', amount: String(Number(reserve ? reserve.withdrawable : d.balances.available)) }); setOpen(true); }} disabled={Number(reserve ? reserve.withdrawable : d.balances.available) <= 0}><Landmark /> {t('Solicitar retiro')}</Button></>} />
       {tax.data && !tax.data.canWithdraw && (
@@ -121,11 +123,11 @@ export default function SellerFinancePage() {
           </div>
         </Card>
       )}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2', breakdown ? 'xl:grid-cols-4' : 'xl:grid-cols-3')}>
         <StatCard label={t('Ventas (brutas)')} value={money(d.period.gross, d.currency)} icon={<ShoppingCart />} hint={[t('incluye envío e impuestos'), Number(d.period.refunded) > 0 ? t('Reembolsado: {a}', { a: money(d.period.refunded, d.currency) }) : ''].filter(Boolean).join(' · ')} />
-        <StatCard label={t('Comisión de la plataforma')} value={`- ${money(d.period.commission, d.currency)}`} icon={<Box />} hint={[rate != null ? t('{a} sobre el precio de los productos', { a: pct(rate) }) : '',
-          d.ownCommission ? (d.ownCommission.until ? t('Tu comisión hoy: {a} hasta el {b} (luego {c})', { a: pct(d.ownCommission.rate), b: fmtDate(d.ownCommission.until), c: d.ownCommission.globalRate != null ? pct(d.ownCommission.globalRate) : '—' }) : t('Tu comisión hoy: {a}', { a: pct(d.ownCommission.rate) })) : ''].filter(Boolean).join(' · ')} />
-        <StatCard label={t('Ganancia neta')} value={money(d.period.net, d.currency)} icon={<Wallet />} tone="green" hint={Number(d.period.affiliate) > 0 ? [t('productos menos comisiones y afiliados'), t('Afiliados: {a}', { a: money(d.period.affiliate, d.currency) })].join(' · ') : t('productos menos comisión')} />
+        {breakdown && <StatCard label={t('Comisión de la plataforma')} value={`- ${money(d.period.commission, d.currency)}`} icon={<Box />} hint={[rate != null ? t('{a} sobre el precio de los productos', { a: pct(rate) }) : '',
+          d.ownCommission ? (d.ownCommission.until ? t('Tu comisión hoy: {a} hasta el {b} (luego {c})', { a: pct(d.ownCommission.rate), b: fmtDate(d.ownCommission.until), c: d.ownCommission.globalRate != null ? pct(d.ownCommission.globalRate) : '—' }) : t('Tu comisión hoy: {a}', { a: pct(d.ownCommission.rate) })) : ''].filter(Boolean).join(' · ')} />}
+        <StatCard label={t('Ganancia neta')} value={money(d.period.net, d.currency)} icon={<Wallet />} tone="green" hint={!breakdown ? [t('lo que recibes por tus productos'), Number(d.period.affiliate) > 0 ? t('Afiliados: {a}', { a: money(d.period.affiliate, d.currency) }) : ''].filter(Boolean).join(' · ') : Number(d.period.affiliate) > 0 ? [t('productos menos comisiones y afiliados'), t('Afiliados: {a}', { a: money(d.period.affiliate, d.currency) })].join(' · ') : t('productos menos comisión')} />
         <StatCard label={t('Saldo disponible')} value={money(d.balances.available, d.currency)} icon={<Coins />} hint={nextRelease ? t('Pendiente: {a} · se libera desde el {b}', { a: money(d.balances.pending, d.currency), b: fmtDateTime(nextRelease.releaseAt) }) : d.payoutPolicy?.holdDays ? t('Pendiente: {a} (se libera {b} días después de la entrega)', { a: money(d.balances.pending, d.currency), b: d.payoutPolicy.holdDays }) : t('Pendiente por entrega: {a}', { a: money(d.balances.pending, d.currency) })} />
       </div>
       {pendingReleases.length > 0 && (
@@ -140,7 +142,7 @@ export default function SellerFinancePage() {
           ))}</ul>
         </Card>
       )}
-      {!!categoryRates.data?.length && !d.ownCommission && (
+      {breakdown && !!categoryRates.data?.length && !d.ownCommission && (
         <Card className="mt-5 p-5 text-sm" data-category-rates>
           <p className="font-semibold">{t('Comisión por categoría')}</p>
           <p className="text-xs text-muted">{t('Estas categorías tienen una comisión distinta de la general; las demás pagan la general.')}</p>

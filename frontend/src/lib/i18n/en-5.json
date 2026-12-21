@@ -2458,5 +2458,15 @@
 "Ver video ({d})": "Watch video ({d})",
 "Video del producto": "Product video",
 "Video eliminado.": "Video removed.",
-"Video subido.": "Video uploaded."
+"Video subido.": "Video uploaded.",
+"Ver la foto en pantalla completa": "View photo full screen",
+"Factura enviada al vendedor.": "Invoice sent to the seller.",
+"Enviar al vendedor": "Send to seller",
+"PDF": "PDF",
+"Mostrar el desglose de comisión al vendedor": "Show the commission breakdown to sellers",
+"Apagado: en Finanzas de la tienda y en el correo de nueva venta el vendedor ve sus ventas y su ganancia neta, sin el monto ni el porcentaje de la comisión. El estado de cuenta y las facturas de comisión siguen mostrando el detalle, y los cálculos no cambian.": "Off: in the store's Finance page and the new-sale e-mail, sellers see their sales and net earnings, without the commission amount or percentage. The statement and the commission invoices still show the detail, and the calculations don't change.",
+"Directorio de tiendas": "Store directory",
+"Muestra la página pública «Vendedores» con el listado de tiendas y sus enlaces en el menú, el pie de página, la portada y las tiendas. Apagado, el listado no existe; la página de cada tienda sigue abierta.": "Shows the public “Sellers” page with the list of stores and its links in the menu, footer, home page and stores. Off, the list doesn't exist; each store's page stays open.",
+"Consulta tus ventas, ganancias y retiros.": "See your sales, earnings and withdrawals.",
+"lo que recibes por tus productos": "what you receive for your products"
 }

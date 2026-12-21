@@ -28,12 +28,12 @@ async function load(): Promise<SitemapData> {
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const { base } = await getSeo();
   const now = new Date();
-  const { products, stores, categories } = await load();
+  const [{ products, stores, categories }, cfg] = await Promise.all([load(), serverGet<{ storeDirectory?: boolean }>('/config/public', 3600)]);
   const at = (e: Entry) => (e.updatedAt ? new Date(e.updatedAt) : now);
   const entries: MetadataRoute.Sitemap = [
     { url: `${base}/`, lastModified: now, changeFrequency: 'daily', priority: 1 },
     { url: `${base}/catalogo`, lastModified: now, changeFrequency: 'daily', priority: 0.9 },
-    { url: `${base}/vendedores`, lastModified: now, changeFrequency: 'weekly', priority: 0.6 },
+    ...(cfg?.storeDirectory === true ? [{ url: `${base}/vendedores`, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.6 }] : []),
     { url: `${base}/ayuda`, lastModified: now, changeFrequency: 'monthly', priority: 0.4 },
     { url: `${base}/politica-de-envios`, lastModified: now, changeFrequency: 'monthly', priority: 0.4 },
     { url: `${base}/politica-de-devoluciones`, lastModified: now, changeFrequency: 'monthly', priority: 0.4 },

@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { config } from '../config';
 import { trackingLink } from '../common/tracking-links';
@@ -8,6 +8,7 @@ import { orderRef, paymentRef, payoutRef, refundRef, returnRef, ticketRef } from
 import { esc, intlLocale, mailRuntime, webUrl, ItemLine, itemsTable, itemsText, layout, Locale, money, p, Rendered, rows } from './mail.templates';
 import { orderFxSnapshot } from '../fx/fx-snapshot';
 import { DEFAULT_SECURITY_CONTROLS } from '../common/security-controls';
+import { SettingsService } from '../settings/settings.service';
 
 interface SendInput {
   template: string;
@@ -89,6 +90,7 @@ export class MailService {
   constructor(
     private readonly db: DbService,
     private readonly notifications: NotificationsService,
+    @Optional() private readonly settings?: SettingsService,
   ) {
     if (!config.resendApiKey) this.logger.warn('RESEND_API_KEY not configured: transactional e-mails are disabled.');
   }
@@ -419,6 +421,8 @@ export class MailService {
         where so.order_id = $1`,
       [orderId],
     );
+    // Admin → Configuración → Comisiones: off, the store's e-mail shows sales and earnings without the commission line.
+    const showCommission = this.settings ? (await this.settings.get('features.seller_commission_breakdown').catch(() => false)) === true : true;
     for (const so of sellerOrders) {
       const s = await this.sellerContact(so.seller_id);
       if (!s) continue;
@@ -461,7 +465,7 @@ export class MailService {
               [
                 [t('Venta de productos', 'Product sales', 'Ventes de produits', 'Vant pwodwi', 'Venda de produtos'), esc(money(so.subtotal, cur, l))],
                 ...(couponUsed ? [[t(`Cupón ${so.coupon} (ya descontado de la venta)`, `Coupon ${so.coupon} (already deducted from sales)`, `Coupon ${so.coupon} (déjà déduit des ventes)`, `Koupon ${so.coupon} (deja retire nan vant lan)`, `Cupom ${so.coupon} (já descontado da venda)`), esc(`− ${money(so.discount, cur, l)}`)] as [string, string]] : []),
-                [t('Comisión de la plataforma', 'Platform commission', 'Commission de la plateforme', 'Komisyon platfòm lan', 'Comissão da plataforma'), esc(`− ${money(so.commission, cur, l)}`)],
+                ...(showCommission ? [[t('Comisión de la plataforma', 'Platform commission', 'Commission de la plateforme', 'Komisyon platfòm lan', 'Comissão da plataforma'), esc(`− ${money(so.commission, cur, l)}`)] as [string, string]] : []),
                 [t('Ingreso estimado', 'Estimated earnings', 'Gains estimés', 'Benefis estime', 'Receita estimada'), esc(money(so.net, cur, l))],
               ],
               { boldLast: true },
@@ -968,14 +972,14 @@ export class MailService {
   }
 
   /** A monthly commission invoice was issued to the store (Vendedor → Finanzas → Facturas de comisión). */
-  async commissionInvoiceIssued(invoiceId: string) {
+  async commissionInvoiceIssued(invoiceId: string, opts: { resend?: boolean } = {}): Promise<'SENT' | 'FAILED' | 'SUPPRESSED' | 'SKIPPED' | 'DUPLICATE' | 'NOT_ISSUED' | 'NO_CONTACT'> {
     const i = await this.db.one(
       `select seller_id, number, to_char(period_month, 'YYYY-MM') as month, total::text as total, currency_code, status from public.nx_commission_invoices where id = $1`,
       [invoiceId],
     );
-    if (!i || i.status !== 'ISSUED') return;
+    if (!i || i.status !== 'ISSUED') return 'NOT_ISSUED';
     const s = await this.sellerContact(i.seller_id);
-    if (!s) return;
+    if (!s) return 'NO_CONTACT';
     const t = tr(s.locale);
     const amount = money(i.total, i.currency_code, s.locale);
     const [y, m] = i.month.split('-').map(Number);
@@ -990,7 +994,8 @@ export class MailService {
     );
     const r = await this.send({
       template: 'PAYOUT_COMMISSION_INVOICE',
-      dedupeKey: `commission-invoice:${invoiceId}`,
+      // A resend from Admin → Finanzas → Facturas de comisión is a new e-mail, not a duplicate of the first one.
+      dedupeKey: opts.resend ? `commission-invoice:${invoiceId}:resend:${randomUUID()}` : `commission-invoice:${invoiceId}`,
       to: s.email,
       userId: s.ownerUserId,
       entityType: 'SELLER',
@@ -1006,6 +1011,7 @@ export class MailService {
       }),
     });
     if (r === 'SENT') await this.db.exec(`update public.nx_commission_invoices set emailed_at = now() where id = $1`, [invoiceId]);
+    return r;
   }
 
   /** The team approved or rejected the store's tax form (W-9 / W-8BEN). */

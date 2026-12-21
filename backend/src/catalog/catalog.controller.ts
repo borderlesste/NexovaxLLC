@@ -11,6 +11,7 @@ import { CurrentUser, Public, RequestUser } from '../auth/auth';
 import { CatalogService } from './catalog.service';
 import { SettingsService } from '../settings/settings.service';
 import { PaymentsService } from '../payments/payments.service';
+import { notFound } from '../common/errors';
 
 const num = (v?: string) => (v === undefined || v === '' ? undefined : Number(v));
 const bool = (v?: string) => v === 'true' || v === '1';
@@ -60,6 +61,8 @@ export class CatalogController {
       stripePublishableKey: config.stripePublishableKey && config.stripeSecretKey ? config.stripePublishableKey : null,
       turnstileSiteKey: config.turnstileSiteKey && config.turnstileSecretKey ? config.turnstileSiteKey : null,
       sellerRegistration: s['features.seller_registration'],
+      // Public store directory (/vendedores) and its links; off by default (Admin → Configuración → General → Opciones).
+      storeDirectory: s['features.store_directory'] === true,
       productModeration: s['features.mandatory_moderation'] === true,
       // Product cards: COVER (fills the card, may trim edges) or CONTAIN (whole photo on white).
       cardImageFit: s['catalog.listing'].imageFit,
@@ -161,7 +164,9 @@ export class CatalogController {
   }
 
   @Get('sellers')
-  sellers(@Query('q') q?: string) {
+  async sellers(@Query('q') q?: string) {
+    // The store directory can be switched off in the admin; then the listing does not exist publicly.
+    if ((await this.settings.all())['features.store_directory'] !== true) throw notFound();
     return this.catalog.sellers(q);
   }
 

@@ -15,6 +15,8 @@ export interface PublicConfig {
   /** Countries the marketplace delivers to; empty = all. */
   deliveryCountries?: string[];
   sellerRegistration: boolean;
+  /** Public store directory (/vendedores) and its links (menu, footer, home, breadcrumbs). */
+  storeDirectory?: boolean;
   /** Product cards: CONTAIN (whole photo, never cropped) or COVER (fills the card, may crop). */
   cardImageFit?: 'CONTAIN' | 'COVER';
   /** Seller photo guide: recommended size (and so proportion) and the low-resolution threshold, in pixels. */

@@ -23,6 +23,7 @@ import { roleList } from '@/lib/permissions';
 import { get } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { usePublicConfig } from '@/lib/config';
 
 const NAV = [
   { href: '/', label: 'Inicio' },
@@ -121,6 +122,9 @@ export function ShopHeader() {
   const guest = useGuestCart();
   const cartCount = me ? me.counts.cart_items : session ? undefined : guest.reduce((a, l) => a + l.quantity, 0);
   const pathname = usePathname();
+  // «Vendedores» (store directory) only when the admin turned it on (Admin → Configuración → General → Opciones).
+  const storeDirectory = usePublicConfig()?.storeDirectory === true;
+  const nav = NAV.slice(1).filter((n) => storeDirectory || n.href !== '/vendedores');
   const [mobile, setMobile] = useState(false);
   useEffect(() => setMobile(false), [pathname]);
   /** The page's search box scrolled away: a compact copy shows in a row below the header. */
@@ -136,7 +140,7 @@ export function ShopHeader() {
         <nav className="hidden items-center gap-1 lg:flex">
           <Link href="/" className={cn('rounded-lg px-3 py-2 text-sm font-semibold', pathname === '/' ? 'bg-brand-50 text-brand-700' : 'hover:bg-brand-50')}>{t('Inicio')}</Link>
           <CategoriesMenu />
-          {NAV.slice(1).map((n) => (
+          {nav.map((n) => (
             <Link key={n.href} href={n.href} className={cn('rounded-lg px-3 py-2 text-sm font-semibold', pathname.startsWith(n.href.split('?')[0]) && n.href !== '/' ? 'bg-brand-50 text-brand-700' : 'hover:bg-brand-50')}>
               {t(n.label)}
             </Link>
@@ -198,7 +202,7 @@ export function ShopHeader() {
               <span>{t('Enviar a')}</span>
               <DeliveryCountrySelector compact />
             </div>
-            {[{ href: '/', label: t('Inicio') }, { href: '/catalogo', label: t('Categorías') }, ...NAV.slice(1), { href: '/cuenta/favoritos', label: 'Favoritos' }].map((n) => (
+            {[{ href: '/', label: t('Inicio') }, { href: '/catalogo', label: t('Categorías') }, ...nav, { href: '/cuenta/favoritos', label: 'Favoritos' }].map((n) => (
               <Link key={n.href} href={n.href} className="rounded-lg px-3 py-2 text-sm font-semibold hover:bg-brand-50">{t(n.label)}</Link>
             ))}
             {!me && (

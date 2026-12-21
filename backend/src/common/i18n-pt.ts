@@ -4,6 +4,11 @@
  * translateFrHt; sentences with embedded values come from PATTERNS in i18n-extra.ts (5th column).
  */
 export const PT: Record<string, string> = {
+  "Solo se pueden enviar facturas emitidas (no anuladas).": "Só é possível enviar faturas emitidas (não anuladas).",
+  "El envío de correos no está configurado en el servidor.": "O envio de e-mails não está configurado no servidor.",
+  "La tienda no tiene un correo de contacto al que enviar la factura.": "A loja não tem um e-mail de contato para onde enviar a fatura.",
+  "El correo no se envió: la tienda desactivó estos avisos, su dirección rechaza correos o las notificaciones por correo están apagadas.": "O e-mail não foi enviado: a loja desativou estes avisos, o endereço dela rejeita e-mails ou as notificações por e-mail estão desligadas.",
+  "No se pudo enviar el correo. Inténtalo de nuevo en unos minutos.": "Não foi possível enviar o e-mail. Tente novamente em alguns minutos.",
   "Falta aplicar la migración de los archivos emitidos de pagos por lote.": "Falta aplicar a migração dos arquivos emitidos de pagamentos em lote.",
   "Ya se emitieron hoy los 36 archivos NACHA permitidos para este banco. Emite el archivo mañana.": "Os 36 arquivos NACHA permitidos hoje para este banco já foram emitidos. Emita o arquivo amanhã.",
   "El archivo guardado no coincide con su huella. No lo uses y avisa a soporte técnico.": "O arquivo salvo não corresponde à sua impressão digital. Não o use e avise o suporte técnico.",
