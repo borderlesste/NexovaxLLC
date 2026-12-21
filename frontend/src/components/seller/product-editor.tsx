@@ -21,6 +21,8 @@ import { ProductCard, useCardImageFit } from '@/components/shop/product-card';
 import { compressImage, fileImageSize, isLowRes, isOffRatio, ratioLabel, useImageCompression, useImageGuide } from '@/lib/image-guide';
 import { ShippingDimensions } from '@/components/seller/shipping-dimensions';
 import { ProductTranslationsCard } from '@/components/seller/product-translations-card';
+import { ProductVideoCard } from '@/components/seller/product-video-card';
+import { uploadProductVideo, useProductVideoLimits } from '@/lib/product-video';
 import { DestinationsCard, type DestinationDraft } from '@/components/seller/destinations-card';
 import { emptyFreeShipping, FreeShippingCard, freeShippingBody, freeShippingError, type FreeShippingDraft } from '@/components/seller/free-shipping-card';
 import { isColorOption, presetsFor, quickOptions, sameOption, sameWord, swatchFor } from '@/lib/variant-words';
@@ -67,6 +69,9 @@ export function ProductEditor({ productId }: { productId?: string }) {
   // New product: photos chosen before the first save. They are shown in "Medios del producto", the AI
   // analyzes them, and they are uploaded right after the product is created (the first one is the main photo).
   const [newPhotos, setNewPhotos] = useState<File[]>([]);
+  // New product: the video chosen before the first save, uploaded right after the photos.
+  const [newVideo, setNewVideo] = useState<File | null>(null);
+  const videoLimits = useProductVideoLimits();
   const newPhotoUrls = useMemo(() => newPhotos.map((file) => URL.createObjectURL(file)), [newPhotos]);
   useEffect(() => () => newPhotoUrls.forEach((u) => URL.revokeObjectURL(u)), [newPhotoUrls]);
   /** Adds photos to the new product (at most 8) and returns the resulting list. */
@@ -175,6 +180,17 @@ export function ProductEditor({ productId }: { productId?: string }) {
           r = await upload(`/seller/products/${r.id}/media`, form);
         } catch (e) {
           toast.error(t('El producto se guardó, pero las fotos no se pudieron subir: {e}', { e: errorMessage(e) }));
+        }
+      }
+      if (!productId && newVideo && videoLimits) {
+        // The product exists now; if the video fails, the seller can upload it again from the edit page.
+        const id = toast.loading(t('Subiendo video… {p}%', { p: 0 }));
+        try {
+          const video = await uploadProductVideo(r.id, newVideo, videoLimits, (p) => toast.loading(t('Subiendo video… {p}%', { p: Math.round(p * 100) }), { id }));
+          r = { ...r, video };
+          toast.dismiss(id);
+        } catch (e) {
+          toast.error(t('El producto se guardó, pero el video no se pudo subir: {e}', { e: errorMessage(e) }), { id });
         }
       }
       if (!productId && dest.mode !== 'ALL') {
@@ -612,6 +628,8 @@ export function ProductEditor({ productId }: { productId?: string }) {
               )}
             </div>
           </Card>
+
+          <ProductVideoCard productId={productId} video={product?.video ?? null} pending={newVideo} onPending={setNewVideo} />
 
           <Card>
             <CardHeader icon={<Eye />} title={t('Vista previa en el catálogo')} subtitle={t('Así verán los compradores tu producto en las tarjetas del catálogo.')} />

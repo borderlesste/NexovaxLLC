@@ -744,6 +744,15 @@ export const PT: Record<string, string> = {
   "La plantilla CSV admite hasta 40 columnas.": "O modelo CSV aceita até 40 colunas.",
   "Cada columna de la plantilla CSV necesita un encabezado.": "Cada coluna do modelo CSV precisa de um cabeçalho.",
   "Una columna de la plantilla CSV tiene un dato desconocido.": "Uma coluna do modelo CSV tem um dado desconhecido.",
+  "Formato de video no permitido. Usa MP4, WebM o MOV.": "Formato de vídeo não permitido. Use MP4, WebM ou MOV.",
+  "El video está vacío.": "O vídeo está vazio.",
+  "No se pudo leer la duración del video.": "Não foi possível ler a duração do vídeo.",
+  "Los videos de producto están desactivados en este momento.": "Os vídeos de produto estão desativados no momento.",
+  "No se pudo preparar la subida del video. Inténtalo de nuevo.": "Não foi possível preparar o envio do vídeo. Tente novamente.",
+  "El video no terminó de subirse. Inténtalo de nuevo.": "O vídeo não terminou de ser enviado. Tente novamente.",
+  "El archivo no es un video MP4, WebM o MOV válido.": "O arquivo não é um vídeo MP4, WebM ou MOV válido.",
+  "Este video ya fue guardado.": "Este vídeo já foi salvo.",
+  "Video del producto: valor inválido.": "Vídeo do produto: valor inválido.",
 };
 
 const NOUN_PT: Record<string, string> = {

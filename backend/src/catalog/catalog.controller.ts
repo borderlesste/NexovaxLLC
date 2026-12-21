@@ -67,6 +67,8 @@ export class CatalogController {
       imageGuide: s['catalog.listing'].imageGuide,
       // Seller product editor: WebP conversion and downscaling in the browser before upload.
       imageCompression: s['catalog.listing'].imageCompression,
+      // Seller product editor: one video per product (limits in Admin → Configuración → General → Catálogo).
+      productVideo: s['catalog.listing'].video,
       // Seller product editor: "Empieza con una foto" (AI suggestions); needs the Claude key on the server.
       productAiAssistant: s['catalog.ai_assistant'].enabled && !!config.anthropicApiKey,
       maintenance: !!s['features.maintenance_mode'],

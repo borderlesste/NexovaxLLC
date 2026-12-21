@@ -1,4 +1,5 @@
 import { normalizeAcquisition } from '../admin/recruitment-kit';
+import { toProductVideo } from './product-video';
 import { PAYOUT_PROVIDER_CODE } from './payout-provider';
 import { ProductTranslationsService } from '../catalog/product-translations.service';
 import { config } from '../config';
@@ -575,7 +576,7 @@ export class SellerService {
       [productId, sellerId],
     );
     if (!p) throw notFound('Producto');
-    const [options, variants, media, attributes, review] = await Promise.all([
+    const [options, variants, media, attributes, review, video] = await Promise.all([
       this.db.many(
         `select o.id, o.name, coalesce(json_agg(json_build_object('id', v.id, 'label', v.label, 'swatch', v.swatch_value) order by v.sort_order)
                   filter (where v.id is not null), '[]') as values
@@ -608,6 +609,7 @@ export class SellerService {
         [productId],
       ),
       this.db.one(`select status, decision_reason, reviewed_at from public.product_moderation_reviews where product_id = $1 order by created_at desc limit 1`, [productId]),
+      this.db.one(`select * from public.nx_product_videos where product_id = $1`, [productId]),
     ]);
     return {
       id: p.id,
@@ -629,6 +631,7 @@ export class SellerService {
       })),
       media: media.map((m: any) => ({ id: m.id, url: mediaUrl(m.asset_id), isPrimary: m.is_primary, sortOrder: m.sort_order, variantId: m.variant_id ?? null })),
       attributes,
+      video: toProductVideo(video),
       lastReview: review,
     };
   }
@@ -943,7 +946,8 @@ export class SellerService {
    * Media changes on a live product: with mandatory moderation the product goes
    * back to review (images are content customers see).
    */
-  private async mediaChanged(c: PoolClient, productId: string, actor: string | null) {
+  /** Photos or the video changed: with mandatory moderation, a live product goes back to review. */
+  async mediaChanged(c: PoolClient, productId: string, actor: string | null) {
     const moderation = await this.settings.get('features.mandatory_moderation');
     if (!moderation) return;
     const p = await this.db.one(`select status from public.products where id = $1 for update`, [productId], c);

@@ -496,6 +496,45 @@ export class SupabaseAdminService {
     return lookupError?.status === 404 && 'code' in lookupError && lookupError.code === 'NoSuchKey';
   }
 
+  /** One-time signed URL the seller's browser PUTs a product video to (Storage keeps it valid for 2 hours). */
+  async videoUploadUrl(key: string): Promise<string> {
+    const { data, error } = await this.admin.storage.from(config.videoBucket).createSignedUploadUrl(key);
+    if (error || !data) {
+      this.logger.warn(`video upload url failed: ${error?.message}`);
+      throw new AppError('UPLOAD_FAILED', 'No se pudo preparar la subida del video. Inténtalo de nuevo.', HttpStatus.BAD_GATEWAY);
+    }
+    return data.signedUrl;
+  }
+
+  /** Size and type Storage recorded for an uploaded video, or null when nothing was uploaded under that key. */
+  async videoInfo(key: string): Promise<{ size: number; contentType: string | null } | null> {
+    const { data, error } = await this.admin.storage.from(config.videoBucket).info(key);
+    if (error || !data) return null;
+    const size = Number((data as any).size ?? (data as any).metadata?.size);
+    return Number.isFinite(size) ? { size, contentType: (data as any).contentType ?? (data as any).metadata?.mimetype ?? null } : null;
+  }
+
+  /** First bytes of an uploaded video (a byte range, never the whole file), to check its real format. */
+  async videoHead(key: string, bytes = 64): Promise<Buffer | null> {
+    const url = await this.videoSignedUrl(key, 60).catch(() => null);
+    if (!url) return null;
+    try {
+      const r = await fetch(url, { headers: { Range: `bytes=0-${bytes - 1}` }, signal: AbortSignal.timeout(15_000) });
+      if (!r.ok) return null;
+      const buf = Buffer.from(await r.arrayBuffer());
+      return buf.subarray(0, bytes);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Short-lived read URL of a product video; Storage serves byte ranges, which video players need. */
+  async videoSignedUrl(key: string, ttlSeconds: number): Promise<string> {
+    const { data, error } = await this.admin.storage.from(config.videoBucket).createSignedUrl(key, ttlSeconds);
+    if (error || !data?.signedUrl) throw new AppError('MEDIA_NOT_FOUND', 'Archivo no encontrado.', HttpStatus.NOT_FOUND);
+    return data.signedUrl;
+  }
+
   async download(bucket: string, key: string): Promise<Buffer> {
     const { data, error } = await this.admin.storage.from(bucket).download(key);
     if (error || !data) throw new AppError('MEDIA_NOT_FOUND', 'Archivo no encontrado.', HttpStatus.NOT_FOUND);

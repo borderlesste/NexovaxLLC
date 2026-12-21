@@ -23,6 +23,7 @@ import { CommissionInvoicesService } from './admin/commission-invoices.service';
 import { SellerBalanceService } from './seller/seller-balance.service';
 import { TaxFormsService } from './seller/tax-forms.service';
 import { LiveReadinessService } from './admin/live-readiness.service';
+import { ProductVideoService } from './seller/product-video.service';
 
 /**
  * Scheduled maintenance (in-process worker for the MVP):
@@ -59,7 +60,17 @@ export class JobsService {
     private readonly taxForms: TaxFormsService,
     private readonly commissionInvoices: CommissionInvoicesService,
     private readonly readiness: LiveReadinessService,
+    private readonly productVideos: ProductVideoService,
   ) {}
+
+  /** Product videos whose upload was started but never finished leave Storage. */
+  @Cron(CronExpression.EVERY_HOUR)
+  purgeAbandonedProductVideos() {
+    return this.run('purgeAbandonedProductVideos', 30, async () => {
+      const n = await this.productVideos.purgeAbandoned();
+      return n ? `Abandoned product video uploads removed: ${n}` : null;
+    });
+  }
 
   /** Production readiness: everything real money needs is configured; tells Sentry and the admins otherwise. */
   @Cron(CronExpression.EVERY_HOUR)

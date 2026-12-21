@@ -19,7 +19,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
-import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX, CATALOG_IMAGE_FITS, CATALOG_IMAGE_PX_MIN, CATALOG_IMAGE_PX_MAX, normalizeRecommendations, invalidRecommendations } from '../settings/settings.service';
+import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX, CATALOG_IMAGE_FITS, CATALOG_IMAGE_PX_MIN, CATALOG_IMAGE_PX_MAX, normalizeRecommendations, invalidRecommendations, normalizeProductVideo, invalidProductVideo } from '../settings/settings.service';
 import { normalizeReceiptTaxId, RECEIPT_TAX_ID_ELIGIBLE_TYPES } from '../orders/receipt-tax-id';
 import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import { OnboardingInput, SellerService } from '../seller/seller.service';
@@ -1292,6 +1292,9 @@ export class AdminService {
       const ic = { ...saved.imageCompression, ...((cl as any)?.imageCompression ?? {}) };
       if (typeof ic.enabled !== 'boolean' || !px(ic.maxSide) || !Number.isInteger(ic.quality) || ic.quality < 50 || ic.quality > 100)
         throw badRequest('IMAGE_COMPRESSION_INVALID', `Compresión de fotos: lado máximo entre ${CATALOG_IMAGE_PX_MIN} y ${CATALOG_IMAGE_PX_MAX} px y calidad entre 50 y 100.`);
+      const vid = { ...saved.video, ...((cl as any)?.video ?? {}) };
+      const badVideo = invalidProductVideo(vid);
+      if (badVideo) throw badRequest('PRODUCT_VIDEO_SETTINGS_INVALID', badVideo);
       const badReco = invalidRecommendations((cl as any)?.recommendations);
       if (badReco) throw badRequest('RECOMMENDATIONS_INVALID', badReco);
       if (ic.maxSide < Math.max(g.recommendedWidth, g.recommendedHeight))
@@ -1301,6 +1304,7 @@ export class AdminService {
         imageFit: fit,
         imageGuide: { recommendedWidth: g.recommendedWidth, recommendedHeight: g.recommendedHeight, minWidth: g.minWidth, minHeight: g.minHeight },
         imageCompression: { enabled: ic.enabled, maxSide: ic.maxSide, quality: ic.quality },
+        video: normalizeProductVideo(vid),
         recommendations: normalizeRecommendations({ ...saved.recommendations, ...((cl as any)?.recommendations ?? {}) }),
       };
     }

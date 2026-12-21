@@ -322,6 +322,15 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   "La plantilla CSV admite hasta 40 columnas.": ["The CSV template allows up to 40 columns.", "Le modèle CSV accepte jusqu’à 40 colonnes.", "Modèl CSV a aksepte jiska 40 kolòn."],
   "Cada columna de la plantilla CSV necesita un encabezado.": ["Each column of the CSV template needs a header.", "Chaque colonne du modèle CSV doit avoir un en-tête.", "Chak kolòn nan modèl CSV a bezwen yon tit."],
   "Una columna de la plantilla CSV tiene un dato desconocido.": ["A column of the CSV template has an unknown field.", "Une colonne du modèle CSV contient une donnée inconnue.", "Yon kolòn nan modèl CSV a gen yon done ki pa konnen."],
+  "Formato de video no permitido. Usa MP4, WebM o MOV.": ["Video format not allowed. Use MP4, WebM or MOV.", "Format vidéo non autorisé. Utilisez MP4, WebM ou MOV.", "Fòma videyo sa a pa otorize. Sèvi ak MP4, WebM oswa MOV."],
+  "El video está vacío.": ["The video is empty.", "La vidéo est vide.", "Videyo a vid."],
+  "No se pudo leer la duración del video.": ["Couldn’t read the video’s length.", "Impossible de lire la durée de la vidéo.", "Nou pa t ka li dire videyo a."],
+  "Los videos de producto están desactivados en este momento.": ["Product videos are turned off right now.", "Les vidéos de produit sont désactivées pour le moment.", "Videyo pwodwi yo dezaktive kounye a."],
+  "No se pudo preparar la subida del video. Inténtalo de nuevo.": ["Couldn’t prepare the video upload. Try again.", "Impossible de préparer l’envoi de la vidéo. Réessayez.", "Nou pa t ka prepare videyo a pou voye l. Eseye ankò."],
+  "El video no terminó de subirse. Inténtalo de nuevo.": ["The video didn’t finish uploading. Try again.", "La vidéo n’a pas fini d’être envoyée. Réessayez.", "Videyo a pa t fin monte. Eseye ankò."],
+  "El archivo no es un video MP4, WebM o MOV válido.": ["The file isn’t a valid MP4, WebM or MOV video.", "Le fichier n’est pas une vidéo MP4, WebM ou MOV valide.", "Fichye a pa yon videyo MP4, WebM oswa MOV ki valab."],
+  "Este video ya fue guardado.": ["This video was already saved.", "Cette vidéo a déjà été enregistrée.", "Videyo sa a te deja anrejistre."],
+  "Video del producto: valor inválido.": ["Product video: invalid value.", "Vidéo du produit : valeur invalide.", "Videyo pwodwi a: valè a pa valab."],
 };
 
 /** Words that appear inside the sentences below. */
@@ -435,6 +444,10 @@ export const PATTERNS: [RegExp, string, string, string, string][] = [
   [/^El retiro (PO-\d+) ya no está en este lote\.$/, 'Payout $1 is no longer in this batch.', 'Le versement $1 n’est plus dans ce lot.', 'Peman $1 an pa nan gwoup sa a ankò.', 'O saque $1 não está mais neste lote.'],
   [/^El retiro (PO-\d+) ya no está aprobado\. Quítalo del lote antes de enviarlo\.$/, 'Payout $1 is no longer approved. Remove it from the batch before sending it.', 'Le versement $1 n’est plus approuvé. Retirez-le du lot avant de l’envoyer.', 'Peman $1 an pa apwouve ankò. Retire l nan gwoup la anvan ou voye l.', 'O saque $1 não está mais aprovado. Remova-o do lote antes de enviá-lo.'],
   [/^Este retiro está en el lote (\S+)\. Gestiónalo desde Pagos por lote o quítalo del lote primero\.$/, 'This payout is in batch $1. Handle it from Batch payouts or remove it from the batch first.', 'Ce versement est dans le lot $1. Gérez-le depuis Versements groupés ou retirez-le d’abord du lot.', 'Peman sa a nan gwoup $1. Jere l nan Peman an gwoup oswa retire l nan gwoup la anvan.', 'Este saque está no lote $1. Gerencie-o em Pagamentos em lote ou remova-o do lote primeiro.'],
+  [/^El video supera (\d+) MB\.$/, "The video exceeds $1 MB.", "La vidéo dépasse $1 Mo.", "Videyo a depase $1 MB.", "O vídeo ultrapassa $1 MB."],
+  [/^El video dura más de (\d+) segundos\.$/, "The video is longer than $1 seconds.", "La vidéo dure plus de $1 secondes.", "Videyo a dire plis pase $1 segonn.", "O vídeo dura mais de $1 segundos."],
+  [/^Video del producto: la duración máxima debe ser un número entero entre (\d+) y (\d+) segundos\.$/, "Product video: the maximum length must be a whole number between $1 and $2 seconds.", "Vidéo du produit : la durée maximale doit être un nombre entier entre $1 et $2 secondes.", "Videyo pwodwi a: dire maksimòm lan dwe yon nonb antye ant $1 ak $2 segonn.", "Vídeo do produto: a duração máxima deve ser um número inteiro entre $1 e $2 segundos."],
+  [/^Video del producto: el tamaño máximo debe ser un número entero entre (\d+) y (\d+) MB\.$/, "Product video: the maximum size must be a whole number between $1 and $2 MB.", "Vidéo du produit : la taille maximale doit être un nombre entier entre $1 et $2 Mo.", "Videyo pwodwi a: gwosè maksimòm lan dwe yon nonb antye ant $1 ak $2 MB.", "Vídeo do produto: o tamanho máximo deve ser um número inteiro entre $1 e $2 MB."],
 ];
 
 const IDX = { en: 0, fr: 1, ht: 2, pt: 3 } as const;

@@ -1,5 +1,6 @@
 // HTTP acceptance checks for NX-GEO-001 (real controllers, guard and validation; data services mocked).
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() }));
+import { ProductVideoService } from '../src/seller/product-video.service';
 import { ProductTranslationsService } from '../src/catalog/product-translations.service';
 import { ProductAiService } from '../src/seller/product-ai.service';
 import { SellerBalanceService } from '../src/seller/seller-balance.service';
@@ -46,6 +47,7 @@ describe('NX-GEO-001 over HTTP', () => {
         { provide: ProductTranslationsService, useValue: any() },
         { provide: ProductAiService, useValue: any() },
         { provide: SellerBalanceService, useValue: any() },
+        { provide: ProductVideoService, useValue: any() },
         { provide: APP_GUARD, useClass: AuthGuard },
       ],
     }).compile();

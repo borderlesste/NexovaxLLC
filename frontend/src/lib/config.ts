@@ -21,6 +21,7 @@ export interface PublicConfig {
   imageGuide?: { recommendedWidth: number; recommendedHeight: number; minWidth: number; minHeight: number };
   /** Seller photos are converted to WebP and scaled down in the browser before upload. */
   imageCompression?: { enabled: boolean; maxSide: number; quality: number };
+  productVideo?: { enabled: boolean; maxSeconds: number; maxMb: number };
   /** Maintenance mode: only administrators can use the site. */
   maintenance?: boolean;
   stripePublishableKey?: string | null;

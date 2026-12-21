@@ -182,6 +182,11 @@ export interface CatalogListingSettings {
    * longest side is at most maxSide px (never up). quality is 50..100. Off = photos go up as they are.
    */
   imageCompression: { enabled: boolean; maxSide: number; quality: number };
+  /**
+   * One video per product (MP4, WebM or MOV): off/on, longest duration in seconds and largest file in MB
+   * (PRODUCT_VIDEO_SECONDS / PRODUCT_VIDEO_MB bounds; the MB ceiling is the bucket's own limit).
+   */
+  video: ProductVideoSettings;
   /** How the «También te puede interesar» / «Recomendado para ti» strips pick products. */
   recommendations: RecommendationSettings;
 }
@@ -226,6 +231,28 @@ export function invalidRecommendations(v: any): string | null {
     if (typeof n !== 'number' || !Number.isFinite(n) || n < lo || n > hi || (k !== 'categoryWeight' && !Number.isInteger(n)))
       return `${names[k]}: debe ser un número${k === 'categoryWeight' ? '' : ' entero'} entre ${lo} y ${hi}.`;
   }
+  return null;
+}
+export interface ProductVideoSettings { enabled: boolean; maxSeconds: number; maxMb: number }
+export const PRODUCT_VIDEO_SECONDS = [5, 300] as const;
+/** The upper bound matches the file size limit of the nx-product-videos bucket (migration 20261221010000). */
+export const PRODUCT_VIDEO_MB = [1, 100] as const;
+export const PRODUCT_VIDEO_DEFAULTS: ProductVideoSettings = { enabled: true, maxSeconds: 60, maxMb: 50 };
+export function normalizeProductVideo(v: any): ProductVideoSettings {
+  const d = PRODUCT_VIDEO_DEFAULTS;
+  const int = (x: unknown, [lo, hi]: readonly [number, number], def: number) => (Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi ? (x as number) : def);
+  return {
+    enabled: typeof v?.enabled === 'boolean' ? v.enabled : d.enabled,
+    maxSeconds: int(v?.maxSeconds, PRODUCT_VIDEO_SECONDS, d.maxSeconds),
+    maxMb: int(v?.maxMb, PRODUCT_VIDEO_MB, d.maxMb),
+  };
+}
+export function invalidProductVideo(v: any): string | null {
+  if (v == null) return null;
+  if (typeof v !== 'object' || typeof v.enabled !== 'boolean') return 'Video del producto: valor inválido.';
+  const ok = (x: unknown, [lo, hi]: readonly [number, number]) => Number.isInteger(x) && (x as number) >= lo && (x as number) <= hi;
+  if (!ok(v.maxSeconds, PRODUCT_VIDEO_SECONDS)) return `Video del producto: la duración máxima debe ser un número entero entre ${PRODUCT_VIDEO_SECONDS[0]} y ${PRODUCT_VIDEO_SECONDS[1]} segundos.`;
+  if (!ok(v.maxMb, PRODUCT_VIDEO_MB)) return `Video del producto: el tamaño máximo debe ser un número entero entre ${PRODUCT_VIDEO_MB[0]} y ${PRODUCT_VIDEO_MB[1]} MB.`;
   return null;
 }
 export const CATALOG_IMAGE_PX_MIN = 100;
@@ -354,7 +381,7 @@ const DEFAULTS: PlatformSettings = {
   },
   'company.info': { legalName: '', jurisdiction: '', address: '', registrationNumber: '', taxId: '', legalRepresentative: '', phone: '', supportHours: '', footerText: '' },
   'home.layout': defaultHomeLayout(),
-  'catalog.listing': { pageSize: 12, imageFit: 'COVER', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 }, recommendations: RECO_DEFAULTS },
+  'catalog.listing': { pageSize: 12, imageFit: 'COVER', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 }, video: PRODUCT_VIDEO_DEFAULTS, recommendations: RECO_DEFAULTS },
   'catalog.translation': DEFAULT_PRODUCT_TRANSLATION,
   'catalog.ai_assistant': DEFAULT_PRODUCT_AI,
   'fx.rates': DEFAULT_FX_RATES,
@@ -404,6 +431,7 @@ export class SettingsService {
     out['catalog.listing'].imageGuide = { ...DEFAULTS['catalog.listing'].imageGuide, ...(out['catalog.listing'].imageGuide ?? {}) };
     out['catalog.listing'].imageCompression = { ...DEFAULTS['catalog.listing'].imageCompression, ...(out['catalog.listing'].imageCompression ?? {}) };
     out['catalog.listing'].recommendations = normalizeRecommendations(out['catalog.listing'].recommendations);
+    out['catalog.listing'].video = normalizeProductVideo(out['catalog.listing'].video);
     out['catalog.translation'] = normalizeProductTranslation(out['catalog.translation']);
     out['catalog.ai_assistant'] = normalizeProductAi(out['catalog.ai_assistant']);
     out['fx.rates'] = normalizeFxRates(out['fx.rates']);

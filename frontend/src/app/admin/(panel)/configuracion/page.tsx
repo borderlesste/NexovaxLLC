@@ -294,6 +294,16 @@ export default function SettingsPage() {
                   <Field label={t('Calidad de compresión')} hint={t('Entre 50 y 100. Con 85 la diferencia no se nota y el archivo pesa mucho menos.')}>
                     <Input inputMode="numeric" suffix="%" value={String(s['catalog.listing']?.imageCompression?.quality ?? '')} onChange={(e) => ((patch: any) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), imageCompression: { ...(s['catalog.listing']?.imageCompression ?? {}), ...patch } }))({ quality: Number(e.target.value.replace(/[^\d]/g, '')) || '' })} />
                   </Field>
+                  <div className="flex items-start gap-3 rounded-xl border border-line p-4 sm:col-span-2">
+                    <span className="flex-1"><b className="block text-sm">{t('Video del producto')}</b><span className="text-xs text-muted">{t('Los vendedores pueden subir un video por producto (MP4, WebM o MOV). El archivo va directo al almacenamiento, sin pasar por el servidor, y en la ficha solo se descarga cuando el comprador lo reproduce. Al desactivarlo no se pueden subir videos nuevos; los ya publicados se siguen mostrando.')}</span></span>
+                    <Switch checked={s['catalog.listing']?.video?.enabled !== false} onCheckedChange={(v) => ((patch: any) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), video: { ...(s['catalog.listing']?.video ?? {}), ...patch } }))({ enabled: v })} />
+                  </div>
+                  <Field label={t('Duración máxima del video')} hint={t('Segundos. Entre {a} y {b}.', { a: 5, b: 300 })}>
+                    <Input inputMode="numeric" suffix="s" value={String(s['catalog.listing']?.video?.maxSeconds ?? '')} onChange={(e) => ((patch: any) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), video: { ...(s['catalog.listing']?.video ?? {}), ...patch } }))({ maxSeconds: Number(e.target.value.replace(/[^\d]/g, '')) || '' })} />
+                  </Field>
+                  <Field label={t('Tamaño máximo del video')} hint={t('MB. Entre {a} y {b}. Supabase debe permitir ese tamaño (Storage → Settings → Upload file size limit).', { a: 1, b: 100 })}>
+                    <Input inputMode="numeric" suffix="MB" value={String(s['catalog.listing']?.video?.maxMb ?? '')} onChange={(e) => ((patch: any) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), video: { ...(s['catalog.listing']?.video ?? {}), ...patch } }))({ maxMb: Number(e.target.value.replace(/[^\d]/g, '')) || '' })} />
+                  </Field>
                   <div className="sm:col-span-2 border-t border-line pt-4"><b className="block text-sm">{t('Recomendaciones')}</b><span className="text-xs text-muted">{t('Cómo se eligen los productos de «También te puede interesar», «Recomendado para ti» y «Completa tu compra».')}</span></div>
                   <Field label={t('Candidatos entre los que se elige')} hint={t('Se muestran productos al azar entre los mejores candidatos, dando más probabilidad a los más relevantes, para que no salgan siempre los mismos. Entre {a} y {b}.', { a: 4, b: 48 })}>
                     <Input inputMode="numeric" value={String(s['catalog.listing']?.recommendations?.poolSize ?? '')} onChange={(e) => setReco({ poolSize: numOrBlank(e.target.value.replace(/[^\d]/g, '')) })} />

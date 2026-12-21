@@ -53,6 +53,7 @@ import { AdminCategoryCommissionsController, SellerCategoryCommissionsController
 import { AdminTaxController, SellerTaxFormsController } from './seller/tax-forms.controller';
 import { ProductAiService } from './seller/product-ai.service';
 import { ProductPhotoColorsService } from './seller/product-photo-colors.service';
+import { ProductVideoService } from './seller/product-video.service';
 import { ProductPhotoColorsController } from './seller/product-photo-colors.controller';
 import { ProductImportService } from './seller/product-import.service';
 import { ProductImportController } from './seller/product-import.controller';
@@ -167,6 +168,7 @@ import { FxController } from './fx/fx.controller';
     PaidHistoryService,
     ProductAiService,
     ProductPhotoColorsService,
+    ProductVideoService,
     ProductImportService,
     PreordersService,
     MessagingService,

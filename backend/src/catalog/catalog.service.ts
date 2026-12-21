@@ -1,4 +1,5 @@
 import { cached } from '../common/single-flight';
+import { toProductVideo } from '../seller/product-video';
 import { Injectable, Logger } from '@nestjs/common';
 import { taxonomyOptionLabel } from '../common/i18n-catalog';
 import { USABLE_TRANSLATION_SQL } from './product-translations.service';
@@ -282,7 +283,7 @@ export class CatalogService {
     if (!row) throw notFound('Producto');
     const productId = row.id;
 
-    const [media, options, variants, attributes, sellerStats, ratingDist, breadcrumbs, fav] = await Promise.all([
+    const [media, options, variants, attributes, sellerStats, ratingDist, breadcrumbs, fav, video] = await Promise.all([
       this.db.many(
         `select asset_id, alt_text, variant_id from public.product_media
           where product_id = $1 and media_role in ('COVER','GALLERY') order by is_primary desc, sort_order, created_at`,
@@ -337,6 +338,7 @@ export class CatalogService {
       viewerUserId
         ? this.db.one(`select 1 as fav from public.customer_favorites where user_id = $1 and product_id = $2`, [viewerUserId, productId])
         : Promise.resolve(null),
+      this.db.one(`select asset_id, poster_asset_id, duration_seconds, width_pixels, height_pixels from public.nx_product_videos where product_id = $1`, [productId]),
     ]);
 
     const related = await this.db.many(
@@ -381,6 +383,8 @@ export class CatalogService {
       requiresShipping: row.requires_shipping,
       seo: { title: row.meta_title ?? row.title, description: row.meta_description ?? row.short_description },
       images: media.map((m: any) => ({ url: mediaUrl(m.asset_id), alt: m.alt_text ?? row.title, variantId: m.variant_id })),
+      // The product's video (one at most), shown last in the gallery; played only when the shopper taps it.
+      video: toProductVideo(video),
       options: options.map((o: any) => ({ id: o.id, code: o.code, name: o.name, displayType: o.display_type, values: o.values })),
       variants: variants.map((v: any) => ({
         id: v.id,

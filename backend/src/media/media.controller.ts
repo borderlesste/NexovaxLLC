@@ -11,6 +11,8 @@ import { config } from '../config';
 /** Widths the web can ask for (`?w=`): resized copies of public images, so a 270 px card doesn't download a 1448 px photo. */
 export const MEDIA_WIDTHS = [96, 160, 320, 480, 640, 960, 1280] as const;
 const RESIZABLE = /^image\/(jpeg|png|webp|avif)$/;
+/** Lifetime of the signed URL a product video redirects to (longer than any redirect reuse). */
+const VIDEO_URL_TTL_SECONDS = 3600;
 
 /** Small in-memory LRU for hot catalog images. */
 class Lru {
@@ -91,6 +93,14 @@ export class MediaController {
       status: string;
     }>(`select storage_bucket, storage_key, mime_type, visibility, owner_seller_id, status from public.assets where id = $1`, [id]);
     if (!asset || asset.status !== 'READY' || !asset.storage_bucket) throw notFound('Archivo');
+    // Product videos are never streamed through the API (large files, byte ranges): a short-lived signed
+    // URL of Storage serves them. The redirect itself may be reused for a few minutes.
+    if (asset.storage_bucket === config.videoBucket) {
+      if (asset.visibility !== 'PUBLIC') throw notFound('Archivo');
+      const url = await this.storage.videoSignedUrl(asset.storage_key, VIDEO_URL_TTL_SECONDS);
+      res.setHeader('Cache-Control', 'public, max-age=300');
+      return res.redirect(302, url);
+    }
     if (asset.visibility !== 'PUBLIC') {
       if (user?.status !== 'ACTIVE') throw forbidden('Archivo privado.');
       // Verification documents (ID, tax and bank papers) are for the store owner and staff only,

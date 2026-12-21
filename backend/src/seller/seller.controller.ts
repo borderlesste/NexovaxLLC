@@ -22,6 +22,8 @@ import { badRequest } from '../common/errors';
 import { AvailabilityService } from '../geo/availability';
 import { ProductTranslationsService } from '../catalog/product-translations.service';
 import { PRODUCT_AI_LOCALES, PRODUCT_AI_MAX_IMAGE_BYTES, PRODUCT_AI_MAX_IMAGES, ProductAiService } from './product-ai.service';
+import { ProductVideoService } from './product-video.service';
+import { PRODUCT_VIDEO_TYPES } from './product-video';
 
 const PHONE = /^\+?[0-9][0-9 ().-]{5,47}$/;
 const upload = { limits: { fileSize: 8 * 1024 * 1024, files: 8, fields: 10, parts: 20 } };
@@ -129,6 +131,19 @@ class VariantDto {
   @IsOptional() @ToNumber() @IsMeasure(300, 'El ancho') widthCm?: number | null;
   @IsOptional() @ToNumber() @IsMeasure(300, 'El alto') heightCm?: number | null;
 }
+/** «Video del producto», step 1: what the browser is about to upload (read from the file itself). */
+class VideoStartDto {
+  @IsIn([...PRODUCT_VIDEO_TYPES]) mimeType: string;
+  @Type(() => Number) @IsInt() @Min(1) @Max(2 * 1024 * 1024 * 1024) sizeBytes: number;
+  @Type(() => Number) @IsNumber({ maxDecimalPlaces: 3 }) @Min(0.1) @Max(3600) durationSeconds: number;
+  @IsOptional() @IsString() @MaxLength(200) fileName?: string | null;
+}
+/** Step 2 (multipart, with the optional cover frame as `poster`). */
+class VideoCompleteDto {
+  @IsUUID() assetId: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) width?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) height?: number;
+}
 class MediaVariantDto {
   @ValidateIf((_o, value) => value !== null) @IsUUID() variantId: string | null;
 }
@@ -231,6 +246,7 @@ export class SellerController {
     private readonly translations: ProductTranslationsService,
     private readonly productAi: ProductAiService,
     private readonly balances: SellerBalanceService,
+    private readonly videos: ProductVideoService,
   ) {}
 
   private sid(user: RequestUser, header?: string, area?: SellerArea) {
@@ -406,6 +422,31 @@ export class SellerController {
     const r = await this.seller.addMedia(user, this.sid(user, h, 'PRODUCTS'), id, files);
     this.productAi.schedulePhotoColors(id);
     return r;
+  }
+
+  /** One video per product: the API hands out a signed upload URL; the file goes straight to Storage. */
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('products/:id/video/upload')
+  startVideo(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VideoStartDto, @Headers('x-seller-id') h?: string) {
+    return this.videos.start(user, this.sid(user, h, 'PRODUCTS'), id, dto);
+  }
+
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('products/:id/video/complete')
+  @UseInterceptors(FileInterceptor('poster', upload))
+  completeVideo(
+    @CurrentUser() user: RequestUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: VideoCompleteDto,
+    @UploadedFile() poster?: Express.Multer.File,
+    @Headers('x-seller-id') h?: string,
+  ) {
+    return this.videos.complete(user, this.sid(user, h, 'PRODUCTS'), id, dto, poster);
+  }
+
+  @Delete('products/:id/video')
+  removeVideo(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Headers('x-seller-id') h?: string) {
+    return this.videos.remove(user, this.sid(user, h, 'PRODUCTS'), id);
   }
 
   @Delete('products/:id/media/:mediaId')

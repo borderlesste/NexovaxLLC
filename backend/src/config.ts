@@ -57,6 +57,8 @@ export const config = {
     process.env.PAYMENT_SANDBOX_ENABLED === 'true' && process.env.NODE_ENV !== 'production' && (process.env.PAYMENT_ENVIRONMENT ?? 'TEST') !== 'LIVE' &&
     !secret('STRIPE_SECRET_KEY', 'stripe_secret_key')?.startsWith('sk_live_'),
   mediaBucket: 'rd-product-images',
+  /** Product videos: private; the seller's browser uploads with a signed URL, shoppers get short-lived signed URLs. */
+  videoBucket: 'nx-product-videos',
   documentsBucket: 'rd-seller-documents',
   avatarBucket: 'nx-user-avatars',
   attachmentBucket: 'nx-message-attachments',
