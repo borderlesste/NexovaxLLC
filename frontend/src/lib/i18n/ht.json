@@ -5127,5 +5127,17 @@
 "Directorio de tiendas": "Anyè boutik yo",
 "Muestra la página pública «Vendedores» con el listado de tiendas y sus enlaces en el menú, el pie de página, la portada y las tiendas. Apagado, el listado no existe; la página de cada tienda sigue abierta.": "Montre paj piblik «Vandè» a ak lis boutik yo ak lyen li yo nan meni an, anba paj la, paj dakèy la ak boutik yo. Etenn, lis la pa egziste; paj chak boutik rete ouvè.",
 "Consulta tus ventas, ganancias y retiros.": "Gade vant ou, benefis ou ak retrè ou.",
-"lo que recibes por tus productos": "sa w resevwa pou pwodwi w yo"
+"lo que recibes por tus productos": "sa w resevwa pou pwodwi w yo",
+"Pedido {n}": "Kòmand {n}",
+"Copiar número": "Kopye nimewo a",
+"Retiro en tienda:": "Ranmase nan boutik:",
+"La tienda te indicará la dirección.": "Boutik la ap ba ou adrès la.",
+"Entrega": "Livrezon",
+"Retirado": "Ranmase",
+"La tienda aún no ha preparado el pedido para retiro.": "Boutik la poko prepare kòmand lan pou ranmase.",
+"Dirección de retiro": "Adrès pou ranmase",
+"Este pedido está cancelado. Aquí tienes su detalle y su historial.": "Kòmand sa a anile. Men detay li ak istorik li.",
+"El comprador ya retiró este pedido en la tienda. Aquí tienes su detalle y su historial.": "Achtè a deja ranmase kòmand sa a nan boutik la. Men detay li ak istorik li.",
+"Este pedido ya fue entregado. Aquí tienes su detalle y su historial.": "Kòmand sa a deja livre. Men detay li ak istorik li.",
+"Prepara el pedido y confirma el retiro con el código que muestra el comprador.": "Prepare kòmand lan epi konfime ranmasaj la ak kòd achtè a montre w."
 }

@@ -5128,5 +5128,17 @@
 "Directorio de tiendas": "Diretório de lojas",
 "Muestra la página pública «Vendedores» con el listado de tiendas y sus enlaces en el menú, el pie de página, la portada y las tiendas. Apagado, el listado no existe; la página de cada tienda sigue abierta.": "Mostra a página pública «Vendedores» com a lista de lojas e seus links no menu, no rodapé, na página inicial e nas lojas. Desligado, a lista não existe; a página de cada loja continua aberta.",
 "Consulta tus ventas, ganancias y retiros.": "Consulte suas vendas, ganhos e saques.",
-"lo que recibes por tus productos": "o que você recebe pelos seus produtos"
+"lo que recibes por tus productos": "o que você recebe pelos seus produtos",
+"Pedido {n}": "Pedido {n}",
+"Copiar número": "Copiar número",
+"Retiro en tienda:": "Retirada na loja:",
+"La tienda te indicará la dirección.": "A loja informará o endereço.",
+"Entrega": "Entrega",
+"Retirado": "Retirado",
+"La tienda aún no ha preparado el pedido para retiro.": "A loja ainda não preparou o pedido para retirada.",
+"Dirección de retiro": "Endereço de retirada",
+"Este pedido está cancelado. Aquí tienes su detalle y su historial.": "Este pedido está cancelado. Aqui estão os detalhes e o histórico.",
+"El comprador ya retiró este pedido en la tienda. Aquí tienes su detalle y su historial.": "O comprador já retirou este pedido na loja. Aqui estão os detalhes e o histórico.",
+"Este pedido ya fue entregado. Aquí tienes su detalle y su historial.": "Este pedido já foi entregue. Aqui estão os detalhes e o histórico.",
+"Prepara el pedido y confirma el retiro con el código que muestra el comprador.": "Prepare o pedido e confirme a retirada com o código que o comprador mostrar."
 }

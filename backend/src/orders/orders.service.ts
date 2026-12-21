@@ -263,6 +263,7 @@ export class OrdersService {
                 osg.id as shipping_group_id, osg.service_name, osg.carrier_name, osg.service_token, osg.customer_shipping_amount::text as shipping_amount,
                 exists (select 1 from public.order_shipping_groups g where g.seller_order_id = so.id and g.service_token = $3) as seller_free_shipping,
                 osg.estimated_days, osg.shipping_provider_code, sfa.city as origin_city, sfa.region as origin_region, sfa.country_code as origin_country,
+                sfa.line1 as origin_line1, sfa.line2 as origin_line2, sfa.postal_code as origin_postal_code,
                 ${CANCELLABLE_SQL('so', 'o')} as cancellable
            from public.seller_orders so join public.orders o on o.id = so.order_id join public.sellers s on s.id = so.seller_id
            left join public.seller_store_profiles ssp on ssp.seller_id = s.id
@@ -371,7 +372,11 @@ export class OrdersService {
           affiliate: scope.kind === 'customer' ? undefined : so.affiliate,
           sellerNet: scope.kind === 'customer' ? undefined : fromMinor(toMinor(so.seller_net) - toMinor(so.affiliate ?? 0)) },
         shippingMethod: { name: so.service_name, carrier: so.carrier_name, code: so.service_token, provider: so.shipping_provider_code ?? 'MARKETPLACE', sellerArrangedFree: so.seller_free_shipping, amount: so.shipping_amount, estimatedDays: so.estimated_days },
-        origin: so.origin_country ? { city: so.origin_city, region: so.origin_region, countryCode: so.origin_country } : null,
+        // The street is only shared for store pickup, where the buyer has to go to it; otherwise city/country is enough.
+        origin: so.origin_country
+          ? { city: so.origin_city, region: so.origin_region, countryCode: so.origin_country,
+              ...(so.service_token === 'PICKUP' ? { line1: so.origin_line1, line2: so.origin_line2, postalCode: so.origin_postal_code } : {}) }
+          : null,
         items: items
           .filter((i: any) => i.seller_order_id === so.id)
           .map((i: any) => ({

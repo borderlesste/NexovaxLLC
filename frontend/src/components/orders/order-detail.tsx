@@ -24,6 +24,10 @@ import { OrderLocalEquivalent } from '@/components/shop/local-price';
 type Role = 'customer' | 'seller' | 'admin';
 
 const STEP_ICONS = [Check, Package, Truck, Truck, PackageCheck];
+/** Store pickup: chosen at checkout (service PICKUP) or registered as a PICKUP shipment. */
+export const isStorePickup = (so: any) => so?.shippingMethod?.code === 'PICKUP' || (so?.shipments ?? []).some((s: any) => s.storePickup);
+/** One line with the store's address: street (only sent for pickup), city, region and country. */
+const pickupPlace = (o: any) => [o?.line1, o?.line2, cityLine(o ?? {})].filter(Boolean).join(' · ');
 /** A store part with an open or approved cancellation must not be prepared or shipped. */
 const blocked = (so: any) => !!so.cancellation && ['REQUESTED', 'APPROVED', 'REFUNDED'].includes(so.cancellation.status);
 
@@ -43,6 +47,9 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
     .flatMap((s: any) => s.events.map((e: any) => ({ ...e, seller: s.seller.name })))
     .sort((a: any, b: any) => +new Date(b.at) - +new Date(a.at));
   const lastEvent = events[0];
+  const pickupOrders = order.sellerOrders.filter(isStorePickup);
+  const allPickup = pickupOrders.length > 0 && pickupOrders.length === order.sellerOrders.length;
+  const noPickupPlace = role === 'customer' ? t('La tienda te indicará la dirección.') : '—';
 
   const act = async (key: string, fn: () => Promise<any>, ok: string) => {
     setBusy(key);
@@ -76,7 +83,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
             <ProductImage src={first?.imageUrl} alt={first?.title ?? ''} className="size-28 shrink-0 rounded-2xl bg-surface" />
             <div className="min-w-0 space-y-1.5 text-sm">
               <p className="text-xl font-extrabold">{first?.title ?? t('Pedido')}{order.sellerOrders.reduce((a: number, s: any) => a + s.items.length, 0) > 1 ? t(' y más') : ''}</p>
-              <p className="inline-flex items-center gap-2 rounded-lg bg-brand-50 px-2 py-1 font-bold text-brand-700">{t('Pedido:')}{' '}{order.number} <button onClick={() => copy(order.number)} aria-label={t('Copiar')}><Copy className="size-4" /></button></p>
+              {role === 'customer' && <p className="inline-flex items-center gap-2 rounded-lg bg-brand-50 px-2 py-1 font-bold text-brand-700">{t('Pedido:')}{' '}{order.number} <button onClick={() => copy(order.number)} aria-label={t('Copiar')}><Copy className="size-4" /></button></p>}
               <p className="flex items-center gap-2"><Store className="size-4 text-muted" /> {t('Vendedor:')}{' '}<span className="font-semibold text-brand-700">{order.sellerOrders.map((s: any) => s.seller.name).join(', ')}</span></p>
               <p className="flex items-center gap-2"><User className="size-4 text-muted" /> {t('Comprador:')}{' '}{order.customer.name}</p>
               <p className="flex items-center gap-2"><Clock className="size-4 text-muted" /> {t('Fecha de compra:')}{' '}{fmtDateTime(order.placedAt)}</p>
@@ -86,7 +93,10 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
             {order.sellerOrders.map((so: any) => (
               <p key={so.id} className="flex items-center gap-2"><Truck className="size-4 text-muted" /> {t('Método de envío:')}{' '}<b>{t(so.shippingMethod.name ?? '—')}</b>{order.sellerOrders.length > 1 ? ` (${so.seller.name})` : ''}</p>
             ))}
-            {order.shippingAddress && (
+            {pickupOrders.map((so: any) => (
+              <p key={`pickup-${so.id}`} className="flex items-start gap-2"><Store className="mt-0.5 size-4 shrink-0 text-muted" /><span>{t('Retiro en tienda:')}{order.sellerOrders.length > 1 ? ` (${so.seller.name})` : ''}<br /><span className="text-muted">{so.origin ? pickupPlace(so.origin) : noPickupPlace}</span></span></p>
+            ))}
+            {order.shippingAddress && !allPickup && (
               <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-muted" /><span>{t('Dirección de entrega:')}<br /><span className="text-muted">{order.shippingAddress.line1}{order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''} · {cityLine(order.shippingAddress)}</span></span></p>
             )}
             <p className="flex items-center gap-2"><CreditCard className="size-4 text-muted" /> {t('Pago:')}{' '}<b>{!order.payment?.method ? (order.payment?.status === 'PAID' ? t('Pagado') : t('Pendiente')) : order.payment.method === 'BANK_TRANSFER' ? t('Transferencia bancaria') : order.payment.method === 'PAYPAL' ? 'PayPal' : order.payment.brand ? `${order.payment.brand} •••• ${order.payment.last4}` : t('Tarjeta')}</b></p>
@@ -95,19 +105,19 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
         </div>
 
         {/* progress */}
-        <div className="card overflow-x-auto bg-brand-50/40 p-5">
-          <ol className="flex min-w-[560px] items-start justify-between">
+        <div className="card bg-brand-50/40 px-2 py-4 sm:p-5">
+          <ol className="flex items-start justify-between">
             {order.timeline.steps.map((s: any, i: number) => {
               const Icon = STEP_ICONS[i];
               const current = order.timeline.current === s.code;
               return (
-                <li key={s.code} className="relative flex flex-1 flex-col items-center text-center">
-                  {i > 0 && <span className={cn('absolute right-1/2 top-6 h-0.5 w-full', s.done ? 'bg-brand-600' : 'bg-line')} />}
-                  <span className={cn('relative z-10 grid size-12 place-items-center rounded-full border-2', current ? 'border-brand-600 bg-brand-600 text-white ring-4 ring-brand-100' : s.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-line bg-white text-muted')}>
-                    {s.done && !current ? <Check className="size-5" /> : <Icon className="size-5" />}
+                <li key={s.code} className="relative flex min-w-0 flex-1 flex-col items-center text-center">
+                  {i > 0 && <span className={cn('absolute right-1/2 top-4 h-0.5 w-full sm:top-6', s.done ? 'bg-brand-600' : 'bg-line')} />}
+                  <span className={cn('relative z-10 grid size-8 place-items-center rounded-full border-2 sm:size-12', current ? 'border-brand-600 bg-brand-600 text-white ring-4 ring-brand-100' : s.done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-line bg-white text-muted')}>
+                    {s.done && !current ? <Check className="size-4 sm:size-5" /> : <Icon className="size-4 sm:size-5" />}
                   </span>
-                  <span className={cn('mt-2 text-sm font-semibold', current && 'rounded-lg bg-brand-100 px-2 text-brand-700')}>{t(s.label)}</span>
-                  {s.at && <span className="text-[11px] text-muted">{fmtDateTime(s.at)}</span>}
+                  <span className={cn('mt-2 break-words px-0.5 text-[11px] font-semibold leading-tight sm:text-sm', current && 'rounded-lg bg-brand-100 px-1 text-brand-700 sm:px-2')}>{t(s.label)}</span>
+                  {s.at && <span className="hidden text-[11px] text-muted sm:block">{fmtDateTime(s.at)}</span>}
                 </li>
               );
             })}
@@ -254,7 +264,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
               );
             })()}
           </div>
-          <RouteCard order={order} lastEvent={lastEvent} />
+          {!allPickup && <RouteCard order={order} lastEvent={lastEvent} />}
         </div>
       </div>
 
@@ -263,13 +273,21 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
         <div className="card p-5">
           <p className="flex items-center gap-2 text-lg font-bold"><Truck className="size-5 text-brand-600" /> {t('Datos del envío')}</p>
           <dl className="mt-3 space-y-3 text-sm">
-            {allShipments.length ? allShipments.map((s: any) => (
+            {allShipments.length ? allShipments.map((s: any) => s.storePickup ? (
+              <div key={s.id} className="space-y-1">
+                <div className="flex justify-between gap-3"><dt className="text-muted">{t('Entrega')}</dt><dd className="text-right font-semibold">{t('Retiro en tienda')}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">{t('Retirado')}</dt><dd className="text-right font-semibold">{s.pickedUpAt ? fmtDateTime(s.pickedUpAt) : t('Pendiente')}</dd></div>
+              </div>
+            ) : (
               <div key={s.id} className="space-y-1">
                 <div className="flex justify-between gap-3"><dt className="text-muted">{t('Transportista')}</dt><dd className="text-right font-semibold">{t(s.service || s.carrier || '')}</dd></div>
                 <div className="flex justify-between"><dt className="text-muted">{t('Número de guía')}</dt><dd className="flex items-center gap-1 font-semibold">{s.trackingNumber} <button onClick={() => copy(s.trackingNumber)} aria-label={t('Copiar')}><Copy className="size-3.5" /></button></dd></div>
               </div>
-            )) : <p className="text-muted">{t('El vendedor aún no ha despachado el pedido.')}</p>}
-            {order.shippingAddress && (
+            )) : <p className="text-muted">{allPickup ? t('La tienda aún no ha preparado el pedido para retiro.') : t('El vendedor aún no ha despachado el pedido.')}</p>}
+            {pickupOrders.map((so: any) => (
+              <div key={`pickup-side-${so.id}`}><dt className="text-muted">{t('Dirección de retiro')}{order.sellerOrders.length > 1 ? ` (${so.seller.name})` : ''}</dt><dd className="font-semibold">{so.seller.name}<br />{so.origin ? <span className="font-normal text-muted">{pickupPlace(so.origin)}</span> : <span className="font-normal text-muted">{noPickupPlace}</span>}</dd></div>
+            ))}
+            {order.shippingAddress && !allPickup && (
               <>
                 <div><dt className="text-muted">{t('Dirección de entrega')}</dt><dd className="font-semibold">{order.shippingAddress.recipientName}<br />{order.shippingAddress.line1}{order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}<br /><span className="font-normal text-muted">{cityLine(order.shippingAddress)}</span></dd></div>
                 {order.shippingAddress.phone && <div className="flex items-center gap-2"><Phone className="size-4 text-muted" /> {order.shippingAddress.phone}</div>}

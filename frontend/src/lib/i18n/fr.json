@@ -5127,5 +5127,17 @@
 "Directorio de tiendas": "Annuaire des boutiques",
 "Muestra la página pública «Vendedores» con el listado de tiendas y sus enlaces en el menú, el pie de página, la portada y las tiendas. Apagado, el listado no existe; la página de cada tienda sigue abierta.": "Affiche la page publique « Vendeurs » avec la liste des boutiques et ses liens dans le menu, le pied de page, l’accueil et les boutiques. Désactivé, la liste n’existe pas ; la page de chaque boutique reste ouverte.",
 "Consulta tus ventas, ganancias y retiros.": "Consultez vos ventes, gains et retraits.",
-"lo que recibes por tus productos": "ce que vous recevez pour vos produits"
+"lo que recibes por tus productos": "ce que vous recevez pour vos produits",
+"Pedido {n}": "Commande {n}",
+"Copiar número": "Copier le numéro",
+"Retiro en tienda:": "Retrait en boutique :",
+"La tienda te indicará la dirección.": "La boutique vous indiquera l’adresse.",
+"Entrega": "Livraison",
+"Retirado": "Retiré",
+"La tienda aún no ha preparado el pedido para retiro.": "La boutique n’a pas encore préparé la commande pour le retrait.",
+"Dirección de retiro": "Adresse de retrait",
+"Este pedido está cancelado. Aquí tienes su detalle y su historial.": "Cette commande est annulée. Voici son détail et son historique.",
+"El comprador ya retiró este pedido en la tienda. Aquí tienes su detalle y su historial.": "L’acheteur a déjà retiré cette commande en boutique. Voici son détail et son historique.",
+"Este pedido ya fue entregado. Aquí tienes su detalle y su historial.": "Cette commande a été livrée. Voici son détail et son historique.",
+"Prepara el pedido y confirma el retiro con el código que muestra el comprador.": "Préparez la commande et confirmez le retrait avec le code que montre l’acheteur."
 }
