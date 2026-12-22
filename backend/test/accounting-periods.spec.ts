@@ -3,6 +3,7 @@ jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() 
 
 import { AccountingPeriodsService } from '../src/admin/accounting-periods.service';
 import { config } from '../src/config';
+import { realBatch } from '../src/common/live-orders';
 import { DEFAULT_PERIOD_CLOSE, invalidPeriodClose, normalizePeriodClose } from '../src/admin/period-close-settings';
 
 const ADMIN: any = { id: 'admin-1', roles: ['ADMIN'] };
@@ -166,7 +167,27 @@ describe('earlier open months', () => {
     await (action === 'close' ? svc.close(ADMIN, '2026-11') : svc.trialBalance('2026-11'));
     const sql = earlierSql(svc);
     expect(sql.length).toBeGreaterThan(0);
-    for (const x of sql) expect(x).toContain('lb.order_id is null or coalesce((select pe.environment from public.payments');
+    for (const x of sql) expect(x).toContain(realBatch('lb', true));
+  });
+  // A refund reclassification has no order, only the payment: TEST ones were counted as real money.
+  it('trace batches without an order in the balance and the months list', async () => {
+    (config as any).paymentEnvironment = 'LIVE';
+    const { svc } = setup();
+    await svc.trialBalance('2026-11');
+    await svc.months();
+    const sql = (svc as any).db.many.mock.calls.map((x: any[]) => x[0]).filter((x: string) => x.includes('public.ledger_batches lb'));
+    // The orders list keeps TEST orders, flagged, instead of leaving them out.
+    const orders = sql.filter((x: string) => x.includes('join public.orders o'));
+    expect(orders).toHaveLength(1);
+    expect(orders[0]).toMatch(/not coalesce\(\(select pe\.environment[^]*as test/);
+    const balance = sql.filter((x: string) => !orders.includes(x));
+    expect(balance.length).toBeGreaterThanOrEqual(3);
+    for (const x of balance) {
+      expect(x).toContain('pb.id = lb.payment_id');
+      expect(x).toContain("lb.metadata->>'environment'");
+      expect(x).toContain("ta.environment = 'TEST'");
+      expect(x).not.toContain('lb.order_id is null or');
+    }
   });
   it('count every order when TEST orders are not excluded', async () => {
     (config as any).paymentEnvironment = 'LIVE';

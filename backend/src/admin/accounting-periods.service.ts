@@ -5,11 +5,14 @@ import { SettingsService } from '../settings/settings.service';
 import { RequestUser } from '../auth/auth';
 import { badRequest, conflict } from '../common/errors';
 import { fromMinor, toMinor } from '../common/money';
-import { paymentsLive, realOrder } from '../common/live-orders';
+import { paymentsLive, realBatch, realOrder } from '../common/live-orders';
+import { orderRef } from '../common/refs';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** Order of the account classes in the trial balance (assets and expenses carry debit balances). */
 const CLASS_ORDER = ['ASSET', 'LIABILITY', 'REVENUE', 'EXPENSE'];
+/** Orders listed on the screen; the amounts always cover every order of the month. */
+const SALES_LIST_MAX = 200;
 
 type Row = { code: string; class: string; side: string; description: string | null; currency: string; opening: string; debits: string; credits: string; closing: string; batches: number };
 
@@ -48,7 +51,7 @@ export class AccountingPeriodsService {
   }
 
   private live(cfg: { excludeTestOrders: boolean }, effective = cfg.excludeTestOrders && paymentsLive()) {
-    return effective ? `(lb.order_id is null or ${realOrder('lb.order_id', true)})` : 'true';
+    return effective ? realBatch('lb', true) : 'true';
   }
 
   private async period(month: string, c?: PoolClient) {
@@ -105,7 +108,9 @@ export class AccountingPeriodsService {
     // Version 1 amounts originate from PostgreSQL numeric(18,2)::text.
     const validSnapshotAmount = (v: unknown) => typeof v === 'string' && /^-?(?:0|[1-9][0-9]{0,15})[.][0-9]{2}$/.test(v) && v !== '-0.00';
     const comparisonAvailable = criteria?.version === 1 && typeof criteria.excludeTestOrdersEffective === 'boolean' && Array.isArray(snapshot?.rows) && snapshot.rows.every((r: Row) => r && typeof r.code === 'string' && typeof r.currency === 'string' && validSnapshotAmount(r.closing) && validSnapshotAmount(r.debits) && validSnapshotAmount(r.credits)) && new Set(snapshot.rows.map((r: Row) => JSON.stringify([r.currency, r.code]))).size === snapshot.rows.length;
-    const live = await this.compute(b.start, b.end, cfg, undefined, comparisonAvailable ? criteria!.excludeTestOrdersEffective : undefined);
+    const effective = comparisonAvailable ? criteria!.excludeTestOrdersEffective : undefined;
+    const live = await this.compute(b.start, b.end, cfg, undefined, effective);
+    const sales = await this.sales(b.start, b.end, cfg, effective);
     const differences = comparisonAvailable ? this.diff(snapshot!.rows, live.rows) : [];
     const checks = await this.checks(month, b, cfg, live);
     return {
@@ -119,6 +124,7 @@ export class AccountingPeriodsService {
       reopenedAt: p?.reopened_at ?? null,
       reopenNote: p?.reopen_note ?? null,
       ...live,
+      sales,
       snapshotAt: snapshot?.computedAt ?? null,
       differences,
       comparisonAvailable,
@@ -143,6 +149,41 @@ export class AccountingPeriodsService {
       c,
     );
     return this.summarize(rows);
+  }
+
+  /**
+   * Orders with money collected or refunded in the month, with what was cancelled apart from what stands. TEST orders
+   * are listed and flagged (so the list matches Admin → Pedidos), but never add to the money that stands.
+   */
+  private async sales(start: Date, end: Date, cfg: { excludeTestOrders: boolean }, effective = cfg.excludeTestOrders && paymentsLive()) {
+    const rows = await this.db.many<{ id: string; number: string; placedAt: Date; currency: string; test: boolean; collected: string; cancelled: string }>(
+      `select o.id, o.public_number::text as number, o.placed_at as "placedAt", lb.currency_code as currency,
+              ${effective ? `not ${realOrder('o.id', true)}` : 'false'} as test,
+              coalesce(sum(case when lb.batch_type = 'PAYMENT_CAPTURE' and e.side = 'DEBIT' then e.amount end), 0)::numeric(18,2)::text as collected,
+              coalesce(sum(case when lb.batch_type = 'REFUND' and e.side = 'CREDIT' and la.definition_code in ('BANK_CASH','PROCESSOR_CLEARING') then e.amount end), 0)::numeric(18,2)::text as cancelled
+         from public.ledger_batches lb join public.orders o on o.id = lb.order_id
+         join public.ledger_entries e on e.batch_id = lb.id join public.ledger_accounts la on la.id = e.account_id
+        where lb.status = 'POSTED' and lb.batch_type in ('PAYMENT_CAPTURE','REFUND') and lb.posted_at >= $1 and lb.posted_at < $2
+        group by o.id, lb.currency_code order by o.placed_at desc, o.id`,
+      [start, end],
+    );
+    const orders = rows.map((r) => ({ ...r, number: orderRef(r.number), kept: fromMinor(toMinor(r.collected) - toMinor(r.cancelled)) }));
+    const currencies = [...new Set(orders.map((r) => r.currency))].sort().map((currency) => {
+      const all = orders.filter((r) => r.currency === currency);
+      const sum = (rs: typeof all, k: 'kept' | 'cancelled') => fromMinor(rs.reduce((n, r) => n + toMinor(r[k]), 0n));
+      const real = all.filter((r) => !r.test);
+      const test = all.filter((r) => r.test);
+      return {
+        currency,
+        kept: sum(real, 'kept'),
+        keptOrders: real.filter((r) => toMinor(r.kept) > 0n).length,
+        cancelled: sum(all, 'cancelled'),
+        cancelledOrders: all.filter((r) => toMinor(r.cancelled) > 0n).length,
+        cancelledTest: sum(test, 'cancelled'),
+        testKept: sum(test, 'kept'),
+      };
+    });
+    return { currencies, orders: orders.slice(0, SALES_LIST_MAX), orderCount: orders.length };
   }
 
   private summarize(rows: Row[]) {

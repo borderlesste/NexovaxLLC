@@ -206,3 +206,13 @@ La migración se aplicó en BovedaNegra con autorización del usuario; allí que
 `SettingsService.update` rechaza con 409 `PERIOD_TIME_ZONE_LOCKED` un cambio de zona si algún mes cerrado usa otra distinta. Los demás ajustes del cierre se siguen guardando y siempre se puede volver a la zona de los meses cerrados. La comprobación toma el mismo bloqueo que el cierre, y `close` lee ahora la configuración dentro de ese bloqueo en lugar de la copia en memoria (hasta 30 s).
 
 `backend/test/period-close-time-zone.spec.ts`: las pruebas del rechazo y del bloqueo fallaron antes del cambio y pasan después. Con los servicios reales y un clon sintético desechable: rechazo con un mes cerrado, cambio permitido tras reabrirlo, cierre correcto desde un servidor con la zona antigua en memoria, y cambio pedido durante un cierre que espera y se rechaza.
+
+## Asientos de prueba sin pedido
+
+Con cobros reales, el cierre excluye los pedidos TEST, pero contaba como real todo asiento sin `order_id`. En producción (consulta de solo lectura del 22-12-2026) entraban así las reclasificaciones de reembolsos de prueba de la migración `20261207080000`: US$ 414.52 de más en los débitos de `BANK_CASH` y en los créditos de `PROCESSOR_CLEARING` de diciembre. Los reembolsos originales sí tenían pedido y quedaban fuera, de modo que solo se veía la mitad del movimiento.
+
+`realBatch` (`backend/src/common/live-orders.ts`) busca el origen de un asiento sin pedido en su pago, en `metadata.environment` (depósitos de Stripe) o en la cuenta de cobro del retiro. Lo que no tiene origen que consultar (ajustes de saldo, pagos de impuestos, deudas) sigue contando como real.
+
+`accounting-periods-test-batches.integration.spec.ts` reproduce esos importes en PostgreSQL sintético, dentro de una transacción con ROLLBACK: falla con el código anterior (débitos de banco 660.75 en lugar de 169.23) y pasa con la corrección. Las restricciones de las tablas se retiran dentro de esa transacción para rellenar solo las columnas que lee el informe.
+
+La respuesta del mes incluye además `sales`: los pedidos con dinero cobrado o devuelto en el mes, con lo cancelado separado de lo que sigue vendido. Los pedidos TEST aparecen marcados y nunca suman como venta. Cuenta por fecha del asiento, así que un reembolso posterior sale en el mes en que se hizo. La pantalla sigue funcionando con una API que todavía no envíe `sales`.

@@ -1,5 +1,6 @@
 'use client';
 import { Fragment, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Download, Lock, LockOpen, Printer } from 'lucide-react';
 import { toast } from 'sonner';
@@ -100,11 +101,32 @@ export default function AccountingClosePage() {
                   : <Button size="sm" onClick={() => { setNote(''); setDlg('close'); }} disabled={!d.checks.canClose}><Lock /> {t('Cerrar mes')}</Button>}
               </span>} />
             <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
+              {/* The previous API does not send sales. */}
+              {(d.sales?.currencies ?? []).map((s: any) => (
+                <Fragment key={`s-${s.currency}`}>
+                  <div className="rounded-xl bg-emerald-50 p-4">
+                    <p className="text-xs font-semibold text-emerald-700">{t('Ventas no canceladas')} · {s.currency}</p>
+                    <p className="mt-1 text-xl font-bold tabular-nums">{money(s.kept, s.currency)}</p>
+                    <p className="text-xs text-muted">{t('Pedidos: {n}', { n: s.keptOrders })}</p>
+                  </div>
+                  <div className="rounded-xl bg-red-50 p-4">
+                    <p className="text-xs font-semibold text-red-700">{t('Cancelado y reembolsado')} · {s.currency}</p>
+                    <p className="mt-1 text-xl font-bold tabular-nums">{money(s.cancelled, s.currency)}</p>
+                    <p className="text-xs text-muted">{t('Pedidos: {n}', { n: s.cancelledOrders })}</p>
+                    {Number(s.cancelledTest) !== 0 && <p className="text-xs text-muted">{t('De prueba: {a}', { a: money(s.cancelledTest, s.currency) })}</p>}
+                  </div>
+                  {Number(s.testKept) !== 0 && (
+                    <div className="rounded-xl bg-surface p-4">
+                      <p className="text-xs font-semibold text-muted">{t('Pedidos de prueba sin cancelar')} · {s.currency}</p>
+                      <p className="mt-1 text-xl font-bold tabular-nums">{money(s.testKept, s.currency)}</p>
+                      <p className="text-xs text-muted">{t('No cuentan como ventas.')}</p>
+                    </div>
+                  )}
+                </Fragment>
+              ))}
               {d.currencies.map((c: any) => (
                 <div key={c.currency} className={`rounded-xl p-4 ${c.balanced ? 'bg-emerald-50' : 'bg-red-50'}`}>
                   <p className={`flex items-center gap-1 text-xs font-semibold ${c.balanced ? 'text-emerald-700' : 'text-red-700'}`}>{c.balanced ? <CheckCircle2 className="size-4" /> : <AlertTriangle className="size-4" />} {c.balanced ? t('Cuadra') : t('No cuadra')} · {c.currency}</p>
-                  <p className="mt-1 text-sm">{t('Débitos')}: <b>{money(c.debits, c.currency)}</b></p>
-                  <p className="text-sm">{t('Créditos')}: <b>{money(c.credits, c.currency)}</b></p>
                   <p className="mt-1 text-xs text-muted">{t('Resultado de la plataforma en el mes: {a}', { a: money(c.result, c.currency) })}</p>
                 </div>
               ))}
@@ -120,7 +142,33 @@ export default function AccountingClosePage() {
               {d.comparisonAvailable === true && d.differences.length > 0 && <p className="text-red-700">{t('Las cifras actuales difieren de las guardadas al cerrar en {n} cuentas: {a}.', { n: d.differences.length, a: d.differences.map((x: any) => x.code).join(', ') })}</p>}
             </div>
           </Card>
+          {!!d.sales?.orders.length && (
+            <Card>
+              <CardHeader title={t('Pedidos del mes')} subtitle={t('Dinero cobrado y devuelto en el mes, pedido por pedido.')} />
+              <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
+                <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr>
+                  <th className="px-5 py-3">{t('Pedido')}</th><th>{t('Fecha')}</th><th>{t('Estado')}</th><th className="text-right">{t('Cobrado')}</th>
+                  <th className="text-right">{t('Cancelado')}</th><th className="pr-5 text-right">{t('No cancelado')}</th></tr></thead>
+                <tbody className="divide-y divide-line">
+                  {d.sales.orders.map((o: any) => (
+                    <tr key={`${o.id}-${o.currency}`}>
+                      <td className="px-5 py-2"><Link className="font-semibold hover:underline" href={`/admin/pedidos/${o.id}`}>#{o.number}</Link></td>
+                      <td>{fmtDate(o.placedAt)}</td>
+                      <td><span className="flex gap-1">
+                        {Number(o.cancelled) === 0 ? <Badge tone="green">{t('No cancelado')}</Badge> : Number(o.kept) > 0 ? <Badge tone="amber">{t('Cancelado en parte')}</Badge> : <Badge tone="red">{t('Cancelado')}</Badge>}
+                        {o.test && <Badge tone="gray">{t('Prueba')}</Badge>}
+                      </span></td>
+                      <td className="text-right tabular-nums">{money(o.collected, o.currency)}</td>
+                      <td className="text-right tabular-nums">{Number(o.cancelled) ? money(o.cancelled, o.currency) : '—'}</td>
+                      <td className="pr-5 text-right tabular-nums">{Number(o.kept) ? money(o.kept, o.currency) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody></table></div>
+              {d.sales.orderCount > d.sales.orders.length && <p className="px-5 py-3 text-xs text-muted">{t('Se muestran los {a} pedidos más recientes de {b}; los totales incluyen todos.', { a: d.sales.orders.length, b: d.sales.orderCount })}</p>}
+            </Card>
+          )}
           <Card>
+            <CardHeader title={t('Movimientos contables')} subtitle={t('No son ventas: el mismo dinero se anota al cobrarlo, repartirlo, retirarlo y depositarlo.')} />
             {d.rows.length ? (
               <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-sm">
                 <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr>
@@ -146,7 +194,7 @@ export default function AccountingClosePage() {
                   })}
                   {d.currencies.map((c: any) => (
                     <tr key={`t-${c.currency}`} className="bg-surface font-bold">
-                      <td className="px-5 py-3">{t('Total')} {c.currency}</td><td />
+                      <td className="px-5 py-3">{t('Total de movimientos')} {c.currency}</td><td />
                       <td className="text-right tabular-nums">{money(c.debits, c.currency)}</td>
                       <td className="text-right tabular-nums">{money(c.credits, c.currency)}</td>
                       <td className="text-right tabular-nums">{money(c.closingDebit, c.currency)}</td>
