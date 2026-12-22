@@ -164,7 +164,7 @@ Límites del ensayo: pedidos y pagos se crean sin su cadena de checkout, con tri
 
 ## Migración y reversión (22-12-2026)
 
-Preparadas en local, sin commit y sin aplicar en ningún entorno real:
+Preparadas y ensayadas en local (aplicación en producción: ver el final):
 
 - `supabase/migrations/20261222010000_nexovax_accounting_period_guards.sql`
 - `supabase/rollbacks/20261222010000_nexovax_accounting_period_guards.down.sql` (a mano; no moverla a `supabase/migrations`)
@@ -196,3 +196,7 @@ Pendientes detectados en la misma revisión, sin corregir: cambiar la zona horar
 ## Suite automática y línea base (22-12-2026)
 
 Jest 30 recoge también `*.spec.cjs`, y el CI del backend no instala el frontend. Por eso `backend/package.json` excluye `test/accounting-close-ui*` de la suite automática; esas pruebas se ejecutan con sus propias configuraciones (`--config test/jest-accounting-ui.config.cjs`). Donde este documento dice «HEAD» como línea base se refiere al commit `c1bf214`, fijado también en `guards-service.sh`.
+
+## Aplicada en producción (22-12-2026)
+
+La migración se aplicó en BovedaNegra con autorización del usuario; allí quedó registrada como `20261222221540 nexovax_accounting_period_guards`, mientras que el archivo local usa `20261222010000`. Es repetible, así que volver a ejecutarla no cambia nada. Antes se comprobó que cuerpo, permisos, opciones, propietario y triggers de las dos funciones originales eran los ensayados. Después, el cuerpo de las tres funciones instaladas coincide con el archivo y los tres triggers están activos. No se hizo ninguna prueba de escritura en producción.
