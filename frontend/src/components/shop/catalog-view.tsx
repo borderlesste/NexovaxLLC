@@ -118,45 +118,55 @@ export function CatalogView({ categorySlug }: { categorySlug?: string }) {
         </div>
       </div>
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className={cn('card h-fit space-y-6 p-5', !showFilters && 'hidden lg:block')}>
-          <div className="flex items-center justify-between">
-            <p className="text-lg font-bold">{t('Filtros')}</p>
-            <Link href={categorySlug ? pathname : '/catalogo'} className="text-sm font-semibold text-brand-700 underline">{t('Limpiar filtros')}</Link>
-          </div>
-          <div>
-            <p className="mb-2 text-sm font-bold">{t('Categoría')}</p>
-            <ul className="max-h-72 space-y-0.5 overflow-y-auto pr-1 text-sm scrollbar-thin">
-              {(siblings ?? []).map((c: any) => (
-                <li key={c.id}>
-                  <Link href={`/catalogo/categorias/${c.slug}${sp.toString() ? `?${sp.toString()}` : ''}`} className={cn('flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-brand-50', c.slug === categorySlug && 'bg-brand-50 font-semibold text-brand-700')}>
-                    <span className="flex items-center gap-2 truncate"><CategoryIcon slug={c.slug} className="size-4 shrink-0 text-brand-500" /> <span className="truncate">{c.name}</span></span>
-                    <span className="text-xs text-muted">{c.productCount}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div>
-            <p className="mb-2 text-sm font-bold">{`${t('Precio')} (${currencySymbol()})`}</p>
-            <div className="flex items-center gap-2">
-              <Input inputMode="numeric" placeholder={t('Mín.')} value={min} onChange={(e) => setMin(e.target.value.replace(/[^\d]/g, ''))} />
-              <span className="text-muted">–</span>
-              <Input inputMode="numeric" placeholder={t('Máx.')} value={max} onChange={(e) => setMax(e.target.value.replace(/[^\d]/g, ''))} />
+        {/* Desktop: the panel is out of the flow, so the product list alone sets the height of the page (28rem at
+            least) and no blank space is left under a short list. It is never taller than that list nor than the
+            screen (it scrolls inside), and it follows a long list down. top-36 leaves room for the header plus its
+            search row; 17rem is what sits above the panel before scrolling, so all of it shows from the start. */}
+        <aside className={cn('lg:relative lg:min-h-[28rem]', !showFilters && 'hidden lg:block')}>
+          <div className="lg:absolute lg:inset-0">
+            <div className="card h-fit space-y-6 p-5 scrollbar-thin lg:sticky lg:top-36 lg:max-h-[min(100%,max(20rem,calc(100dvh-17rem)))] lg:overflow-y-auto" data-filters>
+              <div className="flex items-center justify-between">
+                <p className="text-lg font-bold">{t('Filtros')}</p>
+                <Link href={categorySlug ? pathname : '/catalogo'} className="text-sm font-semibold text-brand-700 underline">{t('Limpiar filtros')}</Link>
+              </div>
+              <div>
+                <p className="mb-2 text-sm font-bold">{t('Categoría')}</p>
+                <ul className="max-h-72 space-y-0.5 overflow-y-auto pr-1 text-sm scrollbar-thin">
+                  {(siblings ?? []).map((c: any) => (
+                    <li key={c.id}>
+                      <Link href={`/catalogo/categorias/${c.slug}${sp.toString() ? `?${sp.toString()}` : ''}`} className={cn('flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-brand-50', c.slug === categorySlug && 'bg-brand-50 font-semibold text-brand-700')}>
+                        <span className="flex items-center gap-2 truncate"><CategoryIcon slug={c.slug} className="size-4 shrink-0 text-brand-500" /> <span className="truncate">{c.name}</span></span>
+                        <span className="text-xs text-muted">{c.productCount}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div>
+                <p className="mb-2 text-sm font-bold">{`${t('Precio')} (${currencySymbol()})`}</p>
+                <div className="flex items-center gap-2">
+                  <Input inputMode="numeric" placeholder={t('Mín.')} value={min} onChange={(e) => setMin(e.target.value.replace(/[^\d]/g, ''))} />
+                  <span className="text-muted">–</span>
+                  <Input inputMode="numeric" placeholder={t('Máx.')} value={max} onChange={(e) => setMax(e.target.value.replace(/[^\d]/g, ''))} />
+                </div>
+                <Button variant="soft" size="sm" className="mt-2 w-full" onClick={() => {
+                  const p = new URLSearchParams(sp.toString());
+                  min ? p.set('minPrice', min) : p.delete('minPrice');
+                  max ? p.set('maxPrice', max) : p.delete('maxPrice');
+                  p.delete('page');
+                  router.push(`${pathname}?${p.toString()}`);
+                }}>{t('Aplicar precio')}</Button>
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm font-bold">{t('Disponibilidad')}</p>
+                <Checkbox checked={sp.get('inStock') === 'true'} onChange={(v) => set('inStock', v ? 'true' : null)} label={t('Solo disponibles')} />
+                <Checkbox checked={sp.get('onSale') === 'true'} onChange={(v) => set('onSale', v ? 'true' : null)} label={t('En oferta')} />
+              </div>
+              {(facets.data ?? []).map((f) => <FacetGroup key={f.code} facet={f} selected={selected(f.code)} onToggle={(v) => toggle(f.code, v)} label={optLabel} />)}
+              {/* Fades the cut edge, so it is clear that there are more filters below (some systems hide the scrollbar). */}
+              <div aria-hidden className="pointer-events-none sticky bottom-0 -mb-5 -mt-6 hidden h-6 bg-gradient-to-t from-white lg:block" />
             </div>
-            <Button variant="soft" size="sm" className="mt-2 w-full" onClick={() => {
-              const p = new URLSearchParams(sp.toString());
-              min ? p.set('minPrice', min) : p.delete('minPrice');
-              max ? p.set('maxPrice', max) : p.delete('maxPrice');
-              p.delete('page');
-              router.push(`${pathname}?${p.toString()}`);
-            }}>{t('Aplicar precio')}</Button>
           </div>
-          <div className="space-y-2">
-            <p className="text-sm font-bold">{t('Disponibilidad')}</p>
-            <Checkbox checked={sp.get('inStock') === 'true'} onChange={(v) => set('inStock', v ? 'true' : null)} label={t('Solo disponibles')} />
-            <Checkbox checked={sp.get('onSale') === 'true'} onChange={(v) => set('onSale', v ? 'true' : null)} label={t('En oferta')} />
-          </div>
-          {(facets.data ?? []).map((f) => <FacetGroup key={f.code} facet={f} selected={selected(f.code)} onToggle={(v) => toggle(f.code, v)} label={optLabel} />)}
         </aside>
         <section>
           {active.length > 0 && (
@@ -197,9 +207,9 @@ export function CatalogView({ categorySlug }: { categorySlug?: string }) {
 interface FacetOption { code: string; label: string; labelEn: string; count: number }
 interface Facet { code: string; name: string; type: 'list' | 'boolean'; options: FacetOption[] }
 
-/** One attribute filter group; long lists collapse to the first 6 values. */
+/** One attribute filter group. Starts folded unless it has a value applied; long lists show their first 6 values. */
 function FacetGroup({ facet, selected, onToggle, label }: { facet: Facet; selected: string[]; onToggle: (v: string) => void; label: (o: FacetOption) => string }) {
-  const [open, setOpen] = useState(selected.length > 0 || facet.options.length <= 6);
+  const [open, setOpen] = useState(selected.length > 0);
   const [all, setAll] = useState(false);
   const shown = all ? facet.options : facet.options.slice(0, 6);
   return (
