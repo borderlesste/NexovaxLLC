@@ -4,7 +4,7 @@ import { DEFAULT_SEARCH_ANALYTICS, normalizeSearchAnalytics, SearchAnalyticsSett
 import { Locale, setMailRuntime } from '../mail/mail.templates';
 import { Injectable } from '@nestjs/common';
 import { DbService, Queryable } from '../db/db.service';
-import { badRequest } from '../common/errors';
+import { badRequest, conflict } from '../common/errors';
 import { defaultHomeLayout, HomeLayout, normalizeHomeLayout } from '../catalog/home-layout';
 import { DEFAULT_PRODUCT_TRANSLATION, normalizeProductTranslation, ProductTranslationSettings } from '../catalog/product-translation-settings';
 import { DEFAULT_PRODUCT_AI, normalizeProductAi, ProductAiSettings } from '../catalog/product-ai-settings';
@@ -470,6 +470,18 @@ export class SettingsService {
     return (await this.get('marketplace.currency', client)) || 'USD';
   }
 
+  /**
+   * Closed months keep the zone they were cut with: with another zone for the next ones, a movement near midnight
+   * would fall in two months or in none. Going back to the zone of the closed months is always allowed.
+   * Takes the lock of AccountingPeriodsService.close, so a close and this change cannot cross.
+   */
+  private async assertPeriodTimeZone(timeZone: string, c: Queryable) {
+    await this.db.exec(`select pg_advisory_xact_lock(hashtext('nexovax:period-close'))`, [], c);
+    if ((await this.get('finance.period_close', c)).timeZone === timeZone) return;
+    const closed = await this.db.one(`select 1 as found from public.nx_accounting_periods where status = 'CLOSED' and time_zone <> $1 limit 1`, [timeZone], c);
+    if (closed) throw conflict('PERIOD_TIME_ZONE_LOCKED', 'No se puede cambiar la zona horaria del cierre contable mientras haya meses cerrados. Reábrelos primero en Finanzas → Cierre contable, empezando por el último.');
+  }
+
   /** Publishes new versions for every changed key (audited by activate_system_setting_value). */
   async update(actorUserId: string, patch: Partial<PlatformSettings>) {
     const current = await this.all();
@@ -479,6 +491,7 @@ export class SettingsService {
         if (!(key in DEFAULTS)) throw badRequest('UNKNOWN_SETTING', `Configuración desconocida: ${key}`);
         const value = key === 'home.layout' ? normalizeHomeLayout(patch[key]) : patch[key];
         if (JSON.stringify(value) === JSON.stringify(current[key])) continue;
+        if (key === 'finance.period_close') await this.assertPeriodTimeZone((value as PeriodCloseSettings).timeZone, c);
         const row = await this.db.one<{ id: string }>(
           `insert into public.system_setting_values (setting_key, version_number, scope_type, value, checksum, created_by_user_id)
            values ($1, coalesce((select max(version_number) from public.system_setting_values where setting_key = $1), 0) + 1,

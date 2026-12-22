@@ -191,7 +191,7 @@ Con pagos LIVE y `excludeTestOrders`, un mes que sólo tenía pedidos TEST no sa
 
 En `backend/test/accounting-periods.spec.ts` las dos pruebas del filtro fallaron antes del cambio y pasan después. Con el servicio y un clon sintético desechable: octubre se cierra con septiembre sólo TEST; noviembre sigue bloqueado si octubre, con movimientos reales, está abierto; y septiembre sigue bloqueando si no se excluyen los TEST o si los pagos aún no son LIVE.
 
-Pendientes detectados en la misma revisión, sin corregir: cambiar la zona horaria con meses cerrados deja huecos o solapes entre meses, y pasar de pruebas a LIVE puede dejar un saldo inicial distinto del saldo final del mes anterior, sin aviso.
+Pendientes detectados en la misma revisión: cambiar la zona horaria con meses cerrados dejaba huecos o solapes entre meses (corregido, ver el final), y pasar de pruebas a LIVE puede dejar un saldo inicial distinto del saldo final del mes anterior, sin aviso.
 
 ## Suite automática y línea base (22-12-2026)
 
@@ -200,3 +200,9 @@ Jest 30 recoge también `*.spec.cjs`, y el CI del backend no instala el frontend
 ## Aplicada en producción (22-12-2026)
 
 La migración se aplicó en BovedaNegra con autorización del usuario; allí quedó registrada como `20261222221540 nexovax_accounting_period_guards`, mientras que el archivo local usa `20261222010000`. Es repetible, así que volver a ejecutarla no cambia nada. Antes se comprobó que cuerpo, permisos, opciones, propietario y triggers de las dos funciones originales eran los ensayados. Después, el cuerpo de las tres funciones instaladas coincide con el archivo y los tres triggers están activos. No se hizo ninguna prueba de escritura en producción.
+
+## Zona horaria con meses cerrados
+
+`SettingsService.update` rechaza con 409 `PERIOD_TIME_ZONE_LOCKED` un cambio de zona si algún mes cerrado usa otra distinta. Los demás ajustes del cierre se siguen guardando y siempre se puede volver a la zona de los meses cerrados. La comprobación toma el mismo bloqueo que el cierre, y `close` lee ahora la configuración dentro de ese bloqueo en lugar de la copia en memoria (hasta 30 s).
+
+`backend/test/period-close-time-zone.spec.ts`: las pruebas del rechazo y del bloqueo fallaron antes del cambio y pasan después. Con los servicios reales y un clon sintético desechable: rechazo con un mes cerrado, cambio permitido tras reabrirlo, cierre correcto desde un servidor con la zona antigua en memoria, y cambio pedido durante un cierre que espera y se rechaza.

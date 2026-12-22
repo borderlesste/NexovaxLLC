@@ -32,8 +32,8 @@ export class AccountingPeriodsService {
     private readonly settings: SettingsService,
   ) {}
 
-  private async cfg() {
-    return this.settings.get('finance.period_close');
+  private async cfg(c?: PoolClient) {
+    return this.settings.get('finance.period_close', c);
   }
 
   private async bounds(month: string, tz: string, c?: PoolClient) {
@@ -218,10 +218,11 @@ export class AccountingPeriodsService {
   }
 
   async close(admin: RequestUser, month: string, note?: string) {
-    const cfg = await this.cfg();
     const out = await this.db.tx(async (c) => {
       await this.db.exec('set transaction isolation level read committed', [], c);
       await this.db.exec(`select pg_advisory_xact_lock(hashtext('nexovax:period-close'))`, [], c);
+      // Read under the lock and not from the cache: the time zone cannot change once a month is closed.
+      const cfg = await this.cfg(c);
       const p = await this.period(month, c);
       if (p?.status === 'CLOSED') throw conflict('PERIOD_ALREADY_CLOSED', 'Este mes ya está cerrado.');
       const b = await this.bounds(month, cfg.timeZone, c);

@@ -4561,7 +4561,7 @@
   "Mes cerrado.": "Mwa a fèmen.",
   "Mes reabierto.": "Mwa a relouvri.",
   "No cuadra": "Li pa balanse",
-  "Nombre IANA, por ejemplo America/New_York. Los meses ya cerrados conservan la suya.": "Non IANA, pa egzanp America/New_York. Mwa ki deja fèmen yo kenbe pa yo.",
+  "Nombre IANA, por ejemplo America/New_York. No se puede cambiar mientras haya meses cerrados.": "Non IANA, pa egzanp America/New_York. Ou pa ka chanje li toutotan gen mwa ki fèmen.",
   "Nota (opcional)": "Nòt (opsyonèl)",
   "Pasivos": "Pasif",
   "Por ejemplo, quién revisó o la referencia del contador.": "Pa egzanp, ki moun ki revize oswa referans kontab la.",

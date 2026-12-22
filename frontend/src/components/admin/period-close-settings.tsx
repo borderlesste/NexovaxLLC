@@ -17,7 +17,7 @@ export function PeriodCloseSettingsCard({ value, onChange }: { value: any; onCha
       <CardHeader icon={<CalendarCheck />} title={t('Cierre contable')} subtitle={t('Cómo se cortan los meses del balance de comprobación y cuándo se pueden cerrar.')} />
       <div className="grid gap-4 p-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label={t('Zona horaria de los meses')} hint={t('Nombre IANA, por ejemplo America/New_York. Los meses ya cerrados conservan la suya.')}>
+          <Field label={t('Zona horaria de los meses')} hint={t('Nombre IANA, por ejemplo America/New_York. No se puede cambiar mientras haya meses cerrados.')}>
             <Input value={v.timeZone ?? ''} maxLength={64} onChange={(e) => set('timeZone', e.target.value.trim())} />
           </Field>
           <Field label={t('Días de espera tras fin de mes')} hint={t('Entre 0 y 60. Da tiempo a que lleguen comisiones, retiros y reembolsos de los últimos días.')}>

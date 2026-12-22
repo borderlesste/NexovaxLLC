@@ -4561,7 +4561,7 @@
   "Mes cerrado.": "Mês fechado.",
   "Mes reabierto.": "Mês reaberto.",
   "No cuadra": "Não fecha",
-  "Nombre IANA, por ejemplo America/New_York. Los meses ya cerrados conservan la suya.": "Nome IANA, por exemplo America/New_York. Os meses já fechados mantêm o seu.",
+  "Nombre IANA, por ejemplo America/New_York. No se puede cambiar mientras haya meses cerrados.": "Nome IANA, por exemplo America/New_York. Não pode ser alterado enquanto houver meses fechados.",
   "Nota (opcional)": "Nota (opcional)",
   "Pasivos": "Passivos",
   "Por ejemplo, quién revisó o la referencia del contador.": "Por exemplo, quem revisou ou a referência do contador.",

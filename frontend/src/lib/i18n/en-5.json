@@ -1901,7 +1901,7 @@
   "Mes cerrado.": "Month closed.",
   "Mes reabierto.": "Month reopened.",
   "No cuadra": "Not balanced",
-  "Nombre IANA, por ejemplo America/New_York. Los meses ya cerrados conservan la suya.": "IANA name, for example America/New_York. Months already closed keep theirs.",
+  "Nombre IANA, por ejemplo America/New_York. No se puede cambiar mientras haya meses cerrados.": "IANA name, for example America/New_York. It cannot be changed while there are closed months.",
   "Nota (opcional)": "Note (optional)",
   "Pasivos": "Liabilities",
   "Por ejemplo, quién revisó o la referencia del contador.": "For example, who reviewed it or the accountant’s reference.",
