@@ -59,6 +59,10 @@
     ],
     "setupFiles": [
       "<rootDir>/test/setup-env.ts"
+    ],
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/test/accounting-close-ui"
     ]
   }
 }

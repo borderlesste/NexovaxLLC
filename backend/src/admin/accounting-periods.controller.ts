@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { IsOptional, IsString, Matches } from 'class-validator';
 import { CurrentUser, RequestUser, Roles } from '../auth/auth';
 import { IsCleanText } from '../common/validators';
 import { AccountingPeriodsService } from './accounting-periods.service';
+import { conflict } from '../common/errors';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -31,9 +32,12 @@ export class AdminAccountingController {
 
   @Roles('ADMIN')
   @Get('periods/:month')
-  trialBalance(@Param() p: MonthParam) {
-    return this.periods.trialBalance(p.month);
+  async trialBalance(@Param() p: MonthParam, @Query('comparisonContract') comparisonContract?: string) {
+    const result = await this.periods.trialBalance(p.month);
+    if (result.status === 'CLOSED' && !result.comparisonAvailable && comparisonContract !== '1') throw conflict('COMPARISON_UNAVAILABLE', 'Comparación con el cierre no disponible. Actualiza la página para ver el aviso.');
+    return result;
   }
+
 
   @Roles('ADMIN')
   @Post('periods/:month/close')

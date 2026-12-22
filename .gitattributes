@@ -1,0 +1,2 @@
+# Function bodies kept byte for byte (CRLF included), so a rollback restores exactly what was installed.
+supabase/rollbacks/*.sql -text whitespace=cr-at-eol

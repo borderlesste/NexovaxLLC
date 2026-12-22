@@ -5,7 +5,7 @@ import { SettingsService } from '../settings/settings.service';
 import { RequestUser } from '../auth/auth';
 import { badRequest, conflict } from '../common/errors';
 import { fromMinor, toMinor } from '../common/money';
-import { realOrder } from '../common/live-orders';
+import { paymentsLive, realOrder } from '../common/live-orders';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** Order of the account classes in the trial balance (assets and expenses carry debit balances). */
@@ -47,8 +47,8 @@ export class AccountingPeriodsService {
     return { start: r!.s, end: r!.e, current: r!.now };
   }
 
-  private live(cfg: { excludeTestOrders: boolean }) {
-    return cfg.excludeTestOrders ? `(lb.order_id is null or ${realOrder('lb.order_id')})` : 'true';
+  private live(cfg: { excludeTestOrders: boolean }, effective = cfg.excludeTestOrders && paymentsLive()) {
+    return effective ? `(lb.order_id is null or ${realOrder('lb.order_id', true)})` : 'true';
   }
 
   private async period(month: string, c?: PoolClient) {
@@ -98,10 +98,15 @@ export class AccountingPeriodsService {
     const p = await this.period(month);
     // A closed month keeps the time zone it was closed with.
     const tz = p?.status === 'CLOSED' ? p.time_zone : cfg.timeZone;
-    const b = await this.bounds(month, tz);
-    const live = await this.compute(b.start, b.end, cfg);
-    const snapshot = p?.status === 'CLOSED' ? (p.snapshot as ReturnType<AccountingPeriodsService['summarize']> | null) : null;
-    const differences = snapshot ? this.diff(snapshot.rows, live.rows) : [];
+    const calculatedBounds = await this.bounds(month, tz);
+    const b = p?.status === 'CLOSED' ? { ...calculatedBounds, start: p.starts_at, end: p.ends_at } : calculatedBounds;
+    const snapshot = p?.status === 'CLOSED' ? (p.snapshot as (ReturnType<AccountingPeriodsService['summarize']> & { comparisonCriteria?: { version?: number; excludeTestOrdersEffective?: boolean } }) | null) : null;
+    const criteria = snapshot?.comparisonCriteria;
+    // Version 1 amounts originate from PostgreSQL numeric(18,2)::text.
+    const validSnapshotAmount = (v: unknown) => typeof v === 'string' && /^-?(?:0|[1-9][0-9]{0,15})[.][0-9]{2}$/.test(v) && v !== '-0.00';
+    const comparisonAvailable = criteria?.version === 1 && typeof criteria.excludeTestOrdersEffective === 'boolean' && Array.isArray(snapshot?.rows) && snapshot.rows.every((r: Row) => r && typeof r.code === 'string' && typeof r.currency === 'string' && validSnapshotAmount(r.closing) && validSnapshotAmount(r.debits) && validSnapshotAmount(r.credits)) && new Set(snapshot.rows.map((r: Row) => JSON.stringify([r.currency, r.code]))).size === snapshot.rows.length;
+    const live = await this.compute(b.start, b.end, cfg, undefined, comparisonAvailable ? criteria!.excludeTestOrdersEffective : undefined);
+    const differences = comparisonAvailable ? this.diff(snapshot!.rows, live.rows) : [];
     const checks = await this.checks(month, b, cfg, live);
     return {
       month,
@@ -116,12 +121,13 @@ export class AccountingPeriodsService {
       ...live,
       snapshotAt: snapshot?.computedAt ?? null,
       differences,
+      comparisonAvailable,
       checks,
       rules: cfg,
     };
   }
 
-  private async compute(start: Date, end: Date, cfg: { excludeTestOrders: boolean }, c?: PoolClient) {
+  private async compute(start: Date, end: Date, cfg: { excludeTestOrders: boolean }, c?: PoolClient, effective?: boolean) {
     const rows = await this.db.many<Row>(
       `select d.code, d.account_class as class, d.normal_side as side, d.description, la.currency_code as currency,
               coalesce(sum(case when lb.posted_at < $1 then case e.side when 'DEBIT' then e.amount else -e.amount end end), 0)::numeric(18,2)::text as opening,
@@ -131,7 +137,7 @@ export class AccountingPeriodsService {
               count(distinct case when lb.posted_at >= $1 then lb.id end)::int as batches
          from public.ledger_entries e join public.ledger_batches lb on lb.id = e.batch_id
          join public.ledger_accounts la on la.id = e.account_id join public.ledger_account_definitions d on d.code = la.definition_code
-        where lb.status = 'POSTED' and lb.posted_at < $2 and ${this.live(cfg)}
+        where lb.status = 'POSTED' and lb.posted_at < $2 and ${this.live(cfg, effective)}
         group by 1, 2, 3, 4, 5`,
       [start, end],
       c,
@@ -167,7 +173,7 @@ export class AccountingPeriodsService {
   }
 
   private diff(before: Row[], now: Row[]) {
-    const key = (r: Row) => `${r.currency}:${r.code}`;
+    const key = (r: Row) => JSON.stringify([r.currency, r.code]);
     const map = new Map(now.map((r) => [key(r), r]));
     const out: { code: string; currency: string; snapshot: string; live: string }[] = [];
     for (const r of before) {
@@ -175,19 +181,20 @@ export class AccountingPeriodsService {
       map.delete(key(r));
       if (!n || n.closing !== r.closing || n.debits !== r.debits || n.credits !== r.credits) out.push({ code: r.code, currency: r.currency, snapshot: r.closing, live: n?.closing ?? '0.00' });
     }
-    for (const n of map.values()) if (toMinor(n.closing) !== 0n || toMinor(n.debits) !== 0n) out.push({ code: n.code, currency: n.currency, snapshot: '0.00', live: n.closing });
+    for (const n of map.values()) if (toMinor(n.closing) !== 0n || toMinor(n.debits) !== 0n || toMinor(n.credits) !== 0n) out.push({ code: n.code, currency: n.currency, snapshot: '0.00', live: n.closing });
     return out;
   }
 
   /** What blocks (or warns about) closing this month. */
-  private async checks(month: string, b: { start: Date; end: Date; current: string }, cfg: { closeAfterDays: number; requireSequential: boolean; timeZone: string }, live: ReturnType<AccountingPeriodsService['summarize']>, c?: PoolClient) {
+  private async checks(month: string, b: { start: Date; end: Date; current: string }, cfg: { closeAfterDays: number; requireSequential: boolean; timeZone: string; excludeTestOrders: boolean }, live: ReturnType<AccountingPeriodsService['summarize']>, c?: PoolClient, effective?: boolean) {
     const closableFrom = new Date(new Date(b.end).getTime() + cfg.closeAfterDays * 86_400_000);
     const ended = Date.now() >= closableFrom.getTime();
+    // Same filter as months(): a month with only TEST orders is not listed, so it must not block the next one.
     const earlierOpen = cfg.requireSequential
       ? await this.db.many<{ month: string }>(
           `select distinct to_char(date_trunc('month', lb.posted_at at time zone $2), 'YYYY-MM') as month
              from public.ledger_batches lb
-            where lb.status = 'POSTED' and lb.posted_at < $1
+            where lb.status = 'POSTED' and lb.posted_at < $1 and ${this.live(cfg, effective)}
               and not exists (select 1 from public.nx_accounting_periods p where p.status = 'CLOSED' and lb.posted_at >= p.starts_at and lb.posted_at < p.ends_at)
             order by 1 limit 12`,
           [b.start, cfg.timeZone],
@@ -213,12 +220,14 @@ export class AccountingPeriodsService {
   async close(admin: RequestUser, month: string, note?: string) {
     const cfg = await this.cfg();
     const out = await this.db.tx(async (c) => {
+      await this.db.exec('set transaction isolation level read committed', [], c);
       await this.db.exec(`select pg_advisory_xact_lock(hashtext('nexovax:period-close'))`, [], c);
       const p = await this.period(month, c);
       if (p?.status === 'CLOSED') throw conflict('PERIOD_ALREADY_CLOSED', 'Este mes ya está cerrado.');
       const b = await this.bounds(month, cfg.timeZone, c);
-      const live = await this.compute(b.start, b.end, cfg, c);
-      const ch = await this.checks(month, b, cfg, live, c);
+      const effective = cfg.excludeTestOrders && paymentsLive();
+      const live = await this.compute(b.start, b.end, cfg, c, effective);
+      const ch = await this.checks(month, b, cfg, live, c, effective);
       if (!ch.ended) throw conflict('PERIOD_NOT_ENDED', `Este mes se podrá cerrar a partir del ${ch.closableFrom.toISOString().slice(0, 10)}.`);
       if (ch.earlierOpen.length) throw conflict('PERIOD_EARLIER_OPEN', `Primero cierra los meses anteriores: ${ch.earlierOpen.join(', ')}.`);
       if (ch.unbalanced.length) throw conflict('PERIOD_UNBALANCED', `El balance no cuadra en ${ch.unbalanced.join(', ')}: revisa los asientos antes de cerrar.`);
@@ -228,7 +237,7 @@ export class AccountingPeriodsService {
          on conflict (period_month) do update set time_zone = excluded.time_zone, starts_at = excluded.starts_at, ends_at = excluded.ends_at, status = 'CLOSED',
            closed_at = now(), closed_by = excluded.closed_by, close_note = excluded.close_note, snapshot = excluded.snapshot,
            close_count = public.nx_accounting_periods.close_count + 1, updated_at = now()`,
-        [month, cfg.timeZone, b.start, b.end, admin.id, note?.trim() || null, JSON.stringify(live)],
+        [month, cfg.timeZone, b.start, b.end, admin.id, note?.trim() || null, JSON.stringify(Object.assign({}, live, { comparisonCriteria: { version: 1, excludeTestOrdersEffective: effective } }))],
         c,
       );
       return live;
@@ -240,15 +249,13 @@ export class AccountingPeriodsService {
   async reopen(admin: RequestUser, month: string, note: string) {
     const reason = note?.trim() ?? '';
     if (reason.length < 10) throw badRequest('PERIOD_REOPEN_NOTE_REQUIRED', 'Explica por qué reabres el mes (al menos 10 caracteres).');
-    const cfg = await this.cfg();
     await this.db.tx(async (c) => {
+      await this.db.exec('set transaction isolation level read committed', [], c);
       await this.db.exec(`select pg_advisory_xact_lock(hashtext('nexovax:period-close'))`, [], c);
       const p = await this.period(month, c);
       if (p?.status !== 'CLOSED') throw conflict('PERIOD_NOT_CLOSED', 'Este mes no está cerrado.');
-      if (cfg.requireSequential) {
-        const later = await this.db.one(`select to_char(period_month, 'YYYY-MM') as m from public.nx_accounting_periods where status = 'CLOSED' and period_month > ($1 || '-01')::date order by period_month limit 1`, [month], c);
-        if (later) throw conflict('PERIOD_LATER_CLOSED', `Primero reabre ${later.m}: solo se puede reabrir el último mes cerrado.`);
-      }
+      const later = await this.db.one(`select to_char(period_month, 'YYYY-MM') as m from public.nx_accounting_periods where status = 'CLOSED' and period_month > ($1 || '-01')::date order by period_month limit 1`, [month], c);
+      if (later) throw conflict('PERIOD_LATER_CLOSED', `Primero reabre ${later.m}: solo se puede reabrir el último mes cerrado.`);
       await this.db.exec(
         `update public.nx_accounting_periods set status = 'REOPENED', reopened_at = now(), reopened_by = $2, reopen_note = $3, updated_at = now() where period_month = ($1 || '-01')::date`,
         [month, admin.id, reason],

@@ -10,8 +10,8 @@ export const paymentsLive = () =>
  * release money to a store. While the marketplace still runs in test mode every order counts.
  * `orderId` is a SQL expression for the order id (e.g. `o.id`, `so.order_id`).
  */
-export function realOrder(orderId: string) {
-  if (!paymentsLive()) return 'true';
+export function realOrder(orderId: string, live = paymentsLive()) {
+  if (!live) return 'true';
   return `coalesce((select pe.environment from public.payments pe where pe.order_id = ${orderId} order by pe.created_at desc limit 1), 'LIVE') = 'LIVE'`;
 }
 

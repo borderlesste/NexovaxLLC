@@ -37,7 +37,7 @@ export default function AccountingClosePage() {
   useEffect(() => {
     if (!month && months.data?.items?.length) setMonth(months.data.nextToClose ?? months.data.items[0].month);
   }, [month, months.data]);
-  const tb = useQuery({ queryKey: ['admin-trial-balance', month], queryFn: () => get(`/admin/accounting/periods/${month}`), enabled: !!month });
+  const tb = useQuery({ queryKey: ['admin-trial-balance', month], queryFn: () => get(`/admin/accounting/periods/${month}?comparisonContract=1`), enabled: !!month });
   const [dlg, setDlg] = useState<'close' | 'reopen' | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -116,7 +116,8 @@ export default function AccountingClosePage() {
               {d.status !== 'CLOSED' && !d.checks.ended && <p>{t('Se podrá cerrar a partir del {a}.', { a: fmtDate(d.checks.closableFrom) })}</p>}
               {d.status !== 'CLOSED' && d.checks.earlierOpen.length > 0 && <p className="text-amber-700">{t('Primero cierra los meses anteriores: {a}.', { a: d.checks.earlierOpen.join(', ') })}</p>}
               {d.checks.draftBatches > 0 && <p className="text-amber-700">{t('Hay {n} asientos en borrador creados este mes; si se publican, quedarán en el mes en curso.', { n: d.checks.draftBatches })}</p>}
-              {d.differences.length > 0 && <p className="text-red-700">{t('Las cifras actuales difieren de las guardadas al cerrar en {n} cuentas: {a}.', { n: d.differences.length, a: d.differences.map((x: any) => x.code).join(', ') })}</p>}
+              {d.status === 'CLOSED' && d.comparisonAvailable !== true && <p className="text-amber-700">{t('Comparación con el cierre no disponible; no se puede verificar si hay diferencias.')}</p>}
+              {d.comparisonAvailable === true && d.differences.length > 0 && <p className="text-red-700">{t('Las cifras actuales difieren de las guardadas al cerrar en {n} cuentas: {a}.', { n: d.differences.length, a: d.differences.map((x: any) => x.code).join(', ') })}</p>}
             </div>
           </Card>
           <Card>
@@ -163,7 +164,7 @@ export default function AccountingClosePage() {
         <Field label={t('Nota (opcional)')} hint={t('Por ejemplo, quién revisó o la referencia del contador.')}><Textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </Dialog>
       <Dialog open={dlg === 'reopen'} onOpenChange={(o) => !o && setDlg(null)} title={t('Reabrir {m}', { m: month ? monthName(month) : '' })}
-        description={t('El mes deja de estar bloqueado hasta que lo cierres de nuevo. Queda registrado en la auditoría.')}
+        description={t('El mes deja de estar bloqueado hasta que lo cierres de nuevo. Queda registrado en la auditoría.') + ' ' + t('Solo se puede reabrir el último mes cerrado.')}
         footer={<><Button variant="secondary" onClick={() => setDlg(null)}>{t('Cancelar')}</Button><Button variant="dangerSolid" loading={busy} disabled={note.trim().length < 10} onClick={act}><LockOpen /> {t('Reabrir')}</Button></>}>
         <Field label={t('Motivo')} required hint={t('Al menos 10 caracteres.')}><Textarea rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
       </Dialog>

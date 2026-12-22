@@ -2,6 +2,7 @@ import 'reflect-metadata';
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() }));
 
 import { AccountingPeriodsService } from '../src/admin/accounting-periods.service';
+import { config } from '../src/config';
 import { DEFAULT_PERIOD_CLOSE, invalidPeriodClose, normalizePeriodClose } from '../src/admin/period-close-settings';
 
 const ADMIN: any = { id: 'admin-1', roles: ['ADMIN'] };
@@ -11,14 +12,14 @@ const ROWS = [
   { code: 'PLATFORM_COMMISSION_REVENUE', class: 'REVENUE', side: 'CREDIT', description: null, currency: 'USD', opening: '0.00', debits: '0.00', credits: '10.00', closing: '-10.00', batches: 1 },
 ];
 
-function setup(o: { rows?: any[]; period?: any; earlier?: string[]; ended?: boolean; later?: string | null } = {}) {
+function setup(o: { rows?: any[]; period?: any; earlier?: string[]; ended?: boolean; later?: string | null; requireSequential?: boolean } = {}) {
   const calls: { sql: string; params: any[] }[] = [];
   const end = o.ended === false ? new Date(Date.now() + 86_400_000) : new Date('2026-12-01T05:00:00Z');
   const db: any = {
     one: jest.fn(async (sql: string, params: any[] = []) => {
       calls.push({ sql, params });
       if (sql.includes('at time zone $2 as s')) return { s: new Date('2026-11-01T04:00:00Z'), e: end, now: '2026-12' };
-      if (sql.includes('from public.nx_accounting_periods where period_month = ')) return o.period ?? null;
+      if (sql.includes('from public.nx_accounting_periods where period_month = ')) return o.period ? { starts_at: new Date('2026-11-01T04:00:00Z'), ends_at: end, ...o.period } : null;
       if (sql.includes("status = 'DRAFT'")) return { n: 0 };
       if (sql.includes('period_month > ')) return o.later ? { m: o.later } : null;
       return null;
@@ -34,7 +35,7 @@ function setup(o: { rows?: any[]; period?: any; earlier?: string[]; ended?: bool
     }),
     tx: jest.fn(async (fn: (c: unknown) => Promise<unknown>) => fn({})),
   };
-  const settings: any = { get: jest.fn(async () => ({ ...DEFAULT_PERIOD_CLOSE, closeAfterDays: 0 })) };
+  const settings: any = { get: jest.fn(async () => ({ ...DEFAULT_PERIOD_CLOSE, closeAfterDays: 0, requireSequential: o.requireSequential ?? DEFAULT_PERIOD_CLOSE.requireSequential })) };
   return { svc: new AccountingPeriodsService(db, settings), calls };
 }
 
@@ -76,11 +77,103 @@ describe('trial balance and close', () => {
   it('reopens only the latest closed month and needs a reason', async () => {
     await expect(setup({ period: { status: 'CLOSED' } }).svc.reopen(ADMIN, '2026-11', 'corto')).rejects.toMatchObject({ response: { code: 'PERIOD_REOPEN_NOTE_REQUIRED' } });
     await expect(setup({ period: { status: 'CLOSED' }, later: '2026-12' }).svc.reopen(ADMIN, '2026-11', 'Falta una comisión de Stripe')).rejects.toMatchObject({ response: { code: 'PERIOD_LATER_CLOSED' } });
+    await expect(setup({ period: { status: 'CLOSED' }, later: '2026-12', requireSequential: false }).svc.reopen(ADMIN, '2026-11', 'Falta una comisión de Stripe')).rejects.toMatchObject({ response: { code: 'PERIOD_LATER_CLOSED' } });
   });
-
+  it('uses read committed before period locks', async () => {
+    const close = setup();
+    await close.svc.close(ADMIN, '2026-11', 'Revisado');
+    expect(close.calls[0].sql).toBe('set transaction isolation level read committed');
+    expect(close.calls[1].sql).toContain('pg_advisory_xact_lock');
+    const reopen = setup({ period: { status: 'CLOSED' }, later: '2026-12' });
+    await expect(reopen.svc.reopen(ADMIN, '2026-11', 'Falta una comision de Stripe')).rejects.toMatchObject({ response: { code: 'PERIOD_LATER_CLOSED' } });
+    expect(reopen.calls[0].sql).toBe('set transaction isolation level read committed');
+    expect(reopen.calls[1].sql).toContain('pg_advisory_xact_lock');
+  });
   it('shows differences between the snapshot and the live ledger', async () => {
-    const snapshot = { rows: ROWS.map((r) => (r.code === 'PROCESSOR_CLEARING' ? { ...r, closing: '90.00' } : r)), currencies: [], computedAt: 'x' };
+    const snapshot = { comparisonCriteria: { version: 1, excludeTestOrdersEffective: false }, rows: ROWS.map((r) => (r.code === 'PROCESSOR_CLEARING' ? { ...r, closing: '90.00' } : r)), currencies: [], computedAt: 'x' };
     const tb = await setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } }).svc.trialBalance('2026-11');
     expect(tb.differences).toEqual([{ code: 'PROCESSOR_CLEARING', currency: 'USD', snapshot: '90.00', live: '100.00' }]);
+  });
+});
+it.each([true, false])('uses the saved effective filter %s', async (effective) => {
+  const snapshot = { rows: ROWS, comparisonCriteria: { version: 1, excludeTestOrdersEffective: effective } };
+  const { svc } = setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } });
+  jest.spyOn(svc as any, 'cfg').mockResolvedValue({ ...DEFAULT_PERIOD_CLOSE, excludeTestOrders: !effective, closeAfterDays: 0 });
+  const filter = jest.spyOn(svc as any, 'live');
+  const result = await svc.trialBalance('2026-11');
+  expect(result.comparisonAvailable).toBe(true);
+  expect(filter).toHaveBeenCalledWith(expect.objectContaining({ excludeTestOrders: !effective }), effective);
+  expect(filter.mock.results[0].value.includes('public.payments')).toBe(effective);
+  expect(result.differences).toEqual([]);
+  });
+it.each([{ rows: ROWS }, { rows: ROWS, comparisonCriteria: { version: 2, excludeTestOrdersEffective: true } }, { rows: [null], comparisonCriteria: { version: 1, excludeTestOrdersEffective: true } }, { rows: ROWS, comparisonCriteria: { version: 1, excludeTestOrdersEffective: 'true' } }])('does not compare legacy or invalid snapshots', async (snapshot) => {
+  const { svc } = setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } });
+  const result = await svc.trialBalance('2026-11');
+  expect(result.comparisonAvailable).toBe(false);
+  expect(result.differences).toEqual([]);
+});
+it('reports a new row with credits even when its closing balance is zero', () => {
+  const { svc } = setup();
+  const row = { code: 'NEW', currency: 'USD', opening: '10.00', debits: '0.00', credits: '10.00', closing: '0.00' };
+  expect((svc as any).diff([], [row])).toEqual([{ code: 'NEW', currency: 'USD', snapshot: '0.00', live: '0.00' }]);
+  expect((svc as any).diff([], [{ ...row, opening: '0.00', credits: '0.00' }])).toEqual([]);
+  });
+it('uses the saved bounds for a closed month', async () => {
+  const start = new Date('2026-11-01T03:00:00Z');
+  const end = new Date('2026-12-01T04:00:00Z');
+  const { svc } = setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', starts_at: start, ends_at: end } });
+  const compute = jest.spyOn(svc as any, 'compute');
+  const result = await svc.trialBalance('2026-11');
+  expect(compute.mock.calls[0].slice(0, 2)).toEqual([start, end]);
+  expect([result.from, result.to]).toEqual([start, end]);
+  });
+it.each([['closing', 'not-money'], ['debits', ''], ['credits', '1.2.3']])(
+  'does not compare a versioned snapshot with malformed %s', async (field, value) => {
+    const snapshot = { comparisonCriteria: { version: 1, excludeTestOrdersEffective: true }, rows: [{ ...ROWS[0], [field]: value }, ...ROWS.slice(1)] };
+    const { svc } = setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } });
+    const result = await svc.trialBalance('2026-11');
+    expect(result.comparisonAvailable).toBe(false);
+    expect(result.differences).toEqual([]);
+  },
+);
+it('distinguishes currency and code pairs containing a delimiter', () => {
+  const { svc } = setup();
+  const before = { ...ROWS[0], currency: 'USD:A', code: 'B', closing: '1.00', debits: '1.00', credits: '0.00' };
+  const now = { ...before, currency: 'USD', code: 'A:B' };
+  const differences = (svc as any).diff([before], [now]);
+  expect(differences).toEqual(expect.arrayContaining([
+    expect.objectContaining({ currency: 'USD:A', code: 'B' }),
+    expect.objectContaining({ currency: 'USD', code: 'A:B' }),
+  ]));
+});
+it('does not compare a versioned snapshot with duplicate currency/code rows', async () => {
+
+  const snapshot = { comparisonCriteria: { version: 1, excludeTestOrdersEffective: true }, rows: [...ROWS, { ...ROWS[0] }] };
+  const { svc } = setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } });
+  const result = await svc.trialBalance('2026-11');
+  expect(result.comparisonAvailable).toBe(false);
+  expect(result.differences).toEqual([]);
+});
+describe('earlier open months', () => {
+  const environment = config.paymentEnvironment;
+  afterEach(() => { (config as any).paymentEnvironment = environment; });
+  const earlierSql = (svc: any): string[] => svc.db.many.mock.calls.map((x: any[]) => x[0]).filter((x: string) => x.includes('select distinct to_char'));
+
+  // The months list leaves TEST orders out: a month with only TEST orders cannot be picked, so it must not block the next one.
+  it.each(['close', 'trialBalance'])('ignore TEST orders once payments are live, like the months list (%s)', async (action) => {
+    (config as any).paymentEnvironment = 'LIVE';
+    const { svc } = setup();
+    await (action === 'close' ? svc.close(ADMIN, '2026-11') : svc.trialBalance('2026-11'));
+    const sql = earlierSql(svc);
+    expect(sql.length).toBeGreaterThan(0);
+    for (const x of sql) expect(x).toContain('lb.order_id is null or coalesce((select pe.environment from public.payments');
+  });
+  it('count every order when TEST orders are not excluded', async () => {
+    (config as any).paymentEnvironment = 'LIVE';
+    const { svc } = setup();
+    jest.spyOn(svc as any, 'cfg').mockResolvedValue({ ...DEFAULT_PERIOD_CLOSE, closeAfterDays: 0, excludeTestOrders: false });
+    await svc.close(ADMIN, '2026-11');
+    expect(earlierSql(svc).length).toBeGreaterThan(0);
+    for (const x of earlierSql(svc)) expect(x).not.toContain('public.payments');
   });
 });
