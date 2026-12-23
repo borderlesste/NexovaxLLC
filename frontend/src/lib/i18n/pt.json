@@ -5161,5 +5161,14 @@
 "Retirado en la tienda": "Retirado na loja",
 "La tienda dejó el pedido listo para retirar.": "A loja deixou o pedido pronto para retirada.",
 "El comprador confirmó que retiró el pedido en la tienda.": "O comprador confirmou que retirou o pedido na loja.",
-"El comprador confirmó que recibió el paquete.": "O comprador confirmou que recebeu o pacote."
+"El comprador confirmó que recibió el paquete.": "O comprador confirmou que recebeu o pacote.",
+"Retiros cancelados": "Saques cancelados",
+"En la tabla": "Na tabela",
+"No suma": "Não soma",
+"Suma la devolución": "A devolução soma",
+"Total con los retiros cancelados": "Total com os saques cancelados",
+"El dinero volvió al saldo de la tienda. Si el retiro se pidió y se canceló en este mes, no suma en la tabla de arriba.": "O dinheiro voltou ao saldo da loja. Se o saque foi solicitado e cancelado neste mês, não soma na tabela acima.",
+"Si se pidió en un mes anterior, la devolución sí suma en este, porque aquel mes terminó con el dinero apartado.": "Se foi solicitado em um mês anterior, a devolução soma neste, porque aquele mês terminou com o dinheiro reservado.",
+"Se muestran los {a} retiros más recientes de {b}; los totales incluyen todos.": "São exibidos os {a} saques mais recentes de {b}; os totais incluem todos.",
+"El libro mayor conserva todos los asientos. Con estos retiros, los débitos suman {a} y los créditos {b}.": "O livro-razão mantém todos os lançamentos. Com esses saques, os débitos somam {a} e os créditos {b}."
 }

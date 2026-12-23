@@ -5161,5 +5161,14 @@
 "Retirado en la tienda": "Ranmase nan boutik la",
 "La tienda dejó el pedido listo para retirar.": "Boutik la mete kòmand lan pare pou ranmase.",
 "El comprador confirmó que retiró el pedido en la tienda.": "Achtè a konfime li ranmase kòmand lan nan boutik la.",
-"El comprador confirmó que recibió el paquete.": "Achtè a konfime li resevwa koli a."
+"El comprador confirmó que recibió el paquete.": "Achtè a konfime li resevwa koli a.",
+"Retiros cancelados": "Peman ki anile",
+"En la tabla": "Nan tablo a",
+"No suma": "Pa konte",
+"Suma la devolución": "Retou a konte",
+"Total con los retiros cancelados": "Total ak peman ki anile yo",
+"El dinero volvió al saldo de la tienda. Si el retiro se pidió y se canceló en este mes, no suma en la tabla de arriba.": "Lajan an tounen nan balans boutik la. Si yo te mande peman an epi anile l nan mwa sa a, li pa konte nan tablo ki anwo a.",
+"Si se pidió en un mes anterior, la devolución sí suma en este, porque aquel mes terminó con el dinero apartado.": "Si yo te mande l nan yon mwa anvan, retou a konte nan mwa sa a, paske mwa anvan an te fini ak lajan an mete sou kote.",
+"Se muestran los {a} retiros más recientes de {b}; los totales incluyen todos.": "Nou montre {a} peman ki pi resan sou {b}; total yo gen tout ladan.",
+"El libro mayor conserva todos los asientos. Con estos retiros, los débitos suman {a} y los créditos {b}.": "Gran liv la kenbe tout ekriti yo. Ak peman sa yo, debi yo fè {a} epi kredi yo fè {b}."
 }

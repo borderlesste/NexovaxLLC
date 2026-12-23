@@ -198,3 +198,59 @@ describe('earlier open months', () => {
     for (const x of earlierSql(svc)) expect(x).not.toContain('public.payments');
   });
 });
+
+describe('withdrawals cancelled before being paid', () => {
+  // December 2026: 131.20 released to the store and three requests of 118.08, two of them cancelled.
+  const DEC = [
+    { code: 'PROCESSOR_CLEARING', class: 'ASSET', side: 'DEBIT', description: null, currency: 'USD', opening: '131.20', debits: '0.00', credits: '0.00', closing: '131.20', batches: 0 },
+    { code: 'SELLER_AVAILABLE', class: 'LIABILITY', side: 'CREDIT', description: null, currency: 'USD', opening: '0.00', debits: '354.24', credits: '367.36', closing: '-13.12', batches: 6 },
+    { code: 'SELLER_PENDING', class: 'LIABILITY', side: 'CREDIT', description: null, currency: 'USD', opening: '-131.20', debits: '131.20', credits: '0.00', closing: '0.00', batches: 1 },
+    { code: 'SELLER_RESERVE', class: 'LIABILITY', side: 'CREDIT', description: null, currency: 'USD', opening: '0.00', debits: '236.16', credits: '354.24', closing: '-118.08', batches: 5 },
+  ];
+  const payout = (number: string, patch: object = {}) => ({
+    id: number, number, seller: 'Tienda', currency: 'USD', amount: '118.08', reservedAt: new Date('2026-11-12'), cancelledAt: new Date('2026-11-13'), sameMonth: true,
+    lines: ['SELLER_AVAILABLE', 'SELLER_RESERVE'].map((code) => ({ code, debits: '118.08', credits: '118.08', batches: 2 })), ...patch,
+  });
+  const run = async (payouts: any[], o: any = {}) => {
+    const x = setup({ rows: DEC, ...o });
+    const many = (x.svc as any).db.many;
+    const base = many.getMockImplementation();
+    many.mockImplementation(async (sql: string) => (sql.includes('from public.payouts p') && sql.includes('release_ledger_batch_id and') ? payouts : base(sql)));
+    return x;
+  };
+  const net = (tb: any) => tb.rows.map((r: any) => [r.code, r.opening, r.netDebits, r.netCredits, r.closing, r.netBatches]);
+
+  it('do not count twice, and the ledger totals and balances stay complete', async () => {
+    const tb: any = await (await run([payout('2'), payout('1')])).svc.trialBalance('2026-11');
+    expect(net(tb).filter((r: any) => /AVAILABLE|RESERVE/.test(r[0]))).toEqual([
+      ['SELLER_AVAILABLE', '0.00', '118.08', '131.20', '-13.12', 2],
+      ['SELLER_RESERVE', '0.00', '0.00', '118.08', '-118.08', 1],
+    ]);
+    expect(tb.rows.map((r: any) => [r.debits, r.credits])).toEqual(DEC.map((r) => [r.debits, r.credits]));
+    expect(tb.currencies[0]).toMatchObject({ debits: '721.60', credits: '721.60', netDebits: '249.28', netCredits: '249.28', balanced: true });
+    for (const r of tb.rows) expect(Number(r.opening) + Number(r.netDebits) - Number(r.netCredits)).toBeCloseTo(Number(r.closing), 2);
+    expect(tb.cancelledPayouts).toMatchObject({ count: 2, items: [{ number: 'PO-2', amount: '118.08' }, { number: 'PO-1' }] });
+    expect(tb.cancelledPayouts.items[0].lines).toBeUndefined();
+  });
+
+  it('requested in an earlier month: the return is listed and still counts', async () => {
+    const tb: any = await (await run([payout('1', { sameMonth: false })])).svc.trialBalance('2026-11');
+    expect(tb.rows.map((r: any) => [r.netDebits, r.netCredits])).toEqual(DEC.map((r) => [r.debits, r.credits]));
+    expect(tb.cancelledPayouts.items).toHaveLength(1);
+  });
+
+  it('do not mix currencies', async () => {
+    const tb: any = await (await run([payout('1', { currency: 'DOP' })])).svc.trialBalance('2026-11');
+    expect(tb.currencies[0]).toMatchObject({ netDebits: '721.60', netCredits: '721.60' });
+  });
+
+  it('the saved copy and its comparison use the complete totals', async () => {
+    const { svc, calls } = await run([payout('1')]);
+    await svc.close(ADMIN, '2026-11', 'Revisado');
+    const snapshot = JSON.parse(calls.find((c) => c.sql.includes('insert into public.nx_accounting_periods'))!.params[6]);
+    expect(snapshot.rows.map((r: any) => [r.debits, r.credits])).toEqual(DEC.map((r) => [r.debits, r.credits]));
+    expect(JSON.stringify(snapshot)).not.toMatch(/netDebits|cancelledPayouts/);
+    const closed: any = await (await run([payout('1')], { period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } })).svc.trialBalance('2026-11');
+    expect([closed.comparisonAvailable, closed.differences]).toEqual([true, []]);
+  });
+});

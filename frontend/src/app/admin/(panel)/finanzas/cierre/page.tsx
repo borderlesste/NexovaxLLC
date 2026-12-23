@@ -61,11 +61,22 @@ export default function AccountingClosePage() {
       setBusy(false);
     }
   };
+  // Without the withdrawals requested and cancelled in the month. The previous API only sends the full totals.
+  const debits = (r: any) => r.netDebits ?? r.debits;
+  const credits = (r: any) => r.netCredits ?? r.credits;
+  const cancelled: any[] = d?.cancelledPayouts?.items ?? [];
+  const ledgerTotals: any[] = (d?.currencies ?? []).filter((c: any) => debits(c) !== c.debits || credits(c) !== c.credits);
   const exportCsv = () => {
     if (!d) return;
     const rows: unknown[][] = [[t('Cuenta'), t('Código'), t('Tipo'), t('Moneda'), t('Saldo inicial'), t('Débitos'), t('Créditos'), t('Saldo final'), t('Asientos')]];
-    for (const r of d.rows) rows.push([t(ACCOUNT_LABEL[r.code] ?? r.code), r.code, t(CLASS_LABEL[r.class] ?? r.class), r.currency, r.opening, r.debits, r.credits, r.closing, r.batches]);
-    for (const c of d.currencies) rows.push([t('Total'), '', '', c.currency, '', c.debits, c.credits, '', '']);
+    for (const r of d.rows) rows.push([t(ACCOUNT_LABEL[r.code] ?? r.code), r.code, t(CLASS_LABEL[r.class] ?? r.class), r.currency, r.opening, debits(r), credits(r), r.closing, r.netBatches ?? r.batches]);
+    for (const c of d.currencies) rows.push([t('Total'), '', '', c.currency, '', debits(c), credits(c), '', '']);
+    if (cancelled.length) {
+      if (ledgerTotals.length) rows.push([]);
+      for (const c of ledgerTotals) rows.push([t('Total con los retiros cancelados'), '', '', c.currency, '', c.debits, c.credits, '', '']);
+      rows.push([], [t('Retiros cancelados')], [t('Retiro'), t('Tienda'), t('Solicitado'), t('Cancelado'), t('Moneda'), t('Importe'), t('En la tabla')]);
+      for (const p of cancelled) rows.push([p.number, p.seller ?? '', fmtDateTime(p.reservedAt), fmtDateTime(p.cancelledAt), p.currency, p.amount, p.sameMonth ? t('No suma') : t('Suma la devolución')]);
+    }
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + toCsv(rows)], { type: 'text/csv' }));
     a.download = `balance-de-comprobacion-${d.month}.csv`;
@@ -184,8 +195,8 @@ export default function AccountingClosePage() {
                         <tr>
                           <td className="px-5 py-2"><p className="font-semibold">{t(ACCOUNT_LABEL[r.code] ?? r.code)}</p><p className="text-xs text-muted">{r.code}</p></td>
                           <td className="text-right tabular-nums">{money(r.opening, r.currency)}</td>
-                          <td className="text-right tabular-nums">{money(r.debits, r.currency)}</td>
-                          <td className="text-right tabular-nums">{money(r.credits, r.currency)}</td>
+                          <td className="text-right tabular-nums">{money(debits(r), r.currency)}</td>
+                          <td className="text-right tabular-nums">{money(credits(r), r.currency)}</td>
                           <td className="text-right tabular-nums">{dr != null && Number(dr) !== 0 ? money(dr, r.currency) : '—'}</td>
                           <td className="pr-5 text-right tabular-nums">{cr != null ? money(cr, r.currency) : '—'}</td>
                         </tr>
@@ -195,8 +206,8 @@ export default function AccountingClosePage() {
                   {d.currencies.map((c: any) => (
                     <tr key={`t-${c.currency}`} className="bg-surface font-bold">
                       <td className="px-5 py-3">{t('Total de movimientos')} {c.currency}</td><td />
-                      <td className="text-right tabular-nums">{money(c.debits, c.currency)}</td>
-                      <td className="text-right tabular-nums">{money(c.credits, c.currency)}</td>
+                      <td className="text-right tabular-nums">{money(debits(c), c.currency)}</td>
+                      <td className="text-right tabular-nums">{money(credits(c), c.currency)}</td>
                       <td className="text-right tabular-nums">{money(c.closingDebit, c.currency)}</td>
                       <td className="pr-5 text-right tabular-nums">{money(c.closingCredit, c.currency)}</td>
                     </tr>
@@ -204,6 +215,32 @@ export default function AccountingClosePage() {
                 </tbody></table></div>
             ) : <Empty title={t('Sin movimientos en el libro mayor hasta este mes.')} />}
           </Card>
+          {cancelled.length > 0 && (
+            <Card>
+              <CardHeader title={t('Retiros cancelados')} subtitle={t('El dinero volvió al saldo de la tienda. Si el retiro se pidió y se canceló en este mes, no suma en la tabla de arriba.')} />
+              <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
+                <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr>
+                  <th className="px-5 py-3">{t('Retiro')}</th><th>{t('Tienda')}</th><th>{t('Solicitado')}</th><th>{t('Cancelado')}</th>
+                  <th>{t('En la tabla')}</th><th className="pr-5 text-right">{t('Importe')}</th></tr></thead>
+                <tbody className="divide-y divide-line">
+                  {cancelled.map((p: any) => (
+                    <tr key={p.id}>
+                      <td className="px-5 py-2 font-semibold">{p.number}</td>
+                      <td>{p.seller ?? '—'}</td>
+                      <td>{fmtDateTime(p.reservedAt)}</td>
+                      <td>{fmtDateTime(p.cancelledAt)}</td>
+                      <td>{p.sameMonth ? <Badge tone="gray">{t('No suma')}</Badge> : <Badge tone="amber">{t('Suma la devolución')}</Badge>}</td>
+                      <td className="pr-5 text-right tabular-nums">{money(p.amount, p.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody></table></div>
+              <div className="grid gap-1 px-5 py-3 text-xs text-muted">
+                {cancelled.some((p: any) => !p.sameMonth) && <p>{t('Si se pidió en un mes anterior, la devolución sí suma en este, porque aquel mes terminó con el dinero apartado.')}</p>}
+                {d.cancelledPayouts.count > cancelled.length && <p>{t('Se muestran los {a} retiros más recientes de {b}; los totales incluyen todos.', { a: cancelled.length, b: d.cancelledPayouts.count })}</p>}
+                {ledgerTotals.map((c: any) => <p key={c.currency}>{t('El libro mayor conserva todos los asientos. Con estos retiros, los débitos suman {a} y los créditos {b}.', { a: money(c.debits, c.currency), b: money(c.credits, c.currency) })}</p>)}
+              </div>
+            </Card>
+          )}
         </article>
       )}
       <Dialog open={dlg === 'close'} onOpenChange={(o) => !o && setDlg(null)} title={t('Cerrar {m}', { m: month ? monthName(month) : '' })}

@@ -6,15 +6,16 @@ import { RequestUser } from '../auth/auth';
 import { badRequest, conflict } from '../common/errors';
 import { fromMinor, toMinor } from '../common/money';
 import { paymentsLive, realBatch, realOrder } from '../common/live-orders';
-import { orderRef } from '../common/refs';
+import { orderRef, payoutRef } from '../common/refs';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 /** Order of the account classes in the trial balance (assets and expenses carry debit balances). */
 const CLASS_ORDER = ['ASSET', 'LIABILITY', 'REVENUE', 'EXPENSE'];
-/** Orders listed on the screen; the amounts always cover every order of the month. */
+/** Orders (and cancelled withdrawals) listed on the screen; the amounts always cover all of the month. */
 const SALES_LIST_MAX = 200;
 
 type Row = { code: string; class: string; side: string; description: string | null; currency: string; opening: string; debits: string; credits: string; closing: string; batches: number };
+type CancelledPayout = { id: string; number: string; seller: string | null; currency: string; amount: string; reservedAt: Date; cancelledAt: Date; sameMonth: boolean; lines: { code: string; debits: string; credits: string; batches: number }[] };
 
 /**
  * Trial balance and monthly close of the ledger (Admin → Finanzas → Cierre contable).
@@ -109,6 +110,8 @@ export class AccountingPeriodsService {
     const validSnapshotAmount = (v: unknown) => typeof v === 'string' && /^-?(?:0|[1-9][0-9]{0,15})[.][0-9]{2}$/.test(v) && v !== '-0.00';
     const comparisonAvailable = criteria?.version === 1 && typeof criteria.excludeTestOrdersEffective === 'boolean' && Array.isArray(snapshot?.rows) && snapshot.rows.every((r: Row) => r && typeof r.code === 'string' && typeof r.currency === 'string' && validSnapshotAmount(r.closing) && validSnapshotAmount(r.debits) && validSnapshotAmount(r.credits)) && new Set(snapshot.rows.map((r: Row) => JSON.stringify([r.currency, r.code]))).size === snapshot.rows.length;
     const effective = comparisonAvailable ? criteria!.excludeTestOrdersEffective : undefined;
+    // Read before the balance: a withdrawal cancelled in between is then only missing here, never taken off twice.
+    const cancelled = await this.cancelledPayouts(b.start, b.end, cfg, effective);
     const live = await this.compute(b.start, b.end, cfg, undefined, effective);
     const sales = await this.sales(b.start, b.end, cfg, effective);
     const differences = comparisonAvailable ? this.diff(snapshot!.rows, live.rows) : [];
@@ -124,6 +127,7 @@ export class AccountingPeriodsService {
       reopenedAt: p?.reopened_at ?? null,
       reopenNote: p?.reopen_note ?? null,
       ...live,
+      ...this.withoutCancelledPayouts(live, cancelled),
       sales,
       snapshotAt: snapshot?.computedAt ?? null,
       differences,
@@ -184,6 +188,57 @@ export class AccountingPeriodsService {
       };
     });
     return { currencies, orders: orders.slice(0, SALES_LIST_MAX), orderCount: orders.length };
+  }
+
+  /**
+   * Withdrawals whose money went back to the store in the month (cancelled, rejected or failed before being paid). The
+   * reservation and its release are two real batches that undo each other. Only exact mirrors are returned: same
+   * accounts and amounts, opposite sides.
+   */
+  private async cancelledPayouts(start: Date, end: Date, cfg: { excludeTestOrders: boolean }, effective = cfg.excludeTestOrders && paymentsLive()) {
+    const rows = await this.db.many<CancelledPayout>(
+      `select p.id, p.public_number::text as number, coalesce(ssp.display_name, s.slug) as seller, lb.currency_code as currency,
+              rb.debit_total::numeric(18,2)::text as amount, rb.posted_at as "reservedAt", lb.posted_at as "cancelledAt", rb.posted_at >= $1 as "sameMonth",
+              (select json_agg(x) from (
+                 select la.definition_code as code, count(distinct e.batch_id)::int as batches,
+                        coalesce(sum(e.amount) filter (where e.side = 'DEBIT'), 0)::numeric(18,2)::text as debits,
+                        coalesce(sum(e.amount) filter (where e.side = 'CREDIT'), 0)::numeric(18,2)::text as credits
+                   from public.ledger_entries e join public.ledger_accounts la on la.id = e.account_id
+                  where e.batch_id in (rb.id, lb.id) group by 1 order by 1) x) as lines
+         from public.payouts p
+         join public.ledger_batches rb on rb.id = p.reserve_ledger_batch_id and rb.status = 'POSTED'
+         join public.ledger_batches lb on lb.id = p.release_ledger_batch_id and lb.status = 'POSTED'
+         left join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+        where lb.posted_at >= $1 and lb.posted_at < $2 and rb.posted_at < $2 and rb.currency_code = lb.currency_code
+          and ${effective ? realBatch('lb', true) : 'true'} and ${effective ? realBatch('rb', true) : 'true'}
+          and not exists (select 1 from public.ledger_entries e where e.batch_id in (rb.id, lb.id)
+                           group by e.account_id having sum(case e.side when 'DEBIT' then e.amount else -e.amount end) <> 0)
+        order by lb.posted_at desc, p.id`,
+      [start, end],
+    );
+    return rows.map((r) => ({ ...r, number: payoutRef(r.number) }));
+  }
+
+  /**
+   * Same figures without the withdrawals requested and cancelled inside the month, for the screen and its exports.
+   * It is only a second reading: the ledger totals (debits, credits), the saved copy of the close and its comparison stay
+   * complete, and no balance changes. A withdrawal requested in an earlier month is not taken off, because that month
+   * ended with the money set aside and its return is a movement of this one.
+   */
+  private withoutCancelledPayouts(live: ReturnType<AccountingPeriodsService['summarize']>, payouts: CancelledPayout[]) {
+    const off = payouts.filter((p) => p.sameMonth);
+    const less = (total: string, currency: string, k: 'debits' | 'credits', code?: string) =>
+      fromMinor(off.filter((p) => p.currency === currency).flatMap((p) => p.lines).filter((l) => !code || l.code === code).reduce((n, l) => n - toMinor(l[k]), toMinor(total)));
+    return {
+      rows: live.rows.map((r) => ({
+        ...r,
+        netDebits: less(r.debits, r.currency, 'debits', r.code),
+        netCredits: less(r.credits, r.currency, 'credits', r.code),
+        netBatches: r.batches - off.filter((p) => p.currency === r.currency).flatMap((p) => p.lines).filter((l) => l.code === r.code).reduce((n, l) => n + l.batches, 0),
+      })),
+      currencies: live.currencies.map((c) => ({ ...c, netDebits: less(c.debits, c.currency, 'debits'), netCredits: less(c.credits, c.currency, 'credits') })),
+      cancelledPayouts: { items: payouts.slice(0, SALES_LIST_MAX).map(({ lines, ...p }) => p), count: payouts.length },
+    };
   }
 
   private summarize(rows: Row[]) {

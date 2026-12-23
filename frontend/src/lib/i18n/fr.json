@@ -5161,5 +5161,14 @@
 "Retirado en la tienda": "Retiré en boutique",
 "La tienda dejó el pedido listo para retirar.": "La boutique a préparé la commande pour le retrait.",
 "El comprador confirmó que retiró el pedido en la tienda.": "L’acheteur a confirmé avoir retiré la commande en boutique.",
-"El comprador confirmó que recibió el paquete.": "L’acheteur a confirmé avoir reçu le colis."
+"El comprador confirmó que recibió el paquete.": "L’acheteur a confirmé avoir reçu le colis.",
+"Retiros cancelados": "Versements annulés",
+"En la tabla": "Dans le tableau",
+"No suma": "Non compté",
+"Suma la devolución": "Retour compté",
+"Total con los retiros cancelados": "Total avec les versements annulés",
+"El dinero volvió al saldo de la tienda. Si el retiro se pidió y se canceló en este mes, no suma en la tabla de arriba.": "L’argent est revenu au solde de la boutique. Si le versement a été demandé et annulé ce mois-ci, il n’est pas compté dans le tableau ci-dessus.",
+"Si se pidió en un mes anterior, la devolución sí suma en este, porque aquel mes terminó con el dinero apartado.": "S’il a été demandé un mois précédent, le retour compte dans celui-ci, car ce mois-là s’est terminé avec l’argent mis de côté.",
+"Se muestran los {a} retiros más recientes de {b}; los totales incluyen todos.": "Affichage des {a} versements les plus récents sur {b} ; les totaux les incluent tous.",
+"El libro mayor conserva todos los asientos. Con estos retiros, los débitos suman {a} y los créditos {b}.": "Le grand livre conserve toutes les écritures. Avec ces versements, les débits totalisent {a} et les crédits {b}."
 }

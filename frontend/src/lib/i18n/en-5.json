@@ -2501,5 +2501,14 @@
 "Retirado en la tienda": "Picked up at the store",
 "La tienda dejó el pedido listo para retirar.": "The store has the order ready for pickup.",
 "El comprador confirmó que retiró el pedido en la tienda.": "The buyer confirmed they picked up the order at the store.",
-"El comprador confirmó que recibió el paquete.": "The buyer confirmed they received the package."
+"El comprador confirmó que recibió el paquete.": "The buyer confirmed they received the package.",
+"Retiros cancelados": "Cancelled payouts",
+"En la tabla": "In the table",
+"No suma": "Not counted",
+"Suma la devolución": "Return counted",
+"Total con los retiros cancelados": "Total with the cancelled payouts",
+"El dinero volvió al saldo de la tienda. Si el retiro se pidió y se canceló en este mes, no suma en la tabla de arriba.": "The money went back to the store’s balance. If the payout was requested and cancelled this month, it is not counted in the table above.",
+"Si se pidió en un mes anterior, la devolución sí suma en este, porque aquel mes terminó con el dinero apartado.": "If it was requested in an earlier month, the return does count in this one, because that month ended with the money set aside.",
+"Se muestran los {a} retiros más recientes de {b}; los totales incluyen todos.": "Showing the {a} most recent payouts of {b}; the totals include all of them.",
+"El libro mayor conserva todos los asientos. Con estos retiros, los débitos suman {a} y los créditos {b}.": "The ledger keeps every entry. With these payouts, debits add up to {a} and credits to {b}."
 }
