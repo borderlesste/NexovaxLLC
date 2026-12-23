@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Empty, Spinner, Avatar } from '@/components/ui/misc';
 import { ProductImage } from '@/components/shop/product-card';
 import { LogoMark } from '@/components/layout/logo';
-import { t, getIntlLocale } from '@/lib/i18n';
+import { t, formatDate } from '@/lib/i18n';
 import { IdentityMark, SellerTrustBadges } from '@/components/shop/seller-trust';
 
 export function MessagesView({ as = 'customer', compact = false }: { as?: 'customer' | 'seller'; compact?: boolean }) {
@@ -70,7 +70,7 @@ export function MessagesView({ as = 'customer', compact = false }: { as?: 'custo
     for (const m of c?.messages ?? []) {
       const d = new Date(m.sentAt);
       const today = new Date();
-      const day = d.toDateString() === today.toDateString() ? t('Hoy') : d.toLocaleDateString(getIntlLocale(), { day: 'numeric', month: 'short' });
+      const day = d.toDateString() === today.toDateString() ? t('Hoy') : formatDate(d, { day: 'numeric', month: 'short' });
       if (!out.length || out[out.length - 1].day !== day) out.push({ day, items: [] });
       out[out.length - 1].items.push(m);
     }

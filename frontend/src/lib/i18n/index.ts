@@ -1,4 +1,5 @@
 'use client';
+import { HT_COUNTRIES, htDate } from './ht-intl';
 import { hasTranslation, intlLocale, isLocale, Locale, LOCALE_COOKIE, paypalLocale, stripeLocale, translate, type Dict } from './core';
 
 export type { Locale } from './core';
@@ -51,9 +52,16 @@ export async function switchLocale(next: Locale, persist?: (l: Locale) => Promis
   window.location.reload();
 }
 
+/** Date in the current language. Use it for any date that shows the month's name (Intl has no Haitian Creole). */
+export function formatDate(d: Date, o: Intl.DateTimeFormatOptions) {
+  const s = new Intl.DateTimeFormat(intlLocale(current), o).format(d);
+  return current === 'ht' ? htDate(s) : s;
+}
+
 /** Localized country name for an ISO 3166-1 alpha-2 code. */
 export function countryName(code?: string | null) {
   if (!code) return '';
+  if (current === 'ht' && HT_COUNTRIES[code]) return HT_COUNTRIES[code];
   try {
     return new Intl.DisplayNames([intlLocale(current)], { type: 'region' }).of(code) ?? code;
   } catch {

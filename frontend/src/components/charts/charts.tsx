@@ -1,5 +1,5 @@
 'use client';
-import { getIntlLocale, t } from '@/lib/i18n';
+import { formatDate, getIntlLocale, t } from '@/lib/i18n';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { money, compact, num, currencySymbol } from '@/lib/utils';
 
@@ -7,7 +7,7 @@ const BRAND = '#0a6cf5';
 const PALETTE = ['#0a6cf5', '#f5901a', '#8ebbfd', '#fbd09a', '#34d399', '#f87171', '#60a5fa'];
 
 const hourLabel = (d: string) => new Date(d).toLocaleTimeString(getIntlLocale(), { hour: '2-digit', minute: '2-digit' });
-const dayLabel = (d: string) => new Date(d + (d.length === 10 ? 'T12:00:00' : '')).toLocaleDateString(getIntlLocale(), { day: '2-digit', month: 'short' });
+const dayLabel = (d: string) => formatDate(new Date(d + (d.length === 10 ? 'T12:00:00' : '')), { day: '2-digit', month: 'short' });
 
 export function AreaTrend({ data, xKey = 'day', yKey = 'sales', height = 260, currency = true, color = BRAND, hourly = false }: { data: any[]; xKey?: string; yKey?: string; height?: number; currency?: boolean; color?: string; hourly?: boolean }) {
   const label = hourly ? hourLabel : dayLabel;

@@ -16,10 +16,10 @@ import { PayoutActions } from '@/components/admin/payout-actions';
 import { ScheduledPayouts } from '@/components/admin/scheduled-payouts';
 import { AffiliatePayouts } from '@/components/admin/affiliate-payouts';
 import { CategoryCommissionsCard } from '@/components/admin/category-commissions-card';
-import { t, getIntlLocale } from '@/lib/i18n';
+import { t, formatDate } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 
-const monthLabel = (m: string) => new Date(m + '-15').toLocaleDateString(getIntlLocale(), { month: 'short', year: 'numeric' });
+const monthLabel = (m: string) => formatDate(new Date(m + '-15'), { month: 'short', year: 'numeric' });
 
 export default function CommissionsPage() {
   const qc = useQueryClient();

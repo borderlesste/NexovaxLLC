@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Eye, Heart, Lightbulb, MousePointerClick, Package, Percent, Send, ShoppingCart, TicketPercent } from 'lucide-react';
 import { get } from '@/lib/api';
 import { money } from '@/lib/utils';
-import { getIntlLocale, t } from '@/lib/i18n';
+import { formatDate, getIntlLocale, t } from '@/lib/i18n';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import { Bars } from '@/components/charts/charts';
 import { OfferCampaigns, OfferDialog } from '@/components/seller/offer-dialog';
 import { SearchInsights } from '@/components/seller/search-insights';
 
-const day = (d: string) => new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString(getIntlLocale(), { day: '2-digit', month: 'short' });
+const day = (d: string) => formatDate(new Date(String(d).slice(0, 10) + 'T12:00:00'), { day: '2-digit', month: 'short' });
 const ACTION: Record<string, (p: any) => { label: string; href: string; icon: any }> = {
   COUPON: (p) => ({ label: 'Crear cupón', href: `/vendedor/cupones?producto=${p.id}`, icon: TicketPercent }),
   PRICE: (p) => ({ label: 'Cambiar precio u oferta', href: `/vendedor/productos/${p.id}`, icon: Percent }),

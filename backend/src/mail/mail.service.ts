@@ -5,7 +5,8 @@ import { trackingLink } from '../common/tracking-links';
 import { DbService } from '../db/db.service';
 import { categoryForTemplate, NoticeInput, NotificationsService } from '../notifications/notifications.service';
 import { orderRef, paymentRef, payoutRef, refundRef, returnRef, ticketRef } from '../common/refs';
-import { esc, intlLocale, mailRuntime, webUrl, ItemLine, itemsTable, itemsText, layout, Locale, money, p, Rendered, rows } from './mail.templates';
+import { HT_COUNTRIES } from '../common/ht-intl';
+import { esc, intlLocale, mailDate, mailRuntime, webUrl, ItemLine, itemsTable, itemsText, layout, Locale, money, p, Rendered, rows } from './mail.templates';
 import { orderFxSnapshot } from '../fx/fx-snapshot';
 import { DEFAULT_SECURITY_CONTROLS } from '../common/security-controls';
 import { SettingsService } from '../settings/settings.service';
@@ -660,7 +661,7 @@ export class MailService {
         .catch(() => null);
       const when = (() => {
         if (!rel?.release_at) return null;
-        const f = (timeZone: string) => new Date(rel.release_at).toLocaleString(intlLocale(s.locale), { dateStyle: 'long', timeStyle: 'short', timeZone });
+        const f = (timeZone: string) => mailDate(new Date(rel.release_at), s.locale, { dateStyle: 'long', timeStyle: 'short', timeZone });
         try { return f(rel.timezone || 'UTC'); } catch { return f('UTC'); }
       })();
       const release = when
@@ -879,7 +880,7 @@ export class MailService {
     const can = Number(w.withdrawable) > 0 && Number(w.withdrawable) >= min;
     // The store's own time zone (Configuración de la tienda); UTC when it has none or it is invalid.
     const day = (d: string | Date) => {
-      const f = (timeZone: string) => new Date(d).toLocaleDateString(intlLocale(l), { day: 'numeric', month: 'long', year: 'numeric', timeZone });
+      const f = (timeZone: string) => mailDate(new Date(d), l, { day: 'numeric', month: 'long', year: 'numeric', timeZone });
       try { return f(r.timezone || 'UTC'); } catch { return f('UTC'); }
     };
     const title = can
@@ -985,7 +986,7 @@ export class MailService {
     const t = tr(s.locale);
     const amount = money(i.total, i.currency_code, s.locale);
     const [y, m] = i.month.split('-').map(Number);
-    const period = new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(intlLocale(s.locale), { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const period = mailDate(new Date(Date.UTC(y, m - 1, 15)), s.locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
     const subject = t(`Factura de comisiones ${i.number}`, `Commission invoice ${i.number}`, `Facture de commissions ${i.number}`, `Fakti komisyon ${i.number}`, `Fatura de comissões ${i.number}`);
     const line = t(
       `Ya está disponible tu factura de comisiones de ${period}, por ${amount}. Ese importe ya se descontó de tus ventas: no tienes que pagar nada aparte.`,
@@ -1255,7 +1256,7 @@ export class MailService {
     const t = tr(l);
     const product = r.variant_title ? `${r.product_title} (${r.variant_title})` : r.product_title;
     // The store's own time zone (Configuración de la tienda); UTC when it has none or it is invalid.
-    const fmt = (timeZone: string) => new Date(r.arrival_at).toLocaleString(intlLocale(l), { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone, timeZoneName: 'short' });
+    const fmt = (timeZone: string) => mailDate(new Date(r.arrival_at), l, { day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone, timeZoneName: 'short' });
     let arrival: string;
     try { arrival = fmt(r.timezone || 'UTC'); } catch { arrival = fmt('UTC'); }
     const title = t('Nueva reserva de preorden', 'New preorder reservation', 'Nouvelle réservation en précommande', 'Nouvo rezèvasyon prekòmand', 'Nova reserva de pré-venda');
@@ -1302,7 +1303,7 @@ export class MailService {
     if (!u) return;
     const t = tr(u.locale);
     const discount = o.type === 'PERCENT' ? `${o.value} %` : money(String(o.value), o.currency, u.locale);
-    const until = o.endsAt ? new Date(o.endsAt).toLocaleDateString(intlLocale(u.locale), { day: 'numeric', month: 'long' }) : null;
+    const until = o.endsAt ? mailDate(new Date(o.endsAt), u.locale, { day: 'numeric', month: 'long' }) : null;
     const title = t(`${discount} de descuento en algo que te gustó`, `${discount} off something you liked`, `${discount} de remise sur un article qui vous plaît`, `${discount} rabè sou yon bagay ou renmen`, `${discount} de desconto em algo que você gostou`);
     const line = t(`${o.store} te ofrece ${discount} de descuento en «${o.title}» con el cupón ${o.code}${until ? ` hasta el ${until}` : ''}.`,
       `${o.store} offers you ${discount} off “${o.title}” with coupon ${o.code}${until ? ` until ${until}` : ''}.`, `${o.store} vous offre ${discount} de remise sur « ${o.title} » avec le coupon ${o.code}${until ? ` jusqu’au ${until}` : ''}.`, `${o.store} ofri w ${discount} rabè sou «${o.title}» ak koupon ${o.code}${until ? ` jiska ${until}` : ''}.`, `${o.store} oferece ${discount} de desconto em «${o.title}» com o cupom ${o.code}${until ? ` até ${until}` : ''}.`);
@@ -1691,6 +1692,7 @@ export class MailService {
 
 function countryName(code: string | null | undefined, l: Locale) {
   if (!code) return null;
+  if (l === 'ht' && HT_COUNTRIES[code]) return HT_COUNTRIES[code];
   try {
     return new Intl.DisplayNames([intlLocale(l)], { type: 'region' }).of(code) ?? code;
   } catch {

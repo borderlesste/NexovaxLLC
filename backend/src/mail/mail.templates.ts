@@ -5,11 +5,19 @@
  */
 import { config } from '../config';
 import { currencyDigits } from '../common/currencies';
+import { htDate } from '../common/ht-intl';
 
 export type Locale = 'es' | 'en' | 'fr' | 'ht' | 'pt';
 
 /** Number/date locale (Haitian Creole uses French formats, as in Haiti). */
 export const intlLocale = (l: Locale) => ({ es: 'es-419', en: 'en-US', fr: 'fr-FR', ht: 'fr-HT', pt: 'pt-BR' })[l] ?? 'es-419';
+
+/** Date in the reader's language (Intl has no Haitian Creole months). */
+export const mailDate = (d: Date, l: Locale, o: Intl.DateTimeFormatOptions) => {
+  // Same fields as toLocaleString(): the options always name the parts to show.
+  const s = new Intl.DateTimeFormat(intlLocale(l), o).format(d);
+  return l === 'ht' ? htDate(s) : s;
+};
 
 /**
  * Values the admin sets in Configuración (refreshed by SettingsService): public site URL for

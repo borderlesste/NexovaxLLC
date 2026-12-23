@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, CheckCircle2, Download, Lock, LockOpen, Printer } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { formatDate, t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 import { fmtDate, fmtDateTime, money } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
@@ -24,7 +24,7 @@ const STATUS: Record<string, { label: string; tone: 'green' | 'amber' | 'gray' }
 
 const monthName = (m: string) => {
   const [y, mo] = m.split('-').map(Number);
-  const s = new Date(Date.UTC(y, mo - 1, 15)).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const s = formatDate(new Date(Date.UTC(y, mo - 1, 15)), { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 

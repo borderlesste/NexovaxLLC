@@ -883,6 +883,11 @@ export class SellerService {
         }
       }
 
+      // Texts changed → translate them in the background. Same transaction as the edit, so the job's
+      // source_hash always matches the saved texts (catalog search uses it to skip outdated translations).
+      // Before the status transitions: they return early when a live product needs no review.
+      await this.translations.enqueue(product.id, c);
+
       // ---- status transitions
       // Any customer-visible content (brand, texts, attributes, options, variants) counts; price/stock don't.
       if (contentBefore !== null && !contentChanged) contentChanged = contentBefore !== (await this.contentFingerprint(c, product.id));
@@ -917,9 +922,6 @@ export class SellerService {
           c,
         );
       }
-      // Texts changed → translate them in the background. Same transaction as the edit, so the job's
-      // source_hash always matches the saved texts (catalog search uses it to skip outdated translations).
-      await this.translations.enqueue(product.id, c);
       return product.id;
     });
     return this.getProduct(sellerId, id);
