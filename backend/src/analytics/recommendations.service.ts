@@ -14,6 +14,8 @@ export interface Viewer {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PER_STORE = 3;
+/** The home strip is long: with few stores, 3 candidates each would leave the same products on every visit. */
+const HOME_POOL_FACTOR = 3;
 
 /**
  * Recommendations (phase 3). A small scoring model over:
@@ -114,16 +116,17 @@ export class RecommendationsService {
     );
     rows.sort((a: any, b: any) => Number(b.score) - Number(a.score));
     // Diversity: a few products per store at most, over a pool larger than the strip.
+    const spread = ctx === 'home' ? HOME_POOL_FACTOR : 1;
     const perStore = new Map<string, number>();
     const pool: any[] = [];
     for (const r of rows) {
       const n = perStore.get(r.seller_id) ?? 0;
-      if (n >= PER_STORE) continue;
+      if (n >= PER_STORE * spread) continue;
       perStore.set(r.seller_id, n + 1);
       pool.push(r);
-      if (pool.length >= Math.max(reco.poolSize, limit)) break;
+      if (pool.length >= Math.max(reco.poolSize, limit * spread)) break;
     }
-    const items = pickWeighted(pool, limit, (r) => Number(r.score)).map(mapProductCard);
+    const items = pickWeighted(pool, limit, (r) => Number(r.score), Math.random, { group: (r) => r.seller_id, max: PER_STORE }).map(mapProductCard);
     const personalized = signals > 0;
     const title =
       ctx === 'cart' ? 'COMPLETE_CART'

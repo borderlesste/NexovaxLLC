@@ -13,7 +13,7 @@ export const heroProductIds = (v: unknown): string[] =>
   [...new Set((Array.isArray(v) ? v : []).filter((x): x is string => typeof x === 'string' && UUID.test(x)).map((x) => x.toLowerCase()))]
     .slice(0, HERO_MAX_PRODUCTS);
 
-/** Landing hero. Empty texts use the default wording, translated; no products listed = the most viewed ones. */
+/** Landing hero. Empty texts use the default wording, translated. */
 export interface LandingHero {
   enabled: boolean;
   badge: string; badgeEn: string; badgeFr: string; badgeHt: string; badgePt: string;
@@ -26,8 +26,13 @@ export interface LandingHero {
   /** «Comparte y gana» button (to /comparte-y-gana): shown or not, and its colour. */
   shareEnabled: boolean;
   shareTone: HeroShareTone;
+  /** Which products slide by: AUTO = the newest first, then others that rotate; CHOSEN = always `productIds`. */
+  productMode: HeroProductMode;
+  /** The admin's own list, kept while the mode is AUTO. */
   productIds: string[];
 }
+
+export type HeroProductMode = 'AUTO' | 'CHOSEN';
 
 export const HERO_SHARE_TONES = ['pink', 'accent', 'brand'] as const;
 export type HeroShareTone = (typeof HERO_SHARE_TONES)[number];
@@ -45,6 +50,8 @@ export function normalizeLandingHero(raw: unknown): LandingHero {
     for (const lang of ['', 'En', 'Fr', 'Ht', 'Pt']) out[field + lang] = text(r[field + lang], max);
   out.shareEnabled = r.shareEnabled !== false;
   out.shareTone = HERO_SHARE_TONES.includes(r.shareTone as HeroShareTone) ? r.shareTone : 'pink';
+  // Heroes saved before the mode existed follow AUTO too: a fixed list made the page look the same for weeks.
+  out.productMode = r.productMode === 'CHOSEN' ? 'CHOSEN' : 'AUTO';
   out.productIds = heroProductIds(r.productIds);
   return out as unknown as LandingHero;
 }

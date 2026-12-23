@@ -305,7 +305,7 @@ export default function SettingsPage() {
                     <Input inputMode="numeric" suffix="MB" value={String(s['catalog.listing']?.video?.maxMb ?? '')} onChange={(e) => ((patch: any) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), video: { ...(s['catalog.listing']?.video ?? {}), ...patch } }))({ maxMb: Number(e.target.value.replace(/[^\d]/g, '')) || '' })} />
                   </Field>
                   <div className="sm:col-span-2 border-t border-line pt-4"><b className="block text-sm">{t('Recomendaciones')}</b><span className="text-xs text-muted">{t('Cómo se eligen los productos de «También te puede interesar», «Recomendado para ti» y «Completa tu compra».')}</span></div>
-                  <Field label={t('Candidatos entre los que se elige')} hint={t('Se muestran productos al azar entre los mejores candidatos, dando más probabilidad a los más relevantes, para que no salgan siempre los mismos. Entre {a} y {b}.', { a: 4, b: 48 })}>
+                  <Field label={t('Candidatos entre los que se elige')} hint={t('Se muestran productos al azar entre los mejores candidatos, dando más probabilidad a los más relevantes, para que no salgan siempre los mismos. En la portada son al menos el triple de los que se muestran. Entre {a} y {b}.', { a: 4, b: 48 })}>
                     <Input inputMode="numeric" value={String(s['catalog.listing']?.recommendations?.poolSize ?? '')} onChange={(e) => setReco({ poolSize: numOrBlank(e.target.value.replace(/[^\d]/g, '')) })} />
                   </Field>
                   <Field label={t('Peso de la misma categoría')} hint={t('Cuánto cuenta ser de la misma categoría frente a «vistos juntos». Más alto = productos más parecidos. Entre {a} y {b}.', { a: 0, b: 5 })}>

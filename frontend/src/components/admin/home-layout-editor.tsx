@@ -37,12 +37,19 @@ export interface LandingHero {
   shareLabel: string; shareLabelEn: string; shareLabelFr: string; shareLabelHt: string; shareLabelPt: string;
   shareEnabled: boolean;
   shareTone: HeroShareTone;
+  productMode?: HeroProductMode;
   productIds: string[];
 }
+/** AUTO: the newest first and others that rotate; CHOSEN: always the admin's list. */
+export type HeroProductMode = 'AUTO' | 'CHOSEN';
 /** Colours of the «Comparte y gana» button (the API accepts the same keys). */
 export type HeroShareTone = 'pink' | 'accent' | 'brand';
 const SHARE_TONES: [HeroShareTone, string][] = [['pink', 'Fucsia'], ['accent', 'Naranja'], ['brand', 'Azul']];
-export interface HomeLayout { hero?: LandingHero; avoidRepeats: boolean; sections: HomeSection[] }
+export interface HomeRotation { enabled: boolean; newest: number }
+export interface HomeLayout { hero?: LandingHero; avoidRepeats: boolean; rotation?: HomeRotation; sections: HomeSection[] }
+/** Same default and limits as the API (home-layout.ts). */
+const DEFAULT_ROTATION: HomeRotation = { enabled: true, newest: 6 };
+const NEWEST_MAX = 12;
 
 /** Default wording of the landing hero: the same Spanish source text the home page translates. */
 const HERO_TEXT = {
@@ -70,6 +77,7 @@ const EMPTY_HERO: LandingHero = {
   shareLabel: '', shareLabelEn: '', shareLabelFr: '', shareLabelHt: '', shareLabelPt: '',
   shareEnabled: true,
   shareTone: 'pink',
+  productMode: 'AUTO',
   productIds: [],
 };
 
@@ -82,7 +90,7 @@ function LandingHeroEditor({ value, onChange }: { value: LandingHero; onChange: 
       <CardHeader
         icon={<GalleryHorizontal />}
         title={t('Hero de la portada')}
-        subtitle={t('Lo primero que ve el visitante: el texto a la izquierda y, a la derecha, las fotos de los productos que elijas pasando hacia la izquierda por debajo del texto.')}
+        subtitle={t('Lo primero que ve el visitante: el texto a la izquierda y, a la derecha, las fotos de los productos pasando hacia la izquierda por debajo del texto.')}
       />
       <div className="space-y-4 p-5">
         <div className="flex flex-wrap gap-1.5" role="tablist">
@@ -136,7 +144,16 @@ function LandingHeroEditor({ value, onChange }: { value: LandingHero; onChange: 
           </span>
           <Switch checked={value.enabled} onCheckedChange={(x) => set({ enabled: x })} />
         </div>
-        {value.enabled && <HeroProductPicker source="admin" value={value.productIds} onChange={(productIds) => set({ productIds })} />}
+        {value.enabled && (
+          <div className="flex items-start gap-3 rounded-xl border border-line p-4" data-hero-product-mode>
+            <span className="flex-1">
+              <b className="block text-sm">{t('Elegir yo los productos del hero')}</b>
+              <span className="text-xs text-muted">{t('Apagado: primero los más recientes y después otros que cambian en cada visita. Encendido: siempre los de tu lista. Tu lista se conserva aunque lo apagues.')}</span>
+            </span>
+            <Switch checked={value.productMode === 'CHOSEN'} onCheckedChange={(x) => set({ productMode: x ? 'CHOSEN' : 'AUTO' })} />
+          </div>
+        )}
+        {value.enabled && value.productMode === 'CHOSEN' && <HeroProductPicker source="admin" value={value.productIds} onChange={(productIds) => set({ productIds })} />}
         <p className="text-xs text-muted">{t('Los cambios del hero se aplican al pulsar «Guardar cambios»; la portada se actualiza en menos de un minuto.')}</p>
       </div>
     </Card>
@@ -150,10 +167,10 @@ const META: Record<string, { name: string; desc: string; limit?: [string, number
   recommended: { name: 'Recomendado para ti', desc: 'Según lo que vio y guardó el visitante (con su consentimiento); si no, lo más popular.', limit: ['Productos', 4, 24] },
   flash_deals: { name: 'Ofertas relámpago', desc: 'Rebajas que cada tienda crea con su descuento, inicio y fin, con cuenta regresiva real. Aquí fijas las reglas; abajo puedes retirar ofertas.', limit: ['Productos', 2, 24] },
   best_sellers: { name: 'Más vendidos', desc: 'Lo más comprado en los últimos días (pedidos pagados, sin cancelados).', limit: ['Productos', 4, 24] },
-  featured: { name: 'Productos destacados', desc: 'Los que el equipo destacó en Productos; mientras no haya, los más populares. Requiere «Producto destacado» activo en General.', limit: ['Productos', 4, 24] },
-  new_arrivals: { name: 'Novedades', desc: 'Productos recién publicados.', limit: ['Productos', 4, 24] },
+  featured: { name: 'Productos destacados', desc: 'Los que el equipo destacó en Productos; mientras no haya, productos variados del catálogo. Requiere «Producto destacado» activo en General.', limit: ['Productos', 4, 24] },
+  new_arrivals: { name: 'Novedades', desc: 'Los productos más recientes primero; el resto cambia entre los publicados hace poco.', limit: ['Productos', 4, 24] },
   recently_viewed: { name: 'Vistos recientemente', desc: 'Lo último que el visitante abrió en este navegador. Solo se guarda en su navegador y puede borrarlo.', limit: ['Productos', 4, 24] },
-  deals: { name: 'Ofertas de la semana', desc: 'Productos con precio rebajado.', limit: ['Productos', 2, 24] },
+  deals: { name: 'Ofertas de la semana', desc: 'Productos con precio rebajado; cambian en cada visita.', limit: ['Productos', 2, 24] },
   category_rows: { name: 'Lo mejor de cada categoría', desc: 'Una fila por categoría con «Ver todo». Usa {category} en el título para el nombre de la categoría.', limit: ['Productos por fila', 2, 12] },
   top_stores: { name: 'Tiendas destacadas', desc: 'Tiendas activas con productos, mejor valoradas primero.', limit: ['Tiendas', 2, 16] },
   preorders: { name: 'Próximamente', desc: 'Productos agotados con preorden abierta (reserva sin pago).', limit: ['Productos', 2, 24] },
@@ -269,6 +286,7 @@ function SectionOptions({ s, set }: { s: HomeSection; set: (patch: Partial<HomeS
 export function HomeLayoutEditor({ value, onChange, defaults }: { value?: HomeLayout; onChange: (v: HomeLayout) => void; defaults?: HomeLayout }) {
   const v: HomeLayout = value ?? defaults ?? { avoidRepeats: true, sections: [] };
   const [open, setOpen] = useState<string | null>(null);
+  const rotation: HomeRotation = { ...DEFAULT_ROTATION, ...v.rotation };
   const setSection = (key: string, patch: Partial<HomeSection>) => onChange({ ...v, sections: v.sections.map((s) => (s.key === key ? { ...s, ...patch } : s)) });
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
@@ -295,6 +313,23 @@ export function HomeLayoutEditor({ value, onChange, defaults }: { value?: HomeLa
               <span className="text-xs text-muted">{t('Si un producto ya aparece en una sección de arriba, se salta en las de abajo (mientras la sección siga teniendo suficientes productos).')}</span>
             </span>
             <Switch checked={v.avoidRepeats} onCheckedChange={(x) => onChange({ ...v, avoidRepeats: x })} />
+          </div>
+          <div className="flex flex-wrap items-start gap-3 rounded-xl border border-line p-4" data-home-rotation>
+            <span className="min-w-[200px] flex-1">
+              <b className="block text-sm">{t('Cambiar los productos en cada visita')}</b>
+              <span className="text-xs text-muted">{t('Las secciones se renuevan cada vez que alguien abre la portada, con productos de todo el catálogo que haya en existencia. «Más vendidos» y «Ofertas relámpago» conservan su orden real.')}</span>
+            </span>
+            {rotation.enabled && (
+              <Field label={t('Más recientes siempre primero')} hint={t('En el hero y en «Novedades». Entre {a} y {b}', { a: 0, b: NEWEST_MAX })} className="w-56">
+                <Input
+                  inputMode="numeric"
+                  value={String(rotation.newest)}
+                  onChange={(e) => onChange({ ...v, rotation: { ...rotation, newest: Math.min(NEWEST_MAX, Number(e.target.value.replace(/\D/g, '')) || 0) } })}
+                  data-home-newest
+                />
+              </Field>
+            )}
+            <Switch checked={rotation.enabled} onCheckedChange={(x) => onChange({ ...v, rotation: { ...rotation, enabled: x } })} />
           </div>
           <p className="text-xs text-muted">{t('{a} de {b} secciones activas. El encabezado y la barra de confianza siempre van arriba.', { a: active, b: v.sections.length })}</p>
           <ol className="space-y-2">
