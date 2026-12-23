@@ -796,7 +796,7 @@ export const HT: Record<string, string> = {
 "Lista de países inválida.": "Lis peyi a pa valab.",
 "Opción de destinos inválida.": "Opsyon destinasyon an pa valab.",
 "Elige al menos un país.": "Chwazi omwen yon peyi.",
-"Algunos productos no se envían al país de tu dirección. Quítalos del carrito o elige otra dirección.": "Kèk pwodui pa voye nan peyi adrès ou a. Retire yo nan panye a oswa chwazi yon lòt adrès.",
+"Algunos productos no se envían al país de tu dirección. Quítalos del carrito o elige otra dirección.": "Kèk pwodwi pa voye nan peyi adrès ou a. Retire yo nan panye a oswa chwazi yon lòt adrès.",
 "Configuración de país de entrega inválida.": "Paramèt peyi livrezon an pa valab.",
 "El país predeterminado debe estar entre los destinos ofrecidos.": "Peyi pa defo a dwe nan destinasyon yo ofri yo.",
 "El nombre del marketplace no es válido.": "Non maketplas la pa valab.",
