@@ -8,12 +8,13 @@ import { get, post } from '@/lib/api';
 import { money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ErrorBox, PageLoader } from '@/components/ui/misc';
-import { t } from '@/lib/i18n';
+import { getLocale, t } from '@/lib/i18n';
 import { ga } from '@/lib/ga';
 import { trackSearchPurchase } from '@/lib/search-analytics';
 
 export default function ConfirmationPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
+  const locale = getLocale();
   const q = useQuery({ queryKey: ['checkout', id], queryFn: () => get(`/checkout/${id}`), refetchInterval: (query) => (['REQUIRES_ACTION', 'PROCESSING'].includes(query.state.data?.paymentStatus) && !query.state.data?.orderId ? 15_000 : false) });
   // Return from a 3-D Secure redirect: verify the card payment with Stripe once.
   const verified = useRef(false);
@@ -82,7 +83,7 @@ export default function ConfirmationPage({ params }: { params: Promise<{ id: str
                 <span className="flex items-center gap-2 font-semibold">{v} {copyable ? <button onClick={() => copy(String(v))} aria-label={t('Copiar')}><Copy className="size-4 text-brand-600" /></button> : null}</span>
               </div>
             ))}
-            <p className="mt-3 text-xs text-muted">{r.bankTransfer.instructions}</p>
+            <p className="mt-3 text-xs text-muted">{(locale !== 'es' && r.bankTransfer[({ en: 'instructionsEn', fr: 'instructionsFr', ht: 'instructionsHt', pt: 'instructionsPt' } as const)[locale]]) || r.bankTransfer.instructions}</p>
           </div>
         )}
         <div className="mt-8 flex flex-wrap justify-center gap-3">

@@ -433,6 +433,7 @@ export class AffiliatesService {
         en: { title: 'We paid your affiliate commissions', body: `We sent ${fromMinor(total)} to your payout method (reference ${ref}).` },
         fr: { title: 'Nous avons versé vos commissions d’affiliation', body: `Nous avons envoyé ${fromMinor(total)} sur votre moyen de versement (référence ${ref}).` },
         ht: { title: 'Nou peye komisyon afilye ou yo', body: `Nou voye ${fromMinor(total)} sou metòd peman ou (referans ${ref}).` },
+        pt: { title: 'Pagamos suas comissões de afiliado', body: `Enviamos ${fromMinor(total)} para o seu método de recebimento (referência ${ref}).` },
       }, url: '/cuenta/afiliados', entityType: 'USER', entityId: userId, dedupeKey: `affiliate-paid:${corr}`,
     });
     return { paid: fromMinor(total), earnings: count };
@@ -456,6 +457,7 @@ export class AffiliatesService {
           en: { title: 'You earned an affiliate commission', body: `A purchase at ${e.store} through your link earned you ${Number(e.amount).toFixed(2)}. It becomes available after delivery and the return window.` },
           fr: { title: 'Vous avez gagné une commission d’affiliation', body: `Un achat chez ${e.store} via votre lien vous a rapporté ${Number(e.amount).toFixed(2)}. Elle sera disponible après la livraison et le délai de retour.` },
           ht: { title: 'Ou touche yon komisyon afilye', body: `Yon acha nan ${e.store} ak lyen ou ba ou ${Number(e.amount).toFixed(2)}. L ap disponib apre livrezon ak delè retou a.` },
+          pt: { title: 'Você ganhou uma comissão de afiliado', body: `Uma compra na ${e.store} pelo seu link gerou ${Number(e.amount).toFixed(2)} para você. O valor fica disponível após a entrega e o prazo de devolução.` },
         },
         url: '/cuenta/afiliados', entityType: 'REFERRAL_COMMISSION', entityId: e.id, dedupeKey: `affiliate-earning:${e.id}`,
       });
@@ -480,6 +482,7 @@ export class AffiliatesService {
               en: { title: 'Your affiliate commission is available', body: 'The purchase was delivered and the return window passed. We’ll pay it to the payout method you registered.' },
               fr: { title: 'Votre commission d’affiliation est disponible', body: 'L’achat a été livré et le délai de retour est passé. Nous la verserons sur le moyen que vous avez enregistré.' },
               ht: { title: 'Komisyon afilye ou disponib', body: 'Acha a livre epi delè retou a pase. N ap peye l sou metòd peman ou anrejistre a.' },
+              pt: { title: 'Sua comissão de afiliado já está disponível', body: 'A compra foi entregue e o prazo de devolução terminou. Vamos pagar no método de recebimento que você cadastrou.' },
             },
             entityType: 'REFERRAL_COMMISSION', entityId: d.earning_id, dedupeKey: `affiliate-available:${d.earning_id}`,
           });

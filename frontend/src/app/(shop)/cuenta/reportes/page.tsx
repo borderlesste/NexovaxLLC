@@ -62,7 +62,7 @@ export default function MyReportsPage() {
         <div className="space-y-3">
           {d.data?.messages.map((m: any) => (
             <div key={m.id} className={`rounded-xl p-3 text-sm ${m.staff ? 'bg-brand-50' : 'bg-surface'}`}>
-              <p className="text-xs font-bold">{m.staff ? 'Equipo NEXOVAX' : t('Tú')} · {fmtDateTime(m.at)}</p>
+              <p className="text-xs font-bold">{m.staff ? t('Equipo NEXOVAX') : t('Tú')} · {fmtDateTime(m.at)}</p>
               {!(m.attachments?.length && m.body.startsWith('📎')) && <p className="mt-1 whitespace-pre-line">{m.body}</p>}
               <AttachmentList base={`/support/conversations/${d.data.conversationId}/attachments`} items={m.attachments} />
             </div>

@@ -438,6 +438,9 @@ export default function SettingsPage() {
                 <Field label={t('Routing / SWIFT / BIC')}><Input rule="swift" value={bt.routing_or_swift ?? ''} onChange={(e) => setBt('routing_or_swift', e.target.value || null)} /></Field>
                 <Field label={t('IBAN')} className="sm:col-span-2"><Input rule="bankAccount" value={bt.iban ?? ''} onChange={(e) => setBt('iban', e.target.value || null)} /></Field>
                 <Field label={t('Instrucciones para el comprador')} className="sm:col-span-2"><Textarea rows={3} value={bt.instructions ?? ''} onChange={(e) => setBt('instructions', e.target.value)} /></Field>
+                {([['instructionsEn', 'English'], ['instructionsFr', 'Français'], ['instructionsHt', 'Kreyòl ayisyen'], ['instructionsPt', 'Português (Brasil)']] as const).map(([k, name]) => (
+                  <Field key={k} label={`${t('Instrucciones para el comprador')} (${name})`} hint={t('Si lo dejas vacío, se muestra el texto en español.')}><Textarea rows={3} maxLength={1000} value={bt[k] ?? ''} onChange={(e) => setBt(k, e.target.value)} data-bank-instructions={k} /></Field>
+                ))}
               </div>
             </Card>
           )}

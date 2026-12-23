@@ -395,7 +395,7 @@ function RefundDialog({ open, d, estimate, busy, onClose, onSubmit }: { open: bo
       <div className="space-y-3 text-sm">
         {accepted > 0 && <p className="rounded-lg bg-surface p-3">{t('Monto estimado de productos')}: <b>{money(estimate, d.currency)}</b> <span className="text-muted">{t('(+ impuestos)')}</span></p>}
         <Field label={t('Referencia de la transferencia')} hint={t('Solo si el pedido se pagó por transferencia bancaria')}>
-          <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Ej. TRX-2026-00125" maxLength={60} />
+          <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t('Ej. TRX-2026-00125')} maxLength={60} />
         </Field>
         <p className="text-xs text-muted">{t('Pagos con tarjeta o PayPal se reembolsan automáticamente. El monto del vendedor y la comisión se revierten en la contabilidad.')}</p>
       </div>

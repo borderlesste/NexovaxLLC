@@ -2516,5 +2516,11 @@
 "Las secciones se renuevan cada vez que alguien abre la portada, con productos de todo el catálogo que haya en existencia. «Más vendidos» y «Ofertas relámpago» conservan su orden real.": "The sections are renewed every time someone opens the home page, with in-stock products from the whole catalog. “Best sellers” and “Flash deals” keep their real order.",
 "Más recientes siempre primero": "Newest always first",
 "En el hero y en «Novedades». Entre {a} y {b}": "In the hero and in “New arrivals”. Between {a} and {b}",
-"Ninguno: el hero muestra los más recientes y otros que van cambiando.": "None: the hero shows the newest and others that keep changing."
+"Ninguno: el hero muestra los más recientes y otros que van cambiando.": "None: the hero shows the newest and others that keep changing.",
+"Producto rechazado.": "Product rejected.",
+"Este pedido no admite devoluciones.": "This order can’t be returned.",
+"Por debajo": "Below",
+"{title} en NEXOVAX": "{title} on NEXOVAX",
+"Ej. TRX-2026-00125": "E.g. TRX-2026-00125",
+"Si lo dejas vacío, se muestra el texto en español.": "If you leave it empty, the Spanish text is shown."
 }

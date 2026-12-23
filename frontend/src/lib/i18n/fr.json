@@ -5176,5 +5176,12 @@
 "Las secciones se renuevan cada vez que alguien abre la portada, con productos de todo el catálogo que haya en existencia. «Más vendidos» y «Ofertas relámpago» conservan su orden real.": "Les sections se renouvellent chaque fois que quelqu’un ouvre l’accueil, avec des produits en stock de tout le catalogue. « Les plus vendus » et « Ventes flash » gardent leur ordre réel.",
 "Más recientes siempre primero": "Les plus récents toujours d’abord",
 "En el hero y en «Novedades». Entre {a} y {b}": "Dans le hero et dans « Nouveautés ». Entre {a} et {b}",
-"Ninguno: el hero muestra los más recientes y otros que van cambiando.": "Aucun : le hero affiche les plus récents et d’autres qui changent."
+"Ninguno: el hero muestra los más recientes y otros que van cambiando.": "Aucun : le hero affiche les plus récents et d’autres qui changent.",
+"Producto rechazado.": "Produit refusé.",
+"Este pedido no admite devoluciones.": "Cette commande n’accepte pas de retours.",
+"Por debajo": "En dessous",
+"{title} en NEXOVAX": "{title} sur NEXOVAX",
+"Ej. TRX-2026-00125": "Ex. TRX-2026-00125",
+"Si lo dejas vacío, se muestra el texto en español.": "Si vous le laissez vide, le texte en espagnol s’affiche.",
+"SEO": "SEO"
 }

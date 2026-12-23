@@ -36,7 +36,7 @@ function Moderation() {
     setBusy(decision);
     try {
       await post(`/admin/products/${selected}/moderate`, { decision, note: note || undefined });
-      toast.success(decision === 'APPROVE' ? t('Producto aprobado y publicado.') : decision === 'REJECT' ? 'Producto rechazado.' : t('Se solicitaron cambios al vendedor.'));
+      toast.success(decision === 'APPROVE' ? t('Producto aprobado y publicado.') : decision === 'REJECT' ? t('Producto rechazado.') : t('Se solicitaron cambios al vendedor.'));
       setNote('');
       setSelected(null);
       qc.invalidateQueries({ queryKey: ['moderation'] });

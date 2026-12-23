@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { config } from '../config';
 import { trackingLink } from '../common/tracking-links';
 import { DbService } from '../db/db.service';
-import { categoryForTemplate, NotificationsService } from '../notifications/notifications.service';
+import { categoryForTemplate, NoticeInput, NotificationsService } from '../notifications/notifications.service';
 import { orderRef, paymentRef, payoutRef, refundRef, returnRef, ticketRef } from '../common/refs';
 import { esc, intlLocale, mailRuntime, webUrl, ItemLine, itemsTable, itemsText, layout, Locale, money, p, Rendered, rows } from './mail.templates';
 import { orderFxSnapshot } from '../fx/fx-snapshot';
@@ -73,7 +73,7 @@ const noticeVariants = (m: Rendered) => {
   const title = variantsOf(l, n.title);
   if (!title) return undefined;
   const body = variantsOf(l, n.preheader);
-  return Object.fromEntries((['es', 'en', 'fr', 'ht', 'pt'] as Locale[]).map((x) => [x, { title: title[x], body: body ? body[x] : x === l ? n.preheader : null }]));
+  return Object.fromEntries((['es', 'en', 'fr', 'ht', 'pt'] as Locale[]).map((x) => [x, { title: title[x], body: body ? body[x] : x === l ? n.preheader : null }])) as NoticeInput['localized'];
 };
 
 /**
@@ -483,7 +483,7 @@ export class MailService {
   }
 
   /** Bank-transfer instructions right after checkout. */
-  async transferInstructions(paymentId: string, bt: { reference: string; bank: string; accountName: string; accountNumber: string; routingOrSwift?: string | null; iban?: string | null; instructions: string }) {
+  async transferInstructions(paymentId: string, bt: { reference: string; bank: string; accountName: string; accountNumber: string; routingOrSwift?: string | null; iban?: string | null; instructions: string; instructionsEn?: string | null; instructionsFr?: string | null; instructionsHt?: string | null; instructionsPt?: string | null }) {
     const pay = await this.db.one(`select p.customer_id, p.expected_amount::text as amount, p.currency_code from public.payments p where p.id = $1`, [paymentId]);
     if (!pay) return;
     const u = await this.userContact(pay.customer_id);
@@ -500,6 +500,8 @@ export class MailService {
     ];
     if (bt.routingOrSwift) details.push(['Routing / SWIFT', esc(bt.routingOrSwift)]);
     if (bt.iban) details.push(['IBAN', esc(bt.iban)]);
+    const es = bt.instructions;
+    const instructions = t(es, bt.instructionsEn || es, bt.instructionsFr || es, bt.instructionsHt || es, bt.instructionsPt || es);
     await this.send({
       template: 'BANK_TRANSFER_PENDING',
       dedupeKey: `transfer-pending:${paymentId}`,
@@ -516,9 +518,9 @@ export class MailService {
           p(t(`Hola ${esc(u.name)}, para confirmar tu compra realiza una transferencia por el monto exacto e incluye la referencia.`,
               `Hi ${esc(u.name)}, to confirm your purchase send a bank transfer for the exact amount and include the reference.`, `Bonjour ${esc(u.name)}, pour confirmer votre achat, effectuez un virement bancaire du montant exact en indiquant la référence.`, `Bonjou ${esc(u.name)}, pou konfime acha ou fè yon transfè labank pou montan egzak la epi mete referans lan.`, `Olá ${esc(u.name)}, para confirmar sua compra faça uma transferência do valor exato e inclua a referência.`)) +
           rows(details) +
-          p(esc(bt.instructions)),
+          p(esc(instructions)),
         cta: { label: t('Ver mis pedidos', 'View my orders', 'Voir mes commandes', 'Wè kòmand mwen yo', 'Ver meus pedidos'), url: `${webUrl()}/cuenta/pedidos` },
-        text: `${t('Transfiere', 'Transfer', 'Virement', 'Transfè', 'Transfira')} ${amount} → ${bt.bank}, ${bt.accountNumber} (${bt.accountName}). ${t('Referencia', 'Reference', 'Référence', 'Referans', 'Referência')}: ${bt.reference}. ${bt.instructions}`,
+        text: `${t('Transfiere', 'Transfer', 'Virement', 'Transfè', 'Transfira')} ${amount} → ${bt.bank}, ${bt.accountNumber} (${bt.accountName}). ${t('Referencia', 'Reference', 'Référence', 'Referans', 'Referência')}: ${bt.reference}. ${instructions}`,
       }),
     });
   }

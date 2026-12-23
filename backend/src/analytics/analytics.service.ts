@@ -97,6 +97,7 @@ export class AnalyticsService {
         en: { title: 'Someone liked your product', body: `“${title}” was added to favorites. Check its statistics: a deal or a coupon can turn that interest into a sale.` },
         fr: { title: 'Quelqu’un a aimé votre produit', body: `« ${title} » a été ajouté aux favoris. Consultez ses statistiques : une offre ou un coupon peut transformer cet intérêt en vente.` },
         ht: { title: 'Yon moun renmen pwodwi ou', body: `«${title}» ajoute nan favori. Gade estatistik li: yon òf oswa yon koupon ka fè enterè sa a tounen yon vant.` },
+        pt: { title: 'Alguém gostou do seu produto', body: `«${title}» foi adicionado aos favoritos. Confira as estatísticas dele: uma oferta ou um cupom pode transformar esse interesse em venda.` },
       },
       url: '/vendedor/estadisticas', entityType: 'PRODUCT', entityId: productId, dedupeKey: `favorite:${productId}:${day}`,
     });

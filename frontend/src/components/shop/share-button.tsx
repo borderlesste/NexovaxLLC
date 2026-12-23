@@ -53,7 +53,7 @@ export function ShareButton({ product, className, iconOnly }: { product: { id: s
       ) : (
         <Button variant="secondary" size="sm" onClick={() => setOpen(true)} className={className} data-share-open><Share2 /> {t('Compartir')}</Button>
       )}
-      <ShareDialog open={open} onOpenChange={setOpen} title={t('Compartir producto')} description={product.title} url={url} loading={link.isLoading} text={`${product.title} en NEXOVAX`}>
+      <ShareDialog open={open} onOpenChange={setOpen} title={t('Compartir producto')} description={product.title} url={url} loading={link.isLoading} text={t('{title} en NEXOVAX', { title: product.title })}>
         {session ? (
           <p className="text-xs text-muted">
             {t('Este enlace es tuyo: en')}{' '}

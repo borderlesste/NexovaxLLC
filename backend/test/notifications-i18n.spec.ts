@@ -28,6 +28,7 @@ describe('seller notifications follow the selected language', () => {
     en: { title: 'Order delivered', body: 'Funds move to your balance.' },
     fr: { title: 'Commande livrée', body: 'Les fonds passent sur votre solde.' },
     ht: { title: 'Kòmand livre', body: 'Lajan an pase sou balans ou.' },
+    pt: { title: 'Pedido entregue', body: 'Os valores passam para o seu saldo.' },
   };
 
   it('is written in the account language and re-read in the language used now', async () => {
@@ -35,7 +36,7 @@ describe('seller notifications follow the selected language', () => {
     const svc = new NotificationsService(db as any, {} as any);
     await svc.notify('u1', { category: 'ORDERS', eventType: 'SELLER_ORDER_DELIVERED', title: localized.es.title, body: localized.es.body, localized });
     expect(db.rows[0].title).toBe('Order delivered');
-    for (const l of ['es', 'en', 'fr', 'ht'] as const) {
+    for (const l of ['es', 'en', 'fr', 'ht', 'pt'] as const) {
       const r = await svc.list('u1', { locale: l });
       expect(r.items[0]).toMatchObject({ title: localized[l].title, body: localized[l].body });
       expect((r.items[0] as any).i18n).toBeUndefined();
@@ -45,7 +46,7 @@ describe('seller notifications follow the selected language', () => {
   it('fills missing languages (ht → fr → en → es)', async () => {
     const db = fakeDb('ht');
     const svc = new NotificationsService(db as any, {} as any);
-    await svc.notify('u1', { category: 'STORE', eventType: 'X', title: 'Hola', localized: { fr: { title: 'Bonjour' } } });
+    await svc.notify('u1', { category: 'STORE', eventType: 'X', title: 'Hola', localized: { fr: { title: 'Bonjour' } } as any });
     expect(db.rows[0].title).toBe('Bonjour');
     expect((await svc.list('u1', { locale: 'en' })).items[0].title).toBe('Hola');
   });

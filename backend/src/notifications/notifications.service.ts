@@ -18,7 +18,8 @@ export interface NoticeInput {
   entityId?: string | null;
   dedupeKey?: string | null;
   /** Same notice in each language; the recipient's language is used (title/body above = fallback). */
-  localized?: Partial<Record<'es' | 'en' | 'fr' | 'ht' | 'pt', { title: string; body?: string | null }>>;
+  /** Every UI language except Spanish (title/body) is required, so none falls back to Spanish by omission. */
+  localized?: Record<'en' | 'fr' | 'ht' | 'pt', { title: string; body?: string | null }> & { es?: { title: string; body?: string | null } };
 }
 
 /** E-mail template → notification category (anything not listed is ACCOUNT, always delivered). */

@@ -57,7 +57,9 @@ export interface BankTransferSettings {
   account_number: string;
   routing_or_swift?: string | null;
   iban?: string | null;
+  /** Text for the buyer: Spanish, plus one optional field per UI language (empty = Spanish). */
   instructions: string;
+  instructionsEn?: string; instructionsFr?: string; instructionsHt?: string; instructionsPt?: string;
 }
 
 export interface HelpFaq { q: string; a: string; qEn?: string; aEn?: string; qFr?: string; aFr?: string; qHt?: string; aHt?: string; qPt?: string; aPt?: string }

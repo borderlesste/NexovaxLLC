@@ -495,6 +495,7 @@ export class AdminService {
         en: { title: approve ? `Payout method verified: ${a.display_label}` : `Payout method rejected: ${a.display_label}`, body: approve ? 'You can now request payouts to this method.' : 'Check the details and add the method again.' },
         fr: { title: approve ? `Moyen de versement vérifié : ${a.display_label}` : `Moyen de versement refusé : ${a.display_label}`, body: approve ? 'Vous pouvez maintenant demander des versements vers ce moyen.' : 'Vérifiez les informations et ajoutez à nouveau le moyen.' },
         ht: { title: approve ? `Metòd peman verifye: ${a.display_label}` : `Metòd peman refize: ${a.display_label}`, body: approve ? 'Kounye a ou ka mande retrè sou metòd sa a.' : 'Tcheke enfòmasyon yo epi ajoute metòd la ankò.' },
+        pt: { title: approve ? `Método de recebimento verificado: ${a.display_label}` : `Método de recebimento recusado: ${a.display_label}`, body: approve ? 'Você já pode solicitar saques para este método.' : 'Confira os dados e adicione o método novamente.' },
       },
     });
     return { ok: true };
@@ -1497,7 +1498,7 @@ export class AdminService {
       if (bt.account_holder && !text(bt.account_holder, 2, 120, /\p{L}/u)) throw badRequest('BANK_TRANSFER_INVALID', 'El titular de la cuenta no es válido.');
       if (bt.account_number && !/^(?=(?:.*\d){4})[A-Z0-9]{4,34}$/.test(String(bt.account_number).replace(/[\s-]/g, '').toUpperCase()))
         throw badRequest('BANK_TRANSFER_INVALID', 'Número de cuenta inválido: usa solo números (o el IBAN).');
-      if (bt.instructions != null && (typeof bt.instructions !== 'string' || bt.instructions.length > 1000 || /[<>]/.test(bt.instructions)))
+      if ([bt.instructions, bt.instructionsEn, bt.instructionsFr, bt.instructionsHt, bt.instructionsPt].some((x) => x != null && (typeof x !== 'string' || x.length > 1000 || /[<>]/.test(x))))
         throw badRequest('BANK_TRANSFER_INVALID', 'Las instrucciones no son válidas.');
     }
   }

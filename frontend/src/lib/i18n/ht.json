@@ -5176,5 +5176,12 @@
 "Las secciones se renuevan cada vez que alguien abre la portada, con productos de todo el catálogo que haya en existencia. «Más vendidos» y «Ofertas relámpago» conservan su orden real.": "Seksyon yo renouvle chak fwa yon moun louvri paj dakèy la, ak pwodwi ki an stòk nan tout katalòg la. «Pi vann» ak «Pwomosyon flash» kenbe vrè lòd yo.",
 "Más recientes siempre primero": "Pi resan yo toujou an premye",
 "En el hero y en «Novedades». Entre {a} y {b}": "Nan hero a ak nan «Nouvote». Ant {a} ak {b}",
-"Ninguno: el hero muestra los más recientes y otros que van cambiando.": "Okenn: hero a montre pi resan yo ak lòt ki ap chanje."
+"Ninguno: el hero muestra los más recientes y otros que van cambiando.": "Okenn: hero a montre pi resan yo ak lòt ki ap chanje.",
+"Producto rechazado.": "Pwodwi a refize.",
+"Este pedido no admite devoluciones.": "Kòmand sa a pa aksepte retou.",
+"Por debajo": "Anba limit la",
+"{title} en NEXOVAX": "{title} sou NEXOVAX",
+"Ej. TRX-2026-00125": "Egz. TRX-2026-00125",
+"Si lo dejas vacío, se muestra el texto en español.": "Si w kite l vid, tèks panyòl la parèt.",
+"SEO": "SEO"
 }

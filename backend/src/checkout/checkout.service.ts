@@ -1104,6 +1104,10 @@ export class CheckoutService {
             routingOrSwift: bt.routing_or_swift ?? null,
             iban: bt.iban ?? null,
             instructions: bt.instructions,
+            instructionsEn: bt.instructionsEn || null,
+            instructionsFr: bt.instructionsFr || null,
+            instructionsHt: bt.instructionsHt || null,
+            instructionsPt: bt.instructionsPt || null,
           }
         : null,
     };

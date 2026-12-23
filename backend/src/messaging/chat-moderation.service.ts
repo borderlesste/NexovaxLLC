@@ -387,6 +387,7 @@ export class ChatModerationService {
         en: { title: 'Your account can’t send messages for now', body: `A moderator reviewed reports about your messages. You can write again in ${days} days. If you think this is a mistake, contact us from Help.` },
         fr: { title: 'Votre compte ne peut pas envoyer de messages pour le moment', body: `Un modérateur a examiné des signalements concernant vos messages. Vous pourrez écrire à nouveau dans ${days} jours. Si vous pensez qu’il s’agit d’une erreur, contactez-nous depuis Aide.` },
         ht: { title: 'Kont ou pa ka voye mesaj pou kounye a', body: `Yon moderatè revize rapò sou mesaj ou yo. Ou ka ekri ankò nan ${days} jou. Si ou panse se yon erè, ekri nou nan Èd.` },
+        pt: { title: 'Sua conta não pode enviar mensagens por enquanto', body: `Um moderador analisou denúncias sobre suas mensagens. Você poderá escrever novamente em ${days} dias. Se acha que é um engano, fale conosco pela Ajuda.` },
       },
     });
   }
