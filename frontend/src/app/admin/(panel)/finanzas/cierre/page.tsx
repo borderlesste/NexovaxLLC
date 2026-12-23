@@ -6,8 +6,8 @@ import { AlertTriangle, CheckCircle2, Download, Lock, LockOpen, Printer } from '
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { formatDate, t } from '@/lib/i18n';
-import { toCsv } from '@/lib/csv';
-import { fmtDate, fmtDateTime, money } from '@/lib/utils';
+import { fmtDate, fmtDateTimeIn, money } from '@/lib/utils';
+import { credits, debits, figuresSource, hasFigures, totalsWithCancelled, trialBalanceCsv } from '@/lib/trial-balance';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -46,6 +46,8 @@ export default function AccountingClosePage() {
   if (months.isLoading) return <PageLoader />;
   if (months.error) return <ErrorBox message={errorMessage(months.error)} onRetry={() => months.refetch()} />;
   const d = tb.data;
+  const source = d ? figuresSource(d) : null;
+  const figures = !!d && hasFigures(d);
   const act = async () => {
     setBusy(true);
     try {
@@ -61,24 +63,14 @@ export default function AccountingClosePage() {
       setBusy(false);
     }
   };
-  // Without the withdrawals requested and cancelled in the month. The previous API only sends the full totals.
-  const debits = (r: any) => r.netDebits ?? r.debits;
-  const credits = (r: any) => r.netCredits ?? r.credits;
   const cancelled: any[] = d?.cancelledPayouts?.items ?? [];
-  const ledgerTotals: any[] = (d?.currencies ?? []).filter((c: any) => debits(c) !== c.debits || credits(c) !== c.credits);
+  const ledgerTotals: any[] = d ? totalsWithCancelled(d) : [];
   const exportCsv = () => {
     if (!d) return;
-    const rows: unknown[][] = [[t('Cuenta'), t('Código'), t('Tipo'), t('Moneda'), t('Saldo inicial'), t('Débitos'), t('Créditos'), t('Saldo final'), t('Asientos')]];
-    for (const r of d.rows) rows.push([t(ACCOUNT_LABEL[r.code] ?? r.code), r.code, t(CLASS_LABEL[r.class] ?? r.class), r.currency, r.opening, debits(r), credits(r), r.closing, r.netBatches ?? r.batches]);
-    for (const c of d.currencies) rows.push([t('Total'), '', '', c.currency, '', debits(c), credits(c), '', '']);
-    if (cancelled.length) {
-      if (ledgerTotals.length) rows.push([]);
-      for (const c of ledgerTotals) rows.push([t('Total con los retiros cancelados'), '', '', c.currency, '', c.debits, c.credits, '', '']);
-      rows.push([], [t('Retiros cancelados')], [t('Retiro'), t('Tienda'), t('Solicitado'), t('Cancelado'), t('Moneda'), t('Importe'), t('En la tabla')]);
-      for (const p of cancelled) rows.push([p.number, p.seller ?? '', fmtDateTime(p.reservedAt), fmtDateTime(p.cancelledAt), p.currency, p.amount, p.sameMonth ? t('No suma') : t('Suma la devolución')]);
-    }
+    const csv = trialBalanceCsv(d, { t, account: (c) => t(ACCOUNT_LABEL[c] ?? c), accountClass: (c) => t(CLASS_LABEL[c] ?? c), status: t(STATUS[d.status].label) });
+    if (csv == null) return;
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob(['﻿' + toCsv(rows)], { type: 'text/csv' }));
+    a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
     a.download = `balance-de-comprobacion-${d.month}.csv`;
     a.click();
   };
@@ -91,8 +83,8 @@ export default function AccountingClosePage() {
           <Select value={month ?? ''} onChange={(e) => setMonth(e.target.value)} className="w-52">
             {months.data.items.map((m: any) => <option key={m.month} value={m.month}>{monthName(m.month)} · {t(STATUS[m.status].label)}</option>)}
           </Select>
-          <Button variant="secondary" onClick={exportCsv} disabled={!d}><Download /> CSV</Button>
-          <Button variant="secondary" onClick={() => window.print()} disabled={!d}><Printer /> {t('Imprimir o guardar PDF')}</Button>
+          <Button variant="secondary" onClick={exportCsv} disabled={!figures}><Download /> CSV</Button>
+          <Button variant="secondary" onClick={() => window.print()} disabled={!figures}><Printer /> {t('Imprimir o guardar PDF')}</Button>
         </span>} />
       {months.data.nextToClose && months.data.nextToClose !== month && (
         <Card className="mb-5 border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 print:hidden">
@@ -104,14 +96,22 @@ export default function AccountingClosePage() {
         <article data-print-area data-trial-balance className="grid gap-5">
           <Card>
             <CardHeader icon={d.status === 'CLOSED' ? <Lock /> : <LockOpen />} title={`${monthName(d.month)}`}
-              subtitle={t('Del {a} al {b} (hora de {tz}). Saldo = débitos − créditos: positivo es saldo deudor, negativo acreedor.', { a: fmtDateTime(d.from), b: fmtDateTime(d.to), tz: d.timeZone })}
-              action={<span className="flex items-center gap-2 print:hidden">
+              subtitle={t('Desde el {a} hasta antes del {b} (hora de {tz}). Saldo = débitos − créditos: positivo es saldo deudor, negativo acreedor.', { a: fmtDateTimeIn(d.from, d.timeZone), b: fmtDateTimeIn(d.to, d.timeZone), tz: d.timeZone })}
+              action={<span className="flex items-center gap-2">
                 <Badge tone={STATUS[d.status].tone}>{t(STATUS[d.status].label)}</Badge>
-                {d.status === 'CLOSED'
+                <span className="print:hidden">{d.status === 'CLOSED'
                   ? <Button size="sm" variant="secondary" onClick={() => { setNote(''); setDlg('reopen'); }}><LockOpen /> {t('Reabrir')}</Button>
-                  : <Button size="sm" onClick={() => { setNote(''); setDlg('close'); }} disabled={!d.checks.canClose}><Lock /> {t('Cerrar mes')}</Button>}
+                  : <Button size="sm" onClick={() => { setNote(''); setDlg('close'); }} disabled={!d.checks.canClose}><Lock /> {t('Cerrar mes')}</Button>}</span>
               </span>} />
-            <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
+            {!figures && (
+              <div role="alert" data-close-no-snapshot className="m-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+                <p className="flex items-center gap-2 font-bold"><AlertTriangle className="size-4 shrink-0" /> {source === 'MISSING' ? t('No hay una copia válida del balance de este cierre') : t('La copia de este cierre no está disponible ahora')}</p>
+                <p className="mt-1">{source === 'MISSING'
+                  ? t('El mes consta como cerrado, pero la copia de ese momento falta, está incompleta o sus cifras no concuerdan. No se muestran ni se exportan las actuales porque podrían no ser las del cierre.')
+                  : t('El servidor todavía no entrega las cifras guardadas al cerrar. Vuelve a intentarlo cuando termine la actualización.')}</p>
+              </div>
+            )}
+            {(figures || !!d.sales?.currencies.length) && <div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-4">
               {/* The previous API does not send sales. */}
               {(d.sales?.currencies ?? []).map((s: any) => (
                 <Fragment key={`s-${s.currency}`}>
@@ -135,19 +135,21 @@ export default function AccountingClosePage() {
                   )}
                 </Fragment>
               ))}
-              {d.currencies.map((c: any) => (
+              {figures && d.currencies.map((c: any) => (
                 <div key={c.currency} className={`rounded-xl p-4 ${c.balanced ? 'bg-emerald-50' : 'bg-red-50'}`}>
                   <p className={`flex items-center gap-1 text-xs font-semibold ${c.balanced ? 'text-emerald-700' : 'text-red-700'}`}>{c.balanced ? <CheckCircle2 className="size-4" /> : <AlertTriangle className="size-4" />} {c.balanced ? t('Cuadra') : t('No cuadra')} · {c.currency}</p>
                   <p className="mt-1 text-xs text-muted">{t('Resultado de la plataforma en el mes: {a}', { a: money(c.result, c.currency) })}</p>
                 </div>
               ))}
-              {!d.currencies.length && <p className="text-sm text-muted">{t('Sin movimientos en el libro mayor hasta este mes.')}</p>}
-            </div>
-            <div className="grid gap-1 px-5 pb-5 text-xs text-muted print:hidden">
-              {d.status === 'CLOSED' && <p>{t('Cerrado el {a}.', { a: fmtDateTime(d.closedAt) })}{d.closeNote ? ` ${d.closeNote}` : ''}</p>}
-              {d.reopenedAt && d.status !== 'CLOSED' && <p>{t('Reabierto el {a}: {b}', { a: fmtDateTime(d.reopenedAt), b: d.reopenNote ?? '' })}</p>}
-              {d.status !== 'CLOSED' && !d.checks.ended && <p>{t('Se podrá cerrar a partir del {a}.', { a: fmtDate(d.checks.closableFrom) })}</p>}
-              {d.status !== 'CLOSED' && d.checks.earlierOpen.length > 0 && <p className="text-amber-700">{t('Primero cierra los meses anteriores: {a}.', { a: d.checks.earlierOpen.join(', ') })}</p>}
+              {figures && !d.currencies.length && <p className="text-sm text-muted">{t('Sin movimientos en el libro mayor hasta este mes.')}</p>}
+            </div>}
+            <div className="grid gap-1 px-5 pb-5 text-xs text-muted">
+              {d.status === 'CLOSED' && <p>{t('Cerrado el {a}.', { a: fmtDateTimeIn(d.closedAt, d.timeZone) })}{d.closeNote ? ` ${d.closeNote}` : ''}</p>}
+              {source === 'SNAPSHOT' && <p data-close-snapshot>{t('Estas son las cifras guardadas al cerrar el mes.')}</p>}
+              {d.reopenedAt && d.status !== 'CLOSED' && <p>{t('Reabierto el {a}: {b}', { a: fmtDateTimeIn(d.reopenedAt, d.timeZone), b: d.reopenNote ?? '' })}</p>}
+              {d.status !== 'CLOSED' && !d.checks.ended && <p className="print:hidden">{t('Se podrá cerrar a partir del {a}.', { a: fmtDateTimeIn(d.checks.closableFrom, d.timeZone) })}</p>}
+              {d.status !== 'CLOSED' && d.checks.mismatch && <p data-close-zone-mismatch className="text-red-700 print:hidden">{t('No se puede cerrar todavía: los límites de este mes no encajan con los de {m}, que se cerró con la hora de {tz}. Algunos movimientos se contarían dos veces o quedarían fuera. Vuelve a poner esa zona en la configuración del cierre; no hace falta reabrir el mes cerrado.', { m: d.checks.mismatch.month, tz: d.checks.mismatch.timeZone })}</p>}
+              {d.status !== 'CLOSED' && !d.checks.mismatch && d.checks.earlierOpen.length > 0 && <p className="text-amber-700 print:hidden">{t('Primero cierra los meses anteriores: {a}.', { a: d.checks.earlierOpen.join(', ') })}</p>}
               {d.checks.draftBatches > 0 && <p className="text-amber-700">{t('Hay {n} asientos en borrador creados este mes; si se publican, quedarán en el mes en curso.', { n: d.checks.draftBatches })}</p>}
               {d.status === 'CLOSED' && d.comparisonAvailable !== true && <p className="text-amber-700">{t('Comparación con el cierre no disponible; no se puede verificar si hay diferencias.')}</p>}
               {d.comparisonAvailable === true && d.differences.length > 0 && <p className="text-red-700">{t('Las cifras actuales difieren de las guardadas al cerrar en {n} cuentas: {a}.', { n: d.differences.length, a: d.differences.map((x: any) => x.code).join(', ') })}</p>}
@@ -178,7 +180,7 @@ export default function AccountingClosePage() {
               {d.sales.orderCount > d.sales.orders.length && <p className="px-5 py-3 text-xs text-muted">{t('Se muestran los {a} pedidos más recientes de {b}; los totales incluyen todos.', { a: d.sales.orders.length, b: d.sales.orderCount })}</p>}
             </Card>
           )}
-          <Card>
+          {figures && <Card>
             <CardHeader title={t('Movimientos contables')} subtitle={t('No son ventas: el mismo dinero se anota al cobrarlo, repartirlo, retirarlo y depositarlo.')} />
             {d.rows.length ? (
               <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-sm">
@@ -214,8 +216,8 @@ export default function AccountingClosePage() {
                   ))}
                 </tbody></table></div>
             ) : <Empty title={t('Sin movimientos en el libro mayor hasta este mes.')} />}
-          </Card>
-          {cancelled.length > 0 && (
+          </Card>}
+          {figures && cancelled.length > 0 && (
             <Card>
               <CardHeader title={t('Retiros cancelados')} subtitle={t('El dinero volvió al saldo de la tienda. Si el retiro se pidió y se canceló en este mes, no suma en la tabla de arriba.')} />
               <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
@@ -227,8 +229,8 @@ export default function AccountingClosePage() {
                     <tr key={p.id}>
                       <td className="px-5 py-2 font-semibold">{p.number}</td>
                       <td>{p.seller ?? '—'}</td>
-                      <td>{fmtDateTime(p.reservedAt)}</td>
-                      <td>{fmtDateTime(p.cancelledAt)}</td>
+                      <td>{fmtDateTimeIn(p.reservedAt, d.timeZone)}</td>
+                      <td>{fmtDateTimeIn(p.cancelledAt, d.timeZone)}</td>
                       <td>{p.sameMonth ? <Badge tone="gray">{t('No suma')}</Badge> : <Badge tone="amber">{t('Suma la devolución')}</Badge>}</td>
                       <td className="pr-5 text-right tabular-nums">{money(p.amount, p.currency)}</td>
                     </tr>

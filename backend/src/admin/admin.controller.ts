@@ -16,7 +16,7 @@ import { requestLocale } from '../common/i18n-errors';
 import { OrdersService } from '../orders/orders.service';
 import { ShippingService } from '../shipping/shipping.service';
 import { OnboardingDto } from '../seller/seller.controller';
-import type { SellerAdminAction } from './admin.service';
+import type { ProductSuspensionAction, SellerAdminAction } from './admin.service';
 
 export class AttributeOptionDto {
   @IsOptional() @Matches(/^[a-z0-9_]{1,40}$/, { message: 'El código de la opción solo puede contener minúsculas, números y guiones bajos.' }) value?: string;
@@ -32,16 +32,26 @@ export class AttributeConfigDto {
 export class ApproveDto {
   @IsBoolean({ message: 'Valor inválido.' }) approve: boolean;
 }
+export class VerifyPayoutAccountDto extends ApproveDto {
+  /** Required when the method is rejected (the store sees it). */
+  @IsOptional() @IsCleanText(0, 300) reason?: string;
+}
 
 export class UserStatusDto {
   @IsIn(['ACTIVE', 'SUSPENDED']) status: 'ACTIVE' | 'SUSPENDED';
+  /** Required to suspend; kept in the audit trail. */
+  @IsOptional() @IsCleanText(0, 300) reason?: string;
 }
 
 export class ModerateDto {
   @IsIn(['APPROVE', 'REJECT', 'REQUEST_CHANGES']) decision: 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES';
   @IsOptional() @IsCleanText(0, 300) note?: string;
 }
-export class ReasonDto {
+export class ProductSuspensionDto {
+  /** Always explicit: the same call must never suspend or reactivate depending on the product's current state. */
+  @IsIn(['SUSPEND', 'REACTIVATE'], { message: 'Indica si quieres suspender o reactivar el producto. Recarga la página si no ves la opción.' })
+  action: ProductSuspensionAction;
+  /** Required to suspend. */
   @IsOptional() @IsCleanText(0, 300) reason?: string;
 }
 export class SellerActionDto {
@@ -242,8 +252,8 @@ export class AdminController {
 
   @Roles('MODERATOR')
   @Post('products/:id/suspend')
-  suspend(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReasonDto) {
-    return this.admin.suspendProduct(user, id, dto.reason ?? '');
+  suspend(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ProductSuspensionDto) {
+    return this.admin.setProductSuspension(user, id, dto.action, dto.reason);
   }
 
   // orders
@@ -286,8 +296,8 @@ export class AdminController {
   // sellers
   @Roles('MODERATOR')
   @Get('sellers')
-  sellers(@Query() q: Record<string, string>) {
-    return this.admin.sellersList({ status: q.status, search: q.search, page: Number(q.page) || 1 });
+  sellers(@CurrentUser() u: RequestUser, @Query() q: Record<string, string>) {
+    return this.admin.sellersList(u, { status: q.status, search: q.search, page: Number(q.page) || 1 });
   }
 
   @Roles('MODERATOR')
@@ -328,8 +338,8 @@ export class AdminController {
 
   @Roles('ADMIN')
   @Post('payout-accounts/:id/verify')
-  verifyAccount(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ApproveDto) {
-    return this.admin.verifyPayoutAccount(user, id, dto.approve);
+  verifyAccount(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VerifyPayoutAccountDto) {
+    return this.admin.verifyPayoutAccount(user, id, dto.approve, dto.reason);
   }
 
   // categories
@@ -604,6 +614,6 @@ export class AdminController {
   @Roles('ADMIN')
   @Post('users/:id/status')
   setStatus(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UserStatusDto) {
-    return this.admin.setUserStatus(user, id, dto.status);
+    return this.admin.setUserStatus(user, id, dto.status, dto.reason);
   }
 }

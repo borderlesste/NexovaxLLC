@@ -49,7 +49,7 @@ export default function AdminPayoutBatchesPage() {
       ) : (
         <div className="grid gap-5">
           <Card>
-            <CardHeader icon={<Layers />} title={t('Listos para pagar')} subtitle={`${limits} ${t('Los límites se cambian en Configuración → Comisiones.')}`}
+            <CardHeader icon={<Layers />} title={t('Listos para pagar')} subtitle={`${limits} ${t('Los límites se cambian en Pagos por lote.')}`}
               action={<Button size="sm" onClick={build} loading={busy} disabled={!p.settings.enabled || !p.batches.length}><Plus /> {t('Crear {n} lotes', { n: p.batches.length })}</Button>} />
             {!p.settings.enabled && <p className="px-5 pb-3 text-sm text-amber-700">{t('Los pagos por lote están desactivados en Configuración.')}</p>}
             {p.batches.length ? (

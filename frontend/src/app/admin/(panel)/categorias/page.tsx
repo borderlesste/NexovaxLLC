@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Check, ChevronDown, ChevronRight, Download, Layers, Pencil, Plus, Search, SlidersHorizontal, Star } from 'lucide-react';
 import { CategoryAttributesDialog } from '@/components/admin/category-attributes';
 import { toast } from 'sonner';
@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, Empty, PageLoader, Pagination } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Donut } from '@/components/charts/charts';
 import { CategoryIcon } from '@/components/shop/category-icon';
 import { t, getIntlLocale } from '@/lib/i18n';
@@ -27,11 +28,13 @@ export default function CategoriesAdminPage() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dlg, setDlg] = useState<any>(null);
   const [attrsFor, setAttrsFor] = useState<{ id: string; name: string } | null>(null);
-  const q = useQuery({ queryKey: ['admin-categories', search, status], queryFn: () => get(`/admin/categories?search=${encodeURIComponent(search)}&status=${status}`) });
+  const q = useQuery({ queryKey: ['admin-categories', search, status], queryFn: () => get(`/admin/categories?search=${encodeURIComponent(search)}&status=${status}`), placeholderData: keepPreviousData });
   const all = useMemo(() => q.data ?? [], [q.data]);
   const roots = useMemo(() => all.filter((c: any) => !c.parentId), [all]);
   const byParent = useMemo(() => { const m = new Map<string, any[]>(); for (const c of all) if (c.parentId) m.set(c.parentId, [...(m.get(c.parentId) ?? []), c]); return m; }, [all]);
-  const list = search ? all : roots;
+  // Filtered: a plain list, so a match inside a category that is not itself a match still shows.
+  const flat = !!search || !!status;
+  const list = flat ? all : roots;
   const pageItems = list.slice((page - 1) * 10, page * 10);
   const topSubs = [...all.filter((c: any) => c.parentId)].sort((a, b) => b.products - a.products).slice(0, 5);
   const save = async () => {
@@ -55,6 +58,7 @@ export default function CategoriesAdminPage() {
     a.download = 'categorias.csv'; a.click();
   };
   if (q.isLoading) return <PageLoader />;
+  if (queryFailed(q)) return <QueryError q={q} className="" />;
   const totalProducts = roots.reduce((a: number, r: any) => a + r.products, 0);
   const dist = [...roots].sort((a, b) => b.products - a.products);
   const distData = [...dist.slice(0, 5).map((r: any) => ({ name: r.name, value: r.products })), { name: t('Otras'), value: dist.slice(5).reduce((a: number, r: any) => a + r.products, 0) }];
@@ -71,18 +75,18 @@ export default function CategoriesAdminPage() {
         <CardHeader title={t('Listado de categorías')} subtitle={t('Todas las categorías del marketplace')} />
         <div className="flex flex-wrap gap-3 p-4">
           <Input icon={<Search />} placeholder={t('Buscar por categoría o slug...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" />
-          <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-44"><option value="">{t('Estado: Todos')}</option><option value="ACTIVE">{t('Activas')}</option><option value="INACTIVE">{t('Inactivas')}</option></Select>
+          <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-44"><option value="">{t('Estado: Todos')}</option><option value="ACTIVE">{t('Activas')}</option><option value="INACTIVE">{t('Inactivas')}</option></Select>
         </div>
         {!pageItems.length ? <Empty title={t('Sin categorías')} /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Categoría')}</th><th>{t('Slug')}</th><th>{t('Productos')}</th><th>{t('Subcategorías')}</th><th>{t('Estado')}</th><th>{t('Actualización')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">
-                {pageItems.flatMap((c: any) => [c, ...(expanded.has(c.id) ? byParent.get(c.id) ?? [] : [])]).map((c: any) => (
+                {pageItems.flatMap((c: any) => [c, ...(!flat && expanded.has(c.id) ? byParent.get(c.id) ?? [] : [])]).map((c: any) => (
                   <tr key={c.id}>
-                    <td className={`py-3 pr-3 ${c.parentId && !search ? 'pl-12' : 'px-5'}`}>
+                    <td className={`py-3 pr-3 ${c.parentId && !flat ? 'pl-12' : 'px-5'}`}>
                       <span className="flex items-center gap-2">
-                        {!c.parentId && c.children > 0 && !search && <button onClick={() => setExpanded((s) => { const n = new Set(s); n.has(c.id) ? n.delete(c.id) : n.add(c.id); return n; })} aria-label={t('Expandir')}>{expanded.has(c.id) ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}</button>}
+                        {!c.parentId && c.children > 0 && !flat && <button onClick={() => setExpanded((s) => { const n = new Set(s); n.has(c.id) ? n.delete(c.id) : n.add(c.id); return n; })} aria-label={t('Expandir')}>{expanded.has(c.id) ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}</button>}
                         <CategoryIcon slug={c.slug} className="size-5 text-brand-600" /> <b>{c.name}</b>
                       </span>
                     </td>

@@ -20,7 +20,7 @@ export function PeriodCloseSettingsCard({ value, onChange }: { value: any; onCha
           <Field label={t('Zona horaria de los meses')} hint={t('Nombre IANA, por ejemplo America/New_York. No se puede cambiar mientras haya meses cerrados.')}>
             <Input value={v.timeZone ?? ''} maxLength={64} onChange={(e) => set('timeZone', e.target.value.trim())} />
           </Field>
-          <Field label={t('Días de espera tras fin de mes')} hint={t('Entre 0 y 60. Da tiempo a que lleguen comisiones, retiros y reembolsos de los últimos días.')}>
+          <Field label={t('Días de espera tras fin de mes')} hint={t('Entre 0 y 60. Da tiempo a revisar el mes antes de cerrarlo. Lo que se registra después de fin de mes cuenta en el mes en que se registra.')}>
             <Input inputMode="numeric" value={String(v.closeAfterDays ?? '')} onChange={(e) => set('closeAfterDays', e.target.value === '' ? '' : Number(e.target.value.replace(/\D/g, '')))} />
           </Field>
         </div>

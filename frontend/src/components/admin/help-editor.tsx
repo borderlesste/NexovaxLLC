@@ -1,10 +1,11 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, BookOpen, Building2, Coins, Plus, Share2, Store, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, put } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { keepEdited } from '@/lib/form-merge';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
@@ -19,6 +20,16 @@ const LANGS: [Lang, string][] = [['En', 'English'], ['Fr', 'Français'], ['Ht', 
 type Social = { network: string; url: string };
 type Company = { legalName: string; jurisdiction: string; address: string; registrationNumber: string; taxId?: string; legalRepresentative?: string; phone: string; supportHours: string; footerText: string; [k: string]: string | undefined };
 const EMPTY_COMPANY: Company = { legalName: '', jurisdiction: '', address: '', registrationNumber: '', phone: '', supportHours: '', footerText: '' };
+
+/** The five parts of this page, each saved with its own button. */
+const partsOf = (settings: Record<string, any>) => ({
+  faq: (settings['help.faq'] ?? []) as Faq[],
+  sellers: (settings['help.sellers']?.sections ?? []) as Section[],
+  com: (settings['help.commissions'] ?? { body: '', showRate: true, showPayoutMinimum: true }) as Commissions,
+  social: (settings['social.links'] ?? []) as Social[],
+  company: { ...EMPTY_COMPANY, ...(settings['company.info'] ?? {}) } as Company,
+});
+type Parts = ReturnType<typeof partsOf>;
 
 const move = <T,>(list: T[], i: number, d: number) => {
   const j = i + d;
@@ -41,26 +52,34 @@ function RowTools({ i, n, onMove, onRemove }: { i: number; n: number; onMove: (d
 /** Admin: help center (FAQ, seller guide, commissions text), company data for the footer and footer social links. */
 export function HelpEditor({ settings }: { settings: Record<string, any> }) {
   const qc = useQueryClient();
-  const [faq, setFaq] = useState<Faq[]>(settings['help.faq'] ?? []);
-  const [sections, setSections] = useState<Section[]>(settings['help.sellers']?.sections ?? []);
-  const [com, setCom] = useState<Commissions>(settings['help.commissions'] ?? { body: '', showRate: true, showPayoutMinimum: true });
-  const [social, setSocial] = useState<Social[]>(settings['social.links'] ?? []);
-  const [company, setCompany] = useState<Company>({ ...EMPTY_COMPANY, ...(settings['company.info'] ?? {}) });
+  const [initial] = useState(() => partsOf(settings));
+  const [faq, setFaq] = useState(initial.faq);
+  const [sections, setSections] = useState(initial.sellers);
+  const [com, setCom] = useState(initial.com);
+  const [social, setSocial] = useState(initial.social);
+  const [company, setCompany] = useState(initial.company);
+  const base = useRef<Parts>(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [lang, setLang] = useState<Lang>('En');
   const langName = LANGS.find((x) => x[0] === lang)![1];
+  // Saving one part loads the settings again: the parts still being edited keep what was typed.
   useEffect(() => {
-    setFaq(settings['help.faq'] ?? []);
-    setSections(settings['help.sellers']?.sections ?? []);
-    setCom(settings['help.commissions'] ?? { body: '', showRate: true, showPayoutMinimum: true });
-    setSocial(settings['social.links'] ?? []);
-    setCompany({ ...EMPTY_COMPANY, ...(settings['company.info'] ?? {}) });
+    const from = base.current;
+    const next = partsOf(settings);
+    base.current = next;
+    setFaq((cur) => keepEdited(from.faq, cur, next.faq));
+    setSections((cur) => keepEdited(from.sellers, cur, next.sellers));
+    setCom((cur) => keepEdited(from.com, cur, next.com));
+    setSocial((cur) => keepEdited(from.social, cur, next.social));
+    setCompany((cur) => keepEdited(from.company, cur, next.company));
   }, [settings]);
   const co = (k: string, v: string) => setCompany({ ...company, [k]: v });
-  const save = async (key: string, patch: Record<string, unknown>) => {
+  const save = async (key: keyof Parts, patch: Record<string, unknown>) => {
+    const sent: Parts = { faq, sellers: sections, com, social, company };
     setBusy(key);
     try {
       await put('/admin/settings', { settings: patch });
+      base.current = { ...base.current, [key]: sent[key] };
       qc.invalidateQueries({ queryKey: ['admin-settings'] });
       qc.invalidateQueries({ queryKey: ['public-config'] });
       toast.success(t('Cambios guardados. Ya se ven en el sitio.'));

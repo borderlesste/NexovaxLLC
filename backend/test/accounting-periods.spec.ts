@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() }));
 
+import { localizeMessage } from '../src/common/i18n-errors';
 import { AccountingPeriodsService } from '../src/admin/accounting-periods.service';
 import { config } from '../src/config';
 import { realBatch } from '../src/common/live-orders';
@@ -13,32 +14,45 @@ const ROWS = [
   { code: 'PLATFORM_COMMISSION_REVENUE', class: 'REVENUE', side: 'CREDIT', description: null, currency: 'USD', opening: '0.00', debits: '0.00', credits: '10.00', closing: '-10.00', batches: 1 },
 ];
 
-function setup(o: { rows?: any[]; period?: any; earlier?: string[]; ended?: boolean; later?: string | null; requireSequential?: boolean } = {}) {
+function setup(o: { rows?: any[]; period?: any; earlier?: string[]; ended?: boolean; end?: Date; closeAfterDays?: number; later?: string | null; requireSequential?: boolean; audit?: 'fails'; mismatch?: { month: string; timeZone: string } } = {}) {
+  const client = {};
   const calls: { sql: string; params: any[] }[] = [];
-  const end = o.ended === false ? new Date(Date.now() + 86_400_000) : new Date('2026-12-01T05:00:00Z');
+  const end = o.end ?? (o.ended === false ? new Date(Date.now() + 86_400_000) : new Date('2026-12-01T05:00:00Z'));
   const db: any = {
     one: jest.fn(async (sql: string, params: any[] = []) => {
       calls.push({ sql, params });
-      if (sql.includes('at time zone $2 as s')) return { s: new Date('2026-11-01T04:00:00Z'), e: end, now: '2026-12' };
+      if (sql.includes('at time zone $2 as s')) return { s: new Date('2026-11-01T04:00:00Z'), e: end, f: new Date(end.getTime() + Number(params[2]) * 86_400_000), now: '2026-12' };
       if (sql.includes('from public.nx_accounting_periods where period_month = ')) return o.period ? { starts_at: new Date('2026-11-01T04:00:00Z'), ends_at: end, ...o.period } : null;
       if (sql.includes("status = 'DRAFT'")) return { n: 0 };
+      if (sql.includes('p.ends_at <> $2')) return o.mismatch ?? null;
       if (sql.includes('period_month > ')) return o.later ? { m: o.later } : null;
       return null;
     }),
-    many: jest.fn(async (sql: string) => {
+    many: jest.fn(async (sql: string, params: any[] = []) => {
+      calls.push({ sql, params });
       if (sql.includes('ledger_account_definitions')) return JSON.parse(JSON.stringify(o.rows ?? ROWS));
       if (sql.includes('select distinct to_char')) return (o.earlier ?? []).map((month) => ({ month }));
       return [];
     }),
     exec: jest.fn(async (sql: string, params: any[]) => {
       calls.push({ sql, params });
+      if (o.audit === 'fails' && sql.includes('record_audit_event')) throw new Error('audit down');
       return 1;
     }),
-    tx: jest.fn(async (fn: (c: unknown) => Promise<unknown>) => fn({})),
+    tx: jest.fn(async (fn: (c: unknown) => Promise<unknown>) => fn(client)),
   };
-  const settings: any = { get: jest.fn(async () => ({ ...DEFAULT_PERIOD_CLOSE, closeAfterDays: 0, requireSequential: o.requireSequential ?? DEFAULT_PERIOD_CLOSE.requireSequential })) };
-  return { svc: new AccountingPeriodsService(db, settings), calls };
+  const settings: any = { get: jest.fn(async () => ({ ...DEFAULT_PERIOD_CLOSE, closeAfterDays: o.closeAfterDays ?? 0, requireSequential: o.requireSequential ?? DEFAULT_PERIOD_CLOSE.requireSequential })) };
+  return { svc: new AccountingPeriodsService(db, settings), calls, db, client };
 }
+
+/** What closing a month with these rows saves. */
+async function copyOf(rows: any[] = ROWS) {
+  const { svc, calls } = setup({ rows });
+  await svc.close(ADMIN, '2026-11');
+  return JSON.parse(calls.find((c) => c.sql.includes('insert into public.nx_accounting_periods'))!.params[6]);
+}
+const less = (r: any) => ({ ...r, debits: r.debits.replace('100', '80'), credits: r.credits.replace('90', '70'), closing: r.closing.replace('100', '80').replace('90', '70') });
+const closedWith = (snapshot: unknown) => ({ period: { status: 'CLOSED', time_zone: 'America/New_York', closed_at: '2026-12-06T12:00:00Z', close_note: 'Revisado', snapshot } });
 
 describe('period close settings', () => {
   it('normalizes and validates', () => {
@@ -66,6 +80,19 @@ describe('trial balance and close', () => {
     await expect(setup({ earlier: ['2026-10'] }).svc.close(ADMIN, '2026-11')).rejects.toMatchObject({ response: { code: 'PERIOD_EARLIER_OPEN' } });
   });
 
+  it('refuses a month that does not start where the closed one ends, and says which zone to go back to', async () => {
+    const { svc, calls } = setup({ mismatch: { month: '2026-10', timeZone: 'America/Los_Angeles' }, earlier: ['2026-10'] });
+    const error = await svc.close(ADMIN, '2026-11').catch((e) => e);
+    expect(error.response.code).toBe('PERIOD_ZONE_MISMATCH');
+    for (const l of ['en', 'fr', 'ht', 'pt'] as const) {
+      const said = localizeMessage(error.response.message, l);
+      expect(said).not.toBe(error.response.message);
+      expect(said).toMatch(/2026-10.*America\/Los_Angeles/);
+    }
+    expect(calls.some((c) => /insert into|update public/.test(c.sql))).toBe(false);
+    expect((await svc.trialBalance('2026-11')).checks).toMatchObject({ canClose: false, mismatch: { month: '2026-10' } });
+  });
+
   it('closes with a snapshot and an audit event', async () => {
     const { svc, calls } = setup();
     await svc.close(ADMIN, '2026-11', 'Revisado');
@@ -73,6 +100,22 @@ describe('trial balance and close', () => {
     expect(ins.params[0]).toBe('2026-11');
     expect(JSON.parse(ins.params[6]).currencies[0].balanced).toBe(true);
     expect(calls.some((c) => c.sql.includes('record_audit_event') && c.params[1] === 'FINANCE.PERIOD.CLOSED')).toBe(true);
+  });
+
+  it('writes the audit entry in the transaction of the change, and reports it when it cannot be saved', async () => {
+    const cases: [any, string, (svc: AccountingPeriodsService) => Promise<unknown>][] = [
+      [undefined, 'insert into public.nx_accounting_periods', (svc) => svc.close(ADMIN, '2026-11')],
+      [{ status: 'CLOSED', time_zone: 'America/New_York', snapshot: null }, 'update public.nx_accounting_periods', (svc) => svc.reopen(ADMIN, '2026-11', 'Falta una comisión de Stripe')],
+    ];
+    for (const [period, write, run] of cases) {
+      const ok = setup({ period });
+      await run(ok.svc);
+      const clientOf = (part: string) => ok.db.exec.mock.calls.find((c: any[]) => c[0].includes(part))[2];
+      expect(clientOf(write)).toBe(ok.client);
+      expect(clientOf('record_audit_event')).toBe(ok.client);
+      const bad = setup({ period, audit: 'fails' });
+      await expect(run(bad.svc)).rejects.toMatchObject({ code: 'PERIOD_AUDIT_FAILED' });
+    }
   });
 
   it('reopens only the latest closed month and needs a reason', async () => {
@@ -91,13 +134,97 @@ describe('trial balance and close', () => {
     expect(reopen.calls[1].sql).toContain('pg_advisory_xact_lock');
   });
   it('shows differences between the snapshot and the live ledger', async () => {
-    const snapshot = { comparisonCriteria: { version: 1, excludeTestOrdersEffective: false }, rows: ROWS.map((r) => (r.code === 'PROCESSOR_CLEARING' ? { ...r, closing: '90.00' } : r)), currencies: [], computedAt: 'x' };
-    const tb = await setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } }).svc.trialBalance('2026-11');
-    expect(tb.differences).toEqual([{ code: 'PROCESSOR_CLEARING', currency: 'USD', snapshot: '90.00', live: '100.00' }]);
+    const tb = await setup(closedWith(await copyOf(ROWS.map(less)))).svc.trialBalance('2026-11');
+    expect(tb.differences).toEqual([
+      { code: 'PROCESSOR_CLEARING', currency: 'USD', snapshot: '80.00', live: '100.00' },
+      { code: 'SELLER_PENDING', currency: 'USD', snapshot: '-70.00', live: '-90.00' },
+    ]);
+  });
+
+  it('a closed month shows the figures saved at closing, an open or reopened one the live ledger', async () => {
+    const saved = ROWS.map(less);
+    const snapshot = await copyOf(saved);
+    const closed = await setup(closedWith(snapshot)).svc.trialBalance('2026-11');
+    expect(closed).toMatchObject({ source: 'SNAPSHOT', rows: saved, currencies: snapshot.currencies, computedAt: snapshot.computedAt });
+    expect(closed.currencies[0].debits).toBe('80.00');
+    for (const period of [null, { status: 'REOPENED', time_zone: 'America/New_York', snapshot }]) {
+      const live = await setup({ period }).svc.trialBalance('2026-11');
+      expect(live.source).toBe('LIVE');
+      expect(live.currencies[0].debits).toBe('100.00');
+      expect(live.differences).toEqual([]);
+    }
+  });
+
+  const noFigures = async (snapshot: unknown) => {
+    const { svc, calls } = setup(closedWith(snapshot));
+    const tb = await svc.trialBalance('2026-11');
+    expect(tb).toMatchObject({ status: 'CLOSED', source: 'MISSING', rows: [], currencies: [], computedAt: null, snapshotAt: null, differences: [], closeNote: 'Revisado' });
+    // Nor does it say that the month balances: that is not known.
+    expect(tb.checks).toMatchObject({ unbalanced: null, canClose: false });
+    expect(calls.some((c) => c.sql.includes('ledger_account_definitions'))).toBe(false);
+    // Looking at it repairs nothing on its own: no copy is made up or saved.
+    expect(calls.some((c) => /insert into|update public/.test(c.sql))).toBe(false);
+  };
+
+  it('a closed month without its copy gives no figures: the live ones are neither read nor sent as the close', async () => {
+    const computedAt = '2026-12-06T12:00:00.000Z';
+    for (const snapshot of [null, undefined, {}, [], { rows: null, currencies: [], computedAt }, { rows: ROWS, currencies: [], computedAt }, { rows: [null], currencies: [null], computedAt }]) await noFigures(snapshot);
+  });
+
+  // Before, an amount that was not there read as 0.00 or NaN next to «Cuadra».
+  const row = (o: object) => (s: any) => Object.assign(s.rows[0], o);
+  const total = (o: object) => (s: any) => Object.assign(s.currencies[0], o);
+  it.each<[string, (s: any) => unknown]>([
+    ...['code', 'class', 'currency', 'opening', 'debits', 'credits', 'closing', 'batches'].map((k): [string, (s: any) => unknown] => [`a row without ${k}`, (s) => delete s.rows[0][k]]),
+    ...['currency', 'debits', 'credits', 'closingDebit', 'closingCredit', 'result', 'balanced'].map((k): [string, (s: any) => unknown] => [`totals without ${k}`, (s) => delete s.currencies[0][k]]),
+    ...[null, '', 'abc', '100', '100,00', '100.000', '1e2', 100].map((v): [string, (s: any) => unknown] => [`${JSON.stringify(v)} as an amount`, row({ debits: v })]),
+    ['no amounts at all', (s) => { s.rows.forEach((r: any) => ['opening', 'debits', 'credits', 'closing'].forEach((k) => delete r[k])); s.currencies = [{ currency: 'USD', balanced: true }]; }],
+    ['a count that is not one', row({ batches: '1' })],
+    ['an empty currency', (s) => [...s.rows, ...s.currencies].forEach((x: any) => { x.currency = ''; })],
+    ['totals that are not those of the rows', total({ debits: '1.00', credits: '1.00' })],
+    ['a result that is not that of the rows', total({ result: '11.00' })],
+    ['«balanced» with rows that do not balance', (s) => { row({ debits: '99.00', closing: '99.00' })(s); total({ debits: '99.00', closingDebit: '99.00' })(s); }],
+    ['a row lost', (s) => s.rows.pop()],
+    ['a row twice', (s) => s.rows.push(s.rows[0])],
+    ['totals twice', (s) => s.currencies.push(s.currencies[0])],
+    ['a balance that does not follow from its row', (s) => { row({ opening: '5.00' })(s); s.rows[1].opening = '-5.00'; }],
+    ['no date', (s) => delete s.computedAt],
+    ['a date that is not one', (s) => { s.computedAt = 'ayer'; }],
+  ])('a copy with %s gives no figures', async (_name, spoil) => {
+    const copy = await copyOf();
+    spoil(copy);
+    await noFigures(copy);
+  });
+
+  it('takes every copy that a close can have written, also after the database reorders it', async () => {
+    const eur = ROWS.map((r) => ({ ...r, currency: 'EUR' }));
+    const cents = ROWS.map((r, i) => ({ ...r, opening: ['0.01', '-0.01', '0.00'][i] })); // rounded amount by amount
+    const large = ROWS.map((r) => ({ ...r, debits: r.debits.replace('100', '9007199254740993'), credits: r.credits.replace('90', '9007199254740983'), closing: r.closing.replace('90', '9007199254740983').replace('100', '9007199254740993') }));
+    for (const rows of [ROWS, [...eur, ...ROWS], cents, large, ROWS.map((r) => ({ ...r, opening: r.closing, debits: '0.00', credits: '0.00', batches: 0 }))]) {
+      const copy = await copyOf(rows);
+      copy.rows.reverse();
+      copy.currencies.reverse();
+      const tb = await setup(closedWith(copy)).svc.trialBalance('2026-11');
+      expect(tb).toMatchObject({ source: 'SNAPSHOT', rows: copy.rows, currencies: copy.currencies, computedAt: copy.computedAt });
+    }
+  });
+
+  it('a copy with no movements is still a copy, and a reopened month without one shows the live ledger', async () => {
+    const snapshot = { rows: [], currencies: [], computedAt: '2026-12-06T12:00:00.000Z' };
+    expect(await setup({ rows: [], period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } }).svc.trialBalance('2026-11')).toMatchObject({ source: 'SNAPSHOT', computedAt: snapshot.computedAt });
+    const reopened = await setup({ period: { status: 'REOPENED', time_zone: 'America/New_York', snapshot: null } }).svc.trialBalance('2026-11');
+    expect(reopened).toMatchObject({ source: 'LIVE', snapshotAt: null });
+    expect(reopened.currencies[0].debits).toBe('100.00');
+  });
+
+  it('says from which day a month can be closed in the zone of the months, not in UTC', async () => {
+    // In New York that instant is still the night of June 30.
+    const end = new Date('2099-07-01T03:59:00Z');
+    await expect(setup({ end }).svc.close(ADMIN, '2026-11')).rejects.toMatchObject({ message: expect.stringContaining('2099-06-30') });
   });
 });
 it.each([true, false])('uses the saved effective filter %s', async (effective) => {
-  const snapshot = { rows: ROWS, comparisonCriteria: { version: 1, excludeTestOrdersEffective: effective } };
+  const snapshot = { ...(await copyOf()), comparisonCriteria: { version: 1, excludeTestOrdersEffective: effective } };
   const { svc } = setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } });
   jest.spyOn(svc as any, 'cfg').mockResolvedValue({ ...DEFAULT_PERIOD_CLOSE, excludeTestOrders: !effective, closeAfterDays: 0 });
   const filter = jest.spyOn(svc as any, 'live');
@@ -107,7 +234,8 @@ it.each([true, false])('uses the saved effective filter %s', async (effective) =
   expect(filter.mock.results[0].value.includes('public.payments')).toBe(effective);
   expect(result.differences).toEqual([]);
   });
-it.each([{ rows: ROWS }, { rows: ROWS, comparisonCriteria: { version: 2, excludeTestOrdersEffective: true } }, { rows: [null], comparisonCriteria: { version: 1, excludeTestOrdersEffective: true } }, { rows: ROWS, comparisonCriteria: { version: 1, excludeTestOrdersEffective: 'true' } }])('does not compare legacy or invalid snapshots', async (snapshot) => {
+it.each([{ rows: ROWS }, { rows: ROWS, comparisonCriteria: { version: 2, excludeTestOrdersEffective: true } }, { rows: [null], comparisonCriteria: { version: 1, excludeTestOrdersEffective: true } }, { rows: ROWS, comparisonCriteria: { version: 1, excludeTestOrdersEffective: 'true' } }])('does not compare legacy or invalid snapshots', async (patch) => {
+  const snapshot = { ...(await copyOf()), comparisonCriteria: undefined, ...patch };
   const { svc } = setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } });
   const result = await svc.trialBalance('2026-11');
   expect(result.comparisonAvailable).toBe(false);
@@ -122,7 +250,7 @@ it('reports a new row with credits even when its closing balance is zero', () =>
 it('uses the saved bounds for a closed month', async () => {
   const start = new Date('2026-11-01T03:00:00Z');
   const end = new Date('2026-12-01T04:00:00Z');
-  const { svc } = setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', starts_at: start, ends_at: end } });
+  const { svc } = setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', starts_at: start, ends_at: end, snapshot: await copyOf() } });
   const compute = jest.spyOn(svc as any, 'compute');
   const result = await svc.trialBalance('2026-11');
   expect(compute.mock.calls[0].slice(0, 2)).toEqual([start, end]);
@@ -130,7 +258,7 @@ it('uses the saved bounds for a closed month', async () => {
   });
 it.each([['closing', 'not-money'], ['debits', ''], ['credits', '1.2.3']])(
   'does not compare a versioned snapshot with malformed %s', async (field, value) => {
-    const snapshot = { comparisonCriteria: { version: 1, excludeTestOrdersEffective: true }, rows: [{ ...ROWS[0], [field]: value }, ...ROWS.slice(1)] };
+    const snapshot = { ...(await copyOf()), rows: [{ ...ROWS[0], [field]: value }, ...ROWS.slice(1)] };
     const { svc } = setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } });
     const result = await svc.trialBalance('2026-11');
     expect(result.comparisonAvailable).toBe(false);
@@ -148,8 +276,7 @@ it('distinguishes currency and code pairs containing a delimiter', () => {
   ]));
 });
 it('does not compare a versioned snapshot with duplicate currency/code rows', async () => {
-
-  const snapshot = { comparisonCriteria: { version: 1, excludeTestOrdersEffective: true }, rows: [...ROWS, { ...ROWS[0] }] };
+  const snapshot = { ...(await copyOf()), rows: [...ROWS, { ...ROWS[0] }] };
   const { svc } = setup({ period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } });
   const result = await svc.trialBalance('2026-11');
   expect(result.comparisonAvailable).toBe(false);
@@ -251,6 +378,7 @@ describe('withdrawals cancelled before being paid', () => {
     expect(snapshot.rows.map((r: any) => [r.debits, r.credits])).toEqual(DEC.map((r) => [r.debits, r.credits]));
     expect(JSON.stringify(snapshot)).not.toMatch(/netDebits|cancelledPayouts/);
     const closed: any = await (await run([payout('1')], { period: { status: 'CLOSED', time_zone: 'America/New_York', snapshot } })).svc.trialBalance('2026-11');
-    expect([closed.comparisonAvailable, closed.differences]).toEqual([true, []]);
+    expect([closed.source, closed.comparisonAvailable, closed.differences]).toEqual(['SNAPSHOT', true, []]);
+    expect(closed.currencies[0]).toMatchObject({ debits: '721.60', netDebits: '485.44', netCredits: '485.44' });
   });
 });

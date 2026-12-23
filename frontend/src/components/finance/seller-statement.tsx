@@ -81,7 +81,7 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
       [t('Moneda'), cur],
       [t('Saldo inicial'), d.opening.balance],
       [],
-      [t('Fecha'), t('Asiento'), t('Concepto'), t('Detalle'), t('Referencia'), t('Venta bruta'), t('Comisión de la plataforma'), t('Comisión de afiliado'),
+      [t('Fecha'), t('Asiento'), t('Concepto'), t('Detalle'), t('Referencia'), t('Total pagado por el cliente'), t('Comisión de la plataforma'), t('Comisión de afiliado'),
        t('Pendiente'), t('Disponible'), t('En retiro'), t('A deber'), t('Movimiento'), t('Saldo')],
       ...d.rows.map((r: any) => [
         r.at, r.entry, movementLabel(r), r.note ?? '', [orderRef(r), r.payout ? `#PO-${r.payout}` : '', r.reference ?? ''].filter(Boolean).join(' '),
@@ -122,7 +122,7 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
         </div>
       </div>
 
-      {q.isLoading ? <PageLoader /> : q.isError || !d ? <ErrorBox message={t('No se pudo cargar el estado de cuenta.')} /> : (
+      {q.isLoading ? <PageLoader /> : q.isError || !d ? <ErrorBox message={t('No se pudo cargar el estado de cuenta.')} onRetry={() => void q.refetch()} /> : (
         <article data-print-area data-statement className="card mx-auto p-6 text-sm sm:p-10">
           <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
             <div className="flex items-center gap-3">
@@ -168,7 +168,7 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
                       <td className="py-2 pl-3">
                         <p className="font-semibold">{movementLabel(r)}</p>
                         {r.type === 'SALE' && r.saleGross != null && (
-                          <p className="text-xs text-muted">{[`${t('Venta bruta')} ${money(r.saleGross, cur)}`, n(r.saleCommission) ? `${t('Comisión')} -${money(r.saleCommission, cur)}` : '', n(r.saleAffiliate) ? `${t('Afiliado')} -${money(r.saleAffiliate, cur)}` : ''].filter(Boolean).join(' · ')}</p>
+                          <p className="text-xs text-muted">{[`${t('Total pagado por el cliente')} ${money(r.saleGross, cur)}`, n(r.saleCommission) ? `${t('Comisión')} -${money(r.saleCommission, cur)}` : '', n(r.saleAffiliate) ? `${t('Afiliado')} -${money(r.saleAffiliate, cur)}` : ''].filter(Boolean).join(' · ')}</p>
                         )}
                         {r.note && <p className="text-xs text-muted">{r.note}</p>}
                         <p className="text-xs text-muted">{parts(r, cur)}</p>

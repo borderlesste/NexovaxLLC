@@ -6,8 +6,12 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
+import { AccountingPeriodsService } from '../src/admin/accounting-periods.service';
+import { AdminService } from '../src/admin/admin.service';
 import { BankReferencesService } from '../src/admin/bank-references.service';
 import { PaidHistoryService } from '../src/admin/paid-history.service';
+import { DEFAULT_PERIOD_CLOSE } from '../src/admin/period-close-settings';
+import { config } from '../src/config';
 import { DbService } from '../src/db/db.service';
 import { ProcessorFeesService } from '../src/payments/processor-fees.service';
 import { PAYOUT_PROVIDER_CODE } from '../src/seller/payout-provider';
@@ -150,7 +154,100 @@ withPostgres('marketplace regressions in PostgreSQL', () => {
     const refs = await new BankReferencesService(db).list({ q: 'BANK-1' });
     expect(refs.rows).toHaveLength(1);
     expect(refs.rows[0]).toMatchObject({ document: 'PO-1', reference: 'BANK-1', amount: '15.45', currency: 'USD' });
+    // Every reference is listed; what adds to the totals is the same as in the history of payments.
+    const all = await new BankReferencesService(db).list({ type: 'SELLER_PAYOUT' });
+    expect(all.rows.map(row => [row.reference, Number(row.countedAmount)]).sort()).toEqual([['BANK-1', 15.45], ['BANK-2', 0], ['BANK-3', 0]]);
     expect(paid.rows.find(row => row.status === 'PAID')).toMatchObject({ documentId: refs.rows[0].documentId, reference: 'BANK-1', amount: '15.45' });
+  });
+
+  it('counts a payout batch only for what was really paid', async () => {
+    await client.query(`create table public.nx_payout_batches (id uuid primary key default gen_random_uuid(), number text, status text, total_amount numeric(18,2), currency_code text,
+        bank_reference text, created_at timestamptz default now(), sent_at timestamptz, completed_at timestamptz, sent_by uuid, completed_by uuid);
+      create table public.nx_payout_batch_items (batch_id uuid, payout_id uuid, amount numeric(18,2), status text)`);
+    await client.query(`with p as (insert into public.payouts (id, status, requested_amount, currency_code, public_number) values
+        (gen_random_uuid(),'PAID',10,'USD',1), (gen_random_uuid(),'REVERSED',20,'USD',2), (gen_random_uuid(),'FAILED',30,'USD',3), (gen_random_uuid(),'PAID',40,'USD',4), (gen_random_uuid(),'PROCESSING',50,'USD',5)
+        returning id, public_number, requested_amount),
+      t as (insert into public.payout_attempts (payout_id, environment) select id, case when public_number = 4 then 'TEST' else 'LIVE' end from p),
+      b as (insert into public.nx_payout_batches (number, status, total_amount, currency_code, bank_reference) values ('L-1','COMPLETED',100,'USD','LOTE-1'), ('L-2','SENT',50,'USD','LOTE-2') returning id, number)
+      insert into public.nx_payout_batch_items select b.id, p.id, p.requested_amount, case p.public_number when 3 then 'FAILED' when 5 then 'INCLUDED' else 'PAID' end
+        from p join b on b.number = case when p.public_number = 5 then 'L-2' else 'L-1' end`);
+    const refs = await new BankReferencesService(db).list({ type: 'PAYOUT_BATCH' });
+    expect(refs.rows.map(row => [row.reference, Number(row.amount), Number(row.countedAmount)]).sort()).toEqual([['LOTE-1', 100, 10], ['LOTE-2', 50, 0]]);
+  });
+
+  it('archives a category whose subcategories are all archived, and still protects the others', async () => {
+    await client.query(`create table public.categories (id uuid primary key, parent_id uuid, name text, status text, archived_at timestamptz);
+      create table public.products (id uuid primary key, category_id uuid, status text)`);
+    const [parent, child, busy, busyChild] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    await client.query(`insert into public.categories values ($1,null,'Ropa','ACTIVE'), ($2,$1,'Gorras','ARCHIVED'), ($3,null,'Hogar','ACTIVE'), ($4,$3,'Cocina','INACTIVE')`, [parent, child, busy, busyChild]);
+    const admin: AdminService = Object.assign(Object.create(AdminService.prototype), { db });
+    await admin.archiveCategory(parent);
+    expect((await client.query('select status from public.categories where id = $1', [parent])).rows).toEqual([{ status: 'ARCHIVED' }]);
+    await expect(admin.archiveCategory(busy)).rejects.toMatchObject({ code: 'CATEGORY_HAS_CHILDREN' });
+    await client.query(`insert into public.products values ($1,$2,'ACTIVE')`, [randomUUID(), busyChild]);
+    await expect(admin.archiveCategory(busy)).rejects.toMatchObject({ code: 'CATEGORY_IN_USE' });
+  });
+
+  /** Tables of the ledger the monthly close reads, and its migration. */
+  const ledger = async () => {
+    await client.query(`alter table public.ledger_batches add column order_id uuid, add column payment_id uuid, add column created_at timestamptz default now();
+      alter table public.orders add column placed_at timestamptz;
+      alter table public.payouts add column reserve_ledger_batch_id uuid, add column settlement_ledger_batch_id uuid,
+        add column release_ledger_batch_id uuid, add column reversal_ledger_batch_id uuid;
+      alter table public.payments add column created_at timestamptz default now();
+      create table public.system_setting_definitions (key text primary key, description text, value_type text, allowed_scopes jsonb, security_class text, is_runtime_mutable boolean, is_active boolean);
+      create table public.ledger_account_definitions (code text primary key, account_class text, normal_side text, description text);
+      create table public.ledger_accounts (id uuid primary key, definition_code text, currency_code text);
+      create table public.ledger_entries (batch_id uuid, account_id uuid, side text, amount numeric(18,2));`);
+    await client.query(migration('20261210090000_nexovax_accounting_periods'));
+  };
+
+  it('an earlier month with only test orders neither shows as pending nor blocks the close', async () => {
+    await ledger();
+    const [test, real] = [randomUUID(), randomUUID()];
+    await client.query(`insert into public.payments (id, order_id, environment) values (gen_random_uuid(),$1,'TEST'), (gen_random_uuid(),$2,'LIVE')`, [test, real]);
+    await client.query(`insert into public.ledger_batches (id, order_id, status, posted_at, currency_code, debit_total) values
+      (gen_random_uuid(),$1,'POSTED','2026-01-10T12:00Z','USD',5), (gen_random_uuid(),$2,'POSTED','2026-02-10T12:00Z','USD',7)`, [test, real]);
+    const settings: any = { get: async () => ({ ...DEFAULT_PERIOD_CLOSE, closeAfterDays: 0 }) };
+    const svc = new AccountingPeriodsService(db, settings);
+    const before = config.paymentEnvironment;
+    (config as any).paymentEnvironment = 'LIVE';
+    try {
+      expect((await svc.months()).items.map((m: any) => m.month)).not.toContain('2026-01');
+      expect((await svc.months()).nextToClose).toBe('2026-02');
+      expect((await svc.trialBalance('2026-02')).checks).toMatchObject({ earlierOpen: [], canClose: true });
+      // A month with real movements still has to be closed first.
+      expect((await svc.trialBalance('2026-03')).checks).toMatchObject({ earlierOpen: ['2026-02'], canClose: false });
+    } finally {
+      (config as any).paymentEnvironment = before;
+    }
+  });
+
+  it('reads the copy of a closed month as it was saved, and gives no figures when the row has none', async () => {
+    await ledger();
+    const [cash, sales, batch] = [randomUUID(), randomUUID(), randomUUID()];
+    await client.query(`insert into public.ledger_account_definitions values ('BANK_CASH','ASSET','DEBIT',null), ('PLATFORM_COMMISSION_REVENUE','REVENUE','CREDIT',null)`);
+    await client.query(`insert into public.ledger_accounts values ($1,'BANK_CASH','USD'), ($2,'PLATFORM_COMMISSION_REVENUE','USD')`, [cash, sales]);
+    await client.query(`insert into public.ledger_batches (id, status, posted_at, currency_code, debit_total) values ($1,'POSTED','2026-02-10T12:00Z','USD',7)`, [batch]);
+    await client.query(`insert into public.ledger_entries values ($1,$2,'DEBIT',7), ($1,$3,'CREDIT',7)`, [batch, cash, sales]);
+    const settings: any = { get: async () => ({ ...DEFAULT_PERIOD_CLOSE, closeAfterDays: 0 }) };
+    const svc = new AccountingPeriodsService(db, settings);
+    const open = await svc.trialBalance('2026-02');
+    expect(open).toMatchObject({ status: 'OPEN', source: 'LIVE', currencies: [{ debits: '7.00', credits: '7.00', balanced: true }] });
+
+    const copy = { rows: open.rows, currencies: open.currencies, computedAt: '2026-03-06T12:00:00.000Z', comparisonCriteria: { version: 1, excludeTestOrdersEffective: false } };
+    await client.query(`insert into public.nx_accounting_periods (period_month, time_zone, starts_at, ends_at, status, closed_at, snapshot)
+      values ('2026-02-01','America/New_York',$1,$2,'CLOSED',now(),$3::jsonb)`, [open.from, open.to, JSON.stringify(copy)]);
+    await client.query('update public.ledger_entries set amount = 9');
+    const saved = await svc.trialBalance('2026-02');
+    expect(saved).toMatchObject({ source: 'SNAPSHOT', computedAt: copy.computedAt, rows: copy.rows, currencies: copy.currencies });
+    expect(saved.differences.map((d) => [d.code, d.snapshot, d.live])).toEqual([['BANK_CASH', '7.00', '9.00'], ['PLATFORM_COMMISSION_REVENUE', '-7.00', '-9.00']]);
+
+    // Both ways a jsonb column can be empty.
+    for (const empty of ['null', "'null'::jsonb"]) {
+      await client.query(`update public.nx_accounting_periods set snapshot = ${empty}`);
+      expect(await svc.trialBalance('2026-02')).toMatchObject({ status: 'CLOSED', source: 'MISSING', rows: [], currencies: [], computedAt: null, differences: [] });
+    }
   });
 
   it('keeps different affiliate payments separate even if they share a reference and timestamp', async () => {

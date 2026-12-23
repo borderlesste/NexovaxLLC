@@ -8,6 +8,7 @@ import { del, errorMessage, get, put } from '@/lib/api';
 import { fmtDate } from '@/lib/utils';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox, Dialog, Empty } from '@/components/ui/misc';
 import { Field, Input, Select } from '@/components/ui/input';
@@ -38,6 +39,7 @@ export function CategoryCommissionsCard() {
     const s = filter.trim().toLowerCase();
     return s ? cats.filter((c) => c.path.toLowerCase().includes(s) || c.id === f.categoryId) : cats;
   }, [cats, filter, f.categoryId]);
+  if (queryFailed(q)) return <Card className="mt-5"><QueryError q={q} /></Card>;
   if (!q.data) return null;
   const d = q.data;
   const edit = (rule?: Rule) => {

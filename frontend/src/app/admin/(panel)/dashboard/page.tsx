@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Ban, Box, RotateCcw, ChevronRight, CreditCard, Download, Landmark, MessageSquare, Package, ShoppingCart, TrendingUp, Users, Wallet } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Ban, Box, RotateCcw, ChevronRight, CreditCard, Download, Landmark, MessageSquare, Package, ShoppingCart, TrendingUp, Users, Wallet } from 'lucide-react';
 import { errorMessage, get } from '@/lib/api';
 import { fmtDate, money } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
@@ -40,6 +40,7 @@ export default function AdminDashboard() {
   const attention = [
     a.products_pending && { icon: Box, title: t('Productos por revisar'), detail: t('{a} publicaciones esperan moderación.', { a: a.products_pending }), href: '/admin/moderacion' },
     a.sellers_pending && { icon: Users, title: t('Nuevas solicitudes'), detail: t('{a} tiendas solicitan aprobación.', { a: a.sellers_pending }), href: '/admin/vendedores?status=PENDING_VERIFICATION' },
+    a.identity_pending && { icon: BadgeCheck, title: t('Verificación de identidad'), detail: t('{a} solicitudes de identidad por revisar.', { a: a.identity_pending }), href: '/admin/identidad' },
     a.transfers_pending && { icon: Landmark, title: t('Transferencias por confirmar'), detail: t('{a} pagos por transferencia esperan validación.', { a: a.transfers_pending }), href: '/admin/finanzas' },
     a.payouts_pending && { icon: Wallet, title: t('Retiros pendientes'), detail: t('{a} solicitudes de retiro por aprobar.', { a: a.payouts_pending }), href: '/admin/solicitudes' },
     a.payout_accounts_pending && { icon: CreditCard, title: t('Métodos de cobro'), detail: t('{a} cuentas bancarias por verificar.', { a: a.payout_accounts_pending }), href: '/admin/comisiones' },

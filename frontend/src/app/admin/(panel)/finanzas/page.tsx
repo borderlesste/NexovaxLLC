@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Bars, dayLabel } from '@/components/charts/charts';
 import { t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
@@ -27,6 +28,7 @@ export default function AdminFinancePage() {
   const [taxOpen, setTaxOpen] = useState(false);
   const [tf, setTf] = useState({ amount: '', reference: '', periodFrom: '', periodTo: '', notes: '' });
   if (q.isLoading) return <PageLoader />;
+  if (queryFailed(q)) return <QueryError q={q} className="" />;
   const d = q.data;
   const k = d.kpis;
   const fs = d.processorFeeSync ?? { done: 0, pending: 0, review: 0, items: [] };
@@ -68,7 +70,7 @@ export default function AdminFinancePage() {
       <PageHeader crumbs={[{ label: t('Panel de administración') }, { label: t('Finanzas') }]} title={t('Finanzas del marketplace')} description={t('Resumen financiero general de la plataforma.')}
         actions={<><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option><option value={365}>{t('Último año')}</option></Select><Button variant="secondary" asChild><Link href="/admin/finanzas/impuestos">{t('Impuestos (W-9 / 1099-K)')}</Link></Button><Button variant="secondary" asChild><Link href="/admin/finanzas/cierre">{t('Cierre contable')}</Link></Button><Button variant="secondary" asChild><Link href="/admin/finanzas/facturas">{t('Facturas de comisión')}</Link></Button><Button variant="secondary" asChild><Link href="/admin/finanzas/lotes">{t('Pagos por lote')}</Link></Button><Button variant="secondary" onClick={exportCsv}><Download /> {t('Exportar')}</Button></>} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <StatCard label={t('Ventas totales (GMV)')} value={money(k.gmv)} icon={<Layers />} hint={[k.orders === 1 ? t('1 pedido pagado') : t('{a} pedidos pagados', { a: k.orders }), Number(k.refunded) > 0 ? t('Reembolsado: {a}', { a: money(k.refunded) }) : ''].filter(Boolean).join(' · ')} />
+        <StatCard label={t('Ventas totales (GMV)')} value={money(k.gmv)} icon={<Layers />} hint={[t('productos, envío e impuestos, menos reembolsos'), k.orders === 1 ? t('1 pedido pagado') : t('{a} pedidos pagados', { a: k.orders }), Number(k.refunded) > 0 ? t('Reembolsado: {a}', { a: money(k.refunded) }) : ''].filter(Boolean).join(' · ')} />
         <StatCard label={t('Comisiones de la plataforma')} value={money(k.commission)} icon={<Percent />} hint={[k.avgCommissionRate != null ? t('{a} % promedio sobre productos', { a: (k.avgCommissionRate * 100).toFixed(1) }) : '', Number(k.processorFees) > 0 || feesOpen ? t('Comisiones de Stripe/PayPal: {a} · Neto: {b}', { a: money(k.processorFees), b: money(Number(k.commission) - Number(k.processorFees)) }) : '', feesOpen ? t('Neto provisional: {a} cobros sin comisión conciliada', { a: feesOpen }) : ''].filter(Boolean).join(' · ')} />
         <StatCard label={t('Pagos a vendedores')} value={money(k.seller_payable)} icon={<Store />} hint={[t('Liquidado en el período: {a}', { a: money(k.payoutsPaid) }), Number(k.affiliate) > 0 ? t('Afiliados: {a}', { a: money(k.affiliate) }) : ''].filter(Boolean).join(' · ')} />
         <StatCard label={t('Impuestos recaudados')} value={money(k.tax)} icon={<BarChart3 />} hint={[d.taxes ? t('Por declarar: {a}', { a: money(d.taxes.pending) }) : '', t('Envíos: {a}', { a: money(k.shipping) })].filter(Boolean).join(' · ')} />

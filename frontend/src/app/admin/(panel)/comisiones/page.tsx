@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Empty, PageLoader, Segmented } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Bars } from '@/components/charts/charts';
 import { PayoutActions } from '@/components/admin/payout-actions';
 import { ScheduledPayouts } from '@/components/admin/scheduled-payouts';
@@ -27,13 +28,14 @@ export default function CommissionsPage() {
   const [search, setSearch] = useState('');
   const q = useQuery({ queryKey: ['admin-commissions'], queryFn: () => get('/admin/commissions') });
   if (q.isLoading) return <PageLoader />;
+  if (queryFailed(q)) return <QueryError q={q} className="" />;
   const d = q.data;
   const refresh = () => { qc.invalidateQueries({ queryKey: ['admin-commissions'] }); qc.invalidateQueries({ queryKey: ['admin-attention'] }); };
   const sellers = d.sellers.filter((s: any) => s.name.toLowerCase().includes(search.toLowerCase()));
   const pending = d.payouts.filter((p: any) => ['APPROVAL_REQUIRED', 'REQUESTED', 'APPROVED', 'PROCESSING'].includes(p.status));
   const history = d.payouts.filter((p: any) => !pending.includes(p));
   const exportCsv = () => {
-    const rows = [[t('Vendedor'), t('Código'), t('Ventas'), t('Comisión'), t('Neto'), t('Disponible'), t('Retenido'), t('En retiro'), t('Pendiente')], ...d.sellers.map((s: any) => [s.name, s.code, s.sales, s.commission, s.net, s.available, s.held ?? 0, s.inPayout ?? 0, s.pending])];
+    const rows = [[t('Vendedor'), t('Código'), t('Ventas de productos'), t('Comisión'), t('Neto'), t('Disponible'), t('Retenido'), t('En retiro'), t('Pendiente')], ...d.sellers.map((s: any) => [s.name, s.code, s.sales, s.commission, s.net, s.available, s.held ?? 0, s.inPayout ?? 0, s.pending])];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + toCsv(rows)], { type: 'text/csv' }));
     a.download = 'comisiones.csv'; a.click();
@@ -67,7 +69,7 @@ export default function CommissionsPage() {
             <div className="flex flex-wrap items-center gap-3 p-4"><Input placeholder={t('Buscar vendedor...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" /><span className="flex items-center gap-1 text-sm text-muted"><Calendar className="size-4" /> {t('Período:')}{' '}{fmtDate(d.period.from)} – {fmtDate(d.period.to)}</span></div>
             {sellers.length ? (
               <div className="overflow-x-auto"><table className="w-full min-w-[920px] text-sm">
-                <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Vendedor')}</th><th>{t('Ventas')}</th><th>{t('Comisión')}</th><th>{t('Neto vendedor')}</th><th>{t('Saldo disponible')}</th><th>{t('En retiro')}</th><th>{t('Pendiente')}</th><th>{t('Último pago')}</th></tr></thead>
+                <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Vendedor')}</th><th>{t('Ventas de productos')}<span className="block font-normal">{t('sin envío ni impuestos, menos reembolsos')}</span></th><th>{t('Comisión')}</th><th>{t('Neto vendedor')}</th><th>{t('Saldo disponible')}</th><th>{t('En retiro')}</th><th>{t('Pendiente')}</th><th>{t('Último pago')}</th></tr></thead>
                 <tbody className="divide-y divide-line">{sellers.map((s: any) => (
                   <tr key={s.id}><td className="px-5 py-3"><Link href={`/admin/vendedores/${s.id}`} className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-lg bg-brand-50 text-brand-600"><Store className="size-4" /></span><span><b>{s.name}</b><span className="block text-xs text-muted">{s.code}</span></span></Link></td>
                     <td className="font-semibold">{money(s.sales, d.currency)}</td><td>{money(s.commission, d.currency)}</td><td>{money(s.net, d.currency)}</td><td><span className="font-semibold text-emerald-700">{money(s.available, d.currency)}</span>{Number(s.held) > 0 && <span className="block text-xs text-amber-700">{t('{amount} retenido por la reserva', { amount: money(s.held, d.currency) })}</span>}</td>

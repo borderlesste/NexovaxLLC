@@ -6,12 +6,14 @@ import { ExternalLink, FileText, History, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { del, errorMessage, get, post } from '@/lib/api';
 import { cn, fmtDateTime } from '@/lib/utils';
+import { localDateTimeInput } from '@/lib/zoned-date';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/input';
 import { Dialog, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { t } from '@/lib/i18n';
 
 type Loc = 'es' | 'en' | 'fr' | 'ht' | 'pt';
@@ -64,6 +66,7 @@ export default function PoliciesPage() {
     try { await del(`/admin/policies/${code}/versions/${id}`); toast.success(t('Programación cancelada.')); await qc.invalidateQueries({ queryKey: ['admin-policies'] }); } catch (e) { toast.error(errorMessage(e)); }
   };
   if (q.isLoading) return <PageLoader />;
+  if (queryFailed(q)) return <QueryError q={q} className="" />;
   return (
     <>
       <PageHeader crumbs={[{ label: t('Ajustes') }, { label: t('Políticas legales') }]} title={t('Políticas legales')}
@@ -109,7 +112,7 @@ export default function PoliciesPage() {
               <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-[auto_1fr] sm:items-center">
                 <span className="text-sm font-semibold">{t('Entra en vigor')}</span>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Input type="datetime-local" value={when} min={new Date(Date.now() + 5 * 60_000).toISOString().slice(0, 16)} onChange={(e) => setWhen(e.target.value)} className="w-56" data-policy-when />
+                  <Input type="datetime-local" value={when} min={localDateTimeInput(new Date(Date.now() + 5 * 60_000))} onChange={(e) => setWhen(e.target.value)} className="w-56" data-policy-when />
                   <span className="text-xs text-muted">{when ? t('Se publicará sola en esa fecha; hasta entonces sigue la versión vigente.') : t('Vacío: se publica de inmediato.')}</span>
                 </div>
               </div>

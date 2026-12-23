@@ -2,7 +2,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, CheckCircle2, Circle, Clock, ClipboardCheck, FileText, MessageSquare, Pencil, Search, Store, X } from 'lucide-react';
+import { Check, CheckCircle2, Circle, Clock, ClipboardCheck, Eye, FileText, MessageSquare, Pencil, Search, Store, Video, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { cn, fmtDate, money, relative } from '@/lib/utils';
@@ -12,9 +12,11 @@ import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Empty, Pagination, Segmented, Spinner } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { ProductImage } from '@/components/shop/product-card';
 import { getLocale, t } from '@/lib/i18n';
 import { productMetadataLabels } from '@/lib/product-metadata';
+import { videoDuration } from '@/lib/product-video';
 import { ModerationTabs } from './tabs';
 
 function Moderation() {
@@ -49,7 +51,7 @@ function Moderation() {
   };
   const r = review.data;
   const labels = productMetadataLabels(getLocale());
-  const checks = r ? [[t('Información completa (título, descripción, categoría)'), r.checklist.complete], [t('Imágenes de calidad y reales del producto'), r.checklist.images], [t('Precio y stock válidos'), r.checklist.priceStock], [t('Cumple con las políticas del marketplace'), r.checklist.policies]] : [];
+  const checks = r ? [[t('Información completa (título, descripción, categoría)'), r.checklist.complete], [t('Imágenes de calidad y reales del producto'), r.checklist.images], [t('Precio y stock válidos'), r.checklist.priceStock]] : [];
   return (
     <>
       <PageHeader crumbs={[{ label: t('Panel') }, { label: t('Moderación') }]} title={t('Moderación de productos')} description={t('Revisa, aprueba o rechaza los productos enviados por los vendedores del marketplace.')} />
@@ -65,8 +67,8 @@ function Moderation() {
             <Segmented className="px-3" value={tab} onChange={(v) => { setTab(v); setPage(1); setSelected(null); }} options={[
               { value: 'PENDING_REVIEW', label: t('Pendientes'), count: c?.pending }, { value: 'ACTIVE', label: t('Aprobados'), count: c?.active }, { value: 'REJECTED', label: t('Rechazados'), count: c?.rejected },
             ]} />
-            <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar por nombre, SKU o vendedor...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" /></div>
-            {list.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : !list.data?.items.length ? <Empty icon={<ClipboardCheck />} title={t('No hay productos en esta cola')} /> : (
+            <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar por nombre, SKU o vendedor...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" /></div>
+            {list.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : queryFailed(list) ? <QueryError q={list} /> : !list.data?.items.length ? <Empty icon={<ClipboardCheck />} title={t('No hay productos en esta cola')} /> : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[640px] text-sm">
                   <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Producto')}</th><th>{t('Vendedor / Tienda')}</th><th>{t('Fecha de envío')}</th><th>{t('Categoría')}</th><th>{t('Estado')}</th></tr></thead>
@@ -87,7 +89,7 @@ function Moderation() {
           </Card>
         </div>
         <Card className="h-fit 2xl:sticky 2xl:top-24">
-          {!selected ? <Empty icon={<ClipboardCheck />} title={t('Selecciona un producto')} description={t('Elige un producto de la lista para revisarlo.')} /> : !r ? <div className="grid place-items-center py-16"><Spinner /></div> : (
+          {!selected ? <Empty icon={<ClipboardCheck />} title={t('Selecciona un producto')} description={t('Elige un producto de la lista para revisarlo.')} /> : queryFailed(review) ? <QueryError q={review} /> : !r ? <div className="grid place-items-center py-16"><Spinner /></div> : (
             <div>
               <div className="flex items-start justify-between border-b border-line px-5 py-4">
                 <div><p className="text-lg font-bold">{t('Revisión del producto')}</p><p className="text-xs text-muted">{t('Evalúa la información y decide su publicación.')}</p></div>
@@ -114,6 +116,10 @@ function Moderation() {
                     <p><span className="text-muted">{t('Stock:')}</span> <b>{r.variants.reduce((a: number, v: any) => a + v.stock, 0)} {t('unidades')}</b> · {r.variants.length} {t('variantes')}</p>
                   </div>
                 </div>
+                {r.video && <div data-review-video>
+                  <p className="mb-2 flex items-center gap-2 font-bold"><Video className="size-4 text-brand-600" /> {t('Video del producto')} <span className="font-normal text-muted">{videoDuration(r.video.durationSeconds)}</span></p>
+                  <video key={r.video.url} src={r.video.url} poster={r.video.posterUrl ?? undefined} controls playsInline preload="none" aria-label={t('Video del producto')} className="aspect-video w-full rounded-lg bg-black object-contain" />
+                </div>}
                 <div>
                   <p className="mb-2 flex items-center gap-2 font-bold"><FileText className="size-4 text-brand-600" /> {t('Descripción del vendedor')}</p>
                   <p className="max-h-36 overflow-y-auto whitespace-pre-line rounded-xl border border-line bg-surface/60 p-3 text-sm">{r.description}</p>
@@ -126,6 +132,7 @@ function Moderation() {
                   <p className="mb-2 flex items-center gap-2 font-bold"><ClipboardCheck className="size-4 text-brand-600" /> {t('Checklist de revisión')}</p>
                   <ul className="divide-y divide-line rounded-xl border border-line text-sm">
                     {checks.map(([lbl, ok]: any) => <li key={lbl} className="flex items-center gap-2 px-3 py-2.5">{ok ? <CheckCircle2 className="size-5 text-emerald-500" /> : <Circle className="size-5 text-amber-500" />} {t(lbl)}</li>)}
+                    <li className="flex items-center gap-2 px-3 py-2.5"><Eye className="size-5 text-muted" /> <span>{t('Cumple con las políticas del marketplace')}<span className="block text-xs text-muted">{t('No se comprueba automáticamente: revísalo antes de aprobar.')}</span></span></li>
                   </ul>
                 </div>
                 <div>

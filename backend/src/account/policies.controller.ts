@@ -9,11 +9,13 @@ class PolicyTextDto {
   @IsOptional() @IsString() @MaxLength(120) title?: string;
   @IsOptional() @IsString() @MaxLength(20000) text?: string;
 }
+/** One entry per site language: the validation pipe drops any language missing here (whitelist). */
 class PolicyLocalizationsDto {
   @ValidateNested() @Type(() => PolicyTextDto) es: PolicyTextDto;
   @IsOptional() @ValidateNested() @Type(() => PolicyTextDto) en?: PolicyTextDto;
   @IsOptional() @ValidateNested() @Type(() => PolicyTextDto) fr?: PolicyTextDto;
   @IsOptional() @ValidateNested() @Type(() => PolicyTextDto) ht?: PolicyTextDto;
+  @IsOptional() @ValidateNested() @Type(() => PolicyTextDto) pt?: PolicyTextDto;
 }
 export class PublishPolicyDto {
   @ValidateNested() @Type(() => PolicyLocalizationsDto) localizations: PolicyLocalizationsDto;

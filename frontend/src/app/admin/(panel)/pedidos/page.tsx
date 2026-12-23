@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, StatCard } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PageLoader, Segmented } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { OrdersTable } from '@/components/orders/orders-table';
 import { t } from '@/lib/i18n';
 
@@ -34,7 +35,7 @@ function AdminOrders() {
           { value: 'PREPARING', label: t('En preparación'), count: c?.preparing }, { value: 'SHIPPED', label: t('Enviados'), count: c?.shipped }, { value: 'DELIVERED', label: t('Entregados'), count: c?.delivered }, { value: 'CANCEL_REQUESTED', label: t('Cancelación solicitada'), count: c?.cancel_requested }, { value: 'CANCELLING', label: t('Cancelados por reembolsar'), count: c?.cancelling }, { value: 'CANCELLED', label: t('Cancelados'), count: c?.cancelled },
         ]} />
         <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar pedido, cliente o tienda...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" /></div>
-        {q.isLoading ? <PageLoader /> : q.data && <OrdersTable data={q.data} base="/admin/pedidos" showSeller onPage={setPage} />}
+        {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : q.data && <OrdersTable data={q.data} base="/admin/pedidos" showSeller onPage={setPage} />}
       </Card>
     </>
   );

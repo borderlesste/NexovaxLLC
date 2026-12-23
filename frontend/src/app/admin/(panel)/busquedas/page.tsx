@@ -14,6 +14,7 @@ import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/input';
 import { Empty, ErrorBox, PageLoader, Pills, Switch } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { AreaTrend } from '@/components/charts/charts';
 
 type Period = '24h' | '7d' | '30d' | '90d';
@@ -63,6 +64,7 @@ function SearchSettings() {
       setWords((saved.ignoredTerms ?? []).join('\n'));
     }
   }, [saved]);
+  if (queryFailed(q)) return <QueryError q={q} className="mt-5" />;
   if (q.isLoading || !v) return null;
   const num = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: Number(e.target.value.replace(/[^\d]/g, '')) || '' });
   const save = async () => {

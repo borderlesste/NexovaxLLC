@@ -1,10 +1,11 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { del, errorMessage, get, put } from '@/lib/api';
 import { countryName, t } from '@/lib/i18n';
+import { mergeRowEdits, withRow } from '@/lib/form-merge';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, PageLoader, Switch } from '@/components/ui/misc';
@@ -25,7 +26,14 @@ export function TaxRegionsDialog({ countryCode, open, onOpenChange, onChanged, s
   const [busy, setBusy] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const [draft, setDraft] = useState({ regionCode: '', regionName: '', taxName: '', ratePct: '' });
-  useEffect(() => setRows((q.data ?? []).map((r) => ({ ...r, ratePct: pct(r.rate), reducedPct: pct(r.reducedRate) }))), [q.data]);
+  // Saving one state loads them all again: what is being typed in the other rows stays.
+  const base = useRef<{ country: string; rows: any[] }>({ country: '', rows: [] });
+  useEffect(() => {
+    const next = (q.data ?? []).map((r) => ({ ...r, ratePct: pct(r.rate), reducedPct: pct(r.reducedRate) }));
+    const from = base.current.country === countryCode ? base.current.rows : [];
+    base.current = { country: countryCode, rows: next };
+    setRows((cur) => mergeRowEdits('regionCode', from, cur, next));
+  }, [q.data, countryCode]);
   const refresh = (data: any[]) => {
     qc.setQueryData(key, data);
     onChanged();
@@ -39,6 +47,7 @@ export function TaxRegionsDialog({ countryCode, open, onOpenChange, onChanged, s
         appliesToShipping: !!r.appliesToShipping, isActive: !!r.isActive, notes: r.notes || undefined,
       });
       toast.success(t('Impuesto de {c} guardado.', { c: r.regionName || r.regionCode }));
+      base.current.rows = withRow('regionCode', base.current.rows, r);
       refresh(data);
       return true;
     } catch (e) {

@@ -12,12 +12,14 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
+import { countedAmount, referenceTotals } from '@/lib/bank-reference-totals';
 
 type Row = {
   id: string; type: string; direction: 'IN' | 'OUT'; date: string; reference: string; party: string | null; partyId: string | null;
-  amount: string; currency: string; document: string | null; documentId: string | null; status: string | null; recordedBy: string | null; environment: string | null;
+  amount: string; currency: string; document: string | null; documentId: string | null; status: string | null; recordedBy: string | null; environment: string | null; countedAmount?: string;
 };
 
 const TYPE_LABEL: Record<string, string> = {
@@ -42,11 +44,7 @@ function documentHref(r: Row) {
 }
 
 /** Sums per currency, e.g. "US$ 120.00 · RD$ 3,000.00". */
-const totals = (rows: Row[]) => {
-  const by = new Map<string, number>();
-  for (const r of rows) by.set(r.currency, (by.get(r.currency) ?? 0) + Number(r.amount));
-  return [...by].map(([c, v]) => money(v, c)).join(' · ') || money(0);
-};
+const totals = (rows: Row[]) => referenceTotals(rows).map(([c, v]) => money(v, c)).join(' · ') || money(0);
 
 /** Admin → Referencias bancarias: every bank reference recorded by the team, money in and out. */
 export default function BankReferencesPage() {
@@ -63,6 +61,7 @@ export default function BankReferencesPage() {
   if (to) params.set('to', to);
   const data = useQuery({ queryKey: ['admin-bank-references', params.toString()], queryFn: () => get<{ rows: Row[]; truncated: boolean }>(`/admin/bank-references?${params}`), placeholderData: (prev) => prev });
   if (data.isLoading) return <PageLoader />;
+  if (queryFailed(data)) return <QueryError q={data} className="" />;
   const rows = data.data?.rows ?? [];
   const out = rows.filter((r) => r.direction === 'OUT');
   const inc = rows.filter((r) => r.direction === 'IN');
@@ -70,8 +69,8 @@ export default function BankReferencesPage() {
     try { await navigator.clipboard.writeText(ref); toast.success(t('Referencia copiada.')); } catch { toast.error(t('No se pudo copiar.')); }
   };
   const exportCsv = () => {
-    const csv = [[t('Fecha'), t('Tipo'), t('Movimiento'), t('Referencia bancaria'), t('Contraparte'), t('Documento'), t('Monto'), t('Moneda'), t('Estado'), t('Registrado por')],
-      ...rows.map((r) => [r.date?.slice(0, 19).replace('T', ' ') ?? '', t(TYPE_LABEL[r.type] ?? r.type), r.direction === 'IN' ? t('Entrada') : t('Salida'), r.reference, partyOf(r), r.document ?? '', r.amount, r.currency, r.status ?? '', r.recordedBy ?? ''])];
+    const csv = [[t('Fecha'), t('Tipo'), t('Movimiento'), t('Referencia bancaria'), t('Contraparte'), t('Documento'), t('Monto'), t('Cuenta en el total'), t('Moneda'), t('Estado'), t('Registrado por'), t('Prueba')],
+      ...rows.map((r) => [r.date?.slice(0, 19).replace('T', ' ') ?? '', t(TYPE_LABEL[r.type] ?? r.type), r.direction === 'IN' ? t('Entrada') : t('Salida'), r.reference, partyOf(r), r.document ?? '', r.amount, countedAmount(r).toFixed(2), r.currency, r.status ?? '', r.recordedBy ?? '', r.environment === 'TEST' ? t('Sí') : ''])];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + toCsv(csv)], { type: 'text/csv' }));
     a.download = 'referencias-bancarias.csv'; a.click();
@@ -100,6 +99,7 @@ export default function BankReferencesPage() {
         <p className="mt-3 text-sm text-muted">
           {t('{n} referencia(s)', { n: rows.length })} · <span className="text-red-700">{t('Salidas: {a}', { a: totals(out) })}</span> · <span className="text-emerald-700">{t('Entradas: {a}', { a: totals(inc) })}</span>
           {data.data?.truncated && <> · {t('Se muestran las 500 más recientes: usa los filtros para ver otras.')}</>}
+          <span className="block text-xs">{t('Los totales no cuentan las pruebas ni los retiros sin pagar o revertidos.')}</span>
         </p>
       </Card>
 

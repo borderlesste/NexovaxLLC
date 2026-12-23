@@ -10,6 +10,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Empty } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { resultLabel, scheduleLabel } from '@/components/seller/auto-payout';
 
 /** Finance: automatic payouts configured by sellers, with the amount they would request today. */
@@ -33,7 +34,7 @@ export function ScheduledPayouts({ onRun }: { onRun?: () => void }) {
   return (
     <Card className="mt-5" data-scheduled-payouts>
       <CardHeader icon={<CalendarClock />} title={t('Retiros programados')} subtitle={t('Vendedores con retiros automáticos y el monto que se solicitaría hoy')} />
-      {!q.data?.length ? (
+      {queryFailed(q) ? <QueryError q={q} /> : !q.data?.length ? (
         <Empty title={t('Ningún vendedor tiene retiros automáticos')} />
       ) : (
         <div className="overflow-x-auto">

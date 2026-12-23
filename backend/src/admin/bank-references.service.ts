@@ -22,6 +22,8 @@ export type BankReferenceRow = {
   status: string | null;
   recordedBy: string | null;
   environment: string | null;
+  /** What this row adds to the totals: 0 for tests and for payouts that were not paid (or were undone). */
+  countedAmount: string;
 };
 
 const MAX_ROWS = 500;
@@ -56,23 +58,25 @@ export class BankReferencesService {
       `select pa.id::text as id, 'SELLER_PAYOUT' as type, 'OUT' as direction, coalesce(p.paid_at, pa.submitted_at, pa.created_at) as date,
               pa.external_transfer_id as reference, ${store('p.seller_id')} as party, p.seller_id::text as party_id,
               p.requested_amount as amount, p.currency_code as currency, 'PO-' || p.public_number as document, p.id::text as document_id,
-              p.status, ${who("nullif(pa.provider_evidence->>'recorded_by','')::uuid")} as recorded_by, pa.environment
+              p.status, ${who("nullif(pa.provider_evidence->>'recorded_by','')::uuid")} as recorded_by, pa.environment,
+              case when p.status = 'PAID' and coalesce(pa.environment, 'LIVE') <> 'TEST' then p.requested_amount else 0 end as counted
          from public.payout_attempts pa join public.payouts p on p.id = pa.payout_id
         where pa.provider_evidence->>'method' = 'MANUAL_BANK_TRANSFER' and pa.external_transfer_id is not null`,
       `select ap.id, 'AFFILIATE_PAYOUT', 'OUT', ap.paid_at, ap.reference, ${who('ap.owner_user_id')}, ap.owner_user_id::text,
-              ap.amount, ap.currency_code, null, null, 'PAID', ${who('ap.actor_user_id')}, null
+              ap.amount, ap.currency_code, null, null, 'PAID', ${who('ap.actor_user_id')}, null, ap.amount
          from (${affiliatePaymentsSql}) ap where ap.reference is not null`,
       // Sales tax paid to the authority (Finanzas → Registrar pago de impuestos).
       `select lb.id::text, 'TAX_REMITTANCE', 'OUT', lb.posted_at, lb.metadata->>'reference', null, null,
-              lb.debit_total, lb.currency_code, null, null, 'POSTED', ${who('lb.actor_user_id')}, null
+              lb.debit_total, lb.currency_code, null, null, 'POSTED', ${who('lb.actor_user_id')}, null, lb.debit_total
          from public.ledger_batches lb where lb.batch_type = 'TAX_REMITTANCE' and lb.status = 'POSTED' and lb.metadata->>'reference' is not null`,
       // Store debt paid back to the marketplace (Vendedores → tienda → Saldo y ajustes).
       `select lb.id::text, 'SELLER_DEBT_PAYMENT', 'IN', lb.posted_at, lb.metadata->>'reference', ${store('lb.source_id')}, lb.source_id::text,
-              lb.debit_total, lb.currency_code, null, null, 'POSTED', ${who('lb.actor_user_id')}, null
+              lb.debit_total, lb.currency_code, null, null, 'POSTED', ${who('lb.actor_user_id')}, null, lb.debit_total
          from public.ledger_batches lb where lb.batch_type = 'SELLER_DEBT_PAYMENT' and lb.status = 'POSTED' and lb.metadata->>'reference' is not null`,
       // Customer bank transfers confirmed by finance: the bank reference is kept on the charge as bt_<reference>.
       `select pc.id::text, 'CUSTOMER_TRANSFER', 'IN', coalesce(pc.captured_at, pc.created_at), substr(pc.external_charge_id, 4), ${who('pay.customer_id')}, pay.customer_id::text,
-              coalesce(nullif(pc.amount_captured, 0), pc.amount), pc.currency_code, '${ORDER_PREFIX}-' || o.public_number, o.id::text, pay.status, null, pc.environment
+              coalesce(nullif(pc.amount_captured, 0), pc.amount), pc.currency_code, '${ORDER_PREFIX}-' || o.public_number, o.id::text, pay.status, null, pc.environment,
+              case when coalesce(pc.environment, 'LIVE') <> 'TEST' then coalesce(nullif(pc.amount_captured, 0), pc.amount) else 0 end
          from public.payment_charges pc join public.payments pay on pay.id = pc.payment_id left join public.orders o on o.id = pay.order_id
         where pc.external_charge_id like 'bt\\_%'`,
     ];
@@ -81,7 +85,11 @@ export class BankReferencesService {
       parts.push(
         `select b.id::text, 'PAYOUT_BATCH', 'OUT', coalesce(b.completed_at, b.sent_at, b.created_at), b.bank_reference,
                 null, null, b.total_amount, b.currency_code, b.number, b.id::text, b.status,
-                ${who('coalesce(b.completed_by, b.sent_by)')}, null
+                ${who('coalesce(b.completed_by, b.sent_by)')}, null,
+                case when b.status = 'COMPLETED' then coalesce((
+                  select sum(i.amount) from public.nx_payout_batch_items i join public.payouts bp on bp.id = i.payout_id
+                   where i.batch_id = b.id and i.status = 'PAID' and bp.status = 'PAID'
+                     and not exists (select 1 from public.payout_attempts t where t.payout_id = i.payout_id and t.environment = 'TEST')), 0) else 0 end
            from public.nx_payout_batches b where b.bank_reference is not null`,
       );
     const rows = await this.db.many<any>(
@@ -99,7 +107,7 @@ export class BankReferencesService {
         (r): BankReferenceRow => ({
           id: r.id, type: r.type, direction: r.direction, date: r.date, reference: r.reference, party: r.party, partyId: r.party_id,
           amount: String(r.amount), currency: r.currency, document: r.document, documentId: r.document_id, status: r.status,
-          recordedBy: r.recorded_by, environment: r.environment,
+          recordedBy: r.recorded_by, environment: r.environment, countedAmount: String(r.counted),
         }),
       ),
     };

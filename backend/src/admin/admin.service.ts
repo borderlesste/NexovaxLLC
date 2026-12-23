@@ -16,7 +16,7 @@ import { defaultHomeLayout } from '../catalog/home-layout';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { decrypt } from '../common/crypto';
 import { NotificationsService } from '../notifications/notifications.service';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
 import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX, CATALOG_IMAGE_FITS, CATALOG_IMAGE_PX_MIN, CATALOG_IMAGE_PX_MAX, normalizeRecommendations, invalidRecommendations, normalizeProductVideo, invalidProductVideo } from '../settings/settings.service';
@@ -29,6 +29,7 @@ import { ORDER_PREFIX } from '../common/refs';
 import { config } from '../config';
 
 import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors';
+import { recordAudit } from '../common/audit';
 import { clampPage } from '../common/paging';
 import { fromMinor, toMinor } from '../common/money';
 import { slugify } from '../common/slug';
@@ -45,6 +46,9 @@ import { paymentsLive, realOrder, TEST_PENDING } from '../common/live-orders';
 import { inPreviousWindow, inWindow, orderRefunds, orderSellerNetExpr, sellerNetExpr, sellerOrderRefunds, soldOrder, soldSellerOrder } from '../common/sales-sql';
 import { merchantStores } from '../catalog/google-merchant';
 
+export type ProductSuspensionAction = 'SUSPEND' | 'REACTIVATE';
+/** States of a published product: the only ones a suspension can start from, and the only ones that go back to ACTIVE after it. */
+const PUBLISHED_PRODUCT = ['ACTIVE', 'OUT_OF_STOCK'];
 export type SellerAdminAction = 'APPROVE' | 'REJECT' | 'SUSPEND' | 'REACTIVATE' | 'VERIFY' | 'REJECT_VERIFICATION' | 'REVOKE_IDENTITY';
 
 /** Stages of a seller payout in Admin → Solicitudes de retiro (REQUESTED only lasts inside the request). */
@@ -235,7 +239,8 @@ export class AdminService {
       complete: !!(detail.title && detail.description?.length >= 30 && detail.categoryId),
       images: detail.media.length > 0,
       priceStock: detail.variants.every((v: any) => v.price && Number(v.price) > 0),
-      policies: true,
+      // Nobody has checked this automatically: the moderator reads the listing and decides.
+      policies: null,
     };
     return { ...detail, seller, category: category?.parent ? `${category.parent} · ${category.name}` : category?.name, checklist };
   }
@@ -273,18 +278,41 @@ export class AdminService {
     return { ok: true };
   }
 
-  async suspendProduct(admin: RequestUser, productId: string, reason: string) {
-    await this.db.tx(async (c) => {
+  /**
+   * Suspends or reactivates a product. The action is explicit, so a repeated or stale request never does the opposite.
+   * Only a published product is suspended. Reactivating undoes the suspension: a product that was not published when it
+   * was suspended (possible with earlier versions) goes back to that state, and one without history to draft, so this
+   * never publishes something that skipped the usual way.
+   */
+  async setProductSuspension(admin: RequestUser, productId: string, action: ProductSuspensionAction, reason?: string) {
+    const why = reason?.trim() ?? '';
+    if (action === 'SUSPEND' && !why) throw badRequest('REASON_REQUIRED', 'Indica el motivo.');
+    const status = await this.db.tx(async (c) => {
       const p = await this.db.one(`select status from public.products where id = $1 for update`, [productId], c);
       if (!p) throw notFound('Producto');
-      if (p.status === 'SUSPENDED') await this.sellers.transition(c, productId, 'SUSPENDED', 'ACTIVE', admin.id, reason || 'Reactivado por administración');
-      else await this.sellers.transition(c, productId, p.status, 'SUSPENDED', admin.id, reason || 'Suspendido por administración');
+      if ((p.status === 'SUSPENDED') === (action === 'SUSPEND'))
+        throw conflict('INVALID_TRANSITION', 'El producto ya cambió de estado. Actualiza la lista antes de continuar.');
+      let to = 'SUSPENDED';
+      if (action === 'SUSPEND') {
+        if (!PUBLISHED_PRODUCT.includes(p.status)) throw conflict('PRODUCT_NOT_PUBLISHED', 'Solo se puede suspender un producto publicado.');
+      } else {
+        const before = await this.db.one<{ from_status: string | null }>(
+          `select from_status from public.product_status_history where product_id = $1 and to_status = 'SUSPENDED' order by created_at desc limit 1`,
+          [productId],
+          c,
+        );
+        const from = before?.from_status ?? 'DRAFT';
+        to = PUBLISHED_PRODUCT.includes(from) ? 'ACTIVE' : from;
+      }
+      await this.sellers.transition(c, productId, p.status, to, admin.id, why || 'Reactivado por administración');
+      return to;
     });
-    return { ok: true };
+    return { ok: true, status };
   }
 
   // ------------------------------------------------------------------ sellers
-  async sellersList(q: { status?: string; search?: string; page?: number }) {
+  /** The sales column is for administrators only, like the store's finance in sellerDetail. */
+  async sellersList(user: RequestUser, q: { status?: string; search?: string; page?: number }) {
     const params: unknown[] = [];
     const where: string[] = [];
     if (q.status) {
@@ -295,6 +323,7 @@ export class AdminService {
       params.push(`%${q.search.trim()}%`);
       where.push(`(coalesce(ssp.display_name, s.slug) ilike $${params.length} or u.email::text ilike $${params.length} or coalesce(up.display_name,'') ilike $${params.length})`);
     }
+    const seesMoney = user.roles.includes('ADMIN') || user.roles.includes('SUPER_ADMIN');
     const page = clampPage(q.page);
     const rows = await this.db.many(
       `select s.id, s.slug, s.status, s.verification_status, s.created_at, coalesce(ssp.display_name, s.slug) as name, ssp.logo_asset_id,
@@ -320,7 +349,7 @@ export class AdminService {
     return {
       items: rows.map((r: any) => ({
         id: r.id, slug: r.slug, name: r.name, email: r.email, owner: r.owner, status: r.status, verificationStatus: r.verification_status,
-        createdAt: r.created_at, products: r.products, sales: r.sales, ownCommission: r.own_commission != null ? Number(r.own_commission) : null, logoUrl: r.logo_asset_id ? mediaUrl(r.logo_asset_id) : null,
+        createdAt: r.created_at, products: r.products, sales: seesMoney ? r.sales : null, ownCommission: seesMoney && r.own_commission != null ? Number(r.own_commission) : null, logoUrl: r.logo_asset_id ? mediaUrl(r.logo_asset_id) : null,
       })),
       total: rows[0] ? Number(rows[0].total) : 0,
       counts,
@@ -430,15 +459,18 @@ export class AdminService {
         [sellerId, s.status, to, admin.id, reason?.trim() || (action === 'APPROVE' ? 'Tienda aprobada' : 'Reactivada')],
         c,
       );
+      // Optional step under a savepoint: a plain catch would leave the whole transaction aborted.
       if (action === 'APPROVE' || action === 'REJECT')
-        await this.db.exec(
-          `update public.seller_verifications set status = $2, reviewed_at = now(), reviewed_by = $3,
-                  verified_at = case when $2 = 'VERIFIED' then now() end, rejected_at = case when $2 = 'REJECTED' then now() end,
-                  failure_reason = $4
-            where seller_id = $1 and status in ('PENDING','SUBMITTED','IN_REVIEW')`,
-          [sellerId, action === 'APPROVE' ? 'VERIFIED' : 'REJECTED', admin.id, action === 'REJECT' ? reason : null],
-          c,
-        ).catch(() => undefined);
+        await this.db.optional(c, () =>
+          this.db.exec(
+            `update public.seller_verifications set status = $2, reviewed_at = now(), reviewed_by = $3,
+                    verified_at = case when $2 = 'VERIFIED' then now() end, rejected_at = case when $2 = 'REJECTED' then now() end,
+                    failure_reason = $4
+              where seller_id = $1 and status in ('PENDING','SUBMITTED','IN_REVIEW')`,
+            [sellerId, action === 'APPROVE' ? 'VERIFIED' : 'REJECTED', admin.id, action === 'REJECT' ? reason : null],
+            c,
+          ),
+        );
       if (to === 'SUSPENDED')
         await this.db.exec(
           `update public.products set status = 'PAUSED', paused_at = now() where seller_id = $1 and status = 'ACTIVE'`,
@@ -475,7 +507,10 @@ export class AdminService {
     return { sellerId: r.sellerId, ownerEmail: input.ownerEmail, temporaryPassword: tempPassword ?? null };
   }
 
-  async verifyPayoutAccount(admin: RequestUser, accountId: string, approve: boolean) {
+  async verifyPayoutAccount(admin: RequestUser, accountId: string, approve: boolean, reason?: string) {
+    const why = reason?.trim() ?? '';
+    if (!approve && !why) throw badRequest('REASON_REQUIRED', 'Indica el motivo.');
+    const shown = why.replace(/[.\s]+$/, '');
     // A rejected method stays visible to the store as "Rechazado" (RESTRICTED) so it knows to replace it.
     const a = await this.db.one<{ seller_id: string; display_label: string; owner_user_id: string }>(
       `update public.seller_payout_accounts pa set status = $2, verification_status = $3, verified_at = case when $3 = 'VERIFIED' then now() end
@@ -486,16 +521,21 @@ export class AdminService {
     );
     if (!a) throw notFound('Método de cobro');
     this.payoutLog.log(`payout account ${accountId} ${approve ? 'verified' : 'rejected'} by ${admin.id}`);
+    await recordAudit(this.db, {
+      actorId: admin.id, action: approve ? 'PAYOUT.ACCOUNT.VERIFIED' : 'PAYOUT.ACCOUNT.REJECTED', entityType: 'seller_payout_account', entityId: accountId,
+      meta: { sellerId: a.seller_id, reason: why || null },
+    });
     await this.notifications.notify(a.owner_user_id, {
       category: 'PAYMENTS', eventType: approve ? 'PAYOUT_ACCOUNT_VERIFIED' : 'PAYOUT_ACCOUNT_REJECTED', entityType: 'SELLER_PAYOUT_ACCOUNT', entityId: accountId,
-      url: '/vendedor/metodos-cobro', dedupeKey: `payout-account-${accountId}-${approve ? 'ok' : 'ko'}`,
+      url: '/vendedor/metodos-cobro', // A retry sends nothing new; another rejection with a different reason does reach the store.
+      dedupeKey: `payout-account-${accountId}-${approve ? 'ok' : `ko-${createHash('sha256').update(shown).digest('hex').slice(0, 16)}`}`,
       title: approve ? `Método de cobro verificado: ${a.display_label}` : `Método de cobro rechazado: ${a.display_label}`,
-      body: approve ? 'Ya puedes solicitar retiros a este método.' : 'Revisa los datos y agrega el método de nuevo.',
+      body: approve ? 'Ya puedes solicitar retiros a este método.' : `Motivo: ${shown}. Revisa los datos y agrega el método de nuevo.`,
       localized: {
-        en: { title: approve ? `Payout method verified: ${a.display_label}` : `Payout method rejected: ${a.display_label}`, body: approve ? 'You can now request payouts to this method.' : 'Check the details and add the method again.' },
-        fr: { title: approve ? `Moyen de versement vérifié : ${a.display_label}` : `Moyen de versement refusé : ${a.display_label}`, body: approve ? 'Vous pouvez maintenant demander des versements vers ce moyen.' : 'Vérifiez les informations et ajoutez à nouveau le moyen.' },
-        ht: { title: approve ? `Metòd peman verifye: ${a.display_label}` : `Metòd peman refize: ${a.display_label}`, body: approve ? 'Kounye a ou ka mande retrè sou metòd sa a.' : 'Tcheke enfòmasyon yo epi ajoute metòd la ankò.' },
-        pt: { title: approve ? `Método de recebimento verificado: ${a.display_label}` : `Método de recebimento recusado: ${a.display_label}`, body: approve ? 'Você já pode solicitar saques para este método.' : 'Confira os dados e adicione o método novamente.' },
+        en: { title: approve ? `Payout method verified: ${a.display_label}` : `Payout method rejected: ${a.display_label}`, body: approve ? 'You can now request payouts to this method.' : `Reason: ${shown}. Check the details and add the method again.` },
+        fr: { title: approve ? `Moyen de versement vérifié : ${a.display_label}` : `Moyen de versement refusé : ${a.display_label}`, body: approve ? 'Vous pouvez maintenant demander des versements vers ce moyen.' : `Motif : ${shown}. Vérifiez les informations et ajoutez à nouveau le moyen.` },
+        ht: { title: approve ? `Metòd peman verifye: ${a.display_label}` : `Metòd peman refize: ${a.display_label}`, body: approve ? 'Kounye a ou ka mande retrè sou metòd sa a.' : `Rezon: ${shown}. Tcheke enfòmasyon yo epi ajoute metòd la ankò.` },
+        pt: { title: approve ? `Método de recebimento verificado: ${a.display_label}` : `Método de recebimento recusado: ${a.display_label}`, body: approve ? 'Você já pode solicitar saques para este método.' : `Motivo: ${shown}. Confira os dados e adicione o método novamente.` },
       },
     });
     return { ok: true };
@@ -649,7 +689,7 @@ export class AdminService {
     const used = await this.db.one(
       `with recursive t as (select id from public.categories where id = $1 union all select k.id from public.categories k join t on k.parent_id = t.id)
        select (select count(*) from public.products where category_id in (select id from t) and status <> 'ARCHIVED')::int as products,
-              (select count(*) from t)::int - 1 as children`,
+              (select count(*) from t join public.categories k on k.id = t.id where k.id <> $1 and k.status <> 'ARCHIVED')::int as children`,
       [id],
     );
     if (used!.products > 0) throw conflict('CATEGORY_IN_USE', 'La categoría tiene productos. Muévelos antes de archivarla.');
@@ -1771,19 +1811,28 @@ export class AdminService {
     return { ok: true };
   }
 
-  async setUserStatus(admin: RequestUser, userId: string, status: 'ACTIVE' | 'SUSPENDED') {
+  async setUserStatus(admin: RequestUser, userId: string, status: 'ACTIVE' | 'SUSPENDED', reason?: string) {
     if (userId === admin.id) throw badRequest('SELF_STATUS', 'No puedes cambiar el estado de tu propia cuenta.');
-    await this.db.tx(async (c) => {
+    const why = reason?.trim() ?? '';
+    if (status === 'SUSPENDED' && !why) throw badRequest('REASON_REQUIRED', 'Indica el motivo.');
+    const from = await this.db.tx(async (c) => {
       const target = await this.guardStaffChange(c, admin, userId, { status });
       if (!['ACTIVE', 'SUSPENDED'].includes(target.status))
         throw conflict('USER_STATUS_LOCKED', 'Esta cuenta no se puede suspender ni reactivar desde aquí (aún no confirmó su correo o fue eliminada).');
-      if (target.status === status) return;
+      if (target.status === status) return null;
       await this.db.exec(`update public.users set status = $2 where id = $1`, [userId, status], c);
       // Also at the identity provider: no new sign-in and no session refresh while suspended. Inside the
       // transaction, so a failure there leaves the account as it was instead of half suspended.
       await this.supa.setSignInBlocked(userId, status === 'SUSPENDED');
+      return target.status as string;
     });
     invalidateUserCache(userId);
+    // Who did it and why (public.users keeps only the current status).
+    if (from)
+      await recordAudit(this.db, {
+        actorId: admin.id, action: status === 'SUSPENDED' ? 'USER.ACCOUNT.SUSPENDED' : 'USER.ACCOUNT.REACTIVATED', entityType: 'user', entityId: userId,
+        meta: { from, to: status, reason: why || null },
+      });
     return { ok: true, status };
   }
 }

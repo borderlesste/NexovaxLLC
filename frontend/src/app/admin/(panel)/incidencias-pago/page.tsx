@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Button } from '@/components/ui/button';
 import { Field, Textarea } from '@/components/ui/input';
 import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { t } from '@/lib/i18n';
 import { DisputeResponseDialog } from '@/components/admin/dispute-response';
 import { PartialRefundDialog } from '@/components/admin/partial-refund';
@@ -42,7 +43,7 @@ export default function PaymentIncidentsPage() {
     <div>
       <PageHeader title={t('Disputas y reembolsos')} description={t('Disputas de clientes con su banco o PayPal, y reembolsos hechos directamente en Stripe o PayPal. Mientras una incidencia está abierta, el pago a la tienda de ese pedido queda retenido.')}
         actions={<div className="flex gap-2">{(['OPEN', 'ALL'] as const).map((s) => <Button key={s} size="sm" variant={status === s ? 'primary' : 'outline'} onClick={() => setStatus(s)}>{t(s === 'OPEN' ? 'Abiertas' : 'Todas')}</Button>)}</div>} />
-      {q.isLoading ? <PageLoader /> : !q.data?.length ? (
+      {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} className="card p-5" /> : !q.data?.length ? (
         <div className="card"><Empty icon={<Scale />} title={t(status === 'OPEN' ? 'No hay incidencias abiertas' : 'Aún no hay incidencias')} description={t('Aquí aparecerán las disputas y los reembolsos hechos fuera de NEXOVAX que lleguen por los webhooks de Stripe y PayPal.')} /></div>
       ) : (
         <div className="space-y-4" data-incidents>
@@ -70,7 +71,7 @@ export default function PaymentIncidentsPage() {
               </dl>
               {i.lastError && <p className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-800">{t('No se pudo contabilizar automáticamente')}: <span className="font-mono text-xs">{i.lastError}</span></p>}
               {i.status === 'OPEN' && i.kind === 'DISPUTE' && !i.lastError && (
-                <p className="mt-3 rounded-xl bg-surface p-3 text-sm text-muted">{t('Responde la disputa en el panel de {p} con la prueba de entrega (seguimiento, fotos, mensajes). NEXOVAX registra el resultado sola cuando {p} la cierra.', { p: i.provider === 'PAYPAL' ? 'PayPal' : 'Stripe' })}</p>
+                <p className="mt-3 rounded-xl bg-surface p-3 text-sm text-muted">{t('Pulsa «Responder disputa» para enviar a {p} la prueba de entrega (seguimiento, fotos, mensajes). NEXOVAX registra el resultado cuando {p} la cierra.', { p: i.provider === 'PAYPAL' ? 'PayPal' : 'Stripe' })}</p>
               )}
               {i.status === 'OPEN' && i.kind !== 'DISPUTE' && (
                 <p className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{i.canCancelOrder

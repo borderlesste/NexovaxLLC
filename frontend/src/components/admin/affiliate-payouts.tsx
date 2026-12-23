@@ -10,6 +10,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, Empty } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 
 /** Admin: affiliates with commissions available; pay them outside the platform and record the reference. */
 export function AffiliatePayouts() {
@@ -40,7 +41,7 @@ export function AffiliatePayouts() {
   return (
     <Card className="mt-5" data-affiliate-payouts>
       <CardHeader icon={<Handshake />} title={t('Pagos a afiliados')} subtitle={t('Comisiones disponibles (ya se descontaron a cada tienda). Envía el dinero y registra la referencia.')} />
-      {q.data?.length ? (
+      {queryFailed(q) ? <QueryError q={q} /> : q.data?.length ? (
         <div className="overflow-x-auto"><table className="w-full text-sm">
           <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Afiliado')}</th><th>{t('Cobra por')}</th><th>{t('Comisiones')}</th><th>{t('Disponible')}</th><th /></tr></thead>
           <tbody className="divide-y divide-line">

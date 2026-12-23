@@ -1,4 +1,5 @@
 'use client';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { t } from '@/lib/i18n';
 import Link from 'next/link';
 import { useState } from 'react';
@@ -31,6 +32,7 @@ export default function SellerFinancePage() {
   const [busy, setBusy] = useState(false);
   const [payCurrency, setPayCurrency] = useState<string | null>(null);
   if (q.isLoading) return <PageLoader />;
+  if (queryFailed(q)) return <QueryError q={q} />;
   const d = q.data;
   const cur = payCurrency ?? d.currency;
   const available = cur === d.currency ? d.balances.available : (d.otherBalances ?? []).find((b: any) => b.currency === cur)?.available ?? '0';
@@ -124,7 +126,7 @@ export default function SellerFinancePage() {
         </Card>
       )}
       <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2', breakdown ? 'xl:grid-cols-4' : 'xl:grid-cols-3')}>
-        <StatCard label={t('Ventas (brutas)')} value={money(d.period.gross, d.currency)} icon={<ShoppingCart />} hint={[t('incluye envío e impuestos'), Number(d.period.refunded) > 0 ? t('Reembolsado: {a}', { a: money(d.period.refunded, d.currency) }) : ''].filter(Boolean).join(' · ')} />
+        <StatCard label={t('Total cobrado a clientes')} value={money(d.period.gross, d.currency)} icon={<ShoppingCart />} hint={[t('productos, envío e impuestos, menos reembolsos'), Number(d.period.refunded) > 0 ? t('Reembolsado: {a}', { a: money(d.period.refunded, d.currency) }) : ''].filter(Boolean).join(' · ')} />
         {breakdown && <StatCard label={t('Comisión de la plataforma')} value={`- ${money(d.period.commission, d.currency)}`} icon={<Box />} hint={[rate != null ? t('{a} sobre el precio de los productos', { a: pct(rate) }) : '',
           d.ownCommission ? (d.ownCommission.until ? t('Tu comisión hoy: {a} hasta el {b} (luego {c})', { a: pct(d.ownCommission.rate), b: fmtDate(d.ownCommission.until), c: d.ownCommission.globalRate != null ? pct(d.ownCommission.globalRate) : '—' }) : t('Tu comisión hoy: {a}', { a: pct(d.ownCommission.rate) })) : ''].filter(Boolean).join(' · ')} />}
         <StatCard label={t('Ganancia neta')} value={money(d.period.net, d.currency)} icon={<Wallet />} tone="green" hint={!breakdown ? [t('lo que recibes por tus productos'), Number(d.period.affiliate) > 0 ? t('Afiliados: {a}', { a: money(d.period.affiliate, d.currency) }) : ''].filter(Boolean).join(' · ') : Number(d.period.affiliate) > 0 ? [t('productos menos comisiones y afiliados'), t('Afiliados: {a}', { a: money(d.period.affiliate, d.currency) })].join(' · ') : t('productos menos comisión')} />

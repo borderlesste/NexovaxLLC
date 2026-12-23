@@ -60,6 +60,7 @@ export const PT: Record<string, string> = {
   "Falta aplicar la migración del cierre contable (20261210090000).": "A migração do fechamento contábil (20261210090000) ainda não foi aplicada.",
   "Este mes ya está cerrado.": "Este mês já está fechado.",
   "Explica por qué reabres el mes (al menos 10 caracteres).": "Explique por que está reabrindo o mês (pelo menos 10 caracteres).",
+  "No se pudo guardar el registro de auditoría, así que el mes no cambió. Inténtalo de nuevo y, si se repite, avisa a soporte técnico.": "Não foi possível salvar o registro de auditoria, então o mês não mudou. Tente novamente e, se acontecer de novo, avise o suporte técnico.",
   "Este mes no está cerrado.": "Este mês não está fechado.",
   "Configuración del cierre contable inválida.": "Configuração do fechamento contábil inválida.",
   "Zona horaria no válida (por ejemplo, America/New_York).": "Fuso horário inválido (por exemplo, America/New_York).",
@@ -802,6 +803,9 @@ export const PT: Record<string, string> = {
   "Personas mínimas para relacionar dos productos": "Mínimo de pessoas para relacionar dois produtos",
   "Días que cuenta lo ya visto": "Dias em que o já visto conta",
   "Rebaja de lo ya visto": "Redução do já visto",
+  "Indica si quieres suspender o reactivar el producto. Recarga la página si no ves la opción.": "Informe se você quer suspender ou reativar o produto. Recarregue a página se não vir a opção.",
+  "Solo se puede suspender un producto publicado.": "Só é possível suspender um produto publicado.",
+  "El producto ya cambió de estado. Actualiza la lista antes de continuar.": "O produto já mudou de status. Atualize a lista antes de continuar.",
 };
 
 const NOUN_PT: Record<string, string> = {

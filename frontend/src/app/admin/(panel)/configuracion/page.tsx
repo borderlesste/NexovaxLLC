@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ReadinessBanner } from '@/components/admin/readiness-banner';
 import { ShippoCarriers } from '@/components/admin/shippo-carriers';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -17,9 +17,11 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { PageLoader, Switch } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { CountrySelect } from '@/components/shop/geo-fields';
 import { RateZone } from '@/components/admin/rate-zone';
 import { DeliveryCountryCard } from '@/components/admin/delivery-country-card';
+import { keepEdited, mergeEdits, mergeRowEdits, withRow } from '@/lib/form-merge';
 import { HelpEditor } from '@/components/admin/help-editor';
 import { SeoEditor } from '@/components/admin/seo-editor';
 import { GoogleEditor } from '@/components/admin/google-editor';
@@ -87,7 +89,14 @@ function TaxRatesCard({ rates, onChanged }: { rates: any[]; onChanged: () => voi
   const [busy, setBusy] = useState<string | null>(null);
   const [draft, setDraft] = useState({ countryCode: '', taxName: '', ratePct: '' });
   const [regionsOf, setRegionsOf] = useState<string | null>(null);
-  useEffect(() => setRows(rates.map(toRow)), [rates]);
+  // Saving one country loads them all again: what is being typed in the other rows stays.
+  const base = useRef<any[]>(rows);
+  useEffect(() => {
+    const from = base.current;
+    const next = rates.map(toRow);
+    base.current = next;
+    setRows((cur) => mergeRowEdits('countryCode', from, cur, next));
+  }, [rates]);
   const saveRow = async (r: any) => {
     setBusy(r.countryCode);
     try {
@@ -97,6 +106,7 @@ function TaxRatesCard({ rates, onChanged }: { rates: any[]; onChanged: () => voi
         appliesToShipping: !!r.appliesToShipping, pricesIncludeTax: !!r.pricesIncludeTax,
         calculationProvider: r.calculationProvider === 'STRIPE_TAX' ? 'STRIPE_TAX' : 'RATES',
       });
+      base.current = withRow('countryCode', base.current, r);
       toast.success(t('Impuesto de {c} guardado.', { c: countryName(r.countryCode) }));
       onChanged();
     } catch (e) {
@@ -182,8 +192,16 @@ export default function SettingsPage() {
   const [s, setS] = useState<any>(null);
   const [rate, setRate] = useState('');
   const [busy, setBusy] = useState(false);
+  // Server values the form started from. Some cards save on their own and load everything again: the settings
+  // edited but not saved yet must survive that.
+  const base = useRef<{ settings: any; rate: string }>({ settings: {}, rate: '' });
   useEffect(() => {
-    if (q.data) { setS(structuredClone(q.data.settings)); setRate(q.data.commission ? String(+(q.data.commission.rate * 100).toFixed(2)) : ''); }
+    if (!q.data) return;
+    const from = base.current;
+    const next = { settings: structuredClone(q.data.settings), rate: q.data.commission ? String(+(q.data.commission.rate * 100).toFixed(2)) : '' };
+    base.current = { settings: structuredClone(next.settings), rate: next.rate };
+    setS((cur: any) => (cur ? mergeEdits(from.settings, cur, next.settings) : next.settings));
+    setRate((cur) => keepEdited(from.rate, cur, next.rate));
   }, [q.data]);
   // Nothing here saves on its own: edits wait for «Guardar cambios». Say so while there are any, and warn before
   // the tab is closed or reloaded with them (an admin picking hero products lost them that way).
@@ -195,6 +213,7 @@ export default function SettingsPage() {
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
+  if (queryFailed(q)) return <QueryError q={q} className="" />;
   if (q.isLoading || !s) return <PageLoader />;
   const d = q.data;
   const set = (k: string, v: any) => setS({ ...s, [k]: v });
@@ -214,6 +233,7 @@ export default function SettingsPage() {
       if (Array.isArray(changed['shipping.rates']))
         changed['shipping.rates'] = (changed['shipping.rates'] as any[]).map((x) => ({ ...x, amount: Number(x.amount || 0), estimated_days: Number(x.estimated_days || 0) }));
       const r = await put('/admin/settings', { settings: changed, commissionRate });
+      base.current = { settings: s, rate }; // what was sent; anything typed meanwhile is kept
       qc.setQueryData(['admin-settings'], r);
       qc.invalidateQueries({ queryKey: ['public-config'] });
       qc.invalidateQueries({ queryKey: ['geo-context'] });

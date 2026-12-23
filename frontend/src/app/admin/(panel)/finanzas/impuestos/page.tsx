@@ -6,6 +6,7 @@ import { CheckCircle2, Download, Eye, FileSignature, Landmark, XCircle } from 'l
 import { toast } from 'sonner';
 import { del, errorMessage, get, post } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { toCsv } from '@/lib/csv';
 import { fmtDate, fmtDateTime, money, num } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Dialog, Empty, ErrorBox, PageLoader, Segmented, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { FATCA_LABEL, FORM_LABEL, FORM_STATUS, TIN_LABEL, W8BENE_CLASSIFICATION_LABEL, W9_CLASSIFICATION_LABEL } from '@/components/finance/tax-labels';
 
 const REPORT_STATUS: Record<string, { label: string; tone: 'green' | 'amber' | 'red' | 'gray' | 'violet' }> = {
@@ -106,7 +108,7 @@ function FormDialog({ id, onClose, onChanged }: { id: string; onClose: () => voi
             <Button loading={busy} onClick={() => act(() => post(`/admin/tax/forms/${id}/review`, { decision: 'APPROVE' }), t('Formulario aprobado.')).then((r) => r && (onChanged(), onClose()))}><CheckCircle2 /> {t('Aprobar')}</Button></>
         )
       ) : undefined}>
-      {!d ? <PageLoader /> : (
+      {queryFailed(q) ? <QueryError q={q} className="" /> : !d ? <PageLoader /> : (
         <div className="grid gap-4 text-sm">
           <div className="flex flex-wrap gap-2"><Badge tone={FORM_STATUS[d.status]?.tone ?? 'gray'}>{t(FORM_STATUS[d.status]?.label ?? d.status)}</Badge><span className="text-muted">{d.revision}</span></div>
           <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
@@ -156,10 +158,9 @@ function Report1099k() {
       const d = withTin ? await get(`/admin/tax/1099k?year=${year}&includeTin=true`) : q.data;
       const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       const head = ['store', 'status', 'form', 'payee_name', 'business_name', 'tin_type', withTin ? 'tin' : 'tin_masked', 'address1', 'address2', 'city', 'state', 'postal_code', 'country', 'gross', 'transactions', ...months.map((m) => `gross_${m}`), 'filed_at', 'filed_reference'];
-      const esc = (v: any) => { const s = v == null ? '' : String(v); return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
       const lines = d.rows.map((r: any) => [r.store, r.status, r.formType ?? '', r.payeeName ?? '', r.businessName ?? '', r.tinType ?? '', withTin ? r.tin ?? '' : r.tinMasked ?? '',
-        r.address?.line1 ?? '', r.address?.line2 ?? '', r.address?.city ?? '', r.address?.region ?? '', r.address?.postalCode ?? '', r.address?.countryCode ?? '', r.gross, r.transactions, ...r.months, r.filedAt ?? '', r.filedReference ?? ''].map(esc).join(','));
-      const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+        r.address?.line1 ?? '', r.address?.line2 ?? '', r.address?.city ?? '', r.address?.region ?? '', r.address?.postalCode ?? '', r.address?.countryCode ?? '', r.gross, r.transactions, ...r.months, r.filedAt ?? '', r.filedReference ?? '']);
+      const blob = new Blob(['﻿' + toCsv([head, ...lines])], { type: 'text/csv;charset=utf-8' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `1099k-${year}${withTin ? '-con-numeros' : ''}.csv`;
@@ -182,7 +183,8 @@ function Report1099k() {
       setBusy(false);
     }
   };
-  const unmark = async (sellerId: string) => {
+  const unmark = async (sellerId: string, store: string) => {
+    if (!window.confirm(t('¿Quitar la marca de «presentado» del formulario {y} de {s}?', { y: year, s: store }))) return;
     try {
       await del(`/admin/tax/1099k/${year}/${sellerId}/filed`);
       q.refetch();
@@ -223,7 +225,7 @@ function Report1099k() {
                 <td className="text-right">{num(r.transactions)}</td>
                 <td className="pr-5 text-right">
                   {r.filedAt ? (
-                    <span className="text-xs">{t('Presentado')} {fmtDate(r.filedAt)}{r.filedReference ? ` · ${r.filedReference}` : ''} <button className="text-brand-700 underline" onClick={() => unmark(r.sellerId)}>{t('Deshacer')}</button></span>
+                    <span className="text-xs">{t('Presentado')} {fmtDate(r.filedAt)}{r.filedReference ? ` · ${r.filedReference}` : ''} <button className="text-brand-700 underline" onClick={() => unmark(r.sellerId, r.store)}>{t('Deshacer')}</button></span>
                   ) : (r.status === 'REPORTABLE' || r.status === 'STATE_REPORTABLE') ? (
                     <Button size="sm" variant="secondary" onClick={() => { setReference(''); setFiling(r); }}>{t('Marcar presentado')}</Button>
                   ) : null}

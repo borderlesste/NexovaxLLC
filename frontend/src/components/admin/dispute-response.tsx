@@ -9,6 +9,7 @@ import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Dialog, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 
 const KINDS: [string, string][] = [['SHIPPING', 'Prueba de envío o entrega'], ['RECEIPT', 'Factura o recibo'], ['COMMUNICATION', 'Conversación con el cliente'], ['OTHER', 'Otro documento']];
 const MAX_TOTAL = 4.5 * 1024 * 1024;
@@ -70,7 +71,7 @@ export function DisputeResponseDialog({ incidentId, onClose, onDone }: { inciden
             : <Button variant="danger" loading={busy} disabled={acceptNote.trim().length < 5} onClick={send} data-dispute-accept-send><Flag /> {t('Aceptar la disputa')}</Button>}
         </>
       ) : <Button variant="secondary" onClick={onClose}>{t('Cerrar')}</Button>}>
-      {!d ? <PageLoader /> : (
+      {queryFailed(q) ? <QueryError q={q} className="" /> : !d ? <PageLoader /> : (
         <div className="space-y-5" data-dispute-dialog>
           {!d.canRespond && <p className="rounded-xl bg-surface p-3 text-sm text-muted">{t('Esta disputa ya no espera respuesta de la tienda. Abajo está lo que se envió.')}</p>}
           {d.canRespond && (

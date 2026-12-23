@@ -9,6 +9,7 @@ import { fmtDateTime } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card } from '@/components/ui/card';
 import { Empty, PageLoader, Segmented } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { idDocTypeLabel, idRejectionLabel } from '@/lib/identity-verification';
 
 type Status = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
@@ -28,7 +29,7 @@ export default function IdentityQueuePage() {
           { value: 'REJECTED', label: t('Rechazadas') },
           { value: 'CANCELLED', label: t('Canceladas') },
         ]} />
-        {q.isLoading ? <PageLoader /> : q.data?.items?.length ? (
+        {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : q.data?.items?.length ? (
           <ul className="divide-y divide-line">
             {q.data.items.map((r: any) => (
               <li key={r.id}>
