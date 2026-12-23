@@ -5220,5 +5220,17 @@
   "Cuenta en el total": "Contado no total",
   "El producto volvió al estado que tenía antes de suspenderlo, sin publicarse.": "O produto voltou ao estado que tinha antes da suspensão, sem ser publicado.",
   "No se puede cerrar todavía: los límites de este mes no encajan con los de {m}, que se cerró con la hora de {tz}. Algunos movimientos se contarían dos veces o quedarían fuera. Vuelve a poner esa zona en la configuración del cierre; no hace falta reabrir el mes cerrado.": "Ainda não é possível fechar: os limites deste mês não coincidem com os de {m}, que foi fechado no horário de {tz}. Alguns movimentos seriam contados duas vezes ou ficariam de fora. Volte a colocar esse fuso na configuração do fechamento; não é preciso reabrir o mês fechado.",
-  "Hasta (sin incluir)": "Até (não incluído)"
+  "Hasta (sin incluir)": "Até (não incluído)",
+"Pregunta {n}": "Pergunta {n}",
+"Respuesta {n}": "Resposta {n}",
+"Título {n}": "Título {n}",
+"Texto {n}": "Texto {n}",
+"Título de «{a}»": "Título de «{a}»",
+"Mensaje «{a}»": "Mensagem «{a}»",
+"Faltan traducciones": "Faltam traduções",
+"Quien use un idioma que falta verá ese texto en otro idioma.": "Quem usar um idioma que falta verá esse texto em outro idioma.",
+"Guardar de todos modos": "Salvar mesmo assim",
+"Volver y completar": "Voltar e completar",
+"Falta en: {a}": "Falta em: {a}",
+"Quienes usan esos idiomas verán el texto en español.": "Quem usa esses idiomas verá o texto em espanhol."
 }

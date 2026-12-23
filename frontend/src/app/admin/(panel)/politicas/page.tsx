@@ -153,6 +153,9 @@ export default function PoliciesPage() {
           <ul className="space-y-2 text-sm text-muted">
             <li>{when ? t('Queda programada: el {d} reemplaza a la versión vigente y se muestra en el centro de ayuda.', { d: fmtDateTime(new Date(when).toISOString()) }) : t('Reemplaza la versión vigente de inmediato y se muestra en el centro de ayuda.')}</li>
             <li>{t('Idiomas incluidos: {a}.', { a: LANGS.filter(([l]) => filled(l)).map(([, n]) => n).join(', ') })}</li>
+            {LANGS.some(([l]) => !filled(l)) && (
+              <li className="font-semibold text-amber-700" data-policy-missing-langs>{t('Falta en: {a}', { a: LANGS.filter(([l]) => !filled(l)).map(([, n]) => n).join(', ') })}. {t('Quienes usan esos idiomas verán el texto en español.')}</li>
+            )}
             <li className={reaccept ? 'font-semibold text-amber-700' : ''}>{reaccept
               ? t('Todas las cuentas que aceptaron la versión anterior deberán aceptarla de nuevo.')
               : t('Quienes ya aceptaron una versión anterior no tendrán que aceptar de nuevo; las cuentas nuevas aceptan esta.')}</li>

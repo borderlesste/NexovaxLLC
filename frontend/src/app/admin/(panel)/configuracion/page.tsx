@@ -22,6 +22,8 @@ import { CountrySelect } from '@/components/shop/geo-fields';
 import { RateZone } from '@/components/admin/rate-zone';
 import { DeliveryCountryCard } from '@/components/admin/delivery-country-card';
 import { keepEdited, mergeEdits, mergeRowEdits, withRow } from '@/lib/form-merge';
+import { bankTransferGaps, seoGaps } from '@/lib/language-gaps';
+import { useLanguageCheck } from '@/components/admin/language-gaps';
 import { HelpEditor } from '@/components/admin/help-editor';
 import { SeoEditor } from '@/components/admin/seo-editor';
 import { GoogleEditor } from '@/components/admin/google-editor';
@@ -33,7 +35,7 @@ import { TaxFormsSettingsCard } from '@/components/admin/tax-forms-settings';
 import { RollingReserveSettingsCard } from '@/components/admin/rolling-reserve-settings';
 import { PeriodCloseSettingsCard } from '@/components/admin/period-close-settings';
 import { CommissionInvoiceSettingsCard } from '@/components/admin/commission-invoice-settings';
-import { HomeLayoutEditor } from '@/components/admin/home-layout-editor';
+import { HomeLayoutEditor, homeLayoutGaps } from '@/components/admin/home-layout-editor';
 import { FlashDealsAdmin } from '@/components/admin/flash-deals-admin';
 import { TaxRegionsDialog } from '@/components/admin/tax-regions';
 import { ROLE_NAMES, ROLE_SCOPE } from '@/lib/permissions';
@@ -192,6 +194,7 @@ export default function SettingsPage() {
   const [s, setS] = useState<any>(null);
   const [rate, setRate] = useState('');
   const [busy, setBusy] = useState(false);
+  const languages = useLanguageCheck();
   // Server values the form started from. Some cards save on their own and load everything again: the settings
   // edited but not saved yet must survive that.
   const base = useRef<{ settings: any; rate: string }>({ settings: {}, rate: '' });
@@ -220,12 +223,20 @@ export default function SettingsPage() {
   /** Empty box stays empty (the API then explains the allowed range); otherwise a number. */
   const numOrBlank = (v: string) => (v === '' || v === '.' ? '' : v.endsWith('.') || !Number.isFinite(Number(v)) ? v : Number(v));
   const setReco = (patch: Record<string, any>) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), recommendations: { ...(s['catalog.listing']?.recommendations ?? {}), ...patch } });
-  const save = async () => {
+  const save = () => {
     const changed = Object.fromEntries(Object.entries(s).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(d.settings[k])));
     if (changed['marketplace.currency'] && !confirm(t('Cambiar la moneda del marketplace retira los carritos activos y los productos necesitarán precios en {c}. ¿Continuar?', { c: changed['marketplace.currency'] as string })))
       return;
     if (changed['features.maintenance_mode'] === true && !confirm(t('Al activar el modo mantenimiento, compradores, vendedores y el resto del equipo verán una pantalla de mantenimiento y no podrán usar el sitio hasta que lo desactives. ¿Continuar?')))
       return;
+    const gaps = [
+      ...('home.layout' in changed ? homeLayoutGaps(changed['home.layout'] as any) : []),
+      ...('seo.defaults' in changed ? seoGaps(changed['seo.defaults'] as any) : []),
+      ...('payments.bank_transfer' in changed ? bankTransferGaps(changed['payments.bank_transfer'] as any) : []),
+    ];
+    languages.check(gaps, () => commit(changed));
+  };
+  const commit = async (changed: Record<string, any>) => {
     setBusy(true);
     try {
       const commissionRate = rateChanged ? Number(rate) / 100 : undefined;
@@ -254,6 +265,7 @@ export default function SettingsPage() {
       <PageHeader crumbs={[{ label: t('Ajustes') }, { label: t('Configuración') }]} title={t('Configuración')} description={t('Administra la configuración general del marketplace multivendedor.')}
         actions={<><Button variant="ghost" asChild><Link href="/admin/configuracion/verificacion"><ShieldCheck /> {t('Verificación de producción')}</Link></Button><Button variant="secondary" onClick={() => { setS(structuredClone(d.settings)); setRate(d.commission ? String(+(d.commission.rate * 100).toFixed(2)) : ''); }}>{t('Cancelar')}</Button><Button onClick={save} loading={busy}><Check /> {t('Guardar cambios')}</Button></>} />
       <ReadinessBanner />
+      {languages.dialog}
       <div className="mb-5 inline-flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
         {TABS.map(([v, l, I]) => <button key={v} onClick={() => setTab(v)} className={cn('flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold', tab === v ? 'bg-brand-50 text-brand-700 shadow-sm' : 'text-muted hover:text-ink')}><I className="size-4" /> {t(l)}</button>)}
       </div>

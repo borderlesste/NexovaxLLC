@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 import { errorMessage, put } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { keepEdited } from '@/lib/form-merge';
+import { commissionsGaps, companyGaps, faqGaps, sellerHelpGaps } from '@/lib/language-gaps';
+import { useLanguageCheck } from '@/components/admin/language-gaps';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
@@ -61,6 +63,7 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
   const base = useRef<Parts>(initial);
   const [busy, setBusy] = useState<string | null>(null);
   const [lang, setLang] = useState<Lang>('En');
+  const languages = useLanguageCheck();
   const langName = LANGS.find((x) => x[0] === lang)![1];
   // Saving one part loads the settings again: the parts still being edited keep what was typed.
   useEffect(() => {
@@ -92,6 +95,7 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
   const used = new Set(social.map((s) => s.network));
   return (
     <>
+      {languages.dialog}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white p-3 text-sm" data-help-lang>
         <span className="font-semibold">{t('Traducción que editas')}:</span>
         {LANGS.map(([l, n]) => <Button key={l} size="sm" variant={lang === l ? 'primary' : 'outline'} onClick={() => setLang(l)} data-help-lang-btn={l}>{n}</Button>)}
@@ -115,7 +119,7 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
           ))}
           <div className="flex justify-between gap-2">
             <Button variant="outline" size="sm" disabled={faq.length >= 40} onClick={() => setFaq([...faq, { q: '', a: '' }])} data-faq-add><Plus /> {t('Agregar pregunta')}</Button>
-            <Button loading={busy === 'faq'} onClick={() => save('faq', { 'help.faq': faq })} data-faq-save>{t('Guardar preguntas')}</Button>
+            <Button loading={busy === 'faq'} onClick={() => languages.check(faqGaps(faq), () => save('faq', { 'help.faq': faq }))} data-faq-save>{t('Guardar preguntas')}</Button>
           </div>
         </div>
       </Card>
@@ -138,7 +142,7 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
           ))}
           <div className="flex justify-between gap-2">
             <Button variant="outline" size="sm" disabled={sections.length >= 12} onClick={() => setSections([...sections, { title: '', body: '' }])}><Plus /> {t('Agregar sección')}</Button>
-            <Button loading={busy === 'sellers'} onClick={() => save('sellers', { 'help.sellers': { sections } })}>{t('Guardar ayuda para vendedores')}</Button>
+            <Button loading={busy === 'sellers'} onClick={() => languages.check(sellerHelpGaps(sections), () => save('sellers', { 'help.sellers': { sections } }))}>{t('Guardar ayuda para vendedores')}</Button>
           </div>
         </div>
       </Card>
@@ -154,7 +158,7 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
             <label className="flex items-center gap-2"><Switch checked={com.showRate} onCheckedChange={(v) => setCom({ ...com, showRate: v })} /> {t('Mostrar la comisión vigente')}</label>
             <label className="flex items-center gap-2"><Switch checked={com.showPayoutMinimum} onCheckedChange={(v) => setCom({ ...com, showPayoutMinimum: v })} /> {t('Mostrar el retiro mínimo')}</label>
           </div>
-          <div className="flex justify-end"><Button loading={busy === 'com'} onClick={() => save('com', { 'help.commissions': com })} data-commissions-save>{t('Guardar comisiones')}</Button></div>
+          <div className="flex justify-end"><Button loading={busy === 'com'} onClick={() => languages.check(commissionsGaps(com), () => save('com', { 'help.commissions': com }))} data-commissions-save>{t('Guardar comisiones')}</Button></div>
         </div>
       </Card>
 
@@ -174,7 +178,7 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
             <Field label={t('Texto del pie de página')} hint={t('Vacío = texto predeterminado')}><Textarea rows={3} value={company.footerText} maxLength={400} onChange={(e) => co('footerText', e.target.value)} /></Field>
             <Field label={`${t('Texto del pie de página')} (${langName})`}><Textarea rows={3} value={company[`footerText${lang}`] ?? ''} maxLength={400} onChange={(e) => co(`footerText${lang}`, e.target.value)} /></Field>
           </div>
-          <div className="flex justify-end"><Button loading={busy === 'company'} onClick={() => save('company', { 'company.info': company })} data-company-save>{t('Guardar datos de la empresa')}</Button></div>
+          <div className="flex justify-end"><Button loading={busy === 'company'} onClick={() => languages.check(companyGaps(company), () => save('company', { 'company.info': company }))} data-company-save>{t('Guardar datos de la empresa')}</Button></div>
         </div>
       </Card>
 

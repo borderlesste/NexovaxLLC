@@ -2560,5 +2560,17 @@
   "Cuenta en el total": "Counted in the total",
   "El producto volvió al estado que tenía antes de suspenderlo, sin publicarse.": "The product went back to the state it had before it was suspended, without being published.",
   "No se puede cerrar todavía: los límites de este mes no encajan con los de {m}, que se cerró con la hora de {tz}. Algunos movimientos se contarían dos veces o quedarían fuera. Vuelve a poner esa zona en la configuración del cierre; no hace falta reabrir el mes cerrado.": "It cannot be closed yet: the limits of this month do not match those of {m}, which was closed with {tz} time. Some movements would be counted twice or left out. Set that zone again in the close settings; there is no need to reopen the closed month.",
-  "Hasta (sin incluir)": "Until (not included)"
+  "Hasta (sin incluir)": "Until (not included)",
+"Pregunta {n}": "Question {n}",
+"Respuesta {n}": "Answer {n}",
+"Título {n}": "Title {n}",
+"Texto {n}": "Text {n}",
+"Título de «{a}»": "Title of “{a}”",
+"Mensaje «{a}»": "Message “{a}”",
+"Faltan traducciones": "Missing translations",
+"Quien use un idioma que falta verá ese texto en otro idioma.": "Anyone using a missing language will see that text in another language.",
+"Guardar de todos modos": "Save anyway",
+"Volver y completar": "Go back and complete",
+"Falta en: {a}": "Missing in: {a}",
+"Quienes usan esos idiomas verán el texto en español.": "People using those languages will see the text in Spanish."
 }

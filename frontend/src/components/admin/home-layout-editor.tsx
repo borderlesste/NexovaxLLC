@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, ChevronDown, GalleryHorizontal, LayoutTemplate, Rot
 import { get } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
+import { homeGaps } from '@/lib/language-gaps';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
@@ -187,6 +188,12 @@ const DEFAULT_TITLE: Record<string, string> = {
   seller_banner: '¿Tienes una marca o tienda? Llega a compradores globales',
   guarantees: 'Tu compra, respaldada de principio a fin',
 };
+
+/** Home page texts that lack one of the languages (asked before saving). */
+export const homeLayoutGaps = (v?: HomeLayout) => homeGaps(v, {
+  hero: Object.fromEntries(Object.entries(HERO_TEXT).map(([k, m]) => [k, m.label])),
+  sections: Object.fromEntries(Object.entries(META).map(([k, m]) => [k, m.name])),
+});
 
 function flatten(cs: any[], depth = 0): { slug: string; name: string; depth: number; count: number }[] {
   return cs.flatMap((c) => [{ slug: c.slug, name: c.name, depth, count: c.productCount }, ...flatten(c.children ?? [], depth + 1)]);

@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 import { errorMessage, get, put } from '@/lib/api';
 import { money } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { templateGaps } from '@/lib/language-gaps';
+import { useLanguageCheck } from '@/components/admin/language-gaps';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -163,11 +165,13 @@ function Settings({ data, onSaved }: { data: KitResponse; onSaved: () => void })
   const [k, setK] = useState<Kit>(data.kit);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const languages = useLanguageCheck();
   useEffect(() => setK(data.kit), [data.kit]);
   const setCh = (i: number, p: Partial<Channel>) => setK({ ...k, channels: k.channels.map((c, j) => (j === i ? { ...c, ...p } : c)) });
   const setStep = (i: number, p: Partial<PlanStep>) => setK({ ...k, plan: k.plan.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const setTp = (i: number, p: Partial<Template>) => setK({ ...k, templates: k.templates.map((x, j) => (j === i ? { ...x, ...p } : x)) });
-  const save = async () => {
+  const save = () => languages.check(templateGaps(k.templates), commit);
+  const commit = async () => {
     setBusy(true);
     try {
       await put('/admin/recruitment', { kit: k });
@@ -177,6 +181,7 @@ function Settings({ data, onSaved }: { data: KitResponse; onSaved: () => void })
   };
   return (
     <>
+      {languages.dialog}
       <Card>
         <CardHeader title={t('General')} action={<Button onClick={save} loading={busy}><Save /> {t('Guardar')}</Button>} />
         <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">

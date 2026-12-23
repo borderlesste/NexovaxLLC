@@ -5221,5 +5221,17 @@
   "Cuenta en el total": "Konte nan total la",
   "El producto volvió al estado que tenía antes de suspenderlo, sin publicarse.": "Pwodwi a tounen nan eta li te ye anvan yo te sispann li, san li pa pibliye.",
   "No se puede cerrar todavía: los límites de este mes no encajan con los de {m}, que se cerró con la hora de {tz}. Algunos movimientos se contarían dos veces o quedarían fuera. Vuelve a poner esa zona en la configuración del cierre; no hace falta reabrir el mes cerrado.": "Li poko ka fèmen: limit mwa sa a pa koresponn ak limit {m}, ki te fèmen ak lè {tz}. Kèk mouvman t ap konte de fwa oswa rete deyò. Remete zòn sa a nan konfigirasyon fèmti a; ou pa bezwen relouvri mwa ki fèmen an.",
-  "Hasta (sin incluir)": "Jiska (san konte l)"
+  "Hasta (sin incluir)": "Jiska (san konte l)",
+"Pregunta {n}": "Kesyon {n}",
+"Respuesta {n}": "Repons {n}",
+"Título {n}": "Tit {n}",
+"Texto {n}": "Tèks {n}",
+"Título de «{a}»": "Tit «{a}»",
+"Mensaje «{a}»": "Mesaj «{a}»",
+"Faltan traducciones": "Gen tradiksyon ki manke",
+"Quien use un idioma que falta verá ese texto en otro idioma.": "Moun ki itilize yon lang ki manke ap wè tèks sa a nan yon lòt lang.",
+"Guardar de todos modos": "Sove kanmenm",
+"Volver y completar": "Tounen pou konplete",
+"Falta en: {a}": "Li manke nan: {a}",
+"Quienes usan esos idiomas verán el texto en español.": "Moun ki itilize lang sa yo ap wè tèks la an panyòl."
 }

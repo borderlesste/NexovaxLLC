@@ -5221,5 +5221,17 @@
   "Cuenta en el total": "Compté dans le total",
   "El producto volvió al estado que tenía antes de suspenderlo, sin publicarse.": "Le produit est revenu à l’état qu’il avait avant sa suspension, sans être publié.",
   "No se puede cerrar todavía: los límites de este mes no encajan con los de {m}, que se cerró con la hora de {tz}. Algunos movimientos se contarían dos veces o quedarían fuera. Vuelve a poner esa zona en la configuración del cierre; no hace falta reabrir el mes cerrado.": "Clôture impossible pour l’instant : les limites de ce mois ne correspondent pas à celles de {m}, clôturé avec l’heure de {tz}. Certains mouvements seraient comptés deux fois ou oubliés. Remettez ce fuseau dans la configuration de la clôture ; inutile de rouvrir le mois clôturé.",
-  "Hasta (sin incluir)": "Jusqu’au (non inclus)"
+  "Hasta (sin incluir)": "Jusqu’au (non inclus)",
+"Pregunta {n}": "Question {n}",
+"Respuesta {n}": "Réponse {n}",
+"Título {n}": "Titre {n}",
+"Texto {n}": "Texte {n}",
+"Título de «{a}»": "Titre de « {a} »",
+"Mensaje «{a}»": "Message « {a} »",
+"Faltan traducciones": "Traductions manquantes",
+"Quien use un idioma que falta verá ese texto en otro idioma.": "Les personnes qui utilisent une langue manquante verront ce texte dans une autre langue.",
+"Guardar de todos modos": "Enregistrer quand même",
+"Volver y completar": "Revenir et compléter",
+"Falta en: {a}": "Manquant en : {a}",
+"Quienes usan esos idiomas verán el texto en español.": "Les personnes qui utilisent ces langues verront le texte en espagnol."
 }
