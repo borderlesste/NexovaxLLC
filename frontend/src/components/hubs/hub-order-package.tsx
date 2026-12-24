@@ -80,7 +80,7 @@ function SendSteps({ so, onChanged }: { so: any; onChanged: () => void }) {
   );
 }
 
-function BuyerState({ k }: { k: any }) {
+function BuyerState({ k, refunded }: { k: any; refunded: boolean }) {
   const day = hubDay(k.deadline, k.hub.countryCode);
   if (k.status === 'CREATED') return <Note>{t('La tienda está preparando tu paquete. Te avisaremos cuando llegue al Hub.')}</Note>;
   if (k.status === 'SENT') return <Note>{t('Tu paquete va camino al Hub. Cuando llegue verás aquí el código para retirarlo.')}</Note>;
@@ -94,9 +94,9 @@ function BuyerState({ k }: { k: any }) {
       </>
     );
   if (k.status === 'DELIVERED') return <Note tone="green">{t('Retirado el {d}.', { d: fmtDateTime(k.deliveredAt) })}</Note>;
-  if (k.status === 'TO_RETURN') return <Note tone="amber">{t('El paquete no se retiró a tiempo y vuelve a la tienda. Si todavía lo quieres, escribe a soporte cuanto antes.')}</Note>;
-  if (k.status === 'RETURNED') return <Note tone="amber">{t('El paquete volvió a la tienda. Escribe a soporte para resolver tu compra.')}</Note>;
-  if (k.status === 'LOST') return <Note tone="red">{t('No encontramos tu paquete. Nuestro equipo lo está resolviendo contigo.')}</Note>;
+  if (k.status === 'TO_RETURN') return <Note tone="amber">{t('El paquete no se retiró a tiempo y vuelve a la tienda. Cuando la tienda lo reciba te devolvemos el dinero de los productos. Si todavía lo quieres, escribe a soporte cuanto antes.')}</Note>;
+  if (k.status === 'RETURNED') return <Note tone="amber">{refunded ? t('El paquete volvió a la tienda y ya te devolvimos el dinero.') : t('El paquete volvió a la tienda. Estamos devolviéndote el dinero: te avisaremos por correo.')}</Note>;
+  if (k.status === 'LOST') return <Note tone="red">{refunded ? t('No encontramos tu paquete y ya te devolvimos el dinero.') : t('No encontramos tu paquete. Estamos devolviéndote el dinero: te avisaremos por correo.')}</Note>;
   return null;
 }
 
@@ -135,7 +135,7 @@ export function HubOrderPackage({ so, role, blocked, onChanged }: { so: any; rol
       </div>
       <div className="mt-3 grid gap-5 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div className="space-y-3">
-          {role === 'customer' ? <BuyerState k={k} /> : role === 'seller' ? <SellerState so={so} blocked={blocked} onChanged={onChanged} /> : null}
+          {role === 'customer' ? <BuyerState k={k} refunded={so.cancellation?.status === 'REFUNDED'} /> : role === 'seller' ? <SellerState so={so} blocked={blocked} onChanged={onChanged} /> : null}
           {k.damaged && <p className="flex gap-2 rounded-lg bg-amber-50 p-3 text-amber-800"><AlertTriangle className="size-4 shrink-0" /> {t('El Hub anotó un daño en la caja:')} {k.conditionNote}</p>}
           {files.length > 0 && <div className="flex flex-wrap gap-2">{files.map((f: any) => <HubPhotoButton key={f.id} path={`${base}/${k.id}/files/${f.id}`} kind={f.kind} at={f.at} />)}</div>}
           {role === 'admin' && can('hubs') && <Button size="sm" variant="outline" asChild><Link href={`/admin/hubs/paquetes/${k.id}`}><Warehouse /> {t('Ver el paquete')}</Link></Button>}

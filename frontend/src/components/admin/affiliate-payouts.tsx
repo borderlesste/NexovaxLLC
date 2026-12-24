@@ -5,7 +5,8 @@ import { Handshake } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { money } from '@/lib/utils';
-import { countryName, t } from '@/lib/i18n';
+import { t } from '@/lib/i18n';
+import { payoutDestination } from '@/lib/payout-profile';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
@@ -33,11 +34,7 @@ export function AffiliatePayouts() {
       setBusy(false);
     }
   };
-  const dest = (p: any) =>
-    !p ? <span className="text-red-600">{t('Sin método de cobro registrado')}</span>
-    : p.method === 'PAYPAL' ? <>PayPal · {p.paypalEmail}</>
-    : p.method !== 'BANK' ? <>{({ WISE: 'Wise', PAYONEER: 'Payoneer', ZELLE: 'Zelle', SKRILL: 'Skrill' } as Record<string, string>)[p.method] ?? p.method} · {p.bank?.account} · {p.bank?.holderName}</>
-    : <>{p.bank?.bankName} · {p.bank?.holderName} · ****{String(p.bank?.accountNumber ?? '').slice(-4)} · {countryName(p.bank?.country)}</>;
+  const dest = (p: any) => (p ? payoutDestination(p) : <span className="text-red-600">{t('Sin método de cobro registrado')}</span>);
   return (
     <Card className="mt-5" data-affiliate-payouts>
       <CardHeader icon={<Handshake />} title={t('Pagos a afiliados')} subtitle={t('Comisiones disponibles (ya se descontaron a cada tienda). Envía el dinero y registra la referencia.')} />

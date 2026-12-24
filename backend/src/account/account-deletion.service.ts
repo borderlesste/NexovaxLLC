@@ -6,6 +6,7 @@ import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import { StripeService } from '../payments/stripe.service';
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { HubMoneyService } from '../hubs/hub-money.service';
 import { HubsService } from '../hubs/hubs.service';
 import { config } from '../config';
 
@@ -17,6 +18,7 @@ export const BLOCKER_LABEL: Record<string, string> = {
   PAYOUTS_IN_PROGRESS: 'Su tienda tiene retiros en proceso.',
   STAFF_ROLES: 'Es parte del equipo del marketplace (quítale los roles de staff primero).',
   HUB_OPEN: 'Tiene un Hub sin cerrar.',
+  HUB_MONEY: 'Su Hub tiene dinero por cobrar o una deuda sin resolver.',
 };
 
 /**
@@ -34,11 +36,16 @@ export class AccountDeletionService {
     private readonly mail: MailService,
     private readonly notifications: NotificationsService,
     private readonly hubs: HubsService,
+    private readonly hubMoney: HubMoneyService,
   ) {}
 
   private async blockers(userId: string) {
     const r = await this.db.one<{ b: { code: string; count: number }[] }>(`select public.nx_account_deletion_blockers($1) as b`, [userId]);
-    const list = [...(r?.b ?? []), ...((await this.hubs.blocksAccountDeletion(userId)) ? [{ code: 'HUB_OPEN', count: 1 }] : [])];
+    const list = [
+      ...(r?.b ?? []),
+      ...((await this.hubs.blocksAccountDeletion(userId)) ? [{ code: 'HUB_OPEN', count: 1 }] : []),
+      ...((await this.hubMoney.pending(userId)) ? [{ code: 'HUB_MONEY', count: 1 }] : []),
+    ];
     return list.map((x) => ({ ...x, label: BLOCKER_LABEL[x.code] ?? x.code }));
   }
 

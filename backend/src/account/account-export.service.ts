@@ -67,6 +67,20 @@ export class AccountExportService {
     }
   }
 
+  /** What the person's Hub earned, was paid and owed. */
+  private async hubMoney(userId: string) {
+    const on = await this.db.many<{ ok: boolean }>(`select to_regclass('public.nx_hub_earnings') is not null and to_regclass('public.nx_hub_movements') is not null as ok`).catch(() => []);
+    if (!on[0]?.ok) return {};
+    return {
+      hubEarnings: await this.section('hubEarnings', `select jsonb_build_object('hub', 'HUB-' || h.public_number, 'fee', e.fee, 'sharePercent', e.share_percent, 'amount', e.hub_amount, 'currency', e.currency_code,
+                 'availableAt', e.available_at, 'createdAt', e.created_at) as row
+            from public.nx_hub_earnings e join public.nx_hubs h on h.id = e.hub_id where h.user_id = $1 order by e.created_at desc limit $2`, userId),
+      hubMovements: await this.section('hubMovements', `select jsonb_build_object('hub', 'HUB-' || h.public_number, 'number', 'HM-' || m.public_number, 'kind', m.kind, 'amount', m.amount, 'currency', m.currency_code,
+                 'method', m.method, 'destination', m.destination, 'reference', m.reference, 'createdAt', m.created_at) as row
+            from public.nx_hub_movements m join public.nx_hubs h on h.id = m.hub_id where h.user_id = $1 order by m.created_at desc limit $2`, userId),
+    };
+  }
+
   /** Hub applications, with the declaration accepted each time, and the Hub itself. Left out while that module is not installed. */
   private async hubs(userId: string) {
     const on = await this.db.many<{ ok: boolean }>(`select to_regclass('public.nx_hub_applications') is not null and to_regclass('public.nx_hubs') is not null as ok`).catch(() => []);
@@ -80,6 +94,7 @@ export class AccountExportService {
                  'hub', (select jsonb_build_object('number', 'HUB-' || h.public_number, 'status', h.status, 'approvedAt', h.approved_at, 'currency', h.currency_code,
                                                    'maxPackageValue', h.max_package_value, 'maxHeldValue', h.max_held_value) from public.nx_hubs h where h.application_id = a.id)) as row
             from public.nx_hub_applications a where a.user_id = $1 order by a.created_at desc limit $2`, userId),
+      ...(await this.hubMoney(userId)),
     };
   }
 

@@ -4,7 +4,7 @@ import { ORDER_PREFIX } from '../common/refs';
 import { affiliatePaymentsSql } from './affiliate-payments.sql';
 
 /** Every kind of money movement that carries a bank reference typed by the team. */
-export const BANK_REFERENCE_TYPES = ['SELLER_PAYOUT', 'PAYOUT_BATCH', 'AFFILIATE_PAYOUT', 'TAX_REMITTANCE', 'CUSTOMER_TRANSFER', 'SELLER_DEBT_PAYMENT'] as const;
+export const BANK_REFERENCE_TYPES = ['SELLER_PAYOUT', 'PAYOUT_BATCH', 'AFFILIATE_PAYOUT', 'TAX_REMITTANCE', 'CUSTOMER_TRANSFER', 'SELLER_DEBT_PAYMENT', 'HUB_PAYOUT', 'HUB_DEBT_PAYMENT'] as const;
 export type BankReferenceType = (typeof BANK_REFERENCE_TYPES)[number];
 
 export type BankReferenceRow = {
@@ -31,11 +31,12 @@ const MAX_ROWS = 500;
 /**
  * Admin → Referencias bancarias: one list of every bank reference recorded in the marketplace, in and out:
  * seller payouts paid one by one, payout batches, affiliate payments, tax remittances, customer bank
- * transfers confirmed by finance and payments of store debt. Read only; each row links to its source.
+ * transfers confirmed by finance, payments of store debt and payments to and from pickup points (Hubs). Read only; each row links to its source.
  */
 @Injectable()
 export class BankReferencesService {
   private batchesReady = false;
+  private hubsReady = false;
 
   constructor(private readonly db: DbService) {}
 
@@ -44,6 +45,13 @@ export class BankReferencesService {
     const r = await this.db.one<{ ok: boolean }>(`select to_regclass('public.nx_payout_batches') is not null as ok`);
     this.batchesReady = !!r?.ok;
     return this.batchesReady;
+  }
+
+  private async hasHubs() {
+    if (this.hubsReady) return true;
+    const r = await this.db.one<{ ok: boolean }>(`select to_regclass('public.nx_hub_movements') is not null as ok`);
+    this.hubsReady = !!r?.ok;
+    return this.hubsReady;
   }
 
   async list(q: { type?: string; q?: string; from?: string; to?: string }) {
@@ -91,6 +99,13 @@ export class BankReferencesService {
                    where i.batch_id = b.id and i.status = 'PAID' and bp.status = 'PAID'
                      and not exists (select 1 from public.payout_attempts t where t.payout_id = i.payout_id and t.environment = 'TEST')), 0) else 0 end
            from public.nx_payout_batches b where b.bank_reference is not null`,
+      );
+    if (await this.hasHubs())
+      // Admin → Hubs → Pagos: what was paid to a pickup point and what it paid back.
+      parts.push(
+        `select m.id::text, case m.kind when 'PAYOUT' then 'HUB_PAYOUT' else 'HUB_DEBT_PAYMENT' end, case m.kind when 'PAYOUT' then 'OUT' else 'IN' end, m.created_at, m.reference, h.name, h.id::text,
+                m.amount, m.currency_code, 'HM-' || m.public_number, h.application_id::text, 'POSTED', ${who('m.created_by')}, null, m.amount
+           from public.nx_hub_movements m join public.nx_hubs h on h.id = m.hub_id where m.kind in ('PAYOUT', 'DEBT_PAYMENT')`,
       );
     const rows = await this.db.many<any>(
       `select * from (${parts.join('\n union all\n')}) x

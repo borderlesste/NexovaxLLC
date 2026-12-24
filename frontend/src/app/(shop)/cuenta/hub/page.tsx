@@ -9,6 +9,7 @@ import { t } from '@/lib/i18n';
 import { fmtDate, money, num } from '@/lib/utils';
 import { hubReasonText, hubStatus } from '@/lib/hubs';
 import { HubForm } from '@/components/hubs/hub-form';
+import { HubMoneyLink } from '@/components/hubs/hub-money';
 import { WeekHoursList } from '@/components/week-hours';
 import { cityLine } from '@/components/shop/geo-fields';
 import { Badge } from '@/components/ui/badge';
@@ -25,7 +26,7 @@ function PointData({ p }: { p: any }) {
   return (
     <>
       <Row label={t('Dirección')}>{p.addressLine}, {p.sector}<br /><span className="font-normal text-muted">{cityLine(p)}{p.reference ? ` · ${p.reference}` : ''}</span></Row>
-      <Row label={t('Responsable')}>{p.contactName}<br /><span className="font-normal text-muted">{p.phone}</span></Row>
+      <Row label={t('Responsable del punto')}>{p.contactName}<br /><span className="font-normal text-muted">{p.phone}</span></Row>
       <Row label={t('Capacidad')}>{t('{n} paquetes', { n: num(p.capacityPackages) })}</Row>
       <div><dt className="text-muted">{t('Horario del punto')}</dt><dd className="max-w-64"><WeekHoursList value={p.hours} /></dd></div>
     </>
@@ -49,7 +50,7 @@ function HubCard({ hub }: { hub: any }) {
           <Row label={t('Valor máximo guardado a la vez')}>{money(hub.maxHeldValue, hub.currency)}</Row>
         </dl>
         {panel ? (
-          <Button asChild><Link href="/cuenta/hub/paquetes" data-hub-open>{pending ? t('Paquetes de tu Hub ({n})', { n: pending }) : t('Paquetes y datos de tu punto')} <ChevronRight /></Link></Button>
+          <div className="flex flex-wrap gap-2"><Button asChild><Link href="/cuenta/hub/paquetes" data-hub-open>{pending ? t('Paquetes de tu Hub ({n})', { n: pending }) : t('Paquetes y datos de tu punto')} <ChevronRight /></Link></Button><HubMoneyLink /></div>
         ) : <p className="text-xs text-muted">{t('Para cambiar algún dato, escríbenos desde Mis reportes.')}</p>}
       </div>
     </Card>
@@ -90,7 +91,7 @@ export default function MyHubPage() {
         <p className="text-muted">{t('Un Hub es un negocio de confianza que recibe, guarda y entrega paquetes de NexovaX a sus vecinos, siempre dentro del mismo país.')}</p>
       </div>
       {working && <HubCard hub={hub} />}
-      {!working && hub?.status === 'CLOSED' && <p className="rounded-xl bg-surface p-4 text-sm"><b>{t('Tu Hub {a} está cerrado.', { a: hub.number })}</b> {hub.statusReason}</p>}
+      {!working && hub?.status === 'CLOSED' && <div className="space-y-3 rounded-xl bg-surface p-4 text-sm"><p><b>{t('Tu Hub {a} está cerrado.', { a: hub.number })}</b> {hub.statusReason}</p><HubMoneyLink /></div>}
       {pending && (
         <Card data-hub-pending>
           <CardHeader icon={<Clock />} title={app.pointName} subtitle={t('Enviada el {d}', { d: fmtDate(app.submittedAt) })} action={<Badge tone="amber">{t('En revisión')}</Badge>} />

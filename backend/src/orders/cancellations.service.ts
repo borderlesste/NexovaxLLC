@@ -143,12 +143,7 @@ export class CancellationsService {
     if (!c) throw notFound('Pedido');
     if (c.status === 'REFUNDED') return this.view(id, 'staff');
     if (c.status !== 'APPROVED') throw conflict('CANCELLATION_NOT_APPROVED', 'La cancelación aún no está aprobada.');
-    const pay = await this.db.one(
-      `select p.id, p.provider_code, p.environment, pc.external_charge_id
-         from public.payments p left join lateral (select external_charge_id from public.payment_charges x where x.payment_id = p.id order by x.created_at desc limit 1) pc on true
-        where p.order_id = $1 and p.status in ('PAID','PARTIALLY_REFUNDED') order by p.created_at desc limit 1`,
-      [c.order_id],
-    );
+    const pay = await this.payment(c.order_id);
     if (!pay) throw conflict('PAYMENT_NOT_FOUND', 'No se encontró el pago original del pedido.');
     const policy = await this.policies.resolve(c.seller_id);
     const identity = `cancellation-refund:${id}`;
@@ -156,12 +151,7 @@ export class CancellationsService {
     const corr: string = prior?.correlation_id ?? randomUUID();
     try {
       const refundId: string = await this.db.tx(async (tx) => {
-        const rid = (await this.db.one(`select public.nx_create_cancellation_refund($1,$2,$3,$4,$5,$6) as id`, [id, pay.id, policy.versionId, user.id, identity, corr], tx))!.id;
-        const st = (await this.db.one(`select status from public.refunds where id = $1`, [rid], tx))!.status;
-        if (['REQUESTED', 'APPROVAL_REQUIRED', 'FAILED'].includes(st)) await this.db.exec(`select public.approve_refund($1,$2)`, [rid, user.id], tx);
-        const st2 = (await this.db.one(`select status from public.refunds where id = $1`, [rid], tx))!.status;
-        if (st2 === 'APPROVED') await this.db.exec(`select public.start_refund_processing($1)`, [rid], tx);
-        return rid;
+        return this.startRefund(tx, { id, paymentId: pay.id, policyId: policy.versionId, actorId: user.id, identity, corr });
       });
       const r = await this.db.one(`select status, refund_amount::text as amount, currency_code from public.refunds where id = $1`, [refundId]);
       let providerId: string | null = null;
@@ -205,6 +195,48 @@ export class CancellationsService {
     this.stripeTax.fireRefunds(c.order_id);
     this.mail.fire(() => this.mail.orderCancellationEvent(id, 'REFUNDED'));
     return this.view(id, 'staff');
+  }
+
+  /** The payment of an order that can be refunded, with the provider's charge. */
+  payment(orderId: string, c?: PoolClient) {
+    return this.db.one<{ id: string; provider_code: string; environment: string | null; external_charge_id: string | null }>(
+      `select p.id, p.provider_code, p.environment, pc.external_charge_id
+         from public.payments p left join lateral (select external_charge_id from public.payment_charges x where x.payment_id = p.id order by x.created_at desc limit 1) pc on true
+        where p.order_id = $1 and p.status in ('PAID','PARTIALLY_REFUNDED') order by p.created_at desc limit 1`,
+      [orderId],
+      c,
+    );
+  }
+
+  private async startRefund(tx: PoolClient, r: { id: string; paymentId: string; policyId: string; actorId: string; identity: string; corr: string }): Promise<string> {
+    const rid = (await this.db.one(`select public.nx_create_cancellation_refund($1,$2,$3,$4,$5,$6) as id`, [r.id, r.paymentId, r.policyId, r.actorId, r.identity, r.corr], tx))!.id;
+    const st = (await this.db.one(`select status from public.refunds where id = $1`, [rid], tx))!.status;
+    if (['REQUESTED', 'APPROVAL_REQUIRED', 'FAILED'].includes(st)) await this.db.exec(`select public.approve_refund($1,$2)`, [rid, r.actorId], tx);
+    const st2 = (await this.db.one(`select status from public.refunds where id = $1`, [rid], tx))!.status;
+    if (st2 === 'APPROVED') await this.db.exec(`select public.start_refund_processing($1)`, [rid], tx);
+    return rid;
+  }
+
+  /**
+   * Books the whole refund of an approved cancellation inside the caller's transaction and undoes it: whatever the
+   * database would refuse shows up here, before any money is asked back from the payment provider.
+   */
+  async rehearse(c: PoolClient, user: RequestUser, id: string) {
+    const x = await this.db.one(`select order_id, seller_id, refund_id from public.nx_order_cancellations where id = $1`, [id], c);
+    if (!x) throw notFound('Pedido');
+    if (x.refund_id) return; // already started once: it passed
+    const pay = await this.payment(x.order_id, c);
+    if (!pay) throw conflict('PAYMENT_NOT_FOUND', 'No se encontró el pago original del pedido.');
+    const policy = await this.policies.resolve(x.seller_id);
+    const corr = randomUUID();
+    await this.db.exec('savepoint refund_rehearsal', [], c);
+    const refundId = await this.startRefund(c, { id, paymentId: pay.id, policyId: policy.versionId, actorId: user.id, identity: `refund-rehearsal:${id}:${corr}`, corr });
+    const ref = testRefundReference(refundId);
+    await this.db.exec(`select public.execute_referral_refund($1,$2,$3,$4,$5,null)`, [refundId, user.id, corr, ref.providerId, ref.providerStatus], c);
+    await this.db.exec(`select public.nx_finish_order_cancellation($1)`, [id], c);
+    await this.db.exec('set constraints all immediate', [], c);
+    await this.db.exec('rollback to savepoint refund_rehearsal', [], c);
+    await this.db.exec('release savepoint refund_rehearsal', [], c);
   }
 
   /**
@@ -343,6 +375,11 @@ export class CancellationsService {
   private async undoFulfillment(c: PoolClient, sellerOrderId: string, actor: string, cancellationId: string) {
     const fs = await this.db.many(`select id from public.fulfillments where seller_order_id = $1 and status <> 'CANCELLED'`, [sellerOrderId], c);
     for (const f of fs) await this.db.exec(`select public.cancel_fulfillment($1)`, [f.id], c);
+    await this.restock(c, sellerOrderId, actor, cancellationId);
+  }
+
+  /** Puts every unit of the store's part back in stock, where it was shipped from. */
+  async restock(c: PoolClient, sellerOrderId: string, actor: string, cancellationId: string) {
     const lines = await this.db.many(
       // One row per order item: an item split across several shipping groups / locations must be
       // restocked once with its quantity, not once per group (that would create phantom stock).

@@ -54,7 +54,7 @@ export function HubDeliverySettings({ overview }: { overview: any }) {
               <Checkbox key={c} disabled={!d.payoutsReady && !v.countries.includes(c)} checked={v.countries.includes(c)} label={countryName(c)} onChange={(on) => setV({ ...v, countries: overview.countries.filter((x: string) => (x === c ? on : v.countries.includes(x))) })} />
             ))}
           </div>
-          {!d.payoutsReady && <p className="mt-3 flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800" data-hub-payouts-pending><AlertTriangle className="size-4 shrink-0" /> {t('Todavía no se puede encender: falta la etapa que registra y paga la parte de cada Hub. Los demás valores ya puedes dejarlos listos.')}</p>}
+          {!d.payoutsReady && <p className="mt-3 flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800" data-hub-payouts-pending><AlertTriangle className="size-4 shrink-0" /> {d.money?.ready ? t('Todavía no se puede encender: faltan las tres confirmaciones de «Dinero de los Hubs». Los demás valores ya puedes dejarlos listos.') : t('Todavía no se puede encender: falta la etapa que registra y paga la parte de cada Hub. Los demás valores ya puedes dejarlos listos.')}</p>}
         </div>
         <div>
           <p className="font-semibold">{t('Tarifa que paga el comprador por paquete')}</p>

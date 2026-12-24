@@ -8,6 +8,7 @@ import { errorMessage, get, post } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { fmtDateTime, money } from '@/lib/utils';
 import { hubAddressLine, hubAttentionLabel, hubDay, hubPackageEventLabel, hubPackageStatus, hubSizeLabel } from '@/lib/hubs';
+import { HubPackageMoney } from '@/components/hubs/hub-money-admin';
 import { HubPhotoButton } from '@/components/hubs/hub-photo';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { WeekHoursList } from '@/components/week-hours';
@@ -47,14 +48,15 @@ export default function HubPackagePage({ params }: { params: Promise<{ id: strin
     ['DELIVER', t('Confirmar la entrega sin código'), <PackageCheck key="i" />, t('Solo si comprobaste que el comprador ya tiene el paquete. El pedido queda como entregado y no se puede deshacer.')],
     ['SEND_BACK', t('Devolver a la tienda'), <Undo2 key="i" />, t('El código del comprador deja de servir y la tienda recibe uno para recogerlo en el Hub.')],
     ['CONFIRM_RETURN', t('Confirmar que la tienda lo recogió'), <Undo2 key="i" />, t('Úsalo si la tienda ya tiene el paquete y no se pudo registrar con su código.')],
-    ['LOST', t('Marcar como perdido'), <PackageX key="i" />, t('No se puede deshacer. No reembolsa al comprador: ese pago hay que resolverlo aparte.')],
+    ['LOST', t('Marcar como perdido'), <PackageX key="i" />, k.money === undefined || k.money === null ? t('No se puede deshacer. No reembolsa al comprador: ese pago hay que resolverlo aparte.') : t('No se puede deshacer. Después devuélvele el dinero al comprador desde esta misma página.')],
   ];
   const chosen = actions.find(([a]) => a === action);
+  const refreshLists = () => { for (const x of ['admin-hub-packages', 'admin-hubs-overview', 'admin-hub-money', 'admin-attention', 'admin-order']) void qc.invalidateQueries({ queryKey: [x] }); };
   const run = async () => {
     setBusy(true);
     try {
       qc.setQueryData(key, await post(`/admin/hub-packages/${id}/action`, { action, note: note.trim() || undefined, ...(action === 'EXTEND' ? { days: Number(days) } : {}) }));
-      for (const x of ['admin-hub-packages', 'admin-hubs-overview', 'admin-attention', 'admin-order']) void qc.invalidateQueries({ queryKey: [x] });
+      refreshLists();
       toast.success(t('Paquete actualizado.'));
       setAction(null);
     } catch (e) {
@@ -97,7 +99,7 @@ export default function HubPackagePage({ params }: { params: Promise<{ id: strin
             {k.files.length > 0 && <div className="flex flex-wrap gap-2 border-t border-line px-5 py-4">{k.files.map((f: any) => <HubPhotoButton key={f.id} path={`/admin/hub-packages/${id}/files/${f.id}`} kind={f.kind} at={f.at} />)}</div>}
           </Card>
           <Card>
-            <CardHeader icon={<History />} title={t('Registro')} subtitle={t('Cada paso, con quién lo hizo y cuándo. No se puede modificar.')} />
+            <CardHeader icon={<History />} title={t('Historial')} subtitle={t('Cada paso, con quién lo hizo y cuándo. No se puede modificar.')} />
             <ul className="divide-y divide-line text-sm" data-hub-package-events>
               {k.events.map((e: any, i: number) => (
                 <li key={i} className="flex justify-between gap-3 px-5 py-2.5">
@@ -116,11 +118,12 @@ export default function HubPackagePage({ params }: { params: Promise<{ id: strin
               {!available.length && <p className="text-sm text-muted">{t('No hay nada que resolver en este paquete.')}</p>}
             </div>
           </Card>
+          {k.money && <HubPackageMoney k={k} onChanged={(d) => { if (d) qc.setQueryData(key, d); else void q.refetch(); refreshLists(); }} />}
           <Card>
             <CardHeader icon={<Warehouse />} title={`${k.hub.name} · ${k.hub.number}`} />
             <dl className="space-y-3 p-5 text-sm">
               <Row label={t('Dirección')}>{hubAddressLine(k.place)}{k.place.reference && <span className="block font-normal text-muted">{k.place.reference}</span>}</Row>
-              <Row label={t('Responsable')}>{k.place.contactName}<br /><a className="text-brand-700 hover:underline" href={`tel:${k.place.phone}`}>{k.place.phone}</a></Row>
+              <Row label={t('Responsable del punto')}>{k.place.contactName}<br /><a className="text-brand-700 hover:underline" href={`tel:${k.place.phone}`}>{k.place.phone}</a></Row>
               <div><dt className="text-muted">{t('Horario del punto')}</dt><dd className="max-w-64"><WeekHoursList value={k.place.hours} /></dd></div>
             </dl>
           </Card>

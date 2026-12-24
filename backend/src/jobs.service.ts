@@ -14,6 +14,7 @@ import { RecommendationsService } from './analytics/recommendations.service';
 import { PoliciesService } from './account/policies.service';
 import { StripeTaxService } from './tax/stripe-tax.service';
 import { IdentityVerificationService } from './seller/identity-verification.service';
+import { HubMoneyService } from './hubs/hub-money.service';
 import { HubPackagesService } from './hubs/hub-packages.service';
 import { HubsService } from './hubs/hubs.service';
 import { DataRetentionService } from './account/data-retention.service';
@@ -65,6 +66,7 @@ export class JobsService {
     private readonly productVideos: ProductVideoService,
     private readonly hubs: HubsService,
     private readonly hubPackages: HubPackagesService,
+    private readonly hubMoney: HubMoneyService,
   ) {}
 
   /** Product videos whose upload was started but never finished leave Storage. */
@@ -333,6 +335,24 @@ export class JobsService {
     return this.run('hubPackages', 15, async () => {
       const n = await this.hubPackages.tick();
       return n ? `Hub packages updated: ${n}` : null;
+    });
+  }
+
+  /** Fee of the packages that ended, refunds to finish and debts to take from a Hub's balance. */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  hubMoneyTick() {
+    return this.run('hubMoney', 15, async () => {
+      const n = await this.hubMoney.tick();
+      return n ? `Hub money updated: ${n}` : null;
+    });
+  }
+
+  /** The balance of each Hub must match the ledger. */
+  @Cron(CronExpression.EVERY_DAY_AT_5AM)
+  hubMoneyCheck() {
+    return this.run('hubMoneyCheck', 60, async () => {
+      const wrong = await this.hubMoney.check();
+      return wrong.length ? `Hub balances that do not match the ledger: ${wrong.join(', ')}` : null;
     });
   }
 

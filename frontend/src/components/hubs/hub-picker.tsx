@@ -7,7 +7,7 @@ import { hubAddressLine, hubSizeLabel, type HubPlace, type HubSize } from '@/lib
 import { WeekHoursList } from '@/components/week-hours';
 import { Input } from '@/components/ui/input';
 
-export type HubOption = { code: string; amount: string; hub: HubPlace & { id: string; size: HubSize; storageDays: number } };
+export type HubOption = { code: string; amount: string; hub: HubPlace & { id: string; size: HubSize; storageDays: number; feeKept?: boolean } };
 /** From this many points on, the list gets a search box. */
 const SEARCH_FROM = 7;
 const plain = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -20,7 +20,7 @@ export function HubPicker({ name, options, selected, currency, startOpen, onSele
   const chosen = options.find((o) => o.code === selected);
   const [open, setOpen] = useState(!!startOpen || !!chosen);
   const [q, setQ] = useState('');
-  const { size, storageDays } = options[0].hub;
+  const { size, storageDays, feeKept } = options[0].hub;
   const list = q.trim() ? options.filter(({ hub: h }) => plain([h.name, h.sector, h.city, h.region, h.addressLine].filter(Boolean).join(' ')).includes(plain(q.trim()))) : options;
   return (
     <div className={cn('rounded-xl border', chosen ? 'border-brand-400 bg-brand-50/60 ring-1 ring-brand-200' : 'border-line')} data-hub-picker>
@@ -35,7 +35,7 @@ export function HubPicker({ name, options, selected, currency, startOpen, onSele
       </button>
       {open && (
         <div className="space-y-3 border-t border-line p-4">
-          <p className="text-xs text-muted">{t('Es un negocio de confianza que guarda tu paquete ({size}). Cuando llegue te damos un código de 6 números y tendrás {n} días para retirarlo.', { size: hubSizeLabel(size).toLowerCase(), n: storageDays })}</p>
+          <p className="text-xs text-muted">{t('Es un negocio de confianza que guarda tu paquete ({size}). Cuando llegue te damos un código de 6 números y tendrás {n} días para retirarlo.', { size: hubSizeLabel(size).toLowerCase(), n: storageDays })}{feeKept && Number(options[0].amount) > 0 ? ` ${t('Si no lo retiras a tiempo, te devolvemos los productos pero no la tarifa del Hub.')}` : ''}</p>
           {options.length >= SEARCH_FROM && (
             <Input icon={<Search />} value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Buscar por ciudad, sector o nombre')} aria-label={t('Buscar por ciudad, sector o nombre')} />
           )}

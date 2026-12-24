@@ -4,6 +4,16 @@
  * translateFrHt; sentences with embedded values come from PATTERNS in i18n-extra.ts (5th column).
  */
 export const PT: Record<string, string> = {
+  "Su Hub tiene dinero por cobrar o una deuda sin resolver.": "O Hub dela tem dinheiro a receber ou uma dívida pendente.",
+  "Falta aplicar la migración del dinero de los Hubs (20261224070000).": "Falta aplicar a migração do dinheiro dos Hubs (20261224070000).",
+  "Todavía no se puede abrir un país: completa primero las comprobaciones en Dinero de los Hubs.": "Ainda não é possível abrir um país: complete primeiro as confirmações em Dinheiro dos Hubs.",
+  "Este Hub no tiene dinero disponible para pagar.": "Este Hub não tem dinheiro disponível para pagar.",
+  "Este Hub todavía no indicó cómo quiere cobrar.": "Este Hub ainda não informou como quer receber.",
+  "No puedes cobrarle al Hub más que el valor del paquete.": "Você não pode cobrar do Hub mais do que o valor do pacote.",
+  "El monto supera lo que el Hub debe.": "O valor é maior do que o Hub deve.",
+  "Ya registraste un movimiento de este Hub con esa referencia.": "Você já registrou um movimento deste Hub com essa referência.",
+  "Este pedido ya tiene una devolución: resuélvela desde Devoluciones.": "Este pedido já tem uma devolução: resolva-a em Devoluções.",
+  "Este pedido ya tiene una cancelación en curso: resuélvela desde Solicitudes.": "Este pedido já tem um cancelamento em andamento: resolva-o em Solicitações.",
   "Falta aplicar la migración de los paquetes de los Hubs (20261224050000).": "Falta aplicar a migração dos pacotes dos Hubs (20261224050000).",
   "Este Hub tiene paquetes pendientes: no se puede cerrar ni cambiar su dirección hasta terminarlos.": "Este Hub tem pacotes pendentes: não é possível encerrá-lo nem mudar o endereço até terminá-los.",
   "Este envío va por un Hub: se actualiza cuando el Hub lo recibe y lo entrega con el código del comprador.": "Este envio passa por um Hub: ele é atualizado quando o Hub o recebe e o entrega com o código do comprador.",
@@ -11,7 +21,6 @@ export const PT: Record<string, string> = {
   "El paquete para el Hub se está preparando. Inténtalo de nuevo en un momento.": "O pacote para o Hub está sendo preparado. Tente novamente em instantes.",
   "El Hub que eligió el comprador no está recibiendo paquetes ahora. No lo envíes y escribe a soporte.": "O Hub escolhido pelo comprador não está recebendo pacotes agora. Não o envie e escreva para o suporte.",
   "Antes de enviarlo, escribe el código en la caja y sube una foto donde se lea.": "Antes de enviar, escreva o código na caixa e envie uma foto em que ele possa ser lido.",
-  "La entrega en Hub todavía no se puede encender: falta el pago a los Hubs.": "A entrega em Hub ainda não pode ser ligada: falta o pagamento aos Hubs.",
   "El recordatorio debe salir antes de que termine el plazo de espera.": "O lembrete precisa sair antes do fim do prazo de espera.",
   "Sube una foto de la caja donde se lea el código.": "Envie uma foto da caixa em que o código possa ser lido.",
   "Este paquete ya fue enviado: la foto no se puede cambiar.": "Este pacote já foi enviado: a foto não pode ser alterada.",

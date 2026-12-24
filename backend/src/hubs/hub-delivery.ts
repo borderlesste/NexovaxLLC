@@ -15,12 +15,6 @@ export const HUB_OPTION_PREFIX = 'HUB:';
 export const hubOptionCode = (hubId: string) => `${HUB_OPTION_PREFIX}${hubId}`;
 export const isHubOption = (code: string | null | undefined): code is string => !!code && code.startsWith(HUB_OPTION_PREFIX);
 
-/**
- * A Hub charges for every package it hands over. Until its share can be recorded and paid, no country can be
- * opened: orders would be accepted that nobody can settle with the Hub.
- */
-export const HUB_PAYOUTS_READY = false;
-
 /** Where the Hub's days start and end. */
 export const HUB_TIMEZONE: Record<string, string> = { DO: 'America/Santo_Domingo', HT: 'America/Port-au-Prince' };
 
@@ -68,13 +62,14 @@ const inside = (v: unknown, [min, max]: Range) => Number.isFinite(num(v)) && num
 const cents = (v: unknown, r: Range, def: number) => (inside(v, r) ? Math.round(num(v) * 100) / 100 : def);
 const whole = (v: unknown, r: Range, def: number) => (inside(v, r) ? Math.round(num(v)) : def);
 
-export function normalizeHubDelivery(v: unknown, payoutsReady = HUB_PAYOUTS_READY): HubDeliverySettings {
+/** `open`: the launch checks of the Hubs' money are complete (hubLaunchReady). Without them no country counts, whatever was saved. */
+export function normalizeHubDelivery(v: unknown, open = false): HubDeliverySettings {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<HubDeliverySettings>;
   const d = DEFAULT_HUB_DELIVERY;
   const L = HUB_DELIVERY_LIMITS;
   const storageDays = whole(o.storageDays, L.storageDays, d.storageDays);
   return {
-    countries: payoutsReady && Array.isArray(o.countries) ? HUB_COUNTRIES.filter((c) => (o.countries as string[]).includes(c)) : [],
+    countries: open && Array.isArray(o.countries) ? HUB_COUNTRIES.filter((c) => (o.countries as string[]).includes(c)) : [],
     sizes: Object.fromEntries(HUB_SIZES.map((s) => {
       const t = (o.sizes?.[s] ?? {}) as Partial<HubFeeTerms>;
       const min = cents(t.min, L.amount, d.sizes[s].min);
@@ -90,13 +85,13 @@ export function normalizeHubDelivery(v: unknown, payoutsReady = HUB_PAYOUTS_READ
 }
 
 /** Message for the admin when a value is out of range (null = valid). */
-export function invalidHubDelivery(v: unknown, payoutsReady = HUB_PAYOUTS_READY): string | null {
+export function invalidHubDelivery(v: unknown, open = false): string | null {
   if (!v || typeof v !== 'object') return 'Configuración de los Hubs inválida.';
   const o = v as Partial<HubDeliverySettings>;
   const L = HUB_DELIVERY_LIMITS;
   if (!Array.isArray(o.countries) || o.countries.some((c) => !(HUB_COUNTRIES as readonly string[]).includes(c)))
     return 'Los Hubs solo pueden abrirse en República Dominicana y Haití.';
-  if (o.countries.length && !payoutsReady) return 'La entrega en Hub todavía no se puede encender: falta el pago a los Hubs.';
+  if (o.countries.length && !open) return 'Todavía no se puede abrir un país: completa primero las comprobaciones en Dinero de los Hubs.';
   for (const s of HUB_SIZES) {
     const t = o.sizes?.[s];
     if (!t || !inside(t.percent, L.percent)) return `El porcentaje de la tarifa debe estar entre ${L.percent[0]} y ${L.percent[1]}.`;
@@ -184,6 +179,8 @@ export interface HubOffer {
   hours: HoursRange[];
   size: HubSize;
   storageDays: number;
+  /** The fee is not refunded when the buyer does not collect the package in time. */
+  feeKept: boolean;
 }
 
 export const HUB_DELIVERY_TABLES = ['nx_product_hub_size', 'nx_hub_checkout_choices', 'nx_hub_packages', 'nx_hub_package_files', 'nx_hub_package_events'];

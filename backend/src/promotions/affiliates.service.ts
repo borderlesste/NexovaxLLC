@@ -271,7 +271,7 @@ export class AffiliatesService {
 
   // ------------------------------------------------------------------ affiliate dashboard
   async dashboard(user: RequestUser) {
-    const [links, earnings, balances, profile] = await Promise.all([
+    const [links, earnings, balances, payoutProfile] = await Promise.all([
       this.db.many(
         `select rc.code::text as code, nsp.seller_id, s.slug, coalesce(ssp.display_name, s.slug) as store, p.status, p.attribution_window_days,
                 (select d.percentage_rate::text from public.business_rule_versions v join public.referral_rule_definitions d on d.rule_version_id = v.id
@@ -298,7 +298,7 @@ export class AffiliatesService {
         [user.id],
       ),
       this.balances(user.id),
-      this.db.one(`select method, paypal_email, bank from public.nx_affiliate_payout_profiles where user_id = $1`, [user.id]),
+      this.payoutProfile(user.id),
     ]);
     const minimum = await this.minimum();
     return {
@@ -311,8 +311,14 @@ export class AffiliatesService {
       balances,
       // Below it the commissions are kept adding up; null = no minimum.
       payoutMinimum: minimum > 0n ? fromMinor(minimum) : null,
-      payoutProfile: profile ? { method: profile.method, paypalEmail: profile.paypal_email, bank: openBank(profile.bank, false) } : null,
+      payoutProfile,
     };
+  }
+
+  /** How a person wants to be paid (affiliate commissions and, when they run one, their Hub). `reveal`: the full account number, to pay it. */
+  async payoutProfile(userId: string, reveal = false) {
+    const p = await this.db.one(`select method, paypal_email, bank from public.nx_affiliate_payout_profiles where user_id = $1`, [userId]);
+    return p ? { method: p.method as PayoutMethod, paypalEmail: p.paypal_email as string | null, bank: openBank(p.bank, reveal) } : null;
   }
 
   private async balances(userId: string) {
@@ -373,7 +379,7 @@ export class AffiliatesService {
         [user.id, i.method, JSON.stringify({ holderName, account })],
       );
     } else throw badRequest('PAYOUT_METHOD_INVALID', 'Elige cómo quieres cobrar.');
-    return (await this.dashboard(user)).payoutProfile;
+    return this.payoutProfile(user.id);
   }
 
   // ------------------------------------------------------------------ admin payouts

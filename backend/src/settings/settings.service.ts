@@ -13,6 +13,7 @@ import { DEFAULT_RECEIPT_TAX_ID, normalizeReceiptTaxId, ReceiptTaxIdSettings } f
 import { DEFAULT_SELLER_BALANCE, normalizeSellerBalance, SellerBalanceSettings } from '../seller/seller-balance-settings';
 import { AffiliatePayoutSettings, DEFAULT_AFFILIATE_PAYOUTS, normalizeAffiliatePayouts } from '../promotions/affiliate-payout-settings';
 import { DEFAULT_HUB_DELIVERY, HubDeliverySettings, normalizeHubDelivery } from '../hubs/hub-delivery';
+import { DEFAULT_HUB_MONEY, hubLaunchReady, HubMoneySettings, normalizeHubMoney } from '../hubs/hub-money';
 import { DEFAULT_HUB_PROGRAM, HubProgramSettings, normalizeHubProgram } from '../hubs/hub-program';
 import { DEFAULT_TAX_FORMS, normalizeTaxForms, TaxFormsSettings } from '../seller/tax-forms-settings';
 import { CommissionInvoiceSettings, DEFAULT_COMMISSION_INVOICES, normalizeCommissionInvoices } from '../admin/commission-invoice-settings';
@@ -336,6 +337,8 @@ export interface PlatformSettings {
   /** Pickup points: countries open to applications, documents, starting limits, declaration text (Admin → Hubs → Ajustes). */
   'hubs.program': HubProgramSettings;
   'hubs.delivery': HubDeliverySettings;
+  /** Hubs: their part of the fee, days of wait, minimum payout, guarantee and launch checks. */
+  'hubs.money': HubMoneySettings;
 }
 
 const DEFAULTS: PlatformSettings = {
@@ -414,6 +417,7 @@ const DEFAULTS: PlatformSettings = {
   'finance.affiliate_payouts': DEFAULT_AFFILIATE_PAYOUTS,
   'hubs.program': DEFAULT_HUB_PROGRAM,
   'hubs.delivery': DEFAULT_HUB_DELIVERY,
+  'hubs.money': DEFAULT_HUB_MONEY,
 };
 
 /** Reads/writes versioned, typed platform settings (public.system_setting_values). */
@@ -466,7 +470,8 @@ export class SettingsService {
     out['finance.payout_batches'] = normalizePayoutBatches(out['finance.payout_batches']);
     out['finance.affiliate_payouts'] = normalizeAffiliatePayouts(out['finance.affiliate_payouts']);
     out['hubs.program'] = normalizeHubProgram(out['hubs.program']);
-    out['hubs.delivery'] = normalizeHubDelivery(out['hubs.delivery']);
+    out['hubs.money'] = normalizeHubMoney(out['hubs.money']);
+    out['hubs.delivery'] = normalizeHubDelivery(out['hubs.delivery'], hubLaunchReady(out['hubs.money']));
     if (!client) {
       this.cache = { at: Date.now(), value: out };
       setMailRuntime({

@@ -951,7 +951,7 @@ export class MailService {
    * reminder, the code was locked, nobody collected it in time, or it was lost. The code is only in the body:
    * never in the subject, the preview or the bell notice, which show on a locked phone.
    */
-  async hubPackageBuyer(packageId: string, event: 'READY' | 'NEW_CODE' | 'REMINDER' | 'LOCKED' | 'EXPIRED' | 'LOST', occurrence = '') {
+  async hubPackageBuyer(packageId: string, event: 'READY' | 'NEW_CODE' | 'REMINDER' | 'LOCKED' | 'EXPIRED' | 'LOST', occurrence = '', feeKept = false) {
     const k = await this.hubPackage(packageId);
     const u = k && (await this.userContact(k.customer_id));
     if (!u) return;
@@ -981,11 +981,12 @@ export class MailService {
       ],
       EXPIRED: [
         t('No retiraste tu paquete a tiempo', 'Your package was not collected in time', 'Votre colis n’a pas été retiré à temps', 'Ou pa t pran pakè ou a atan', 'Seu pacote não foi retirado a tempo'),
-        t(`El plazo para retirar el pedido ${ref} en el Hub ${place.name} terminó y el paquete volverá a ${k.store}. Escríbenos desde tu pedido para acordar qué hacer.`, `The time to collect order ${ref} at the Hub ${place.name} is over and the package will go back to ${k.store}. Write to us from your order to agree on what to do.`, `Le délai pour retirer la commande ${ref} au Hub ${place.name} est terminé et le colis retournera à ${k.store}. Écrivez-nous depuis votre commande pour convenir de la suite.`, `Tan pou w pran kòmand ${ref} nan Hub ${place.name} fini epi pakè a ap tounen nan ${k.store}. Ekri nou nan kòmand ou a pou nou wè sa pou nou fè.`, `O prazo para retirar o pedido ${ref} no Hub ${place.name} terminou e o pacote voltará para ${k.store}. Escreva para nós pelo seu pedido para combinar o que fazer.`),
+        t(`El plazo para retirar el pedido ${ref} en el Hub ${place.name} terminó y el paquete volverá a ${k.store}. Cuando la tienda lo tenga, te devolveremos el dinero.`, `The time to collect order ${ref} at the Hub ${place.name} is over and the package will go back to ${k.store}. Once the store has it, we will refund you.`, `Le délai pour retirer la commande ${ref} au Hub ${place.name} est terminé et le colis retournera à ${k.store}. Dès que la boutique l’aura, nous vous rembourserons.`, `Tan pou w pran kòmand ${ref} nan Hub ${place.name} fini epi pakè a ap tounen nan ${k.store}. Lè boutik la genyen l, n ap ranbouse w.`, `O prazo para retirar o pedido ${ref} no Hub ${place.name} terminou e o pacote voltará para ${k.store}. Quando a loja estiver com ele, devolveremos o seu dinheiro.`)
+          + (feeKept ? ` ${t('La tarifa del Hub no se devuelve, como viste al comprar.', 'The Hub fee is not refunded, as shown when you bought it.', 'Les frais du Hub ne sont pas remboursés, comme indiqué lors de l’achat.', 'Frè Hub la pa ranbouse, jan w te wè l lè w t ap achte a.', 'A tarifa do Hub não é devolvida, como você viu na compra.')}` : ''),
       ],
       LOST: [
         t('Hay un problema con tu paquete', 'There is a problem with your package', 'Il y a un problème avec votre colis', 'Gen yon pwoblèm ak pakè ou a', 'Há um problema com seu pacote'),
-        t(`No encontramos el paquete del pedido ${ref}. Escríbenos desde tu pedido para acordar la solución.`, `We can’t find the package for order ${ref}. Write to us from your order to agree on a solution.`, `Nous ne trouvons pas le colis de la commande ${ref}. Écrivez-nous depuis votre commande pour convenir d’une solution.`, `Nou pa jwenn pakè kòmand ${ref} la. Ekri nou nan kòmand ou a pou nou jwenn yon solisyon.`, `Não encontramos o pacote do pedido ${ref}. Escreva para nós pelo seu pedido para combinar a solução.`),
+        t(`No encontramos el paquete del pedido ${ref}. Te devolveremos todo lo que pagaste por él y te avisaremos cuando salga el reembolso.`, `We can’t find the package for order ${ref}. We will refund everything you paid for it and let you know when the refund is issued.`, `Nous ne trouvons pas le colis de la commande ${ref}. Nous vous rembourserons tout ce que vous avez payé pour celui-ci et nous vous préviendrons lorsque le remboursement sera effectué.`, `Nou pa jwenn pakè kòmand ${ref} la. N ap ranbouse w tout sa ou te peye pou li epi n ap fè w konnen lè ranbousman an fèt.`, `Não encontramos o pacote do pedido ${ref}. Devolveremos tudo o que você pagou por ele e avisaremos quando o reembolso for emitido.`),
       ],
     }[event];
     const advice = t('Muestra este código en el Hub solo cuando tengas la caja delante: con él confirmas que la recibiste. No lo envíes a nadie más que a quien vaya a retirarla por ti.', 'Show this code at the Hub only when the box is in front of you: it confirms that you received it. Don’t send it to anyone except the person collecting it for you.', 'Montrez ce code au Hub uniquement lorsque le colis est devant vous : il confirme que vous l’avez reçu. Ne l’envoyez à personne d’autre que celle qui le retire pour vous.', 'Montre kòd sa a nan Hub la sèlman lè bwat la devan w: li konfime ou resevwa l. Pa voye l bay pèsonn, eksepte moun ki pral pran l pou ou a.', 'Mostre este código no Hub somente quando a caixa estiver na sua frente: ele confirma que você a recebeu. Não o envie a ninguém além de quem vai retirá-la por você.');
@@ -1035,7 +1036,7 @@ export class MailService {
       ],
       LOST: [
         t('Un paquete tuyo se perdió', 'One of your packages was lost', 'Un de vos colis a été perdu', 'Youn nan pakè ou yo pèdi', 'Um pacote seu foi perdido'),
-        t(`No encontramos el paquete del pedido ${ref} (Hub ${place.name}). Nuestro equipo te escribirá para resolverlo.`, `We can’t find the package for order ${ref} (Hub ${place.name}). Our team will write to you to sort it out.`, `Nous ne trouvons pas le colis de la commande ${ref} (Hub ${place.name}). Notre équipe vous écrira pour régler la situation.`, `Nou pa jwenn pakè kòmand ${ref} la (Hub ${place.name}). Ekip nou an ap ekri w pou rezoud sa.`, `Não encontramos o pacote do pedido ${ref} (Hub ${place.name}). Nossa equipe vai escrever para você para resolver.`),
+        t(`No encontramos el paquete del pedido ${ref} (Hub ${place.name}). Le devolveremos el dinero al comprador y te avisaremos cómo queda tu venta.`, `We can’t find the package for order ${ref} (Hub ${place.name}). We will refund the buyer and let you know how your sale is settled.`, `Nous ne trouvons pas le colis de la commande ${ref} (Hub ${place.name}). Nous rembourserons l’acheteur et vous dirons comment votre vente est réglée.`, `Nou pa jwenn pakè kòmand ${ref} la (Hub ${place.name}). N ap ranbouse achtè a epi n ap fè w konnen kijan vant ou a regle.`, `Não encontramos o pacote do pedido ${ref} (Hub ${place.name}). Devolveremos o dinheiro ao comprador e avisaremos como fica a sua venda.`),
       ],
     }[event];
     const address = [place.addressLine, place.sector, place.city].filter(Boolean).join(', ');
@@ -1651,7 +1652,7 @@ export class MailService {
 
   async orderCancellationEvent(cancellationId: string, event: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'REFUNDED') {
     const c = await this.db.one(
-      `select c.id, c.public_number, c.customer_id, c.seller_id, c.order_id, c.requested_by_role, c.decision_note, c.note,
+      `select c.id, c.public_number, c.customer_id, c.seller_id, c.order_id, c.requested_by_role, c.reason_code, c.decision_note, c.note,
               o.public_number as order_number, o.currency_code, coalesce(ssp.display_name, s.slug) as store,
               f.refund_amount::text as refunded, f.public_number as refund_number
          from public.nx_order_cancellations c join public.orders o on o.id = c.order_id
@@ -1712,11 +1713,31 @@ export class MailService {
            `The purchase in order ${oref} was cancelled before shipping. Don’t prepare or ship it; the stock is back in your inventory.`, `L’achat de la commande ${oref} a été annulé avant l’expédition. Ne le préparez pas et ne l’expédiez pas ; le stock est de retour dans votre inventaire.`, `Acha nan kòmand ${oref} anile anvan li pati. Pa prepare l ni voye l; stòk la retounen nan envantè ou.`, `A compra do pedido ${oref} foi cancelada antes do envio. Não prepare nem envie; o estoque voltou para o seu inventário.`], 'APPROVED');
       return;
     }
+    // The package went through a pickup point (Hub) and never reached the buyer: nothing was cancelled before shipping.
+    const hub = { HUB_PACKAGE_LOST: 'LOST', HUB_PACKAGE_RETURNED: 'RETURNED' }[c.reason_code as string];
+    const rowsOf = (t: (es: string, en: string, fr?: string, ht?: string, pt?: string) => string, l: Locale) => (c.refund_number ? rows([[t('Reembolso', 'Refund', 'Remboursement', 'Ranbousman', 'Reembolso'), esc(refundRef(c.refund_number))], [t('Monto', 'Amount', 'Montant', 'Montan', 'Valor'), esc(money(c.refunded ?? '0', c.currency_code, l))], [t('Pedido', 'Order', 'Commande', 'Kòmand', 'Pedido'), esc(oref)]]) : '');
+    if (hub) {
+      const m = (l: Locale) => money(c.refunded ?? '0', c.currency_code, l);
+      const lost = hub === 'LOST';
+      await toCustomer(['Reembolso realizado', 'Refund issued', 'Remboursement effectué', 'Ranbousman fèt', 'Reembolso realizado'],
+        [`Te devolvimos ${m('es')} del pedido ${oref}, al mismo medio de pago, porque ${lost ? 'tu paquete se perdió' : 'tu paquete volvió a la tienda'}. Según tu banco puede tardar de 5 a 10 días hábiles en verse.`,
+         `We refunded ${m('en')} of order ${oref} to your original payment method because ${lost ? 'your package was lost' : 'your package went back to the store'}. Depending on your bank it can take 5–10 business days to show.`,
+         `Nous vous avons remboursé ${m('fr')} pour la commande ${oref}, sur votre moyen de paiement d’origine, car ${lost ? 'votre colis a été perdu' : 'votre colis est retourné à la boutique'}. Selon votre banque, cela peut prendre 5 à 10 jours ouvrés pour apparaître.`,
+         `Nou ranbouse w ${m('ht')} pou kòmand ${oref}, sou metòd peman orijinal ou, paske ${lost ? 'pakè ou a pèdi' : 'pakè ou a tounen nan boutik la'}. Selon bank ou, li ka pran 5 a 10 jou travay pou parèt.`,
+         `Devolvemos ${m('pt')} do pedido ${oref}, no mesmo meio de pagamento, porque ${lost ? 'seu pacote foi perdido' : 'seu pacote voltou para a loja'}. Dependendo do seu banco, pode levar de 5 a 10 dias úteis para aparecer.`], 'REFUNDED', rowsOf);
+      await toSeller(['Pedido reembolsado al comprador', 'Order refunded to the buyer', 'Commande remboursée à l’acheteur', 'Kòmand ranbouse bay achtè a', 'Pedido reembolsado ao comprador'],
+        [`Le devolvimos el dinero al comprador del pedido ${oref} porque ${lost ? 'el paquete se perdió' : 'el paquete volvió a tu tienda'}; tu ingreso de esa venta se anuló. Si te corresponde un abono, lo verás en tu saldo.`,
+         `We refunded the buyer of order ${oref} because ${lost ? 'the package was lost' : 'the package went back to your store'}; your earnings from that sale were voided. If a credit is due to you, you will see it in your balance.`,
+         `Nous avons remboursé l’acheteur de la commande ${oref} car ${lost ? 'le colis a été perdu' : 'le colis est retourné à votre boutique'} ; vos gains de cette vente ont été annulés. Si un crédit vous est dû, vous le verrez dans votre solde.`,
+         `Nou ranbouse achtè kòmand ${oref} la paske ${lost ? 'pakè a pèdi' : 'pakè a tounen nan boutik ou'}; benefis ou sou vant sa a anile. Si nou dwe w yon kredi, w ap wè l nan balans ou.`,
+         `Devolvemos o dinheiro ao comprador do pedido ${oref} porque ${lost ? 'o pacote foi perdido' : 'o pacote voltou para a sua loja'}; sua receita dessa venda foi anulada. Se houver um crédito a seu favor, ele aparecerá no seu saldo.`], 'REFUNDED');
+      return;
+    }
     const s = await this.sellerContact(c.seller_id);
     await toCustomer(['Reembolso realizado', 'Refund issued', 'Remboursement effectué', 'Ranbousman fèt', 'Reembolso realizado'],
       [`Te devolvimos ${money(c.refunded ?? '0', c.currency_code, 'es')} por la cancelación de tu compra del pedido ${oref}, al mismo medio de pago. Según tu banco puede tardar de 5 a 10 días hábiles en verse.`,
        `We refunded ${money(c.refunded ?? '0', c.currency_code, 'en')} for the cancelled purchase in order ${oref} to your original payment method. Depending on your bank it can take 5–10 business days to show.`, `Nous vous avons remboursé ${money(c.refunded ?? '0', c.currency_code, 'fr')} pour l’achat annulé de la commande ${oref}, sur votre moyen de paiement d’origine. Selon votre banque, cela peut prendre 5 à 10 jours ouvrés pour apparaître.`, `Nou ranbouse w ${money(c.refunded ?? '0', c.currency_code, 'ht')} pou acha anile nan kòmand ${oref}, sou metòd peman orijinal ou. Selon bank ou, li ka pran 5 a 10 jou travay pou parèt.`, `Devolvemos ${money(c.refunded ?? '0', c.currency_code, 'pt')} pelo cancelamento da sua compra do pedido ${oref}, no mesmo meio de pagamento. Dependendo do seu banco, pode levar de 5 a 10 dias úteis para aparecer.`], 'REFUNDED',
-      (t, l) => (c.refund_number ? rows([[t('Reembolso', 'Refund', 'Remboursement', 'Ranbousman', 'Reembolso'), esc(refundRef(c.refund_number))], [t('Monto', 'Amount', 'Montant', 'Montan', 'Valor'), esc(money(c.refunded ?? '0', c.currency_code, l))], [t('Pedido', 'Order', 'Commande', 'Kòmand', 'Pedido'), esc(oref)]]) : ''));
+      rowsOf);
     if (s) await toSeller(['Cancelación reembolsada', 'Cancellation refunded', 'Annulation remboursée', 'Anilasyon ranbouse', 'Cancelamento reembolsado'],
       [`Se reembolsó al cliente la compra cancelada del pedido ${oref}; tu ingreso pendiente de ese pedido se anuló.`,
        `The cancelled purchase in order ${oref} was refunded to the customer; your pending earnings from that order were voided.`, `L’achat annulé de la commande ${oref} a été remboursé au client ; vos gains en attente de cette commande ont été annulés.`, `Acha anile nan kòmand ${oref} ranbouse bay kliyan an; benefis an atant ou pou kòmand sa a anile.`, `A compra cancelada do pedido ${oref} foi reembolsada ao cliente; sua receita pendente desse pedido foi anulada.`], 'REFUNDED');

@@ -5,7 +5,7 @@ import { fromMinor, toMinor } from '../common/money';
 import { affiliatePaymentsSql } from './affiliate-payments.sql';
 
 /** Every kind of payment the marketplace makes (money that leaves the platform). */
-export const PAID_TYPES = ['SELLER_PAYOUT', 'CUSTOMER_REFUND', 'AFFILIATE_PAYOUT', 'TAX_REMITTANCE', 'SHIPPING_LABEL'] as const;
+export const PAID_TYPES = ['SELLER_PAYOUT', 'CUSTOMER_REFUND', 'AFFILIATE_PAYOUT', 'TAX_REMITTANCE', 'SHIPPING_LABEL', 'HUB_PAYOUT'] as const;
 export type PaidType = (typeof PAID_TYPES)[number];
 
 export type PaidRow = {
@@ -35,13 +35,14 @@ const MAX_ROWS = 500;
 
 /**
  * Admin → Pagados: the history of every payment the marketplace has made: seller payouts (one by one
- * or in a batch), refunds to customers, affiliate commissions, sales tax paid to the authority and
- * shipping labels bought from the label provider. Read only; each row links to its source.
+ * or in a batch), refunds to customers, affiliate commissions, sales tax paid to the authority,
+ * shipping labels bought from the label provider and payments to pickup points (Hubs). Read only; each row links to its source.
  * Money that comes in (customer transfers, store debt payments) lives in Referencias bancarias.
  */
 @Injectable()
 export class PaidHistoryService {
   private batchesReady = false;
+  private hubsReady = false;
 
   constructor(private readonly db: DbService) {}
 
@@ -50,6 +51,13 @@ export class PaidHistoryService {
     const r = await this.db.one<{ ok: boolean }>(`select to_regclass('public.nx_payout_batches') is not null as ok`);
     this.batchesReady = !!r?.ok;
     return this.batchesReady;
+  }
+
+  private async hasHubs() {
+    if (this.hubsReady) return true;
+    const r = await this.db.one<{ ok: boolean }>(`select to_regclass('public.nx_hub_movements') is not null as ok`);
+    this.hubsReady = !!r?.ok;
+    return this.hubsReady;
   }
 
   async list(q: { type?: string; q?: string; from?: string; to?: string; includeTest?: boolean }) {
@@ -101,6 +109,13 @@ export class PaidHistoryService {
          from public.shipping_labels l join public.shipments sh on sh.id = l.shipment_id left join public.orders o on o.id = sh.order_id
         where l.purchased_at is not null and l.shipping_provider_code <> 'SELLER_MANUAL' and coalesce(l.actual_cost_amount, 0) > 0`,
     ];
+    if (await this.hasHubs())
+      // Payments to a pickup point (Admin → Hubs → Pagos).
+      parts.push(
+        `select m.id::text, 'HUB_PAYOUT', m.created_at, h.name, h.id::text, m.amount, m.currency_code::text, 'MANUAL', m.reference,
+                'HM-' || m.public_number, h.application_id::text, null, null, 'PAID', ${who('m.created_by')}, null, m.destination, null, null
+           from public.nx_hub_movements m join public.nx_hubs h on h.id = m.hub_id where m.kind = 'PAYOUT'`,
+      );
     const where = `where ($1::text is null or x.type = $1)
           and ($2::text is null or x.reference ilike $2 or x.party ilike $2 or x.document ilike $2 or x.detail ilike $2 or x.batch ilike $2)
           and ($3::timestamptz is null or x.date >= $3) and ($4::timestamptz is null or x.date < $4::timestamptz + interval '1 day')

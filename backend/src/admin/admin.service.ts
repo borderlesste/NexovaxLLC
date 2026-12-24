@@ -8,6 +8,7 @@ import { invalidSecurityControl, normalizeSecurityControls } from '../common/sec
 import { invalidSellerBalance, normalizeSellerBalance } from '../seller/seller-balance-settings';
 import { invalidAffiliatePayouts, normalizeAffiliatePayouts } from '../promotions/affiliate-payout-settings';
 import { invalidHubDelivery, normalizeHubDelivery } from '../hubs/hub-delivery';
+import { hubLaunchReady, invalidHubMoney, normalizeHubMoney } from '../hubs/hub-money';
 import { invalidHubProgram, normalizeHubProgram } from '../hubs/hub-program';
 import { HubDeliveryService } from '../hubs/hub-delivery.service';
 import { HubsService } from '../hubs/hubs.service';
@@ -1271,7 +1272,12 @@ export class AdminService {
     await this.validateSettings(rest);
     await this.requireAal2ForSensitive(admin, rest);
     if (rest['marketplace.currency']) await this.ensurePayoutPolicy(admin, rest['marketplace.currency']);
+    const hubCountries = (await this.settings.get('hubs.delivery')).countries;
     if (Object.keys(rest).length) await this.settings.update(admin.id, rest);
+    if (rest['hubs.delivery'] || rest['hubs.money']) {
+      const opened = (await this.settings.get('hubs.delivery')).countries.filter((c) => !hubCountries.includes(c));
+      if (opened.length) this.mail.fire(() => this.hubDelivery.tellOpened(opened));
+    }
     invalidateCached('feed:');
     invalidateCached('catalog:');
     if (commissionRate != null) {
@@ -1323,7 +1329,7 @@ export class AdminService {
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.affiliate_payouts', 'hubs.program', 'hubs.delivery']);
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.affiliate_payouts', 'hubs.program', 'hubs.delivery', 'hubs.money']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1406,12 +1412,23 @@ export class AdminService {
       if (hp.applicationCountries.length && !(await this.hubs.ready())) throw conflict('MIGRATION_REQUIRED', 'Falta aplicar la migración de los Hubs (20261224030000).');
       s['hubs.program'] = normalizeHubProgram(hp);
     }
+    const hm = s['hubs.money'];
+    if (hm != null) {
+      const bad = invalidHubMoney(hm);
+      if (bad) throw badRequest('HUB_MONEY_INVALID', bad);
+      if (!(await this.hubDelivery.moneyReady())) throw conflict('MIGRATION_REQUIRED', 'Falta aplicar la migración del dinero de los Hubs (20261224070000).');
+      s['hubs.money'] = normalizeHubMoney(hm);
+      // Unticking a check closes every country: ticking it again later must not open them by itself.
+      const now = await this.settings.get('hubs.delivery');
+      if (!hubLaunchReady(s['hubs.money']) && now.countries.length && !s['hubs.delivery']) s['hubs.delivery'] = { ...now, countries: [] };
+    }
     const hd = s['hubs.delivery'];
     if (hd != null) {
-      const bad = invalidHubDelivery(hd);
+      const open = hubLaunchReady(s['hubs.money'] ?? (await this.settings.get('hubs.money'))) && (await this.hubDelivery.moneyReady());
+      const bad = invalidHubDelivery(hd, open);
       if (bad) throw badRequest('HUB_DELIVERY_INVALID', bad);
       if (!(await this.hubDelivery.ready())) throw conflict('MIGRATION_REQUIRED', 'Falta aplicar la migración de los paquetes de los Hubs (20261224050000).');
-      s['hubs.delivery'] = normalizeHubDelivery(hd);
+      s['hubs.delivery'] = normalizeHubDelivery(hd, open);
     }
     const tf = s['finance.tax_forms'];
     if (tf != null) {

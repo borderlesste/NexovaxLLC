@@ -141,22 +141,7 @@ export class SellerBalanceService {
       }
       const batchType = dto.kind === 'DEBT_PAYMENT' ? DEBT_PAYMENT_BATCH : ADJUSTMENT_BATCH;
       const description = dto.kind === 'CREDIT' ? 'Abono al saldo de la tienda' : dto.kind === 'DEBIT' ? 'Cargo al saldo de la tienda' : 'Pago de saldo a deber recibido';
-      const batch = await this.db.one<{ id: string }>(
-        `insert into public.ledger_batches (batch_type, status, currency_code, source_type, source_id, idempotency_key, actor_user_id, correlation_id, description, metadata)
-         values ($1,'DRAFT',$2,'SELLER_BALANCE_ADJUSTMENT',$3,$4,$5,$6,$7,$8::jsonb) returning id`,
-        [batchType, currency, sellerId, key, admin.id, randomUUID(), description,
-         JSON.stringify({ seller_id: sellerId, kind: dto.kind, reason, note, reference })],
-        c,
-      );
-      const entry = async (code: string, side: 'DEBIT' | 'CREDIT', amt: bigint, k: string, seller: string | null) => {
-        if (amt <= 0n) return;
-        const acc = await this.account(code, currency, seller, c).catch((e: any) => {
-          // SELLER_ADJUSTMENT_* come with migration 20261210030000.
-          if (/definition|foreign key|not found|NOT_FOUND/i.test(String(e?.message))) throw conflict('MIGRATION_REQUIRED', 'Falta aplicar la migración de ajustes de saldo (20261210030000).');
-          throw e;
-        });
-        await this.db.exec(`select public.add_ledger_entry($1,$2,$3,$4,$5,null,null,$6,'{}'::jsonb)`, [batch!.id, acc, side, fromMinor(amt), k, description], c);
-      };
+      const { id: batchId, entry } = await this.openBatch(c, { type: batchType, currency, sellerId, key, actorId: admin.id, description, meta: { kind: dto.kind, reason, note, reference } });
       let debt = 0n;
       if (dto.kind === 'CREDIT') {
         await entry('SELLER_ADJUSTMENT_EXPENSE', 'DEBIT', amount, 'expense', null);
@@ -171,13 +156,50 @@ export class SellerBalanceService {
         await entry('BANK_CASH', 'DEBIT', amount, 'bank', null);
         await entry('SELLER_RECEIVABLE', 'CREDIT', amount, 'store-receivable', sellerId);
       }
-      await this.db.exec(`select public.post_ledger_batch($1)`, [batch!.id], c);
+      await this.db.exec(`select public.post_ledger_batch($1)`, [batchId], c);
       // A credit to a store that owes money pays that debt first.
       if (dto.kind === 'CREDIT') await this.recoverDebt(sellerId, currency, c);
-      return { id: batch!.id, replay: false, debt };
+      return { id: batchId, replay: false, debt };
     });
     if (!out.replay && cfg.notifySellerOnAdjustment) this.mail.fire(() => this.mail.sellerBalanceAdjusted(out.id));
     return { id: out.id, debtCreated: 'debt' in out && out.debt ? fromMinor(out.debt) : '0.00', ...(await this.summary(sellerId, currency)) };
+  }
+
+  /** A draft batch of this module and how to add its entries. */
+  private async openBatch(c: PoolClient, b: { type: string; currency: string; sellerId: string; key: string; actorId: string | null; description: string; meta: Record<string, unknown> }) {
+    const { id } = (await this.db.one<{ id: string }>(
+      `insert into public.ledger_batches (batch_type, status, currency_code, source_type, source_id, idempotency_key, actor_user_id, correlation_id, description, metadata)
+       values ($1,'DRAFT',$2,'SELLER_BALANCE_ADJUSTMENT',$3,$4,$5,$6,$7,$8::jsonb) returning id`,
+      [b.type, b.currency, b.sellerId, b.key, b.actorId, randomUUID(), b.description, JSON.stringify({ seller_id: b.sellerId, ...b.meta })],
+      c,
+    ))!;
+    const entry = async (code: string, side: 'DEBIT' | 'CREDIT', amt: bigint, k: string, seller: string | null) => {
+      if (amt <= 0n) return;
+      const acc = await this.account(code, b.currency, seller, c).catch((e: any) => {
+        // SELLER_ADJUSTMENT_* come with migration 20261210030000.
+        if (/definition|foreign key|not found|NOT_FOUND/i.test(String(e?.message))) throw conflict('MIGRATION_REQUIRED', 'Falta aplicar la migración de ajustes de saldo (20261210030000).');
+        throw e;
+      });
+      await this.db.exec(`select public.add_ledger_entry($1,$2,$3,$4,$5,null,null,$6,'{}'::jsonb)`, [id, acc, side, fromMinor(amt), k, b.description], c);
+    };
+    return { id, entry };
+  }
+
+  /**
+   * Pays a store what it lost through no fault of its own (e.g. its package was lost at a Hub), inside the caller's
+   * transaction and at most once per `key`. Returns the batch, or null when it was already paid.
+   */
+  async compensate(c: PoolClient, x: { sellerId: string; currency: string; amount: bigint; key: string; actorId: string | null; reason: string; note: string }) {
+    if (x.amount <= 0n || (await this.db.one(`select 1 from public.ledger_batches where idempotency_key = $1`, [x.key], c))) return null;
+    await this.lock(x.sellerId, c);
+    const { id, entry } = await this.openBatch(c, {
+      type: ADJUSTMENT_BATCH, currency: x.currency, sellerId: x.sellerId, key: x.key, actorId: x.actorId, description: 'Abono al saldo de la tienda', meta: { kind: 'CREDIT', reason: x.reason, note: x.note, reference: null },
+    });
+    await entry('SELLER_ADJUSTMENT_EXPENSE', 'DEBIT', x.amount, 'expense', null);
+    await entry('SELLER_AVAILABLE', 'CREDIT', x.amount, 'store', x.sellerId);
+    await this.db.exec(`select public.post_ledger_batch($1)`, [id], c);
+    await this.recoverDebt(x.sellerId, x.currency, c);
+    return id;
   }
 
   /** Balances, debt and the latest team adjustments of one store (admin store page). */

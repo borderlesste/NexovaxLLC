@@ -12,6 +12,7 @@ import { toMinor } from '../src/common/money';
 import { DbService } from '../src/db/db.service';
 import { boxCodeText, DEFAULT_HUB_DELIVERY, HubDeliverySettings } from '../src/hubs/hub-delivery';
 import { HubDeliveryService } from '../src/hubs/hub-delivery.service';
+import { DEFAULT_HUB_MONEY, HUB_MONEY_TABLES, HubMoneySettings } from '../src/hubs/hub-money';
 import { HubPackagesService } from '../src/hubs/hub-packages.service';
 import { DEFAULT_HUB_PROGRAM } from '../src/hubs/hub-program';
 import { HubsAdminService } from '../src/hubs/hubs-admin.service';
@@ -26,48 +27,6 @@ const withRoles = (sql: string) => sql.replace(/\b(anon|authenticated|nexovax_ap
 const file = (path: string) => withRoles(readFileSync(resolve(__dirname, path), 'utf8'));
 const MIGRATION = file('../../supabase/migrations/20261224050000_nexovax_hub_packages.sql');
 
-// What the pickup fixture leaves out. The three shipment functions are simplified stand-ins.
-const FIXTURE = `
-create schema storage;
-create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-create table public.system_setting_definitions (key text primary key, description text, value_type text, allowed_scopes jsonb, security_class text, is_runtime_mutable boolean, is_active boolean);
-alter table public.users add email text, add locale text default 'es', add status text default 'ACTIVE', add created_at timestamptz default now(), add email_verified_at timestamptz;
-create table public.user_profiles (user_id uuid, first_name text, last_name text, display_name text);
-create table public.roles (id uuid primary key, code text);
-create table public.user_roles (user_id uuid, role_id uuid, revoked_at timestamptz);
-alter table public.sellers add slug text, add identity_verified_at timestamptz;
-create table public.seller_store_profiles (seller_id uuid, display_name text, support_email text);
-create table public.countries (alpha2 text primary key, name text, is_active boolean default true, phone_prefix text, postal_format text, postal_regex text);
-create table public.geo_regions (code text, country_code text, name text, ascii_name text, short_code text);
-create table public.city_references (country_code text, name text, ascii_name text, admin1_code text, population int);
-insert into public.countries (alpha2, name, phone_prefix) values ('DO', 'Dominican Republic', '1'), ('HT', 'Haiti', '509');
-create table public.products (id uuid primary key, seller_id uuid);
-create table public.checkout_sessions (id uuid primary key, status text not null default 'COMPLETED');
-alter table public.payments add checkout_session_id uuid;
-create sequence public.order_number start 100001;
-alter table public.orders add public_number bigint default nextval('public.order_number'), add lifecycle_status text default 'OPEN';
-create table public.order_address_snapshots (order_id uuid, address_type text, recipient_name text, company_name text, line1 text, line2 text, city text, region text, postal_code text, country_code text, phone text);
-create table public.nx_order_cancellations (seller_order_id uuid, status text);
-create table public.seller_ship_from_addresses (id uuid primary key, seller_id uuid, contact_name text, company_name text, line1 text, line2 text, city text, region text, postal_code text, country_code text, phone text);
-create table public.order_shipping_groups (id uuid primary key default gen_random_uuid(), seller_order_id uuid, service_token text, service_name text, carrier_code text, carrier_name text, shipping_provider_code text,
-  ship_from_address_id uuid, source_checkout_fulfillment_group_id uuid, created_at timestamptz default now());
-create table public.fulfillments (id uuid primary key default gen_random_uuid(), seller_order_id uuid, order_shipping_group_id uuid, status text default 'READY');
-create table public.fulfillment_items (fulfillment_id uuid, order_item_id uuid, quantity int);
-create table public.checkout_package_plans (id uuid, fulfillment_group_id uuid, status text);
-create table public.checkout_packages (package_plan_id uuid, package_sequence int, weight_value numeric, weight_unit text, length_value numeric, width_value numeric, height_value numeric, dimension_unit text, declared_value_amount numeric, declared_value_currency text);
-alter table public.shipments alter id set default gen_random_uuid(), alter status set default 'PENDING', alter quantities_shipped_applied_at drop default, add created_at timestamptz default clock_timestamp(), add fulfillment_id uuid,
-  add order_shipping_group_id uuid, add shipping_provider_code text, add requested_carrier_code text, add requested_service_token text, add requested_service_name text, add actual_carrier_name text, add actual_service_token text, add actual_service_name text;
-create table public.shipment_address_snapshots (shipment_id uuid, address_type text, recipient_name text, company_name text, line1 text, line2 text, city text, region text, postal_code text, country_code text, phone text, email text);
-create table public.shipment_packages (id uuid primary key default gen_random_uuid(), shipment_id uuid, package_sequence int, weight_value numeric, weight_unit text, length_value numeric, width_value numeric, height_value numeric,
-  dimension_unit text, declared_value_amount numeric, declared_value_currency text);
-create table public.shipment_package_items (shipment_package_id uuid, shipment_id uuid, order_item_id uuid, quantity int);
-alter table public.shipment_trackings alter id set default gen_random_uuid(), alter current_status set default 'UNKNOWN', add tracking_number text, add carrier_code text;
-create function public.mark_shipment_ready(p uuid) returns void language sql as $$ update public.shipments set status = 'READY_TO_SHIP' where id = p $$;
-create function public.register_external_tracking(p uuid, p_provider text, p_carrier text, p_number text, p_url text, p_source text) returns uuid language sql as $$
-  insert into public.shipment_trackings (shipment_id, tracking_number, carrier_code) values (p, p_number, p_carrier) returning id $$;
-create function public.dispatch_shipment(p uuid) returns void language sql as $$ update public.shipments set status = 'SHIPPED', shipped_at = now() where id = p $$;
-`;
-
 withPostgres('Hub packages in PostgreSQL', () => {
   jest.setTimeout(120_000);
   let pg: DisposablePostgres;
@@ -80,6 +39,10 @@ withPostgres('Hub packages in PostgreSQL', () => {
   let orders: OrdersService;
   let realMail: any;
   let cfg: HubDeliverySettings;
+  let money: HubMoneySettings = DEFAULT_HUB_MONEY;
+  // The money has its own suite (hub-money-postgres.spec.ts): here only that each delivery asks for it.
+  const settled: string[] = [];
+  const moneyService: any = { settle: async (id: string) => settled.push(id), ofPackage: async () => null };
   const ON: HubDeliverySettings = { ...DEFAULT_HUB_DELIVERY, countries: ['DO'] };
   const stored = new Map<string, Buffer>();
   const mails: string[] = [];
@@ -89,7 +52,7 @@ withPostgres('Hub packages in PostgreSQL', () => {
   const ADMIN: any = { id: randomUUID(), roles: ['ADMIN'] };
   const HOURS = [{ day: 1, open: '08:00', close: '18:00' }];
   const settings: any = {
-    get: async (k: string) => ({ 'hubs.delivery': cfg, 'hubs.program': DEFAULT_HUB_PROGRAM, 'security.controls': { payoutHoldDays: 2, identityDocRetentionDays: 30 } } as any)[k],
+    get: async (k: string) => ({ 'hubs.delivery': cfg, 'hubs.money': money, 'hubs.program': DEFAULT_HUB_PROGRAM, 'security.controls': { payoutHoldDays: 2, identityDocRetentionDays: 30 } } as any)[k],
     currency: async () => 'USD',
   };
   const storage: any = {
@@ -199,7 +162,7 @@ withPostgres('Hub packages in PostgreSQL', () => {
     pool.on('error', () => undefined);
     for (const r of ['anon', 'authenticated', 'nexovax_api_runtime']) await pool.query(withRoles(`create role ${r}`));
     await pool.query(file('fixtures/pickup-postgres.sql'));
-    await pool.query(FIXTURE);
+    await pool.query(file('fixtures/hub-packages-postgres.sql'));
     await pool.query(`insert into public.currencies values ('USD', 2)`);
     await pool.query(`insert into public.payout_policy_definitions (rule_version_id, release_trigger_code, hold_period_seconds) values ($1,'DELIVERED',0)`, [randomUUID()]);
     const role = randomUUID();
@@ -214,7 +177,7 @@ withPostgres('Hub packages in PostgreSQL', () => {
       // The full order page is not under test: only what a Hub adds to it.
       orders.detail = (async (scope: any, id: string) => [...(await delivery.forOrder(id, scope.kind)).values()]) as any;
       (orders as any).logger = { warn() {}, log() {}, error() {} };
-      packages = new HubPackagesService(db, hubs, delivery, orders, storage, mail);
+      packages = new HubPackagesService(db, hubs, delivery, orders, storage, mail, moneyService);
       admin = new HubsAdminService(db, hubs, storage, settings, mail, delivery);
     };
     make();
@@ -227,6 +190,11 @@ withPostgres('Hub packages in PostgreSQL', () => {
     await pool.query(file('../../supabase/migrations/20261224030000_nexovax_hub_applications.sql'));
     await pool.query(MIGRATION);
     await pool.query(MIGRATION);
+    make();
+    // Without the migration of the money the packages work, but no Hub is offered.
+    expect([await delivery.ready(), await delivery.moneyReady(), await delivery.attentionCount()]).toEqual([true, false, 0]);
+    expect((await delivery.offers({ userId: ADMIN.id, address: { country_code: 'DO' }, currency: 'USD', groups: [{ sellerId: randomUUID(), lines: [], value: 0n }] })).size).toBe(0);
+    for (const t of HUB_MONEY_TABLES) await pool.query(`create table public.${t} (package_id uuid, finished_at timestamptz)`);
     make();
     realMail = Object.assign(Object.create(MailService.prototype), { db, send: async (i: any) => void sent.push(i) });
   });
@@ -541,7 +509,10 @@ withPostgres('Hub packages in PostgreSQL', () => {
       expect((await admin.updateData(ADMIN, p.hub.id, { ...data, addressLine: 'Calle 9 #1' })).hub).toMatchObject({ addressLine: 'Calle 9 #1' });
       expect((await admin.setStatus(ADMIN, p.hub.id, 'CLOSE', 'Fin')).hub).toMatchObject({ status: 'CLOSED' });
       expect((await admin.application(p.hub.applicationId)).events.filter((e: any) => e.action === 'EDIT')).toHaveLength(2);
-      expect((await admin.overview()).delivery).toMatchObject({ ready: true, payoutsReady: false });
+      expect((await admin.overview()).delivery).toMatchObject({ ready: true, payoutsReady: false, money: { ready: true, settings: DEFAULT_HUB_MONEY } });
+      money = { ...DEFAULT_HUB_MONEY, checks: { processor: true, legal: true, rehearsal: true } };
+      expect((await admin.overview()).delivery.payoutsReady).toBe(true);
+      money = DEFAULT_HUB_MONEY;
     });
 
     it('the person in charge keeps phone, hours and capacity up to date', async () => {

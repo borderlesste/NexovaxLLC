@@ -16,6 +16,8 @@ const BLOCKER: Record<string, string> = {
   SELLER_ORDERS_IN_PROGRESS: 'Tu tienda tiene ventas por preparar o enviar.',
   SELLER_BALANCE: 'Tu tienda tiene saldo pendiente o disponible: retíralo primero.',
   PAYOUTS_IN_PROGRESS: 'Tu tienda tiene retiros en proceso.',
+  HUB_OPEN: 'Tienes un Hub sin cerrar: pídenos cerrarlo desde Mis reportes.',
+  HUB_MONEY: 'Tu Hub tiene dinero por cobrar o una deuda sin resolver.',
   STAFF_ROLES: 'Eres parte del equipo del marketplace: pide que te quiten los roles de staff.',
 };
 

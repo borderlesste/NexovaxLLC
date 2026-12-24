@@ -10,6 +10,7 @@ import { countryName, t } from '@/lib/i18n';
 import { fmtDate, fmtDateTime, money, num } from '@/lib/utils';
 import { HUB_CHANGE_REASONS, HUB_REJECT_REASONS, hubApplicationStatus, hubCheckLabel, hubEventLabel, hubAddressLine, hubFileLabel, hubReasonLabel, hubReasonText, hubStatus } from '@/lib/hubs';
 import { PageHeader } from '@/components/layout/dashboard-shell';
+import { HubMoneyPanel } from '@/components/hubs/hub-money-admin';
 import { HubDataForm } from '@/components/hubs/hub-data-form';
 import { WeekHoursList } from '@/components/week-hours';
 import { cityLine } from '@/components/shop/geo-fields';
@@ -187,7 +188,7 @@ export default function HubApplicationPage({ params }: { params: Promise<{ id: s
                   <Row label={t('Valor máximo por paquete')}>{money(hub.maxPackageValue, hub.currency)}</Row>
                   <Row label={t('Valor máximo guardado a la vez')}>{money(hub.maxHeldValue, hub.currency)}</Row>
                   <Row label={t('Dirección')}>{hubAddressLine(hub)}{hub.reference && <span className="block font-normal text-muted">{hub.reference}</span>}</Row>
-                  <Row label={t('Responsable')}>{hub.contactName}<br /><a className="text-brand-700 hover:underline" href={`tel:${hub.phone}`}>{hub.phone}</a></Row>
+                  <Row label={t('Responsable del punto')}>{hub.contactName}<br /><a className="text-brand-700 hover:underline" href={`tel:${hub.phone}`}>{hub.phone}</a></Row>
                   <Row label={t('Capacidad')}>{hub.load ? t('{a} de {b} paquetes', { a: num(hub.load.packages), b: num(hub.capacityPackages) }) : t('{n} paquetes', { n: num(hub.capacityPackages) })}{!!hub.load?.packages && <span className="block font-normal text-muted">{money(hub.load.value, hub.currency)}</span>}</Row>
                   <div><dt className="text-muted">{t('Horario del punto')}</dt><dd className="max-w-64"><WeekHoursList value={hub.hours} /></dd></div>
                 </dl>
@@ -202,12 +203,13 @@ export default function HubApplicationPage({ params }: { params: Promise<{ id: s
               </div>
             </Card>
           )}
+          {hub && <HubMoneyPanel hub={hub} own={own} />}
           <Card>
             <CardHeader icon={<Warehouse />} title={t('Datos declarados')} action={<Badge tone={appTone}>{appLabel}</Badge>} />
             <dl className="grid gap-4 p-5 text-sm sm:grid-cols-2">
               <Row label={t('Dirección')}>{r.addressLine}, {r.sector}<br /><span className="font-normal text-muted">{cityLine(r)}</span>{r.reference && <><br /><span className="font-normal text-muted">{r.reference}</span></>}
                 <br /><a className="text-xs font-semibold text-brand-700 hover:underline" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([r.addressLine, r.sector, r.city, r.region, countryName(r.countryCode)].filter(Boolean).join(', '))}`}>{t('Buscar en el mapa')}</a></Row>
-              <Row label={t('Responsable')}>{r.contactName}<br /><a className="text-brand-700 hover:underline" href={`tel:${r.phone}`}>{r.phone}</a></Row>
+              <Row label={t('Responsable del punto')}>{r.contactName}<br /><a className="text-brand-700 hover:underline" href={`tel:${r.phone}`}>{r.phone}</a></Row>
               <Row label={t('Capacidad')}>{t('{n} paquetes', { n: num(r.capacityPackages) })}</Row>
               <div><dt className="text-muted">{t('Horario del punto')}</dt><dd className="max-w-64"><WeekHoursList value={r.hours} /></dd></div>
               {r.reviewedAt && <Row label={t('Revisión')}>{t('Revisada el {d} por {who}', { d: fmtDateTime(r.reviewedAt), who: r.reviewer ?? '—' })}{hubReasonText(r.reason, r.note) && <><br /><span className="font-normal">{hubReasonText(r.reason, r.note)}</span></>}</Row>}
@@ -245,11 +247,11 @@ export default function HubApplicationPage({ params }: { params: Promise<{ id: s
           </Card>
           <Signals s={r.signals} />
           <Card>
-            <CardHeader icon={<History />} title={t('Registro')} subtitle={t('Quién abrió cada archivo y cada decisión.')} />
+            <CardHeader icon={<History />} title={t('Historial')} subtitle={t('Quién abrió cada archivo y cada decisión.')} />
             <ul className="max-h-80 divide-y divide-line overflow-y-auto text-sm">
               {r.events.map((e: any, i: number) => (
                 <li key={i} className="flex justify-between gap-3 px-5 py-2">
-                  <span>{hubEventLabel(e.action)}{e.details?.maxPackageValue ? <span className="text-muted"> · {money(e.details.maxPackageValue, r.currency)} / {money(e.details.maxHeldValue, r.currency)}</span> : null}{e.actor ? <span className="text-muted"> · {e.actor}</span> : null}</span>
+                  <span>{hubEventLabel(e.action, e.details)}{e.action === 'MONEY' && e.details?.amount ? <span className="text-muted"> · {money(e.details.amount, r.currency)}</span> : null}{e.details?.maxPackageValue ? <span className="text-muted"> · {money(e.details.maxPackageValue, r.currency)} / {money(e.details.maxHeldValue, r.currency)}</span> : null}{e.actor ? <span className="text-muted"> · {e.actor}</span> : null}</span>
                   <span className="shrink-0 text-xs text-muted">{fmtDateTime(e.at)}</span>
                 </li>
               ))}

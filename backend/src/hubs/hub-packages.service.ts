@@ -11,7 +11,8 @@ import type { HoursRange } from '../messaging/seller-replies.service';
 import { OrdersService } from '../orders/orders.service';
 import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import { boxCodeText, cleanBoxCode, HUB_PACKAGE_OPEN, HUB_TIMEZONE, HubDeliverySettings, HubPackageStatus, HubSize, HubSnapshot, newDeliveryCode, validBoxCode } from './hub-delivery';
-import { HUB_ATTENTION, HUB_SELF_SQL, HubDeliveryService, LIVE_FILE } from './hub-delivery.service';
+import { HUB_ATTENTION, HUB_SELF_SQL, HUB_UNREFUNDED, HubDeliveryService, LIVE_FILE } from './hub-delivery.service';
+import { HubMoneyService } from './hub-money.service';
 import { hubRef } from './hub-program';
 import { HubsService, hubView } from './hubs.service';
 
@@ -50,6 +51,7 @@ export class HubPackagesService {
     private readonly orders: OrdersService,
     private readonly storage: SupabaseAdminService,
     private readonly mail: MailService,
+    private readonly money: HubMoneyService,
   ) {}
 
   // ------------------------------------------------------------------ photos
@@ -289,6 +291,7 @@ export class HubPackagesService {
   }
 
   private async afterDelivery(packageId: string) {
+    await this.money.settle(packageId);
     const sh = await this.db.one<{ id: string }>(
       `select sh.id from public.shipments sh join public.nx_hub_packages k on k.seller_order_id = sh.seller_order_id where k.id = $1 and sh.status = 'DELIVERED' order by sh.created_at limit 1`,
       [packageId],
@@ -341,17 +344,18 @@ export class HubPackagesService {
   async list(filter: string) {
     await this.delivery.requireReady();
     const s = await this.delivery.config();
+    const money = await this.delivery.moneyReady();
     const f = (HUB_PACKAGE_FILTERS as readonly string[]).includes(filter) ? (filter as HubPackageFilter) : 'ATTENTION';
     const where = {
-      ATTENTION: HUB_ATTENTION('k', '$1'),
+      ATTENTION: HUB_ATTENTION('k', '$1', money),
       COMING: `k.status in ('CREATED','SENT') and $1::int is not null`,
       STORED: `k.status in ('AT_HUB','TO_RETURN') and $1::int is not null`,
       DONE: `k.status in ('DELIVERED','RETURNED','CANCELLED','LOST') and $1::int is not null`,
     }[f];
     const [rows, counts] = await Promise.all([
-      this.db.many(`${PACKAGE} where ${where} order by ${f === 'DONE' ? 'k.closed_at desc nulls last' : 'coalesce(k.pickup_deadline, k.sent_at, k.created_at)'} limit 300`, [s.transitDays]),
+      this.db.many(`${this.packageSql(money)} where ${where} order by ${f === 'DONE' ? 'k.closed_at desc nulls last' : 'coalesce(k.pickup_deadline, k.sent_at, k.created_at)'} limit 300`, [s.transitDays]),
       this.db.one(
-        `select count(*) filter (where ${HUB_ATTENTION('k', '$1')})::int as "ATTENTION", count(*) filter (where k.status in ('CREATED','SENT'))::int as "COMING",
+        `select count(*) filter (where ${HUB_ATTENTION('k', '$1', money)})::int as "ATTENTION", count(*) filter (where k.status in ('CREATED','SENT'))::int as "COMING",
                 count(*) filter (where k.status in ('AT_HUB','TO_RETURN'))::int as "STORED" from public.nx_hub_packages k`,
         [s.transitDays],
       ),
@@ -359,29 +363,35 @@ export class HubPackagesService {
     return { filter: f, counts, packages: rows.map((k: any) => this.adminItem(k, s)) };
   }
 
+  /** With whether a package that ended without delivery still has to be refunded. */
+  private packageSql(money: boolean) {
+    return money ? PACKAGE.replace('select k.*,', `select k.*, ${HUB_UNREFUNDED('k')} as to_refund,`) : PACKAGE;
+  }
+
   private adminItem(k: any, s: HubDeliverySettings) {
     const slow = k.status === 'SENT' && Date.now() - new Date(k.sent_at).getTime() > s.transitDays * 86_400_000;
     return {
       ...this.hubItem(k), recipient: k.recipient as string, orderId: k.order_id as string, declaredSize: k.size as HubSize, hub: { id: k.hub_id as string, number: hubRef(k.hub_number), name: k.hub_name as string, countryCode: (k.hub_snapshot as HubSnapshot).countryCode },
       value: k.declared_value as string, fee: k.fee as string, currency: k.currency_code as string, createdAt: k.created_at, note: (k.resolution_note ?? null) as string | null,
-      reasons: [k.locked_at && 'LOCKED', k.status === 'AT_HUB' && k.condition === 'DAMAGED' && 'DAMAGED', k.status === 'TO_RETURN' && 'NOT_COLLECTED', slow && 'LATE'].filter(Boolean) as string[],
+      reasons: [k.locked_at && 'LOCKED', k.status === 'AT_HUB' && k.condition === 'DAMAGED' && 'DAMAGED', k.status === 'TO_RETURN' && 'NOT_COLLECTED', slow && 'LATE', k.to_refund && 'TO_REFUND'].filter(Boolean) as string[],
     };
   }
 
   async detail(id: string) {
     await this.delivery.requireReady();
     const s = await this.delivery.config();
-    const k = await this.db.one(`${PACKAGE} where k.id = $1`, [id]);
+    const k = await this.db.one(`${this.packageSql(await this.delivery.moneyReady())} where k.id = $1`, [id]);
     if (!k) throw notFound('Paquete');
-    const [files, events] = await Promise.all([
+    const [files, events, money] = await Promise.all([
       this.db.many(`select f.id, f.kind, f.created_at as at from public.nx_hub_package_files f where f.package_id = $1 and ${LIVE_FILE('f')} order by f.created_at`, [id]),
       this.db.many(
         `select e.action, e.actor_role as role, e.created_at as at, e.details, case when e.actor_id is null then null else coalesce(nullif(p.display_name, ''), u.email::text) end as actor
            from public.nx_hub_package_events e left join public.users u on u.id = e.actor_id left join public.user_profiles p on p.user_id = u.id where e.package_id = $1 order by e.id desc limit 200`,
         [id],
       ),
+      this.money.ofPackage(id),
     ]);
-    return { ...this.adminItem(k, s), place: k.hub_snapshot as HubSnapshot, conditionNote: k.condition_note as string | null, attempts: k.pickup_attempts as number, storageDays: s.storageDays, files, events };
+    return { ...this.adminItem(k, s), money, place: k.hub_snapshot as HubSnapshot, conditionNote: k.condition_note as string | null, attempts: k.pickup_attempts as number, storageDays: s.storageDays, files, events };
   }
 
   /** What only the team can do. Each step keeps who, when and why. */
@@ -466,13 +476,13 @@ export class HubPackagesService {
       try {
         const done = await this.db.tx(async (c) => {
           const k = await this.lock(c, id);
-          if (k.status !== 'AT_HUB' || k.locked_at || new Date(k.pickup_deadline) > new Date()) return false;
+          if (k.status !== 'AT_HUB' || k.locked_at || new Date(k.pickup_deadline) > new Date()) return null;
           await this.sendBack(c, k, { role: 'SYSTEM' });
-          return true;
+          return k;
         });
         if (!done) continue;
         n++;
-        this.tellNotCollected(id, new Date().toISOString().slice(0, 10));
+        this.tellNotCollected(id, new Date().toISOString().slice(0, 10), Number(done.fee) > 0 && done.condition !== 'DAMAGED' && done.fee_terms?.keepIfNotCollected === true);
       } catch (e: any) {
         this.logger.warn(`send back ${id}: ${e?.message}`);
       }
@@ -507,8 +517,8 @@ export class HubPackagesService {
   }
 
   // ------------------------------------------------------------------ notices
-  private tellNotCollected(id: string, occurrence: string) {
-    this.mail.fire(() => this.mail.hubPackageBuyer(id, 'EXPIRED', occurrence));
+  private tellNotCollected(id: string, occurrence: string, feeKept = false) {
+    this.mail.fire(() => this.mail.hubPackageBuyer(id, 'EXPIRED', occurrence, feeKept));
     this.mail.fire(() => this.mail.hubPackageSeller(id, 'EXPIRED', occurrence));
   }
 

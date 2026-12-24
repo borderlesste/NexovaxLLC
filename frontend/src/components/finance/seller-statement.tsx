@@ -30,7 +30,7 @@ export function movementLabel(r: any) {
   const ref = orderRef(r);
   const po = r.payout ? `#PO-${r.payout}` : '';
   const type: string = r.type ?? '';
-  if (type === 'SELLER_BALANCE_ADJUSTMENT') return n(r.amount) >= 0 ? t('Abono del equipo: {a}', { a: r.reason ?? '' }) : t('Cargo del equipo: {a}', { a: r.reason ?? '' });
+  if (type === 'SELLER_BALANCE_ADJUSTMENT') return n(r.amount) >= 0 ? t('Abono del equipo: {a}', { a: t(r.reason ?? '') }) : t('Cargo del equipo: {a}', { a: t(r.reason ?? '') });
   if (type === 'SELLER_DEBT_PAYMENT') return t('Pago de saldo a deber recibido ({a})', { a: r.reference ?? '' });
   if (type === 'SELLER_DEBT_RECOVERY') return t('Saldo a deber descontado del disponible');
   if (po) {

@@ -25,6 +25,8 @@ export const CANCEL_REASON_LABELS: Record<string, string> = {
   FRAUD_SUSPECTED: 'Sospecha de fraude',
   SELLER_UNRESPONSIVE: 'La tienda no despacha',
   OTHER: 'Otro motivo',
+  HUB_PACKAGE_LOST: 'El paquete se perdió camino al Hub o en el Hub',
+  HUB_PACKAGE_RETURNED: 'El paquete no se retiró del Hub y volvió a la tienda',
 };
 const REASONS: Record<Role, string[]> = {
   customer: ['CHANGED_MIND', 'ORDERED_BY_MISTAKE', 'FOUND_BETTER_PRICE', 'DELIVERY_TOO_SLOW', 'WRONG_ADDRESS', 'OTHER'],

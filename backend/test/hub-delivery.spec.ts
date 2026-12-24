@@ -48,8 +48,8 @@ describe('Hub packages: fee, size and codes', () => {
 describe('Hub packages: settings', () => {
   const ok = { ...DEFAULT_HUB_DELIVERY };
 
-  it('no country can be opened until the Hubs can be paid', () => {
-    expect(invalidHubDelivery({ ...ok, countries: ['DO'] })).toMatch(/todavía no se puede encender/);
+  it('no country can be opened until the launch checks are ticked', () => {
+    expect(invalidHubDelivery({ ...ok, countries: ['DO'] })).toMatch(/Todavía no se puede abrir un país/);
     expect(normalizeHubDelivery({ ...ok, countries: ['DO'] }).countries).toEqual([]);
     expect(invalidHubDelivery({ ...ok, countries: ['DO', 'HT'] }, true)).toBeNull();
     expect(normalizeHubDelivery({ ...ok, countries: ['HT', 'US'] }, true).countries).toEqual(['HT']);

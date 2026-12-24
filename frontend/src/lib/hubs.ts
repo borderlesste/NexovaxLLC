@@ -65,8 +65,12 @@ export const hubCheckLabel = (c: string) =>
     IDENTITY: t('El documento está vigente y coincide con la foto y el nombre del responsable.'),
   })[c] ?? c;
 
-export const hubEventLabel = (a: string) =>
-  ({
+const HUB_MONEY_EVENTS = () => ({
+  PAYOUT: t('Pago al Hub registrado'), CHARGE: t('Daño cobrado al Hub'), DEBT_PAYMENT: t('Pago de la deuda registrado'), DEBT_WAIVER: t('Deuda perdonada'), VIEW_ACCOUNT: t('Datos de cobro vistos'),
+}) as Record<string, string>;
+
+export const hubEventLabel = (a: string, details?: any) =>
+  (a === 'MONEY' ? HUB_MONEY_EVENTS()[details?.kind] : undefined) ?? ({
     SUBMIT: t('Solicitud enviada'), RESUBMIT: t('Solicitud corregida y enviada de nuevo'), CANCEL: t('Retirada por la persona'), VIEW_FILE: t('Archivo abierto'),
     PURGE_FILE: t('Archivo borrado'), CHECKS: t('Comprobaciones actualizadas'), REQUEST_CHANGES: t('Corrección pedida'), APPROVE: t('Aprobada'), REJECT: t('Rechazada'),
     EDIT: t('Datos cambiados'), LIMITS: t('Límites cambiados'), SUSPEND: t('Hub suspendido'), REACTIVATE: t('Hub reactivado'), CLOSE: t('Hub cerrado'),
@@ -95,7 +99,7 @@ export const hubPackageStatus = (s?: string | null): [string, Tone] =>
 
 /** Why the team has to look at a package. */
 export const hubAttentionLabel = (r: string) =>
-  ({ LOCKED: t('Bloqueado por códigos incorrectos'), DAMAGED: t('Llegó dañado'), NOT_COLLECTED: t('No lo retiraron'), LATE: t('No ha llegado al Hub') })[r] ?? r;
+  ({ LOCKED: t('Bloqueado por códigos incorrectos'), DAMAGED: t('Llegó dañado'), NOT_COLLECTED: t('No lo retiraron'), LATE: t('No ha llegado al Hub'), TO_REFUND: t('Falta devolver el dinero') })[r] ?? r;
 
 export const hubPhotoLabel = (k: string) => ({ DROPOFF: t('Foto de la tienda antes de enviarlo'), CHECKIN: t('Foto del Hub al recibirlo') })[k] ?? k;
 
@@ -104,8 +108,29 @@ export const hubPackageEventLabel = (a: string) =>
     CREATE: t('Paquete creado'), PHOTO: t('La tienda subió la foto de la caja'), SEND: t('La tienda lo envió al Hub'), CHECKIN: t('Recibido en el Hub'), CODE_WRONG: t('Código de retiro incorrecto'),
     RETURN_CODE_WRONG: t('Código de devolución incorrecto'), LOCK: t('Paquete bloqueado'), UNLOCK: t('Desbloqueado con un código nuevo'), DELIVER: t('Entregado al comprador'), REMIND: t('Recordatorio enviado al comprador'),
     EXPIRE: t('Pendiente de devolver a la tienda'), EXTEND: t('Plazo ampliado'), RETURN: t('Devuelto a la tienda'), LOST: t('Marcado como perdido'), CANCEL: t('Compra cancelada'),
-    VIEW_FILE: t('Foto abierta'), PURGE_FILE: t('Foto borrada'),
+    VIEW_FILE: t('Foto abierta'), PURGE_FILE: t('Foto borrada'), REFUND: t('Reembolso aprobado'), REFUNDED: t('Dinero devuelto al comprador'),
   })[a] ?? a;
+
+// ------------------------------------------------------------------ money (codes in backend/src/hubs/hub-money.ts)
+export type HubEarning = { packageId: string; boxCode: string; delivered: boolean; amount: string; fee: string; state: 'READY' | 'HELD' | 'BLOCKED' | 'TEST'; claim: string | null; availableAt: string; at: string };
+export type HubMovement = { id: string; number: string; kind: string; amount: string; boxCode: string | null; method: string | null; destination: string | null; reference: string | null; note: string | null; at: string; by?: string | null };
+export type HubBalance = { currency: string; payable: string; canPay: boolean; minimum: string; guarantee: string; held: string; blocked: string; debt: string; paid: string };
+
+/** `READY` counts in the balance, paid or not: payments are not tied to a package. */
+export const hubEarningState = (s: string): [string, Tone] =>
+  (({ READY: [t('Liberado'), 'green'], HELD: [t('En espera'), 'amber'], BLOCKED: [t('Detenido'), 'red'], TEST: [t('Compra de prueba'), 'gray'] }) as Record<string, [string, Tone]>)[s] ?? ['—', 'gray'];
+
+export const hubClaimLabel = (c?: string | null) =>
+  ({ OPEN_RETURN: t('Hay una devolución abierta'), OPEN_DISPUTE: t('El comprador disputó el pago'), PAYMENT_INCIDENT: t('Hay un problema con el pago'), SUPPORT_REPORT: t('Hay un reporte en soporte') })[c ?? ''] ?? '';
+
+export const hubMovementLabel = (k: string) =>
+  ({
+    PAYOUT: t('Pago al Hub'), LOSS: t('Paquete perdido o dañado'), CHARGE: t('Cobro por un daño'), OFFSET: t('Deuda descontada del saldo'), DEBT_PAYMENT: t('Pago de la deuda'), DEBT_WAIVER: t('Deuda perdonada'),
+  })[k] ?? k;
+/** What makes the Hub owe money. */
+export const HUB_DEBT_KINDS = ['LOSS', 'CHARGE'];
+
+export const hubLiableLabel = (l: string) => ({ STORE: t('La tienda'), HUB: t('El Hub'), PLATFORM: 'NexovaX' })[l] ?? l;
 
 /** Street, neighborhood and city in one line. */
 export const hubAddressLine = (h: Pick<HubPlace, 'addressLine' | 'sector' | 'city'>) => [h.addressLine, h.sector, h.city].filter(Boolean).join(', ');

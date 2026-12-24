@@ -9,6 +9,8 @@ import { countryName, t } from '@/lib/i18n';
 import { fmtDateTime, money, num } from '@/lib/utils';
 import { hubApplicationStatus, hubAttentionLabel, hubDay, hubPackageStatus, hubReasonText, hubSizeLabel, hubStatus } from '@/lib/hubs';
 import { HubDeliverySettings } from '@/components/hubs/hub-delivery-settings';
+import { HubPayments } from '@/components/hubs/hub-money-admin';
+import { HubMoneySettings } from '@/components/hubs/hub-money-settings';
 import { HubSettings } from '@/components/hubs/hub-settings';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Badge } from '@/components/ui/badge';
@@ -16,7 +18,7 @@ import { Card } from '@/components/ui/card';
 import { Empty, PageLoader, Pills, Segmented } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 
-const TABS = ['applications', 'hubs', 'packages', 'settings'] as const;
+const TABS = ['applications', 'hubs', 'packages', 'money', 'settings'] as const;
 type Tab = (typeof TABS)[number];
 const APPLICATIONS = ['PENDING', 'CHANGES_REQUESTED', 'APPROVED', 'REJECTED', 'CANCELLED'];
 const HUBS = ['ACTIVE', 'SUSPENDED', 'CLOSED'];
@@ -131,6 +133,7 @@ export default function AdminHubsPage() {
   const d = q.data;
   // Missing until the API and its migration know the packages.
   const packages = d?.delivery?.ready === true;
+  const moneyReady = d?.delivery?.money?.ready === true;
   const oldApi = q.error instanceof ApiError && q.error.status === 404;
   return (
     <>
@@ -149,14 +152,17 @@ export default function AdminHubsPage() {
               { value: 'applications', label: t('Solicitudes'), count: d.counts.pending },
               { value: 'hubs', label: t('Hubs aprobados'), count: d.counts.active },
               ...(packages ? [{ value: 'packages' as const, label: t('Paquetes'), count: d.delivery.attention }] : []),
+              ...(moneyReady ? [{ value: 'money' as const, label: t('Pagos') }] : []),
               { value: 'settings', label: t('Ajustes') },
             ]} />
-            {tab === 'applications' ? <Applications /> : tab === 'hubs' ? <Hubs /> : tab === 'packages' && packages ? <Packages /> : null}
+            {tab === 'applications' ? <Applications /> : tab === 'hubs' ? <Hubs /> : tab === 'packages' && packages ? <Packages /> : tab === 'money' && moneyReady ? <HubPayments /> : null}
           </Card>
           {tab === 'settings' && (
             <div className="space-y-5">
               <HubSettings overview={d} />
               {d.delivery && !packages && <p className="rounded-xl border border-line bg-white p-4 text-sm text-muted" data-hub-delivery-not-ready>{t('Para preparar la entrega de paquetes, ejecuta en Supabase la migración 20261224050000 y recarga esta página en un minuto.')}</p>}
+              {packages && d.delivery.money && (moneyReady ? <HubMoneySettings overview={d} />
+                : <p className="rounded-xl border border-line bg-white p-4 text-sm text-muted" data-hub-money-not-ready>{t('Para preparar los pagos a los Hubs, ejecuta en Supabase la migración 20261224070000 y recarga esta página en un minuto.')}</p>)}
               {packages && <HubDeliverySettings overview={d} />}
             </div>
           )}

@@ -88,7 +88,7 @@ export default function IdentityRequestPage({ params }: { params: Promise<{ id: 
             </dl>
           </Card>
           <Card>
-            <CardHeader icon={<History />} title={t('Registro')} subtitle={t('Quién abrió cada archivo y cada decisión.')} />
+            <CardHeader icon={<History />} title={t('Historial')} subtitle={t('Quién abrió cada archivo y cada decisión.')} />
             <ul className="max-h-80 divide-y divide-line overflow-y-auto text-sm">
               {r.log.map((l: any, i: number) => <li key={i} className="flex justify-between gap-3 px-5 py-2"><span>{idLogLabel(l.action)}{l.actor ? <span className="text-muted"> · {l.actor}</span> : null}</span><span className="shrink-0 text-xs text-muted">{fmtDateTime(l.at)}</span></li>)}
             </ul>

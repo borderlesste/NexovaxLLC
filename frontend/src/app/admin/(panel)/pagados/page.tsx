@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Copy, Download, Inbox, Landmark, Percent, RotateCcw, Store, Truck, Users } from 'lucide-react';
+import { Copy, Download, Inbox, Landmark, Percent, RotateCcw, Store, Truck, Users, Warehouse } from 'lucide-react';
 import { toast } from 'sonner';
 import { get } from '@/lib/api';
 import { cn, fmtDate, fmtDateTime, money } from '@/lib/utils';
@@ -15,7 +15,7 @@ import { Checkbox, Empty, PageLoader } from '@/components/ui/misc';
 import { t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 
-type PaidType = 'SELLER_PAYOUT' | 'CUSTOMER_REFUND' | 'AFFILIATE_PAYOUT' | 'TAX_REMITTANCE' | 'SHIPPING_LABEL';
+type PaidType = 'SELLER_PAYOUT' | 'CUSTOMER_REFUND' | 'AFFILIATE_PAYOUT' | 'TAX_REMITTANCE' | 'SHIPPING_LABEL' | 'HUB_PAYOUT';
 type Row = {
   id: string; type: PaidType; date: string; party: string | null; partyId: string | null; amount: string; currency: string;
   method: string | null; reference: string | null; document: string | null; documentId: string | null; batch: string | null; batchId: string | null;
@@ -23,20 +23,22 @@ type Row = {
 };
 type Data = { rows: Row[]; truncated: boolean; summary: { type: PaidType; currency: string; count: number; amount: string }[]; totals: { currency: string; amount: string }[] };
 
-const TYPES: PaidType[] = ['SELLER_PAYOUT', 'CUSTOMER_REFUND', 'AFFILIATE_PAYOUT', 'TAX_REMITTANCE', 'SHIPPING_LABEL'];
+const TYPES: PaidType[] = ['SELLER_PAYOUT', 'CUSTOMER_REFUND', 'AFFILIATE_PAYOUT', 'TAX_REMITTANCE', 'SHIPPING_LABEL', 'HUB_PAYOUT'];
 const TYPE_LABEL: Record<PaidType, string> = {
   SELLER_PAYOUT: 'Retiros a tiendas',
   CUSTOMER_REFUND: 'Reembolsos a clientes',
   AFFILIATE_PAYOUT: 'Comisiones de afiliados',
   TAX_REMITTANCE: 'Impuestos pagados',
   SHIPPING_LABEL: 'Etiquetas de envío',
+  HUB_PAYOUT: 'Pagos a Hubs',
 };
 const TYPE_ICON: Record<PaidType, React.ReactNode> = {
-  SELLER_PAYOUT: <Store />, CUSTOMER_REFUND: <RotateCcw />, AFFILIATE_PAYOUT: <Users />, TAX_REMITTANCE: <Percent />, SHIPPING_LABEL: <Truck />,
+  SELLER_PAYOUT: <Store />, CUSTOMER_REFUND: <RotateCcw />, AFFILIATE_PAYOUT: <Users />, TAX_REMITTANCE: <Percent />, SHIPPING_LABEL: <Truck />, HUB_PAYOUT: <Warehouse />,
 };
 const METHOD_LABEL: Record<string, string> = {
   MANUAL_BANK_TRANSFER: 'Transferencia bancaria',
   BANK_TRANSFER: 'Transferencia bancaria',
+  BANK: 'Transferencia bancaria',
   BATCH_FILE: 'Pago por lote',
   MANUAL: 'Pago manual',
   STRIPE: 'Stripe',
@@ -54,6 +56,7 @@ function documentHref(r: Row) {
   if ((r.type === 'CUSTOMER_REFUND' || r.type === 'SHIPPING_LABEL') && r.documentId) return `/admin/pedidos/${r.documentId}`;
   if (r.type === 'TAX_REMITTANCE') return '/admin/finanzas';
   if (r.type === 'AFFILIATE_PAYOUT') return '/admin/comisiones';
+  if (r.type === 'HUB_PAYOUT' && r.documentId) return `/admin/hubs/${r.documentId}`;
   return null;
 }
 function detailOf(r: Row) {
@@ -111,7 +114,7 @@ export default function PaidHistoryPage() {
   return (
     <>
       <PageHeader crumbs={[{ label: t('Finanzas') }, { label: t('Pagados') }]} title={t('Historial de pagos realizados')}
-        description={t('Todos los pagos que ha hecho la plataforma: retiros a tiendas, reembolsos a clientes, comisiones de afiliados, impuestos y etiquetas de envío. El dinero que entra está en Referencias bancarias.')}
+        description={t('Todos los pagos que ha hecho la plataforma: retiros a tiendas, reembolsos a clientes, comisiones de afiliados, impuestos, etiquetas de envío y pagos a Hubs. El dinero que entra está en Referencias bancarias.')}
         actions={<>
           <Button variant="secondary" asChild><Link href="/admin/solicitudes"><Inbox /> {t('Solicitudes de retiro')}</Link></Button>
           <Button variant="secondary" asChild><Link href="/admin/referencias-bancarias"><Landmark /> {t('Referencias bancarias')}</Link></Button>
@@ -119,7 +122,7 @@ export default function PaidHistoryPage() {
         </>} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" data-paid-summary>
-        {TYPES.map((ty) => {
+        {TYPES.filter((ty) => ty !== 'HUB_PAYOUT' || type === ty || summary.some((s) => s.type === ty)).map((ty) => {
           const items = summary.filter((s) => s.type === ty);
           const count = items.reduce((a, s) => a + s.count, 0);
           const active = type === ty;

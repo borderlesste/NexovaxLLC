@@ -94,6 +94,8 @@ import { IdentityVerificationService } from './seller/identity-verification.serv
 import { HubDeliveryService } from './hubs/hub-delivery.service';
 import { AdminHubPackagesController, HubOrdersController, HubPackagesController } from './hubs/hub-packages.controller';
 import { HubPackagesService } from './hubs/hub-packages.service';
+import { AdminHubMoneyController, HubMoneyController } from './hubs/hub-money.controller';
+import { HubMoneyService } from './hubs/hub-money.service';
 import { HubsAdminService } from './hubs/hubs-admin.service';
 import { AdminHubsController, HubsController } from './hubs/hubs.controller';
 import { HubsService } from './hubs/hubs.service';
@@ -150,13 +152,14 @@ import { FxController } from './fx/fx.controller';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     ScheduleModule.forRoot(),
   ],
-  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, SearchAnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, ProductPhotoColorsController, PreordersController, SellerIdentityController, AdminIdentityController, HubPackagesController, HubOrdersController, AdminHubPackagesController, HubsController, AdminHubsController, RecruitmentController, SellerTaxFormsController, AdminTaxController, AdminCategoryCommissionsController, SellerCategoryCommissionsController, AdminAccountingController, AdminCommissionInvoicesController, SellerCommissionInvoicesController, AdminOrderInvoicesController, SellerOrderInvoicesController, AdminPayoutBatchesController, AdminReadinessController, AdminBankReferencesController, AdminPaidHistoryController],
+  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, SearchAnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, ProductPhotoColorsController, PreordersController, SellerIdentityController, AdminIdentityController, HubPackagesController, HubOrdersController, AdminHubPackagesController, HubMoneyController, AdminHubMoneyController, HubsController, AdminHubsController, RecruitmentController, SellerTaxFormsController, AdminTaxController, AdminCategoryCommissionsController, SellerCategoryCommissionsController, AdminAccountingController, AdminCommissionInvoicesController, SellerCommissionInvoicesController, AdminOrderInvoicesController, SellerOrderInvoicesController, AdminPayoutBatchesController, AdminReadinessController, AdminBankReferencesController, AdminPaidHistoryController],
   providers: [
     DbService,
     IdentityVerificationService,
     HubsService,
     HubsAdminService,
     HubDeliveryService,
+    HubMoneyService,
     HubPackagesService,
     SettingsService,
     AvailabilityService,

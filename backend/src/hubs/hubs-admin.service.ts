@@ -10,7 +10,8 @@ import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import {
   HUB_CHANGE_REASONS, HUB_CHECKS, HUB_COUNTRIES, HUB_PROGRAM_LIMITS, HUB_REJECT_REASONS, HubCheck, HubReason, IDENTITY_KINDS,
 } from './hub-program';
-import { DEFAULT_HUB_DELIVERY, HUB_DELIVERY_LIMITS, HUB_PAYOUTS_READY } from './hub-delivery';
+import { DEFAULT_HUB_DELIVERY, HUB_DELIVERY_LIMITS } from './hub-delivery';
+import { DEFAULT_HUB_MONEY, HUB_MONEY_LIMITS, hubLaunchReady } from './hub-money';
 import type { HoursRange } from '../messaging/seller-replies.service';
 import { HubDeliveryService } from './hub-delivery.service';
 import { applicationView, HubsService, hubView, isDuplicate } from './hubs.service';
@@ -64,9 +65,12 @@ export class HubsAdminService {
   async overview() {
     const [program, currency, ready] = await Promise.all([this.settings.get('hubs.program'), this.settings.currency(), this.hubs.ready()]);
     const deliveryReady = (await this.delivery?.ready()) ?? false;
+    const moneyReady = (await this.delivery?.moneyReady()) ?? false;
+    const money = (await this.settings.get('hubs.money')) ?? DEFAULT_HUB_MONEY;
     const delivery = {
-      ready: deliveryReady, payoutsReady: HUB_PAYOUTS_READY, limits: HUB_DELIVERY_LIMITS, attention: deliveryReady ? await this.delivery!.attentionCount() : 0,
+      ready: deliveryReady, payoutsReady: moneyReady && hubLaunchReady(money), limits: HUB_DELIVERY_LIMITS, attention: deliveryReady ? await this.delivery!.attentionCount() : 0,
       settings: (await this.settings.get('hubs.delivery')) ?? DEFAULT_HUB_DELIVERY,
+      money: { ready: moneyReady, limits: HUB_MONEY_LIMITS, settings: money },
     };
     const base = { ready, currency, delivery, program, countries: HUB_COUNTRIES, limits: HUB_PROGRAM_LIMITS, identityRetentionDays: await this.hubs.retentionDays() };
     if (!ready) return { ...base, counts: { pending: 0, changes: 0, active: 0, suspended: 0 } };

@@ -29,6 +29,8 @@ const TYPE_LABEL: Record<string, string> = {
   TAX_REMITTANCE: 'Pago de impuestos',
   CUSTOMER_TRANSFER: 'Transferencia de cliente',
   SELLER_DEBT_PAYMENT: 'Pago de deuda de tienda',
+  HUB_PAYOUT: 'Pago a Hub',
+  HUB_DEBT_PAYMENT: 'Pago de deuda de Hub',
 };
 const STATUS_LABEL: Record<string, string> = { POSTED: 'Registrado', SENT: 'Enviado al banco', OPEN: 'Abierto' };
 
@@ -40,6 +42,7 @@ function documentHref(r: Row) {
   if (r.type === 'CUSTOMER_TRANSFER' && r.documentId) return `/admin/pedidos/${r.documentId}`;
   if (r.type === 'TAX_REMITTANCE') return '/admin/finanzas';
   if (r.type === 'AFFILIATE_PAYOUT') return '/admin/comisiones';
+  if (['HUB_PAYOUT', 'HUB_DEBT_PAYMENT'].includes(r.type) && r.documentId) return `/admin/hubs/${r.documentId}`;
   return null;
 }
 

@@ -8,6 +8,7 @@ import {
   boxCodeText, HUB_CARRIER, HUB_DELIVERY_TABLES, HUB_PACKAGE_OPEN, HUB_SERVICE, HUB_SIZES, HubDeliverySettings, hubFee, hubOptionCode, HubPackageStatus, HubSize, HubSnapshot,
   hubSnapshot, newBoxCode, packageSize, sortByDistance,
 } from './hub-delivery';
+import { HUB_MONEY_TABLES, HubFeeAgreement } from './hub-money';
 import { HubCountry } from './hub-program';
 import { HubsService } from './hubs.service';
 
@@ -36,8 +37,12 @@ export const HUB_SELF_SQL = (hub: string, buyer: string, seller: string) => `(${
   or exists (select 1 from public.sellers own where own.id = ${seller} and own.owner_user_id = ${hub}.user_id)
   or exists (select 1 from public.seller_members m where m.seller_id = ${seller} and m.user_id = ${hub}.user_id and m.status = 'ACTIVE'))`;
 
-/** What needs a person: a locked code, a box that arrived damaged, one nobody collected, or one that never arrives. */
-export const HUB_ATTENTION = (k: string, days: string) => `(${k}.status in ('AT_HUB','TO_RETURN') and (${k}.locked_at is not null or ${k}.condition = 'DAMAGED' or ${k}.status = 'TO_RETURN')
+/** Lost or back at the store, and the buyer has not got the money back yet. */
+export const HUB_UNREFUNDED = (k: string) => `(${k}.status in ('LOST','RETURNED') and not exists (select 1 from public.nx_hub_refunds rf where rf.package_id = ${k}.id and rf.finished_at is not null)
+  and exists (select 1 from public.seller_orders uso where uso.id = ${k}.seller_order_id and (uso.lifecycle_status <> 'CANCELLED' or exists (select 1 from public.nx_hub_refunds rf where rf.package_id = ${k}.id))))`;
+
+/** What needs a person: a locked code, a box that arrived damaged, one nobody collected, one that never arrives or (`money`: its tables exist) one to refund. */
+export const HUB_ATTENTION = (k: string, days: string, money: boolean) => `(${money ? `${HUB_UNREFUNDED(k)} or ` : ''}${k}.status in ('AT_HUB','TO_RETURN') and (${k}.locked_at is not null or ${k}.condition = 'DAMAGED' or ${k}.status = 'TO_RETURN')
   or ${k}.status = 'SENT' and ${k}.sent_at < now() - make_interval(days => ${days}::int))`;
 
 /** Photos still kept (a replaced one leaves at the next cleaning). */
@@ -56,6 +61,8 @@ export class HubDeliveryService {
   private readonly logger = new Logger(HubDeliveryService.name);
   private readyAt = 0;
   private isReady = false;
+  private moneyAt = 0;
+  private isMoneyReady = false;
 
   constructor(
     private readonly db: DbService,
@@ -78,6 +85,20 @@ export class HubDeliveryService {
 
   async requireReady() {
     if (!(await this.ready())) throw new AppError('HUBS_UNAVAILABLE', 'Los Hubs aún no están disponibles. Inténtalo más tarde.', HttpStatus.SERVICE_UNAVAILABLE);
+  }
+
+  /** The migration of the Hubs' money has run too (20261224070000). */
+  async moneyReady() {
+    if (this.isMoneyReady || Date.now() - this.moneyAt < 60_000) return this.isMoneyReady;
+    if (!(await this.ready())) return false;
+    this.moneyAt = Date.now();
+    try {
+      const r = await this.db.one<{ n: number }>(`select count(*)::int as n from unnest($1::text[]) t where to_regclass('public.' || t) is not null`, [HUB_MONEY_TABLES]);
+      this.isMoneyReady = r?.n === HUB_MONEY_TABLES.length;
+    } catch (e: any) {
+      this.logger.warn(`moneyReady: ${e?.message}`);
+    }
+    return this.isMoneyReady;
   }
 
   config(): Promise<HubDeliverySettings> {
@@ -141,7 +162,7 @@ export class HubDeliveryService {
   async offers(input: { userId: string; address: { country_code: string; city?: string | null; region?: string | null }; currency: string; groups: HubOfferGroup[] }): Promise<Map<string, ShippingOption[]>> {
     const out = new Map<string, ShippingOption[]>();
     const s = await this.config();
-    if (!input.groups.length || !s?.countries.includes(input.address.country_code as HubCountry) || !(await this.ready())) return out;
+    if (!input.groups.length || !s?.countries.includes(input.address.country_code as HubCountry) || !(await this.moneyReady())) return out;
     const sizes = await this.sizesOf(input.groups.flatMap((g) => g.lines.map((l) => l.productId)));
     const sized = input.groups
       .map((g) => ({ ...g, size: packageSize(g.lines.map((l) => ({ size: sizes.get(l.productId), quantity: l.quantity })), s.unitsPerSize) }))
@@ -155,6 +176,7 @@ export class HubDeliveryService {
     if (!hubs.length) return out;
     const loads = await this.loads(hubs.map((h) => h.id));
     const near = sortByDistance(hubs as any[], input.address);
+    const { keepFeeNotCollected } = await this.settings.get('hubs.money');
     for (const g of sized) {
       const able = near.filter((h) => {
         const load = loads.get(h.id) ?? { packages: 0, value: 0n };
@@ -163,17 +185,17 @@ export class HubDeliveryService {
       const list = able.slice(0, MAX_OFFERS);
       const kept = able.find((h) => h.id === g.chosen);
       if (kept && !list.includes(kept)) list.push(kept);
-      out.set(g.sellerId, list.map((h) => this.option(h, g.size, fromMinor(hubFee(g.value, s.sizes[g.size])), input.currency, s.storageDays)));
+      out.set(g.sellerId, list.map((h) => this.option(h, g.size, fromMinor(hubFee(g.value, s.sizes[g.size])), input.currency, s.storageDays, keepFeeNotCollected)));
     }
     return out;
   }
 
-  private option(h: any, size: HubSize, amount: string, currency: string, storageDays: number): ShippingOption {
+  private option(h: any, size: HubSize, amount: string, currency: string, storageDays: number, feeKept: boolean): ShippingOption {
     return {
       code: hubOptionCode(h.id), provider: 'MARKETPLACE', carrierCode: HUB_CARRIER, carrierName: 'Hub NexovaX', serviceToken: HUB_SERVICE, serviceName: String(h.name).slice(0, 120),
       description: `${h.address_line}, ${h.sector}, ${h.city}`, amount, currency, estimatedDays: null, providerRateId: null, providerShipmentId: null, providerAmount: null, providerCurrency: null,
       attributes: [], carrierLogo: null,
-      hub: { id: h.id, name: h.name, countryCode: h.country_code, region: h.region, city: h.city, sector: h.sector, addressLine: h.address_line, reference: h.reference, hours: h.hours, size, storageDays },
+      hub: { id: h.id, name: h.name, countryCode: h.country_code, region: h.region, city: h.city, sector: h.sector, addressLine: h.address_line, reference: h.reference, hours: h.hours, size, storageDays, feeKept },
     };
   }
 
@@ -183,7 +205,9 @@ export class HubDeliveryService {
    */
   async reserve(c: Queryable, r: HubReservation) {
     const s = await this.config();
-    if (!s.countries.includes(r.countryCode as HubCountry) || !(await this.ready())) throw unavailable();
+    if (!s.countries.includes(r.countryCode as HubCountry) || !(await this.moneyReady())) throw unavailable();
+    const money = await this.settings.get('hubs.money');
+    const agreed: HubFeeAgreement = { hubShare: money.hubSharePercent, keepIfNotCollected: money.keepFeeNotCollected };
     const ids = [...new Set(r.groups.map((g) => g.hubId))];
     const hubs = new Map((await this.db.many(`select * from public.nx_hubs where id = any($1::uuid[]) order by id for update`, [ids], c)).map((h) => [h.id as string, h]));
     const loads = await this.loads(ids, c);
@@ -203,7 +227,7 @@ export class HubDeliveryService {
       await this.db.exec(
         `insert into public.nx_hub_checkout_choices (checkout_session_id, seller_id, hub_id, size, units, currency_code, declared_value, fee, fee_terms, hub_snapshot, expires_at)
          values ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10::jsonb,$11)`,
-        [r.sessionId, g.sellerId, h.id, size, g.lines.reduce((n, l) => n + l.quantity, 0), r.currency, fromMinor(g.value), fromMinor(g.fee), JSON.stringify(terms),
+        [r.sessionId, g.sellerId, h.id, size, g.lines.reduce((n, l) => n + l.quantity, 0), r.currency, fromMinor(g.value), fromMinor(g.fee), JSON.stringify({ ...terms, ...agreed }),
          JSON.stringify(hubSnapshot(h)), r.expiresAt],
         c,
       );
@@ -343,11 +367,31 @@ export class HubDeliveryService {
     });
   }
 
+  /** Buyers of these countries can choose a Hub from now on: their Hubs were promised a notice. */
+  async tellOpened(countries: string[]) {
+    if (!countries.length || !(await this.ready())) return 0;
+    const hubs = await this.db.many<{ id: string; user_id: string; name: string }>(`select id, user_id, name from public.nx_hubs where status = 'ACTIVE' and country_code = any($1::text[])`, [countries]);
+    const day = new Date().toISOString().slice(0, 10);
+    for (const h of hubs)
+      await this.hubs.tell(h.user_id, {
+        category: 'ACCOUNT', eventType: 'HUB_COUNTRY_OPENED', title: 'Tu Hub ya puede recibir paquetes', body: `Los compradores ya pueden elegir ${h.name} al pagar. Ten tu horario al día.`,
+        localized: {
+          en: { title: 'Your Hub can now receive packages', body: `Buyers can now choose ${h.name} at checkout. Keep your opening hours up to date.` },
+          fr: { title: 'Votre Hub peut maintenant recevoir des colis', body: `Les acheteurs peuvent choisir ${h.name} au moment de payer. Gardez vos horaires à jour.` },
+          ht: { title: 'Hub ou a ka resevwa pakè kounye a', body: `Achtè yo ka chwazi ${h.name} lè y ap peye. Kenbe orè ou ajou.` },
+          pt: { title: 'Seu Hub já pode receber pacotes', body: `Os compradores já podem escolher ${h.name} ao pagar. Mantenha seu horário atualizado.` },
+        },
+        url: '/cuenta/hub/paquetes', entityType: 'HUB', entityId: h.id, dedupeKey: `hub-open:${h.id}:${day}`,
+      });
+    return hubs.length;
+  }
+
   /** Packages the team has to look at (badge of the admin menu). */
   async attentionCount() {
     if (!(await this.ready())) return 0;
     const s = await this.config();
-    return (await this.db.one<{ n: number }>(`select count(*)::int as n from public.nx_hub_packages k where ${HUB_ATTENTION('k', '$1')}`, [s.transitDays]))?.n ?? 0;
+    const money = await this.moneyReady();
+    return (await this.db.one<{ n: number }>(`select count(*)::int as n from public.nx_hub_packages k where ${HUB_ATTENTION('k', '$1', money)}`, [s.transitDays]))?.n ?? 0;
   }
 
   /** Packages and value a Hub answers for now (also the ones being paid): with any, it can't be closed nor its address changed. */
