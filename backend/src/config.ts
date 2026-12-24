@@ -64,6 +64,8 @@ export const config = {
   attachmentBucket: 'nx-message-attachments',
   /** «Identidad verificada» documents: private, admins only, deleted after the retention period. */
   identityBucket: 'nx-identity-documents',
+  /** Hub applications (photos of the premises, ID of the person in charge): private, administrators only. */
+  hubBucket: 'nx-hub-documents',
   publicApiUrl: process.env.PUBLIC_API_URL ?? 'http://localhost:4000/api',
   /** Public storefront URL used to build links inside e-mails. */
   webUrl: (process.env.WEB_URL ?? 'http://localhost:3000').replace(/\/$/, ''),

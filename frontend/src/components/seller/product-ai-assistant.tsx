@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/misc';
 import { errorMessage, upload } from '@/lib/api';
 import { getLocale, t } from '@/lib/i18n';
+import { shrinkPhoto } from '@/lib/shrink-photo';
 
 /** What POST /seller/products/ai-suggest answers (nothing is saved by it). */
 export interface AiSuggestion {
@@ -26,28 +27,8 @@ export const AI_MAX_PHOTOS = 4;
 /** Anthropic reads images up to ~1568 px on the long side; larger ones only cost upload time. */
 const AI_MAX_SIDE = 1568;
 
-/** A copy of the photo small enough for the analysis (JPEG, ≤1568 px). The original is kept for the gallery. */
-async function forAnalysis(file: File): Promise<File> {
-  let bitmap: ImageBitmap | null = null;
-  try {
-    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-    const scale = Math.min(1, AI_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return file;
-    ctx.fillStyle = '#fff'; // transparent PNGs would turn black in JPEG
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, 'image/jpeg', 0.85));
-    return blob ? new File([blob], 'photo.jpg', { type: 'image/jpeg' }) : file;
-  } catch {
-    return file;
-  } finally {
-    bitmap?.close();
-  }
-}
+/** The original is kept for the gallery. */
+const forAnalysis = (file: File) => shrinkPhoto(file, AI_MAX_SIDE);
 
 /** Sends the photos (new product) or only the product id (its saved gallery is used) to the assistant. */
 export async function requestAiSuggestion(input: { files?: File[]; productId?: string }): Promise<AiSuggestion> {

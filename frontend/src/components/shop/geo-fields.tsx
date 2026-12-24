@@ -29,8 +29,10 @@ export function useCountries() {
   );
 }
 
-export function CountrySelect({ value, onChange, required, label, className }: { value: string; onChange: (v: string) => void; required?: boolean; label?: string; className?: string }) {
-  const countries = useCountries();
+/** `only`: the countries offered (default: every one). */
+export function CountrySelect({ value, onChange, required, label, className, only }: { value: string; onChange: (v: string) => void; required?: boolean; label?: string; className?: string; only?: string[] }) {
+  const all = useCountries();
+  const countries = only ? all.filter((c) => only.includes(c.code)) : all;
   return (
     <Field label={label ?? t('País')} required={required} className={className}>
       <Select value={value} onChange={(e) => onChange(e.target.value)}>
@@ -72,8 +74,9 @@ function useDebounced<T>(v: T, ms = 250) {
  * Country → state → city → postal code, kept consistent: the country decides the
  * state list, the city suggestions come from that country (and state), and the
  * postal code follows the country's format and suggests the matching city/state.
+ * `only` limits the countries; `local` is for a place to find on foot: state always asked, no postal code.
  */
-export function GeoFields({ value, onChange }: { value: GeoValue; onChange: (patch: Partial<GeoValue>) => void }) {
+export function GeoFields({ value, onChange, only, local }: { value: GeoValue; onChange: (patch: Partial<GeoValue>) => void; only?: string[]; local?: boolean }) {
   const l = geoLabels(value.countryCode);
   const geo = useCountryGeo(value.countryCode).data;
   const regions = geo?.code === value.countryCode ? geo.regions : [];
@@ -87,7 +90,7 @@ export function GeoFields({ value, onChange }: { value: GeoValue; onChange: (pat
   const [postalHit, setPostalHit] = useState<PostalHit | null>(null);
   const [postalBad, setPostalBad] = useState(false);
   const listId = useMemo(() => `cities-${Math.random().toString(36).slice(2)}`, []);
-  const regionRequired = ['US', 'CA', 'MX', 'AU', 'BR', 'IN'].includes(value.countryCode);
+  const regionRequired = (local && regions.length > 0) || ['US', 'CA', 'MX', 'AU', 'BR', 'IN'].includes(value.countryCode);
   const known = !value.region || regions.some((r) => r.value === value.region);
 
   const changeCountry = (countryCode: string) => {
@@ -125,7 +128,7 @@ export function GeoFields({ value, onChange }: { value: GeoValue; onChange: (pat
 
   return (
     <>
-      <CountrySelect value={value.countryCode} onChange={changeCountry} required />
+      <CountrySelect value={value.countryCode} onChange={changeCountry} required only={only} />
       <Field label={l.region} hint={l.regionHint && !regions.length ? `(${l.regionHint})` : undefined} required={regionRequired}>
         {regions.length ? (
           <Select value={value.region} onChange={(e) => onChange({ region: e.target.value, city: '' })} data-geo="region">
@@ -144,7 +147,7 @@ export function GeoFields({ value, onChange }: { value: GeoValue; onChange: (pat
           {(cities.data ?? []).map((c) => <option key={`${c.name}|${c.region}`} value={c.name}>{c.regionName ?? ''}</option>)}
         </datalist>
       </Field>
-      <Field label={l.postal}>
+      {!local && <Field label={l.postal}>
         <Input rule="postalCode" value={value.postalCode} disabled={!value.countryCode} data-geo="postal"
           onChange={(e) => { onChange({ postalCode: e.target.value }); if (postalBad) setPostalBad(false); }}
           onBlur={(e) => checkPostal(e.target.value)}
@@ -155,7 +158,7 @@ export function GeoFields({ value, onChange }: { value: GeoValue; onChange: (pat
             {t('¿Es {p}? Usar', { p: [postalHit.city, postalHit.regionName].filter(Boolean).join(', ') })}
           </button>
         )}
-      </Field>
+      </Field>}
     </>
   );
 }

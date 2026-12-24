@@ -6,6 +6,7 @@ import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import { StripeService } from '../payments/stripe.service';
 import { MailService } from '../mail/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { HubsService } from '../hubs/hubs.service';
 import { config } from '../config';
 
 export const BLOCKER_LABEL: Record<string, string> = {
@@ -15,6 +16,7 @@ export const BLOCKER_LABEL: Record<string, string> = {
   SELLER_BALANCE: 'Su tienda tiene saldo pendiente o disponible por retirar.',
   PAYOUTS_IN_PROGRESS: 'Su tienda tiene retiros en proceso.',
   STAFF_ROLES: 'Es parte del equipo del marketplace (quítale los roles de staff primero).',
+  HUB_OPEN: 'Tiene un Hub sin cerrar.',
 };
 
 /**
@@ -31,11 +33,13 @@ export class AccountDeletionService {
     private readonly stripe: StripeService,
     private readonly mail: MailService,
     private readonly notifications: NotificationsService,
+    private readonly hubs: HubsService,
   ) {}
 
   private async blockers(userId: string) {
     const r = await this.db.one<{ b: { code: string; count: number }[] }>(`select public.nx_account_deletion_blockers($1) as b`, [userId]);
-    return (r?.b ?? []).map((x) => ({ ...x, label: BLOCKER_LABEL[x.code] ?? x.code }));
+    const list = [...(r?.b ?? []), ...((await this.hubs.blocksAccountDeletion(userId)) ? [{ code: 'HUB_OPEN', count: 1 }] : [])];
+    return list.map((x) => ({ ...x, label: BLOCKER_LABEL[x.code] ?? x.code }));
   }
 
   private async hasHistory(userId: string) {
@@ -168,6 +172,7 @@ export class AccountDeletionService {
       const byBucket = new Map<string, string[]>();
       for (const f of files) byBucket.set(f.b, [...(byBucket.get(f.b) ?? []), f.k]);
       for (const [b, keys] of byBucket) await this.storage.removeObjects(b, keys);
+      await this.hubs.forgetUser(userId);
       if (this.stripe.enabled)
         for (const c of await this.db.many(`select external_customer_id as c from public.customer_payment_provider_profiles where customer_id = $1 and provider_code = 'STRIPE'`, [userId]))
           await this.stripe.deleteCustomer(c.c).catch((e) => this.logger.warn(`stripe customer: ${e?.message}`));

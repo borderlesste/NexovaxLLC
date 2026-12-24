@@ -14,6 +14,7 @@ import { RecommendationsService } from './analytics/recommendations.service';
 import { PoliciesService } from './account/policies.service';
 import { StripeTaxService } from './tax/stripe-tax.service';
 import { IdentityVerificationService } from './seller/identity-verification.service';
+import { HubsService } from './hubs/hubs.service';
 import { DataRetentionService } from './account/data-retention.service';
 import { ProductTranslationsService } from './catalog/product-translations.service';
 import { FxRatesService } from './fx/fx-rates.service';
@@ -61,6 +62,7 @@ export class JobsService {
     private readonly commissionInvoices: CommissionInvoicesService,
     private readonly readiness: LiveReadinessService,
     private readonly productVideos: ProductVideoService,
+    private readonly hubs: HubsService,
   ) {}
 
   /** Product videos whose upload was started but never finished leave Storage. */
@@ -302,6 +304,15 @@ export class JobsService {
     return this.run('purgeIdentityDocuments', 120, async () => {
       const n = await this.identity.purgeExpired();
       return n ? `Identity documents purged for ${n} request(s)` : null;
+    });
+  }
+
+  /** Hub applications: ID and personal photo after the review, photos never sent, and files of rejected or withdrawn ones. */
+  @Cron(CronExpression.EVERY_DAY_AT_4AM)
+  purgeHubDocuments() {
+    return this.run('purgeHubDocuments', 120, async () => {
+      const n = await this.hubs.purgeExpired();
+      return n ? `Hub documents purged: ${n}` : null;
     });
   }
 

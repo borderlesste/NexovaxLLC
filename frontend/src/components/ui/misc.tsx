@@ -195,7 +195,7 @@ export function Pagination({ page, pageSize, total, onPage, href, label = 'resul
 export function Checkbox({ checked, onChange, label, className, disabled }: { checked: boolean; onChange: (v: boolean) => void; label?: React.ReactNode; className?: string; disabled?: boolean }) {
   return (
     <label className={cn('inline-flex items-center gap-2 text-sm', disabled ? 'cursor-not-allowed' : 'cursor-pointer', className)}>
-      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-4 rounded border-line accent-brand-600" />
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="size-4 shrink-0 rounded border-line accent-brand-600" />
       {tx(label)}
     </label>
   );

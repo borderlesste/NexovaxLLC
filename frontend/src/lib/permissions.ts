@@ -17,6 +17,8 @@ const RULES = {
   'payoutAccounts.verify': [],
   /** «Identidad verificada» documents and decisions: administrators only. */
   identity: [],
+  /** Admin → Hubs: pickup point applications (identity documents), limits and status. Administrators only. */
+  hubs: [],
   orders: ['SUPPORT', 'MODERATOR'],
   'orders.tracking': ['SUPPORT'],
   'orders.refundWithoutReturn': [],
@@ -68,6 +70,7 @@ export const SECTIONS: { href: string; label: string; perm: Permission }[] = [
   { href: '/admin/categorias', label: 'Categorías', perm: 'categories' },
   { href: '/admin/identidad', label: 'Verificación de identidad', perm: 'identity' },
   { href: '/admin/vendedores', label: 'Vendedores', perm: 'sellers' },
+  { href: '/admin/hubs', label: 'Hubs', perm: 'hubs' },
   { href: '/admin/moderacion', label: 'Moderación', perm: 'moderation' },
   { href: '/admin/reportes', label: 'Reportes y soporte', perm: 'tickets' },
   { href: '/admin/devoluciones', label: 'Devoluciones', perm: 'returns' },

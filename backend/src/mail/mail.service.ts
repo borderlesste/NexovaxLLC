@@ -793,6 +793,117 @@ export class MailService {
     });
   }
 
+  /** Mi cuenta → Hub: application received, sent back for corrections, approved or rejected. */
+  async hubApplicationEvent(applicationId: string, event: 'RECEIVED' | 'CHANGES' | 'APPROVED' | 'REJECTED') {
+    const a = await this.db.one(
+      `select a.user_id, a.point_name, a.submissions, a.decision_reason, a.decision_note, h.public_number, h.currency_code, h.max_package_value::text as pkg, h.max_held_value::text as held
+         from public.nx_hub_applications a left join public.nx_hubs h on h.application_id = a.id where a.id = $1`,
+      [applicationId],
+    );
+    const u = a && (await this.userContact(a.user_id));
+    if (!u) return;
+    const t = tr(u.locale);
+    const point: string = a.point_name;
+    const reasons: Record<string, string> = {
+      PHOTOS: t('Las fotos del local no se ven bien o faltan.', 'The photos of the premises are unclear or missing.', 'Les photos du local sont peu lisibles ou manquantes.', 'Foto lokal la pa klè oswa yo manke.', 'As fotos do local não estão nítidas ou faltam.'),
+      DOCUMENT: t('El documento de identidad no se lee bien, está vencido o falta una parte.', 'The ID document can’t be read clearly, has expired or part of it is missing.', 'La pièce d’identité est illisible, expirée ou incomplète.', 'Pyès idantite a pa li byen, li ekspire oswa gen yon pati ki manke.', 'O documento de identidade não está legível, está vencido ou falta uma parte.'),
+      ADDRESS: t('La dirección está incompleta o no pudimos ubicarla.', 'The address is incomplete or we couldn’t find it.', 'L’adresse est incomplète ou nous n’avons pas pu la localiser.', 'Adrès la pa konplè oswa nou pa t ka jwenn li.', 'O endereço está incompleto ou não conseguimos localizá-lo.'),
+      CONTACT: t('No pudimos hablar contigo en el teléfono que indicaste.', 'We couldn’t reach you at the phone number you gave.', 'Nous n’avons pas pu vous joindre au numéro indiqué.', 'Nou pa t ka jwenn ou nan nimewo telefòn ou te bay la.', 'Não conseguimos falar com você no telefone informado.'),
+      HOURS_CAPACITY: t('Hay que corregir el horario o la capacidad.', 'The opening hours or the capacity need to be corrected.', 'Les horaires ou la capacité doivent être corrigés.', 'Orè a oswa kapasite a bezwen korije.', 'É preciso corrigir o horário ou a capacidade.'),
+      UNVERIFIED: t('No pudimos confirmar la información del punto.', 'We couldn’t confirm the information about the point.', 'Nous n’avons pas pu confirmer les informations du point.', 'Nou pa t ka konfime enfòmasyon pwen an.', 'Não conseguimos confirmar as informações do ponto.'),
+      MISMATCH: t('Los datos de la solicitud no coinciden con lo que comprobamos.', 'The details in the application don’t match what we checked.', 'Les données de la demande ne correspondent pas à nos vérifications.', 'Done ki nan demann lan pa koresponn ak sa nou verifye.', 'Os dados da solicitação não correspondem ao que verificamos.'),
+      REQUIREMENTS: t('El local no reúne lo necesario para guardar paquetes.', 'The premises don’t meet what is needed to store packages.', 'Le local ne réunit pas les conditions nécessaires pour garder des colis.', 'Lokal la pa gen sa ki nesesè pou konsève pakè.', 'O local não reúne o necessário para guardar pacotes.'),
+      AREA_COVERED: t('Ya tenemos suficientes Hubs en esa zona.', 'We already have enough Hubs in that area.', 'Nous avons déjà assez de Hubs dans cette zone.', 'Nou deja gen ase Hub nan zòn sa a.', 'Já temos Hubs suficientes nessa região.'),
+      OTHER: '',
+    };
+    const [subject, title, line, cta] = {
+      RECEIVED: [
+        t(`Recibimos tu solicitud de Hub: ${point}`, `We received your Hub application: ${point}`, `Nous avons reçu votre demande de Hub : ${point}`, `Nou resevwa demann Hub ou a: ${point}`, `Recebemos sua solicitação de Hub: ${point}`),
+        t('Recibimos tu solicitud de Hub', 'We received your Hub application', 'Nous avons reçu votre demande de Hub', 'Nou resevwa demann Hub ou a', 'Recebemos sua solicitação de Hub'),
+        t('Nuestro equipo comprobará los datos y puede llamarte al teléfono que indicaste. Te avisaremos cuando haya una decisión.', 'Our team will check the details and may call you at the phone number you gave. We’ll let you know when there is a decision.', 'Notre équipe vérifiera les informations et pourra vous appeler au numéro indiqué. Nous vous préviendrons dès qu’une décision sera prise.', 'Ekip nou an ap verifye enfòmasyon yo epi li ka rele w nan nimewo ou te bay la. N ap fè w konnen lè gen yon desizyon.', 'Nossa equipe vai conferir os dados e pode ligar para o telefone informado. Avisaremos quando houver uma decisão.'),
+        t('Ver mi solicitud', 'View my application', 'Voir ma demande', 'Wè demann mwen', 'Ver minha solicitação'),
+      ],
+      CHANGES: [
+        t(`Corrige tu solicitud de Hub: ${point}`, `Correct your Hub application: ${point}`, `Corrigez votre demande de Hub : ${point}`, `Korije demann Hub ou a: ${point}`, `Corrija sua solicitação de Hub: ${point}`),
+        t('Tu solicitud de Hub necesita una corrección', 'Your Hub application needs a correction', 'Votre demande de Hub doit être corrigée', 'Demann Hub ou a bezwen yon koreksyon', 'Sua solicitação de Hub precisa de uma correção'),
+        t('Revisa lo que te pedimos y vuelve a enviarla desde Mi cuenta. No tienes que empezar de nuevo.', 'Check what we ask for and send it again from My account. You don’t have to start over.', 'Vérifiez ce que nous demandons et renvoyez-la depuis Mon compte. Vous n’avez pas à recommencer.', 'Gade sa nou mande a epi voye l ankò nan Kont mwen. Ou pa bezwen rekòmanse.', 'Veja o que pedimos e envie de novo em Minha conta. Não é preciso começar do zero.'),
+        t('Corregir mi solicitud', 'Correct my application', 'Corriger ma demande', 'Korije demann mwen', 'Corrigir minha solicitação'),
+      ],
+      APPROVED: [
+        t(`${point} fue aprobado como Hub`, `${point} was approved as a Hub`, `${point} a été approuvé comme Hub`, `${point} apwouve kòm Hub`, `${point} foi aprovado como Hub`),
+        t('Tu Hub fue aprobado', 'Your Hub was approved', 'Votre Hub a été approuvé', 'Hub ou a apwouve', 'Seu Hub foi aprovado'),
+        t('Todavía no recibirás paquetes: te avisaremos cuando empiece la operación en tu zona.', 'You won’t receive packages yet: we’ll let you know when the service starts in your area.', 'Vous ne recevrez pas encore de colis : nous vous préviendrons quand le service démarrera dans votre zone.', 'Ou poko ap resevwa pakè: n ap fè w konnen lè sèvis la kòmanse nan zòn ou an.', 'Você ainda não receberá pacotes: avisaremos quando a operação começar na sua região.'),
+        t('Ver mi Hub', 'View my Hub', 'Voir mon Hub', 'Wè Hub mwen', 'Ver meu Hub'),
+      ],
+      REJECTED: [
+        t(`Solicitud de Hub no aprobada: ${point}`, `Hub application not approved: ${point}`, `Demande de Hub non approuvée : ${point}`, `Demann Hub pa apwouve: ${point}`, `Solicitação de Hub não aprovada: ${point}`),
+        t('Tu solicitud de Hub no fue aprobada', 'Your Hub application was not approved', 'Votre demande de Hub n’a pas été approuvée', 'Demann Hub ou a pa apwouve', 'Sua solicitação de Hub não foi aprovada'),
+        t('Revisamos tu solicitud y no podemos aprobarla en este momento.', 'We reviewed your application and can’t approve it at this time.', 'Nous avons examiné votre demande et ne pouvons pas l’approuver pour le moment.', 'Nou revize demann ou an epi nou pa ka apwouve l kounye a.', 'Analisamos sua solicitação e não podemos aprová-la neste momento.'),
+        t('Ver mi solicitud', 'View my application', 'Voir ma demande', 'Wè demann mwen', 'Ver minha solicitação'),
+      ],
+    }[event];
+    const why = event === 'CHANGES' || event === 'REJECTED' ? [reasons[a.decision_reason] ?? '', a.decision_note?.trim() ?? ''].filter(Boolean).join(' ') : '';
+    const m = (v: string) => money(Number(v), a.currency_code, u.locale);
+    const limits: Array<[string, string]> = event === 'APPROVED' && a.pkg
+      ? [
+          [t('Hub', 'Hub', 'Hub', 'Hub', 'Hub'), `HUB-${a.public_number}`],
+          [t('Valor máximo por paquete', 'Maximum value per package', 'Valeur maximale par colis', 'Valè maksimòm pa pakè', 'Valor máximo por pacote'), m(a.pkg)],
+          [t('Valor máximo guardado a la vez', 'Maximum value held at once', 'Valeur maximale gardée en même temps', 'Valè maksimòm ou ka kenbe an menm tan', 'Valor máximo guardado ao mesmo tempo'), m(a.held)],
+        ]
+      : [];
+    await this.send({
+      template: `HUB_APPLICATION_${event}`,
+      dedupeKey: `hub-application:${applicationId}:${a.submissions}:${event}`,
+      to: u.email,
+      userId: a.user_id,
+      entityType: 'HUB_APPLICATION',
+      entityId: applicationId,
+      message: layout({
+        locale: u.locale,
+        subject,
+        preheader: line,
+        title,
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`) + (limits.length ? rows(limits) : '') + (why ? p(`<b>${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}:</b> ${esc(why)}`) : ''),
+        cta: { label: cta, url: `${webUrl()}/cuenta/hub` },
+        text: `${line}${limits.length ? `\n${limits.map(([k, v]) => `${k}: ${v}`).join('\n')}` : ''}${why ? `\n${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}: ${why}` : ''}`,
+      }),
+    });
+  }
+
+  /** A Hub was suspended, reactivated or closed by an administrator. */
+  async hubStatusChanged(hubId: string, status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED') {
+    const h = await this.db.one(`select user_id, name, status_reason from public.nx_hubs where id = $1`, [hubId]);
+    const u = h && (await this.userContact(h.user_id));
+    if (!u) return;
+    const t = tr(u.locale);
+    const [title, line] = {
+      ACTIVE: [t('Tu Hub fue reactivado', 'Your Hub was reactivated', 'Votre Hub a été réactivé', 'Hub ou a reaktive', 'Seu Hub foi reativado'),
+        t('Tu Hub vuelve a estar activo.', 'Your Hub is active again.', 'Votre Hub est de nouveau actif.', 'Hub ou a aktif ankò.', 'Seu Hub está ativo novamente.')],
+      SUSPENDED: [t('Tu Hub fue suspendido', 'Your Hub was suspended', 'Votre Hub a été suspendu', 'Hub ou a sispann', 'Seu Hub foi suspenso'),
+        t('Mientras esté suspendido no se le asignarán paquetes.', 'While it is suspended, no packages will be assigned to it.', 'Tant qu’il est suspendu, aucun colis ne lui sera attribué.', 'Pandan li sispann, yo pap ba li okenn pakè.', 'Enquanto estiver suspenso, nenhum pacote será atribuído a ele.')],
+      CLOSED: [t('Tu Hub fue cerrado', 'Your Hub was closed', 'Votre Hub a été fermé', 'Hub ou a fèmen', 'Seu Hub foi encerrado'),
+        t('Tu punto ya no forma parte de la red de Hubs.', 'Your point is no longer part of the Hub network.', 'Votre point ne fait plus partie du réseau de Hubs.', 'Pwen ou an pa fè pati rezo Hub yo ankò.', 'Seu ponto não faz mais parte da rede de Hubs.')],
+    }[status];
+    const why = status === 'ACTIVE' ? '' : h.status_reason?.trim() ?? '';
+    await this.send({
+      template: `HUB_${status}`,
+      dedupeKey: `hub-status:${hubId}:${status}:${randomUUID()}`,
+      to: u.email,
+      userId: h.user_id,
+      entityType: 'HUB',
+      entityId: hubId,
+      message: layout({
+        locale: u.locale,
+        subject: `${title}: ${h.name}`,
+        preheader: line,
+        title,
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`) + (why ? p(`<b>${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}:</b> ${esc(why)}`) : ''),
+        cta: { label: t('Ver mi Hub', 'View my Hub', 'Voir mon Hub', 'Wè Hub mwen', 'Ver meu Hub'), url: `${webUrl()}/cuenta/hub` },
+        text: `${line}${why ? `\n${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}: ${why}` : ''}`,
+      }),
+    });
+  }
+
   async productModerated(productId: string, decision: 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES', note?: string) {
     const pr = await this.db.one(`select id, seller_id, coalesce(title, slug) as title from public.products where id = $1`, [productId]);
     if (!pr) return;
