@@ -173,6 +173,7 @@ export function availabilityText(a: Availability, country: string, tr: (es: stri
     case 'NO_SHIPPING_NEEDED': return { title: tr('No requiere envío'), detail: '' };
     case 'ROUTE_OK': return { title: tr('Disponible para envío a {c}', { c }), detail: o ? tr('Se despacha desde {o}.', { o }) : '' };
     case 'PICKUP_ONLY': return { title: tr('Disponible con retiro en tienda'), detail: o ? tr('Se retira en {o}.', { o }) : '' };
+    case 'HUB_ONLY': return { title: tr('Disponible con retiro en un Hub'), detail: tr('Lo recoges en un punto de tu país.') };
     case 'MARKETPLACE_NOT_SERVED': return { title: tr('No disponible para envío a {c}', { c }), detail: tr('El marketplace aún no hace envíos a este destino.') };
     case 'STORE_DOMESTIC_ONLY': return { title: tr('No disponible para envío a {c}', { c }), detail: o ? tr('Esta tienda solo envía dentro de {o}.', { o }) : tr('Esta tienda solo hace envíos nacionales.') };
     case 'STORE_EXCLUDED': return { title: tr('No disponible para envío a {c}', { c }), detail: tr('Esta tienda no envía a este destino.') };

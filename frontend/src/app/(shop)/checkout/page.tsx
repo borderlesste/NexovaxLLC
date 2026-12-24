@@ -92,6 +92,11 @@ export default function CheckoutPage() {
     bad.forEach((e: any) => toast.error(`${e.code}: ${t(e.message)}`));
     setCodes((c) => c.filter((x) => !bad.some((e: any) => e.code === x)));
   }, [q?.couponErrors]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The chosen method stopped being possible (a purchase collected at a Hub is only paid by card): back to the card.
+  useEffect(() => {
+    const now = q?.paymentMethods.find((m: any) => m.code === method);
+    if (now && !now.available && q.paymentMethods.some((m: any) => m.code === 'CARD' && m.available)) setMethod('CARD');
+  }, [q?.paymentMethods, method]);
   const applied: string[] = (q?.coupons ?? []).map((c: any) => c.code);
   const applyCode = () => {
     const code = codeInput.trim().toUpperCase();
@@ -324,6 +329,7 @@ export default function CheckoutPage() {
               <CreditCard className="mt-0.5 size-6 text-brand-600" />
               <div><h2 className="text-lg font-bold">{t('Método de pago')}</h2><p className="text-sm text-muted">{t('Selecciona tu forma de pago.')}</p></div>
             </div>
+            {q.paymentNotice && <p className="mb-3 rounded-lg bg-surface px-3 py-2 text-sm text-muted" data-payment-notice>{t(q.paymentNotice)}</p>}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
               {q.paymentMethods.map((m: any) => {
                 const Icon = PAY_ICONS[m.code] ?? CreditCard;

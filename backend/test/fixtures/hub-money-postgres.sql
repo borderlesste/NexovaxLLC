@@ -130,3 +130,9 @@ begin
   update public.refunds set status = 'COMPLETED', provider_refund_id = p_provider_id, provider_status = p_provider_status where id = p;
 end $$;
 create table public.nx_affiliate_payout_profiles (user_id uuid primary key, method text, paypal_email text, bank jsonb, updated_at timestamptz);
+
+-- What Admin → Hubs → Piloto reads of the catalogue.
+alter table public.products add status text not null default 'ACTIVE', add requires_shipping boolean not null default true;
+alter table public.product_variants add product_id uuid;
+create table public.variant_price_versions (variant_id uuid, currency_code text, amount numeric, status text not null default 'ACTIVE');
+alter table public.inventory_items add available_to_sell bigint generated always as (on_hand - reserved) stored;

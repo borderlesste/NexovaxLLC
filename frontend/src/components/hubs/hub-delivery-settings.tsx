@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, PackageCheck, Save } from 'lucide-react';
+import { PackageCheck, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, put } from '@/lib/api';
 import { countryName, t } from '@/lib/i18n';
@@ -25,8 +25,9 @@ export function HubDeliverySettings({ overview }: { overview: any }) {
   const save = async () => {
     setBusy(true);
     try {
-      const { countries, sizes, ...rest } = v;
-      await put('/admin/settings', { settings: { 'hubs.delivery': { countries, sizes: Object.fromEntries(HUB_SIZES.map((s) => [s, numbers(sizes[s])])), ...numbers(rest) } } });
+      // The countries and the Hubs that take part are chosen in the Piloto tab: they go back as they came.
+      const { sizes, countries, prepareCountries, pilotHubs, cardOnly, ...rest } = v;
+      await put('/admin/settings', { settings: { 'hubs.delivery': { countries, prepareCountries, pilotHubs, cardOnly, sizes: Object.fromEntries(HUB_SIZES.map((s) => [s, numbers(sizes[s])])), ...numbers(rest) } } });
       await Promise.all([qc.invalidateQueries({ queryKey: ['admin-hubs-overview'] }), qc.invalidateQueries({ queryKey: ['admin-settings'] })]);
       toast.success(t('Configuración guardada.'));
     } catch (e) {
@@ -46,16 +47,7 @@ export function HubDeliverySettings({ overview }: { overview: any }) {
     <Card data-hub-delivery-settings>
       <CardHeader icon={<PackageCheck />} title={t('Entrega en Hubs')} subtitle={t('Dónde se puede elegir un Hub al comprar, cuánto cuesta y cuánto espera cada paquete.')} />
       <div className="space-y-6 p-5">
-        <div>
-          <p className="font-semibold">{t('Países donde se puede elegir un Hub al comprar')}</p>
-          <p className="text-sm text-muted">{t('La tienda, el Hub y la dirección del comprador deben estar en el mismo país. Sin ninguno marcado, los compradores no ven los Hubs.')}</p>
-          <div className="mt-3 flex flex-wrap gap-6">
-            {overview.countries.map((c: string) => (
-              <Checkbox key={c} disabled={!d.payoutsReady && !v.countries.includes(c)} checked={v.countries.includes(c)} label={countryName(c)} onChange={(on) => setV({ ...v, countries: overview.countries.filter((x: string) => (x === c ? on : v.countries.includes(x))) })} />
-            ))}
-          </div>
-          {!d.payoutsReady && <p className="mt-3 flex gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800" data-hub-payouts-pending><AlertTriangle className="size-4 shrink-0" /> {d.money?.ready ? t('Todavía no se puede encender: faltan las tres confirmaciones de «Dinero de los Hubs». Los demás valores ya puedes dejarlos listos.') : t('Todavía no se puede encender: falta la etapa que registra y paga la parte de cada Hub. Los demás valores ya puedes dejarlos listos.')}</p>}
-        </div>
+        <p className="rounded-lg bg-surface p-3 text-sm text-muted" data-hub-countries>{v.countries.length ? t('Los compradores ya pueden elegir un Hub en: {list}.', { list: v.countries.map(countryName).join(', ') }) : t('Ningún comprador ve los Hubs todavía.')} {t('Los países se abren y se cierran en la pestaña Piloto.')}</p>
         <div>
           <p className="font-semibold">{t('Tarifa que paga el comprador por paquete')}</p>
           <p className="text-sm text-muted">{t('Porcentaje de los productos de la tienda después del cupón, con un mínimo y un máximo. Es aparte de la comisión de la tienda.')}</p>
@@ -74,6 +66,10 @@ export function HubDeliverySettings({ overview }: { overview: any }) {
           </div>
           <p className="mt-2 text-xs text-muted">{t('Importes en {currency}.', { currency: overview.currency })}</p>
         </div>
+        {typeof v.cardOnly === 'boolean' && (
+          <Checkbox className="flex items-start" checked={v.cardOnly} onChange={(on) => setV({ ...v, cardOnly: on })}
+            label={<span data-hub-card-only><b className="block">{t('Pagar solo con tarjeta')}</b><span className="text-muted">{t('Si algo sale mal, el dinero vuelve solo a la misma tarjeta. Sin marcar, vale cualquier método de pago activo.')}</span></span>} />
+        )}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {whole('unitsPerSize', t('Unidades por caja'), t('Con más unidades, la caja cuenta como el tamaño siguiente.'))}
           {whole('codeAttempts', t('Intentos del código'), t('Al llegar a ese número el paquete se bloquea y te avisamos.'))}

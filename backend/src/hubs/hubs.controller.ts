@@ -9,6 +9,7 @@ import { CurrentUser, FreshUser, RequestUser, Roles } from '../auth/auth';
 import { requestLocale } from '../common/i18n-errors';
 import { IsAddressLine, IsBusinessName, IsCleanMultiline, IsCleanText, IsCountryCode, IsPersonName, IsPhone, IsPlaceName } from '../common/validators';
 import { HUB_CHANGE_REASONS, HUB_CHECKS, HUB_FILE_KINDS, HUB_REJECT_REASONS, HubCheck, HubFileKind, HubReason } from './hub-program';
+import { HubPilotService } from './hub-pilot.service';
 import { HubDecision, HubsAdminService, HubStatusAction } from './hubs-admin.service';
 import { HubsService } from './hubs.service';
 
@@ -126,12 +127,21 @@ export class HubsController {
 @ApiTags('admin')
 @Controller('admin/hubs')
 export class AdminHubsController {
-  constructor(private readonly hubs: HubsAdminService) {}
+  constructor(
+    private readonly hubs: HubsAdminService,
+    private readonly pilots: HubPilotService,
+  ) {}
 
   @Roles('ADMIN')
   @Get('overview')
   overview() {
     return this.hubs.overview();
+  }
+
+  @Roles('ADMIN')
+  @Get('pilot')
+  pilot(@Query('country') country?: string) {
+    return this.pilots.overview(country);
   }
 
   @Roles('ADMIN')

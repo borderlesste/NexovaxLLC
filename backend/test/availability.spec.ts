@@ -32,6 +32,31 @@ describe('availability by destination (NX-GEO-001)', () => {
     expect(ev({ liveRates: false, destination: 'US', flatRates: [flatIntl] }).status).toBe('UNAVAILABLE');
   });
 
+  it('a product that a Hub of the country takes can be bought there, without breaking the other rules', () => {
+    const hub = { liveRates: false, origin: 'DO', hub: true };
+    expect(ev(hub)).toMatchObject({ status: 'AVAILABLE', reason: 'HUB_ONLY' });
+    expect(ev({ ...hub, flatRates: [pickup] }).reason).toBe('PICKUP_ONLY');
+    expect(ev({ ...hub, sellerFreeShippingMinimum: '50.00' }).reason).toBe('HUB_ONLY');
+    expect(ev({ ...hub, origin: 'US' })).toMatchObject({ status: 'UNAVAILABLE', reason: 'NO_SHIPPING_OPTION' });
+    expect(ev({ ...hub, store: { mode: 'EXCEPT', countries: ['DO'] } }).reason).toBe('STORE_EXCLUDED');
+    expect(ev({ ...hub, offered: ['US'] }).reason).toBe('MARKETPLACE_NOT_SERVED');
+  });
+
+  it.each([[['DO'], 'AVAILABLE', 'HUB_ONLY'], [[], 'UNAVAILABLE', 'NO_SHIPPING_OPTION']])('asks for the Hubs only in open countries (%j)', async (countries, status, reason) => {
+    const id = 'c7d38bbe-7306-4de7-9db2-df0b27d72779';
+    const asked: unknown[][] = [];
+    const db = {
+      one: async () => ({ alpha2: 'DO' }),
+      many: async (sql: string, args: unknown[]) => sql.includes('nx_product_hub_size')
+        ? (asked.push(args), [{ id }])
+        : [{ id, requires_shipping: true, origin: 'DO', lane: false, store_mode: null, store_countries: [], free_shipping_minimum: null }],
+    };
+    const settings = { all: async () => ({ 'marketplace.currency': 'USD', 'shipping.rates': [], 'hubs.delivery': { countries, pilotHubs: ['h1'] } }) };
+    const r = await new AvailabilityService(db as any, settings as any, { enabled: false } as any).forItems('DO', [id], []);
+    expect(r.items[id]).toMatchObject({ status, reason });
+    expect(asked).toEqual(countries.length ? [[[id], 'DO', ['h1']]] : []);
+  });
+
   it('still confirms pickup when home delivery depends on the cart subtotal', () => {
     expect(ev({ liveRates: false, destination: 'US', flatRates: [pickup], sellerFreeShippingMinimum: '50.00' }))
       .toMatchObject({ status: 'AVAILABLE', reason: 'PICKUP_ONLY' });

@@ -9,7 +9,7 @@ import { HUB_SIZES, hubSizeHint, hubSizeLabel, type HubSize } from '@/lib/hubs';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 
-type ProductHubSize = { available: boolean; size: HubSize | null; unitsPerSize: number };
+type ProductHubSize = { available: boolean; open?: boolean; size: HubSize | null; unitsPerSize: number };
 
 /** Box size of a product, so its buyers can collect it at a pickup point («Hub»). Nothing is shown until a country is open. */
 export function HubSizeCard({ productId }: { productId: string }) {
@@ -35,6 +35,7 @@ export function HubSizeCard({ productId }: { productId: string }) {
     <Card data-hub-size>
       <CardHeader icon={<Warehouse />} title={t('Retiro en Hubs')} subtitle={t('Elige el tamaño de la caja para que tus compradores puedan retirarla en un Hub de su país.')} />
       <div className="space-y-2 p-5">
+        {q.data.open === false && <p className="rounded-lg bg-brand-50 p-3 text-sm text-brand-800" data-hub-size-preparing>{t('Tus compradores todavía no lo ven: les aparecerá cuando abramos los Hubs en tu país.')}</p>}
         {option(null, t('No ofrecer'), t('Este producto no se puede retirar en un Hub.'))}
         {HUB_SIZES.map((s) => option(s, hubSizeLabel(s), hubSizeHint(s)))}
         <p className="pt-1 text-xs text-muted">{t('El comprador paga la tarifa del Hub. Si en una compra van más de {n} unidades, la caja cuenta como el tamaño siguiente.', { n: q.data.unitsPerSize })}</p>

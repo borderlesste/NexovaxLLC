@@ -1,4 +1,4 @@
-import { DEFAULT_HUB_DELIVERY, boxCodeText, cleanBoxCode, hubFeeText, invalidHubDelivery, newBoxCode, newDeliveryCode, normalizeHubDelivery, packageSize, sortByDistance, validBoxCode } from '../src/hubs/hub-delivery';
+import { DEFAULT_HUB_DELIVERY, MAX_PILOT_HUBS, boxCodeText, cleanBoxCode, hubFeeText, hubStoreCountries, invalidHubDelivery, newBoxCode, newDeliveryCode, normalizeHubDelivery, packageSize, sortByDistance, validBoxCode } from '../src/hubs/hub-delivery';
 import { toMinor } from '../src/common/money';
 
 describe('Hub packages: fee, size and codes', () => {
@@ -53,6 +53,21 @@ describe('Hub packages: settings', () => {
     expect(normalizeHubDelivery({ ...ok, countries: ['DO'] }).countries).toEqual([]);
     expect(invalidHubDelivery({ ...ok, countries: ['DO', 'HT'] }, true)).toBeNull();
     expect(normalizeHubDelivery({ ...ok, countries: ['HT', 'US'] }, true).countries).toEqual(['HT']);
+  });
+
+  it('the pilot: countries getting ready, Hubs that take part and payment by card', () => {
+    const a = '0b0c7f0e-6f0f-4c54-9d5c-1d1f7a9d6a11';
+    // Settings saved before the pilot existed: nobody prepares anything, every Hub takes part and only the card is accepted.
+    const { prepareCountries: _p, pilotHubs: _h, cardOnly: _c, ...old } = ok;
+    expect(invalidHubDelivery(old)).toBeNull();
+    expect(normalizeHubDelivery(old)).toMatchObject({ prepareCountries: [], pilotHubs: [], cardOnly: true });
+    // Preparing a country needs none of the launch checks: buyers see nothing yet.
+    expect(invalidHubDelivery({ ...ok, prepareCountries: ['DO'] })).toBeNull();
+    expect(normalizeHubDelivery({ ...ok, prepareCountries: ['DO', 'US'] as any, pilotHubs: [a, a], cardOnly: false })).toMatchObject({ countries: [], prepareCountries: ['DO'], pilotHubs: [a], cardOnly: false });
+    expect(hubStoreCountries({ countries: ['HT'], prepareCountries: ['DO'] })).toEqual(['DO', 'HT']);
+    expect(invalidHubDelivery({ ...ok, prepareCountries: ['US'] as any })).toMatch(/República Dominicana y Haití/);
+    expect(invalidHubDelivery({ ...ok, pilotHubs: ['x'] })).toMatch(/Hubs para el piloto/);
+    expect(invalidHubDelivery({ ...ok, pilotHubs: Array(MAX_PILOT_HUBS + 1).fill(a) })).toMatch(/Hubs para el piloto/);
   });
 
   it('refuses values that make no sense and repairs stored ones', () => {

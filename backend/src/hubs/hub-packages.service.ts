@@ -129,20 +129,20 @@ export class HubPackagesService {
   /** Mi cuenta → Hub → Paquetes: what is coming, what is stored and what goes back. Never the contents nor their price. */
   async panel(user: RequestUser) {
     const h = await this.ownHub(user);
-    const [rows, load, s] = await Promise.all([
+    const [rows, load, receiving] = await Promise.all([
       this.db.many(
         `${PACKAGE} where k.hub_id = $1 and (k.status in ('SENT','AT_HUB','TO_RETURN') or k.status in ('DELIVERED','RETURNED') and k.closed_at > now() - interval '30 days')
           order by coalesce(k.closed_at, k.pickup_deadline, k.sent_at) limit 500`,
         [h.id],
       ),
       this.delivery.load(h.id),
-      this.delivery.config(),
+      this.delivery.receiving(),
     ]);
     const of = (...st: HubPackageStatus[]) => rows.filter((k: any) => st.includes(k.status)).map((k: any) => this.hubItem(k));
     return {
       hub: hubView(h),
-      /** Buyers of its country can already choose a Hub. */
-      receiving: (s.countries as string[]).includes(h.country_code),
+      /** Buyers can already choose it. */
+      receiving: receiving.some((x) => x.id === h.id),
       load: { packages: load.packages, value: load.value },
       coming: of('SENT'), stored: of('AT_HUB'), returning: of('TO_RETURN'),
       done: of('DELIVERED', 'RETURNED').reverse().slice(0, 50),

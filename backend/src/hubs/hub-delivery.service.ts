@@ -5,8 +5,8 @@ import { DbService, Queryable } from '../db/db.service';
 import { SettingsService } from '../settings/settings.service';
 import type { ShippingOption } from '../shipping/shipping.service';
 import {
-  boxCodeText, HUB_CARRIER, HUB_DELIVERY_TABLES, HUB_PACKAGE_OPEN, HUB_SERVICE, HUB_SIZES, HubDeliverySettings, hubFee, hubOptionCode, HubPackageStatus, HubSize, HubSnapshot,
-  hubSnapshot, newBoxCode, packageSize, sortByDistance,
+  boxCodeText, HUB_CARRIER, HUB_DELIVERY_TABLES, HUB_PACKAGE_OPEN, HUB_SERVICE, HUB_SIZES, HUB_TAKES_PART, HubDeliverySettings, hubFee, hubOptionCode, HubPackageStatus, HubSize, HubSnapshot,
+  hubSnapshot, hubStoreCountries, newBoxCode, packageSize, sortByDistance,
 } from './hub-delivery';
 import { HUB_MONEY_TABLES, HubFeeAgreement } from './hub-money';
 import { HubCountry } from './hub-program';
@@ -47,6 +47,9 @@ export const HUB_ATTENTION = (k: string, days: string, money: boolean) => `(${mo
 
 /** Photos still kept (a replaced one leaves at the next cleaning). */
 export const LIVE_FILE = (f: string) => `${f}.deleted_at is null and (${f}.purge_after is null or ${f}.purge_after > now())`;
+
+/** Shown at checkout and sent back when another method is tried. */
+export const HUB_CARD_ONLY = 'Las compras que se retiran en un Hub se pagan con tarjeta.';
 
 const unavailable = () => conflict('SHIPPING_OPTION_UNAVAILABLE', 'Una opción de envío ya no está disponible. Revisa los métodos de envío.');
 const hubFull = () => conflict('HUB_FULL', 'El Hub que elegiste ya no puede recibir este paquete. Elige otro Hub u otro método de envío.');
@@ -110,9 +113,15 @@ export class HubDeliveryService {
     const product = await this.db.one(`select id from public.products where id = $1 and seller_id = $2`, [productId, sellerId]);
     if (!product) throw notFound('Producto');
     const s = await this.config();
-    if (!s.countries.length || !(await this.ready())) return { available: false, size: null, sizes: s.sizes, unitsPerSize: s.unitsPerSize };
+    const countries = hubStoreCountries(s);
+    const from = countries.length && (await this.ready())
+      ? await this.db.many<{ c: HubCountry }>(`select distinct country_code as c from public.seller_ship_from_addresses where seller_id = $1 and status = 'ACTIVE' and country_code = any($2::text[])`, [sellerId, countries])
+      : [];
+    /** `open`: buyers can already choose a Hub; before that the store is only getting ready. */
+    const base = { open: from.some((x) => s.countries.includes(x.c)), sizes: s.sizes, unitsPerSize: s.unitsPerSize };
+    if (!from.length) return { available: false, size: null, ...base };
     const row = await this.db.one<{ size: HubSize }>(`select size from public.nx_product_hub_size where product_id = $1`, [productId]);
-    return { available: true, size: row?.size ?? null, sizes: s.sizes, unitsPerSize: s.unitsPerSize };
+    return { available: true, size: row?.size ?? null, ...base };
   }
 
   /** `size` null: the product is not sent through Hubs. */
@@ -170,8 +179,8 @@ export class HubDeliveryService {
     if (!sized.length) return out;
     const hubs = await this.db.many(
       `select h.*, array(select x.id from unnest($4::uuid[]) as x(id) where ${HUB_SELF_SQL('h', '$3::uuid', 'x.id')}) as conflicted
-         from public.nx_hubs h where h.status = 'ACTIVE' and h.country_code = $1 and h.currency_code = $2`,
-      [input.address.country_code, input.currency, input.userId, sized.map((g) => g.sellerId)],
+         from public.nx_hubs h where h.status = 'ACTIVE' and h.country_code = $1 and h.currency_code = $2 and ${HUB_TAKES_PART('h', '$5')}`,
+      [input.address.country_code, input.currency, input.userId, sized.map((g) => g.sellerId), s.pilotHubs],
     );
     if (!hubs.length) return out;
     const loads = await this.loads(hubs.map((h) => h.id));
@@ -215,8 +224,12 @@ export class HubDeliveryService {
     for (const g of r.groups) {
       const h = hubs.get(g.hubId);
       if (!h || h.status !== 'ACTIVE' || h.country_code !== r.countryCode || h.currency_code !== r.currency) throw unavailable();
-      const self = await this.db.one(`select 1 from public.nx_hubs h where h.id = $1 and ${HUB_SELF_SQL('h', '$2::uuid', '$3::uuid')}`, [h.id, r.userId, g.sellerId], c);
-      if (self) throw unavailable();
+      const out = await this.db.one(
+        `select 1 from public.nx_hubs h where h.id = $1 and (${HUB_SELF_SQL('h', '$2::uuid', '$3::uuid')} or not ${HUB_TAKES_PART('h', '$4')})`,
+        [h.id, r.userId, g.sellerId, s.pilotHubs],
+        c,
+      );
+      if (out) throw unavailable();
       const size = packageSize(g.lines.map((l) => ({ size: sizes.get(l.productId), quantity: l.quantity })), s.unitsPerSize);
       if (!size) throw unavailable();
       const terms = s.sizes[size];
@@ -367,10 +380,19 @@ export class HubDeliveryService {
     });
   }
 
-  /** Buyers of these countries can choose a Hub from now on: their Hubs were promised a notice. */
-  async tellOpened(countries: string[]) {
-    if (!countries.length || !(await this.ready())) return 0;
-    const hubs = await this.db.many<{ id: string; user_id: string; name: string }>(`select id, user_id, name from public.nx_hubs where status = 'ACTIVE' and country_code = any($1::text[])`, [countries]);
+  /** Hubs that buyers can choose now. */
+  async receiving() {
+    const s = await this.config();
+    if (!s.countries.length || !(await this.moneyReady())) return [];
+    return this.db.many<{ id: string; user_id: string; name: string }>(
+      `select h.id, h.user_id, h.name from public.nx_hubs h where h.status = 'ACTIVE' and h.country_code = any($1::text[]) and ${HUB_TAKES_PART('h', '$2')}`,
+      [s.countries, s.pilotHubs],
+    );
+  }
+
+  /** The settings changed: tells the Hubs that buyers can choose from now on, and could not `before`. They were promised a notice. */
+  async tellOpened(before: string[]) {
+    const hubs = (await this.receiving()).filter((h) => !before.includes(h.id));
     const day = new Date().toISOString().slice(0, 10);
     for (const h of hubs)
       await this.hubs.tell(h.user_id, {

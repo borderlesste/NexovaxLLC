@@ -25,6 +25,12 @@ export interface HubFeeTerms { percent: number; min: number; max: number }
 export interface HubDeliverySettings {
   /** Countries where buyers can choose a Hub (empty = off). Address, store and Hub must all be in the same one. */
   countries: HubCountry[];
+  /** Countries getting ready: their stores can already say which products fit in a box; buyers see nothing. */
+  prepareCountries: HubCountry[];
+  /** Hubs of the pilot (ids). A country with any of its Hubs here offers only those; the rest wait. */
+  pilotHubs: string[];
+  /** Purchases collected at a Hub are only paid by card: refunds go back the same way, without anybody's bank data. */
+  cardOnly: boolean;
   /** Fee the buyer pays per package: percentage of the store's products after the coupon, between a minimum and a maximum. */
   sizes: Record<HubSize, HubFeeTerms>;
   /** Units that fit in one package of the declared size; with more, the package counts as the next size. */
@@ -47,6 +53,9 @@ export const HUB_DELIVERY_LIMITS = {
 
 export const DEFAULT_HUB_DELIVERY: HubDeliverySettings = {
   countries: [],
+  prepareCountries: [],
+  pilotHubs: [],
+  cardOnly: true,
   sizes: { S: { percent: 5, min: 1.5, max: 5 }, M: { percent: 8, min: 3, max: 12 }, L: { percent: 12, min: 6, max: 25 } },
   unitsPerSize: 4,
   codeAttempts: 3,
@@ -56,7 +65,14 @@ export const DEFAULT_HUB_DELIVERY: HubDeliverySettings = {
   photoDays: 90,
 };
 
+export const MAX_PILOT_HUBS = 50;
+/** Countries whose stores can prepare their products. */
+export const hubStoreCountries = (s: Pick<HubDeliverySettings, 'countries' | 'prepareCountries'>) => HUB_COUNTRIES.filter((c) => s.countries.includes(c) || s.prepareCountries.includes(c));
+
 type Range = readonly [number, number];
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/;
+const isCountries = (v: unknown): v is HubCountry[] => Array.isArray(v) && v.every((c) => (HUB_COUNTRIES as readonly string[]).includes(c));
+const isPilot = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MAX_PILOT_HUBS && v.every((id) => typeof id === 'string' && UUID.test(id));
 const num = (v: unknown) => (v == null || v === '' ? NaN : Number(v));
 const inside = (v: unknown, [min, max]: Range) => Number.isFinite(num(v)) && num(v) >= min && num(v) <= max;
 const cents = (v: unknown, r: Range, def: number) => (inside(v, r) ? Math.round(num(v) * 100) / 100 : def);
@@ -70,6 +86,9 @@ export function normalizeHubDelivery(v: unknown, open = false): HubDeliverySetti
   const storageDays = whole(o.storageDays, L.storageDays, d.storageDays);
   return {
     countries: open && Array.isArray(o.countries) ? HUB_COUNTRIES.filter((c) => (o.countries as string[]).includes(c)) : [],
+    prepareCountries: Array.isArray(o.prepareCountries) ? HUB_COUNTRIES.filter((c) => (o.prepareCountries as string[]).includes(c)) : [],
+    pilotHubs: isPilot(o.pilotHubs) ? [...new Set(o.pilotHubs)] : [],
+    cardOnly: typeof o.cardOnly === 'boolean' ? o.cardOnly : d.cardOnly,
     sizes: Object.fromEntries(HUB_SIZES.map((s) => {
       const t = (o.sizes?.[s] ?? {}) as Partial<HubFeeTerms>;
       const min = cents(t.min, L.amount, d.sizes[s].min);
@@ -89,8 +108,8 @@ export function invalidHubDelivery(v: unknown, open = false): string | null {
   if (!v || typeof v !== 'object') return 'Configuración de los Hubs inválida.';
   const o = v as Partial<HubDeliverySettings>;
   const L = HUB_DELIVERY_LIMITS;
-  if (!Array.isArray(o.countries) || o.countries.some((c) => !(HUB_COUNTRIES as readonly string[]).includes(c)))
-    return 'Los Hubs solo pueden abrirse en República Dominicana y Haití.';
+  if (!isCountries(o.countries) || (o.prepareCountries != null && !isCountries(o.prepareCountries))) return 'Los Hubs solo pueden abrirse en República Dominicana y Haití.';
+  if (o.pilotHubs != null && !isPilot(o.pilotHubs)) return `Elige como máximo ${MAX_PILOT_HUBS} Hubs para el piloto.`;
   if (o.countries.length && !open) return 'Todavía no se puede abrir un país: completa primero las comprobaciones en Dinero de los Hubs.';
   for (const s of HUB_SIZES) {
     const t = o.sizes?.[s];
@@ -182,6 +201,9 @@ export interface HubOffer {
   /** The fee is not refunded when the buyer does not collect the package in time. */
   feeKept: boolean;
 }
+
+/** Hub `h` takes part: with Hubs of its country in the pilot list (`$pilot`), only those do. */
+export const HUB_TAKES_PART = (h: string, pilot: string) => `(${h}.id = any(${pilot}::uuid[]) or not exists (select 1 from public.nx_hubs pilot where pilot.id = any(${pilot}::uuid[]) and pilot.country_code = ${h}.country_code))`;
 
 export const HUB_DELIVERY_TABLES = ['nx_product_hub_size', 'nx_hub_checkout_choices', 'nx_hub_packages', 'nx_hub_package_files', 'nx_hub_package_events'];
 

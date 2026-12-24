@@ -5,6 +5,7 @@ import { badRequest } from '../common/errors';
 import { toMinor } from '../common/money';
 import { rateCoversRoute, SettingsService, ShippingRate } from '../settings/settings.service';
 import { ShippoService } from '../shipping/shippo.service';
+import { HUB_TAKES_PART } from '../hubs/hub-delivery';
 
 export type AvailabilityStatus = 'AVAILABLE' | 'UNAVAILABLE' | 'UNCONFIRMED';
 /** Why: the UI explains it in the buyer's language (NX-GEO-001 §4). */
@@ -12,6 +13,7 @@ export type AvailabilityReason =
   | 'NO_SHIPPING_NEEDED'
   | 'ROUTE_OK'
   | 'PICKUP_ONLY'
+  | 'HUB_ONLY'
   | 'MARKETPLACE_NOT_SERVED'
   | 'STORE_DOMESTIC_ONLY'
   | 'STORE_EXCLUDED'
@@ -54,6 +56,8 @@ export interface RouteFacts {
   liveRates: boolean;
   /** The store got live carrier rates to this country recently. */
   knownLane: boolean;
+  /** Pickup points («Hubs») of the destination take this product. */
+  hub?: boolean;
 }
 
 const allows = (r: Restriction | null, dest: string, origin: string | null): boolean | 'DOMESTIC' => {
@@ -109,6 +113,7 @@ export function evaluateRoute(f: RouteFacts): Availability {
     return out('AVAILABLE', 'ROUTE_OK');
   if (!f.liveRates && f.origin === f.destination && f.flatRates.some((r) => r.code === 'PICKUP'))
     return out('AVAILABLE', 'PICKUP_ONLY');
+  if (f.hub && f.origin === f.destination) return out('AVAILABLE', 'HUB_ONLY');
   if (freeMinimum != null) return out('UNCONFIRMED', 'FREE_SHIPPING_MINIMUM');
   if (f.liveRates) return out('UNCONFIRMED', 'NEEDS_ADDRESS');
   return out('UNAVAILABLE', 'NO_SHIPPING_OPTION');
@@ -190,6 +195,15 @@ export class AvailabilityService {
       [allIds, country, liveRates, days, s['marketplace.currency'] || 'USD'], client,
     );
     const offered = (geo.countries ?? []).map((c: string) => c.toUpperCase());
+    // A country can only be open when the tables of the Hubs exist.
+    const hubs = s['hubs.delivery'];
+    const viaHub = new Set(allIds.length && (hubs?.countries as string[] | undefined)?.includes(country)
+      ? (await this.db.many<{ id: string }>(
+          `select z.product_id as id from public.nx_product_hub_size z where z.product_id = any($1::uuid[])
+              and exists (select 1 from public.nx_hubs h where h.status = 'ACTIVE' and h.country_code = $2 and ${HUB_TAKES_PART('h', '$3')})`,
+          [allIds, country, hubs.pilotHubs], client,
+        )).map((r) => r.id)
+      : []);
     const facts = (r: (typeof rows)[number], origin: string | null): RouteFacts => ({
       destination: country,
       offered,
@@ -201,6 +215,7 @@ export class AvailabilityService {
       sellerFreeShippingMinimum: r.free_shipping_minimum,
       liveRates,
       knownLane: r.lane,
+      hub: viaHub.has(r.id),
     });
     const byId = new Map(rows.map((r) => [r.id, r]));
     for (const id of ids) {

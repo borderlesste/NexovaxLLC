@@ -1272,12 +1272,9 @@ export class AdminService {
     await this.validateSettings(rest);
     await this.requireAal2ForSensitive(admin, rest);
     if (rest['marketplace.currency']) await this.ensurePayoutPolicy(admin, rest['marketplace.currency']);
-    const hubCountries = (await this.settings.get('hubs.delivery')).countries;
+    const hubsBefore = rest['hubs.delivery'] || rest['hubs.money'] ? (await this.hubDelivery.receiving()).map((h) => h.id) : null;
     if (Object.keys(rest).length) await this.settings.update(admin.id, rest);
-    if (rest['hubs.delivery'] || rest['hubs.money']) {
-      const opened = (await this.settings.get('hubs.delivery')).countries.filter((c) => !hubCountries.includes(c));
-      if (opened.length) this.mail.fire(() => this.hubDelivery.tellOpened(opened));
-    }
+    if (hubsBefore) this.mail.fire(() => this.hubDelivery.tellOpened(hubsBefore));
     invalidateCached('feed:');
     invalidateCached('catalog:');
     if (commissionRate != null) {

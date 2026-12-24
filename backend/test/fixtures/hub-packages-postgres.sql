@@ -19,9 +19,9 @@ create table public.checkout_sessions (id uuid primary key, status text not null
 alter table public.payments add checkout_session_id uuid;
 create sequence public.order_number start 100001;
 alter table public.orders add public_number bigint default nextval('public.order_number'), add lifecycle_status text default 'OPEN';
-create table public.order_address_snapshots (order_id uuid, address_type text, recipient_name text, company_name text, line1 text, line2 text, city text, region text, postal_code text, country_code text, phone text);
+create table public.order_address_snapshots (order_id uuid, address_type text, recipient_name text, company_name text, line1 text, line2 text, city text, region text, postal_code text, country_code text, phone text, status text not null default 'ACTIVE');
 create table public.nx_order_cancellations (seller_order_id uuid, status text);
-create table public.seller_ship_from_addresses (id uuid primary key, seller_id uuid, contact_name text, company_name text, line1 text, line2 text, city text, region text, postal_code text, country_code text, phone text);
+create table public.seller_ship_from_addresses (id uuid primary key, seller_id uuid, contact_name text, company_name text, line1 text, line2 text, city text, region text, postal_code text, country_code text, phone text, status text not null default 'ACTIVE');
 create table public.order_shipping_groups (id uuid primary key default gen_random_uuid(), seller_order_id uuid, service_token text, service_name text, carrier_code text, carrier_name text, shipping_provider_code text,
   ship_from_address_id uuid, source_checkout_fulfillment_group_id uuid, created_at timestamptz default now());
 create table public.fulfillments (id uuid primary key default gen_random_uuid(), seller_order_id uuid, order_shipping_group_id uuid, status text default 'READY');

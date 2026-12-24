@@ -15,6 +15,7 @@ import { HubDeliveryService } from '../src/hubs/hub-delivery.service';
 import { DEFAULT_HUB_MONEY, HubMoneySettings } from '../src/hubs/hub-money';
 import { HubMoneyService } from '../src/hubs/hub-money.service';
 import { HubPackagesService } from '../src/hubs/hub-packages.service';
+import { HubPilotService } from '../src/hubs/hub-pilot.service';
 import { DEFAULT_HUB_PROGRAM } from '../src/hubs/hub-program';
 import { HubsService } from '../src/hubs/hubs.service';
 import { MailService } from '../src/mail/mail.service';
@@ -444,6 +445,93 @@ withPostgres('Hub money in PostgreSQL', () => {
     expect((await evaluate(other.so)).reason).toBeNull();
     await pool.query(`update public.support_tickets set status = 'CLOSED'`);
     expect(await evaluate(s.so)).toEqual({ status: 'ELIGIBLE', reason: null });
+  });
+
+  it('the pilot page says what is missing, which Hubs take part and how it is going, without changing anything', async () => {
+    let rules: any = DEFAULT_HUB_DELIVERY, geo: any = { countries: [] };
+    const conf: any = { currency: async () => 'USD', get: async (k: string) => ({ 'hubs.money': cfg, 'hubs.delivery': rules, 'hubs.program': DEFAULT_HUB_PROGRAM, 'geo.delivery': geo } as any)[k] };
+    const tax: any = { taxName: 'ITBIS', rate: '0.18', appliesToShipping: true, calculationProvider: 'RATES' };
+    const card = { enabled: false, environment: 'TEST' };
+    const pilot = new HubPilotService(db, conf, new HubDeliveryService(db, conf, hubs), card as any, { forCountry: async () => tax } as any);
+    const missing = (o: any) => o.checks.filter((c: any) => !c.ok).map((c: any) => c.code);
+    await pool.query(`update public.nx_hubs set status = 'SUSPENDED'`);
+    const before = (await pilot.overview('DO')).results!;
+
+    await expect(pilot.overview('US')).rejects.toEqual(code('COUNTRY_INVALID'));
+    cfg = { ...DEFAULT_HUB_MONEY, checks: { processor: false, legal: false, rehearsal: true } };
+    geo = { countries: ['us'] };
+    const empty = await pilot.overview();
+    expect(empty).toMatchObject({ country: 'DO', state: 'CLOSED', canOpen: false, cardOnly: true, hubs: [], stores: { ready: 0, products: 0 }, limits: { maxPackageValue: 50, maxHeldValue: 250 }, tax: { name: 'ITBIS', percent: 18, onFee: true } });
+    expect(missing(empty)).toEqual(['PROCESSOR', 'LEGAL', 'CARD', 'DESTINATION', 'HUBS', 'STORES']);
+
+    // Everything in place: a Hub that said how to be paid and a store with a sized product that fits, in stock.
+    const a = await newHub({ payout: false }), b = await newHub(), resting = await newHub({ status: 'SUSPENDED' });
+    const seller = randomUUID(), [fits, dear] = [randomUUID(), randomUUID()];
+    await pool.query(`insert into public.sellers (id, owner_user_id, slug, status) values ($1,$2,$3,'ACTIVE')`, [seller, (await newUser()).id, seller.slice(0, 8)]);
+    await pool.query(`insert into public.seller_ship_from_addresses (id, seller_id, city, country_code) values ($1,$2,'Moca','DO')`, [randomUUID(), seller]);
+    for (const [id, price] of [[fits, 40], [dear, 100.01]] as const) {
+      const v = randomUUID();
+      await pool.query(`insert into public.products (id, seller_id) values ($1,$2)`, [id, seller]);
+      await pool.query(`insert into public.product_variants (id, seller_id, product_id) values ($1,$2,$3)`, [v, seller, id]);
+      await pool.query(`insert into public.variant_price_versions (variant_id, currency_code, amount) values ($1,'USD',$2)`, [v, price]);
+      await pool.query(`insert into public.inventory_items (seller_id, variant_id, location_id, on_hand) values ($1,$2,$3,5)`, [seller, v, randomUUID()]);
+    }
+    expect((await pilot.overview('DO')).stores).toEqual({ ready: 0, products: 0, missing: 1 });
+    for (const id of [fits, dear]) await delivery.setProductSize(seller, id, 'S', ADMIN.id);
+    cfg = { ...DEFAULT_HUB_MONEY, checks: { processor: true, legal: true, rehearsal: true } };
+    geo = { countries: ['US', 'do'] };
+    Object.assign(card, { enabled: true, environment: 'LIVE' });
+    rules = { ...DEFAULT_HUB_DELIVERY, prepareCountries: ['DO'] };
+    const ready = await pilot.overview('do');
+    expect(ready).toMatchObject({ state: 'PREPARING', canOpen: true, stores: { ready: 1, products: 1, missing: 0 }, pilotElsewhere: [], pilotPaused: [] });
+    expect(ready.hubs.map((h) => [h.id, h.takesPart, h.payout]).sort()).toEqual([[a.id, true, false], [b.id, true, true]].sort());
+
+    // Only the Hub without a payout method takes part: nobody could be paid.
+    rules = { ...DEFAULT_HUB_DELIVERY, countries: ['DO'], pilotHubs: [a.id, resting.id] };
+    const only = await pilot.overview('DO');
+    expect(only).toMatchObject({ state: 'OPEN', canOpen: false, pilotPaused: [resting.id] });
+    expect(only.hubs.filter((h) => h.takesPart).map((h) => h.id)).toEqual([a.id]);
+    expect(missing(only)).toEqual(['HUBS']);
+
+    // Results: real purchases only.
+    const s = await sale({ hub: b, fee: 2 });
+    await money.settle(s.id);
+    await sale({ hub: b, status: 'LOST' });
+    await sale({ hub: b, environment: 'TEST' });
+    const now = (await pilot.overview('DO')).results!;
+    expect([now.total - before.total, now.delivered - before.delivered, now.lost - before.lost, (Number(now.hubPart) - Number(before.hubPart)).toFixed(2)]).toEqual([2, 1, 1, '1.60']);
+    expect([now.hoursToHub, now.hoursToBuyer].every((h) => h == null || Number(h) >= 0)).toBe(true);
+  });
+
+  it('refunds of a purchase whose shipping carried tax need the migration of the pilot', async () => {
+    const pilot = new HubPilotService(db, { ...settings, currency: async () => 'USD' }, delivery, { enabled: true, environment: 'LIVE' } as any,
+      { forCountry: async () => ({ taxName: 'ITBIS', rate: '0.18', appliesToShipping: true, calculationProvider: 'RATES' }) } as any);
+    const refunds = async () => (await pilot.overview('DO')).checks.find((c) => c.code === 'REFUNDS')!.ok;
+    // Same conditions as the function installed in the marketplace, which is not in the repository.
+    const guard = (line: string) => `create or replace function public.guard_tax_refund_lifecycle() returns trigger language plpgsql as $$
+      declare versioned boolean := true;
+      begin
+        ${line}
+        raise exception 'TAX_TRANSACTION_NOT_COMMITTED';
+      end $$`;
+    await pool.query(`create table public.tax_transactions (order_id uuid); create table public.tax_refund_probe (order_id uuid)`);
+    await pool.query(guard('IF NOT versioned THEN RETURN NEW; END IF;'));
+    await pool.query(`create trigger t before insert on public.tax_refund_probe for each row execute function public.guard_tax_refund_lifecycle()`);
+    const refund = (order: string) => pool.query(`insert into public.tax_refund_probe values ($1)`, [order]);
+    const plain = randomUUID(), external = randomUUID();
+    await pool.query(`insert into public.tax_transactions values ($1)`, [external]);
+    expect(await refunds()).toBe(false);
+    await expect(refund(plain)).rejects.toThrow('TAX_TRANSACTION_NOT_COMMITTED');
+    const sql = migration('20261224210000_nexovax_refund_shipping_tax');
+    await pool.query(sql);
+    await pool.query(sql); // safe to run again
+    expect(await refunds()).toBe(true);
+    await refund(plain);
+    // An order with a record of an external tax service keeps its check.
+    await expect(refund(external)).rejects.toThrow('TAX_TRANSACTION_NOT_COMMITTED');
+    await pool.query(guard('IF versioned IS NOT TRUE THEN RETURN NEW; END IF;'));
+    await expect(pool.query(sql)).rejects.toThrow('FUNCTION_CHANGED');
+    await pool.query(`drop table public.tax_refund_probe; drop function public.guard_tax_refund_lifecycle()`);
   });
 
   it('tells the administrators when a Hub does not match the ledger', async () => {

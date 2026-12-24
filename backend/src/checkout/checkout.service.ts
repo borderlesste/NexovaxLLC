@@ -22,7 +22,7 @@ import { AvailabilityService } from '../geo/availability';
 import { freeShippingPolicies, qualifiesForFreeShipping, SELLER_FREE_SHIPPING, sellerFreeShippingOption } from '../shipping/free-shipping';
 import { saveCheckoutFxSnapshot } from '../fx/fx-snapshot';
 import { hubOptionCode, isHubOption } from '../hubs/hub-delivery';
-import { HubDeliveryService } from '../hubs/hub-delivery.service';
+import { HUB_CARD_ONLY, HubDeliveryService } from '../hubs/hub-delivery.service';
 
 const ENGINE = 'nx-checkout-2.0';
 const SANDBOX_PROVIDER = 'RD_SANDBOX';
@@ -435,6 +435,7 @@ export class CheckoutService {
     const bt = await this.settings.get('payments.bank_transfer');
     const stripe = this.payments.providerFor('CARD');
     const paypal = this.payments.providerFor('PAYPAL');
+    const cardOnly = await this.hubCardOnly(groups.map((g: any) => g.selectedShipping));
     return {
       currency: cart.currency,
       addressId: address?.id ?? null,
@@ -463,8 +464,14 @@ export class CheckoutService {
             : { code: 'PAYPAL', name: 'PayPal', available: true, provider: 'PAYPAL', testMode: paypal.environment === 'TEST', clientId: config.paypalClientId },
         { code: 'BANK_TRANSFER', name: 'Transferencia bancaria', available: !!bt?.enabled },
         { code: 'CASH_ON_DELIVERY', name: 'Pago contra entrega', available: false, reason: 'No disponible en esta versión.' },
-      ],
+      ].map((m) => (cardOnly && m.available && m.code !== 'CARD' ? { ...m, available: false, reason: HUB_CARD_ONLY } : m)),
+      paymentNotice: cardOnly ? HUB_CARD_ONLY : null,
     };
+  }
+
+  /** Something in the purchase is collected at a Hub and those are only paid by card (Admin → Hubs → Ajustes). */
+  private async hubCardOnly(shipping: (string | null | undefined)[]) {
+    return !!this.hubs && shipping.some(isHubOption) && (await this.hubs.config()).cardOnly;
   }
 
   // ------------------------------------------------------------------ place order
@@ -523,6 +530,7 @@ export class CheckoutService {
     if ((await this.destinationBlocks(preCart.groups, address.country_code)).size) throw destinationUnavailable();
     // The price of a Hub depends on the store's coupon; the coupon itself is checked and reserved in the transaction.
     const viaHub = preCart.groups.some((g: any) => isHubOption(input.shipping?.[g.sellerId]));
+    if (viaHub && input.paymentMethod !== 'CARD' && (await this.hubCardOnly(Object.values(input.shipping)))) throw badRequest('PAYMENT_METHOD_UNAVAILABLE', HUB_CARD_ONLY);
     const hubCoupons = viaHub && input.coupons?.length
       ? new Map((await this.coupons.evaluate(input.coupons, preCart.groups.flatMap((g: any) => g.items.filter((i: any) => i.purchasable)
           .map((i: any) => ({ key: i.variantId, sellerId: g.sellerId, productId: i.productId, gross: toMinor(i.unitPrice) * BigInt(i.quantity) }))), userId))

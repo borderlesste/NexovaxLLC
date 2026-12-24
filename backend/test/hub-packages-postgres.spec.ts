@@ -246,6 +246,45 @@ withPostgres('Hub packages in PostgreSQL', () => {
       await expect(reserve(reservation(buyer, store.id, near.id, p))).rejects.toEqual(code('SHIPPING_OPTION_UNAVAILABLE'));
     });
 
+    it('in a pilot only the chosen Hubs of the country are offered, and only they are told', async () => {
+      const store = await newStore(), buyer = await newUser(), p = await product(store.id);
+      const a = await newHub({ name: 'Piloto' }), b = await newHub(), haiti = await newHub({ country_code: 'HT' });
+      const ids = async () => (await offers(buyer, store.id, p)).map((o) => o.hub!.id);
+      // A Hub of another country in the list does not close this one.
+      cfg = { ...ON, pilotHubs: [haiti.id] };
+      expect(await ids()).toEqual(expect.arrayContaining([a.id, b.id]));
+      cfg = { ...ON, pilotHubs: [haiti.id, a.id] };
+      expect(await ids()).toEqual([a.id]);
+      await expect(reserve(reservation(buyer, store.id, b.id, p))).rejects.toEqual(code('SHIPPING_OPTION_UNAVAILABLE'));
+      await reserve(reservation(buyer, store.id, a.id, p));
+      expect([(await packages.panel(a.user)).receiving, (await packages.panel(b.user)).receiving, (await packages.panel(haiti.user)).receiving]).toEqual([true, false, false]);
+      expect((await delivery.receiving()).map((h) => h.id)).toEqual([a.id]);
+      expect([await delivery.tellOpened([a.id]), await delivery.tellOpened([])]).toEqual([0, 1]);
+      expect(notices.map((n) => n.userId)).toEqual([a.user.id]);
+      // Another Hub joins: the first one is not told again.
+      cfg = { ...ON, pilotHubs: [a.id, b.id] };
+      expect(await delivery.tellOpened([a.id])).toBe(1);
+      expect(notices.map((n) => n.userId)).toEqual([a.user.id, b.user.id]);
+      // The chosen one is suspended: the rest does not open by itself.
+      cfg = { ...ON, pilotHubs: [a.id] };
+      await pool.query(`update public.nx_hubs set status = 'SUSPENDED' where id = $1`, [a.id]);
+      expect(await ids()).toEqual([]);
+    });
+
+    it('stores of a country getting ready choose the size of their products before buyers see anything', async () => {
+      const store = await newStore(), buyer = await newUser(), p = await product(store.id);
+      await newHub();
+      cfg = DEFAULT_HUB_DELIVERY;
+      expect(await delivery.productSize(store.id, p)).toMatchObject({ available: false, open: false, size: null });
+      cfg = { ...DEFAULT_HUB_DELIVERY, prepareCountries: ['DO'] };
+      expect(await delivery.productSize(store.id, p)).toMatchObject({ available: true, open: false, size: 'S' });
+      expect(await offers(buyer, store.id, p)).toEqual([]);
+      cfg = { ...DEFAULT_HUB_DELIVERY, prepareCountries: ['HT'] };
+      expect(await delivery.productSize(store.id, p)).toMatchObject({ available: false, size: null });
+      cfg = ON;
+      expect(await delivery.productSize(store.id, p)).toMatchObject({ available: true, open: true, size: 'S' });
+    });
+
     it('two buyers cannot take the last place, nor pass the value the Hub may hold', async () => {
       const store = await newStore(), p = await product(store.id), hub = await newHub({ capacity_packages: 1 });
       const rs = await Promise.allSettled([1, 2, 3].map(async () => reserve(reservation(await newUser(), store.id, hub.id, p))));

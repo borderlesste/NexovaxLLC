@@ -70,6 +70,7 @@ export const PT: Record<string, string> = {
   "Falta aplicar la migración de los Hubs (20261224030000).": "Falta aplicar a migração dos Hubs (20261224030000).",
   "Indica cuántos paquetes puedes guardar (número entero).": "Informe quantos pacotes você consegue guardar (número inteiro).",
   "Tiene un Hub sin cerrar.": "Tem um Hub não encerrado.",
+  "Las compras que se retiran en un Hub se pagan con tarjeta.": "As compras retiradas em um Hub são pagas com cartão.",
   "La factura del pedido está disponible cuando el comprador paga.": "A fatura do pedido fica disponível quando o comprador paga.",
   "Falta aplicar la migración de las facturas por pedido (20261224010000).": "Falta aplicar a migração das faturas por pedido (20261224010000).",
   "Configuración de los pagos a afiliados inválida.": "Configuração dos pagamentos a afiliados inválida.",

@@ -96,6 +96,7 @@ import { AdminHubPackagesController, HubOrdersController, HubPackagesController 
 import { HubPackagesService } from './hubs/hub-packages.service';
 import { AdminHubMoneyController, HubMoneyController } from './hubs/hub-money.controller';
 import { HubMoneyService } from './hubs/hub-money.service';
+import { HubPilotService } from './hubs/hub-pilot.service';
 import { HubsAdminService } from './hubs/hubs-admin.service';
 import { AdminHubsController, HubsController } from './hubs/hubs.controller';
 import { HubsService } from './hubs/hubs.service';
@@ -161,6 +162,7 @@ import { FxController } from './fx/fx.controller';
     HubDeliveryService,
     HubMoneyService,
     HubPackagesService,
+    HubPilotService,
     SettingsService,
     AvailabilityService,
     SupabaseAdminService,

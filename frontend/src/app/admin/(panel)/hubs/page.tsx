@@ -11,6 +11,7 @@ import { hubApplicationStatus, hubAttentionLabel, hubDay, hubPackageStatus, hubR
 import { HubDeliverySettings } from '@/components/hubs/hub-delivery-settings';
 import { HubPayments } from '@/components/hubs/hub-money-admin';
 import { HubMoneySettings } from '@/components/hubs/hub-money-settings';
+import { HubPilot } from '@/components/hubs/hub-pilot';
 import { HubSettings } from '@/components/hubs/hub-settings';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Badge } from '@/components/ui/badge';
@@ -18,7 +19,7 @@ import { Card } from '@/components/ui/card';
 import { Empty, PageLoader, Pills, Segmented } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 
-const TABS = ['applications', 'hubs', 'packages', 'money', 'settings'] as const;
+const TABS = ['applications', 'hubs', 'packages', 'money', 'pilot', 'settings'] as const;
 type Tab = (typeof TABS)[number];
 const APPLICATIONS = ['PENDING', 'CHANGES_REQUESTED', 'APPROVED', 'REJECTED', 'CANCELLED'];
 const HUBS = ['ACTIVE', 'SUSPENDED', 'CLOSED'];
@@ -134,10 +135,12 @@ export default function AdminHubsPage() {
   // Missing until the API and its migration know the packages.
   const packages = d?.delivery?.ready === true;
   const moneyReady = d?.delivery?.money?.ready === true;
+  // The API that knows the pilot sends its settings.
+  const pilotReady = moneyReady && Array.isArray(d.delivery.settings.prepareCountries);
   const oldApi = q.error instanceof ApiError && q.error.status === 404;
   return (
     <>
-      <PageHeader crumbs={[{ label: t('Hubs') }]} title={t('Hubs')} description={d?.delivery?.settings.countries.length ? t('Puntos que reciben, guardan y entregan paquetes dentro de su país.') : t('Puntos que reciben, guardan y entregan paquetes dentro de su país. En esta etapa solo se registran y aprueban: todavía no reciben paquetes.')} />
+      <PageHeader crumbs={[{ label: t('Hubs') }]} title={t('Hubs')} description={t('Puntos que reciben, guardan y entregan paquetes dentro de su país.')} />
       {q.isLoading ? <PageLoader /> : oldApi || d?.ready === false ? (
         <Card data-hubs-not-ready><Empty icon={<Database />} title={t('Falta un paso para activar los Hubs')} description={oldApi
           ? t('La API todavía no tiene esta sección. Ejecuta la migración de los Hubs en Supabase y luego haz el Manual Deploy en Render.')
@@ -147,16 +150,18 @@ export default function AdminHubsPage() {
           {!d.program.applicationCountries.length && tab !== 'settings' && (
             <p className="mb-5 rounded-xl border border-line bg-white p-4 text-sm text-muted" data-hubs-closed>{t('Las solicitudes están cerradas: nadie puede enviarlas hasta que marques un país en Ajustes.')}</p>
           )}
-          <Card className={tab === 'settings' ? 'mb-5' : undefined}>
+          <Card className={tab === 'settings' || tab === 'pilot' ? 'mb-5' : undefined}>
             <Segmented className="px-3" value={tab} onChange={setTab} options={[
               { value: 'applications', label: t('Solicitudes'), count: d.counts.pending },
               { value: 'hubs', label: t('Hubs aprobados'), count: d.counts.active },
               ...(packages ? [{ value: 'packages' as const, label: t('Paquetes'), count: d.delivery.attention }] : []),
               ...(moneyReady ? [{ value: 'money' as const, label: t('Pagos') }] : []),
+              ...(pilotReady ? [{ value: 'pilot' as const, label: t('Piloto') }] : []),
               { value: 'settings', label: t('Ajustes') },
             ]} />
             {tab === 'applications' ? <Applications /> : tab === 'hubs' ? <Hubs /> : tab === 'packages' && packages ? <Packages /> : tab === 'money' && moneyReady ? <HubPayments /> : null}
           </Card>
+          {tab === 'pilot' && pilotReady && <HubPilot overview={d} />}
           {tab === 'settings' && (
             <div className="space-y-5">
               <HubSettings overview={d} />
