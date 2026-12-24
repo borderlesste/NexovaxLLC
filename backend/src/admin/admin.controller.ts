@@ -469,7 +469,7 @@ export class AdminController {
     return this.sellerBalances.releaseReserveEarly(user, id, dto);
   }
 
-  /** The store's account statement, as the store sees it (Vendedor → Finanzas → Estado de cuenta). */
+  /** The store's account statement (Vendedor → Finanzas → Estado de cuenta), always with the platform commission of each sale. */
   @Roles('ADMIN')
   @Get('sellers/:id/statement')
   sellerStatement(@Param('id', ParseUUIDPipe) id: string, @Query('from') from?: string, @Query('to') to?: string) {

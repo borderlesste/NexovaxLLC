@@ -4,6 +4,9 @@
  * translateFrHt; sentences with embedded values come from PATTERNS in i18n-extra.ts (5th column).
  */
 export const PT: Record<string, string> = {
+  "La factura del pedido está disponible cuando el comprador paga.": "A fatura do pedido fica disponível quando o comprador paga.",
+  "Falta aplicar la migración de las facturas por pedido (20261224010000).": "Falta aplicar a migração das faturas por pedido (20261224010000).",
+  "Configuración de los pagos a afiliados inválida.": "Configuração dos pagamentos a afiliados inválida.",
   "Solo se pueden enviar facturas emitidas (no anuladas).": "Só é possível enviar faturas emitidas (não anuladas).",
   "El envío de correos no está configurado en el servidor.": "O envio de e-mails não está configurado no servidor.",
   "La tienda no tiene un correo de contacto al que enviar la factura.": "A loja não tem um e-mail de contato para onde enviar a fatura.",

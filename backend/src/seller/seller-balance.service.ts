@@ -486,8 +486,10 @@ export class SellerBalanceService {
    * (seller_balance_transactions), with the opening and closing balances and a running total.
    * Balance = pending + available + reserved for payouts − owed. Movements of TEST orders are left out
    * once payments are live, like everywhere else.
+   * `forStore`: the store's own view. The platform commission of each sale is only sent when the admin keeps
+   * «Mostrar el desglose de comisión al vendedor» on; the balances and movements are the same either way.
    */
-  async statement(sellerId: string, q: { from?: string; to?: string; currency?: string }) {
+  async statement(sellerId: string, q: { from?: string; to?: string; currency?: string }, forStore = false) {
     const currency = (q.currency || (await this.settings.currency())).toUpperCase();
     const today = new Date().toISOString().slice(0, 10);
     const to = q.to && DAY.test(q.to) ? q.to : today;
@@ -527,6 +529,7 @@ export class SellerBalanceService {
     );
     const truncated = rows.length > STATEMENT_MAX_ROWS;
     if (truncated) rows.length = STATEMENT_MAX_ROWS;
+    if (forStore && (await this.settings.get('features.seller_commission_breakdown')) !== true) for (const r of rows as any[]) delete r.saleCommission;
     const sum = (k: string) => fromMinor(rows.reduce((a, r: any) => a + toMinor(r[k]), 0n));
     const inflow = fromMinor(rows.reduce((a, r: any) => { const v = toMinor(r.amount); return v > 0n ? a + v : a; }, 0n));
     const outflow = fromMinor(rows.reduce((a, r: any) => { const v = toMinor(r.amount); return v < 0n ? a - v : a; }, 0n));

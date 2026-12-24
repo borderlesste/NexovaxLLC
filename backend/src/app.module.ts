@@ -39,6 +39,8 @@ import { TaxFormsService } from './seller/tax-forms.service';
 import { CategoryCommissionsService } from './admin/category-commissions.service';
 import { AccountingPeriodsService } from './admin/accounting-periods.service';
 import { CommissionInvoicesService } from './admin/commission-invoices.service';
+import { OrderInvoicesService } from './admin/order-invoices.service';
+import { AdminOrderInvoicesController, SellerOrderInvoicesController } from './admin/order-invoices.controller';
 import { PayoutBatchesService } from './admin/payout-batches.service';
 import { LiveReadinessService } from './admin/live-readiness.service';
 import { AdminReadinessController } from './admin/live-readiness.controller';
@@ -142,7 +144,7 @@ import { FxController } from './fx/fx.controller';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     ScheduleModule.forRoot(),
   ],
-  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, SearchAnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, ProductPhotoColorsController, PreordersController, SellerIdentityController, AdminIdentityController, RecruitmentController, SellerTaxFormsController, AdminTaxController, AdminCategoryCommissionsController, SellerCategoryCommissionsController, AdminAccountingController, AdminCommissionInvoicesController, SellerCommissionInvoicesController, AdminPayoutBatchesController, AdminReadinessController, AdminBankReferencesController, AdminPaidHistoryController],
+  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, SearchAnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, ProductPhotoColorsController, PreordersController, SellerIdentityController, AdminIdentityController, RecruitmentController, SellerTaxFormsController, AdminTaxController, AdminCategoryCommissionsController, SellerCategoryCommissionsController, AdminAccountingController, AdminCommissionInvoicesController, SellerCommissionInvoicesController, AdminOrderInvoicesController, SellerOrderInvoicesController, AdminPayoutBatchesController, AdminReadinessController, AdminBankReferencesController, AdminPaidHistoryController],
   providers: [
     DbService,
     IdentityVerificationService,
@@ -162,6 +164,7 @@ import { FxController } from './fx/fx.controller';
     CategoryCommissionsService,
     AccountingPeriodsService,
     CommissionInvoicesService,
+    OrderInvoicesService,
     PayoutBatchesService,
     LiveReadinessService,
     BankReferencesService,

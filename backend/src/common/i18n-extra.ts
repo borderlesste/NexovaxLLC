@@ -5,6 +5,9 @@
  */
 import { PT } from './i18n-pt';
 export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
+  "La factura del pedido está disponible cuando el comprador paga.": ["The order invoice is available once the buyer pays.", "La facture de la commande est disponible une fois que l’acheteur a payé.", "Fakti kòmand lan disponib lè achtè a fin peye."],
+  "Falta aplicar la migración de las facturas por pedido (20261224010000).": ["The order invoices migration is not applied yet (20261224010000).", "La migration des factures par commande n’est pas encore appliquée (20261224010000).", "Migrasyon fakti pa kòmand yo poko aplike (20261224010000)."],
+  "Configuración de los pagos a afiliados inválida.": ["Invalid affiliate payout settings.", "Configuration des versements aux affiliés non valide.", "Konfigirasyon peman afilye yo pa valab."],
   "Solo se pueden enviar facturas emitidas (no anuladas).": ["Only issued (not voided) invoices can be sent.", "Seules les factures émises (non annulées) peuvent être envoyées.", "Se sèlman fakti ki emèt (ki pa anile) ki ka voye."],
   "El envío de correos no está configurado en el servidor.": ["E-mail sending is not configured on the server.", "L’envoi d’e-mails n’est pas configuré sur le serveur.", "Voye imèl pa konfigire sou sèvè a."],
   "La tienda no tiene un correo de contacto al que enviar la factura.": ["The store has no contact e-mail to send the invoice to.", "La boutique n’a pas d’e-mail de contact auquel envoyer la facture.", "Boutik la pa gen imèl kontak pou voye fakti a."],
@@ -394,6 +397,8 @@ const W: Record<string, [string, string, string, string]> = {
 
 /** Sentences with embedded values. Order matters: the first match wins. */
 export const PATTERNS: [RegExp, string, string, string, string][] = [
+  [/^El afiliado tiene ([\d.]+) disponibles y el pago mínimo es ([\d.]+)\. Podrás pagarle cuando lo alcance\.$/, "The affiliate has $1 available and the minimum payout is $2. You can pay them once they reach it.", "L’affilié a $1 disponibles et le versement minimum est de $2. Vous pourrez le payer lorsqu’il l’atteindra.", "Afilye a gen $1 disponib epi peman minimòm lan se $2. W ap ka peye l lè li rive ladan.", "O afiliado tem $1 disponíveis e o pagamento mínimo é $2. Você poderá pagar quando ele atingir esse valor."],
+  [/^El mínimo para pagar a un afiliado debe estar entre ([\d.]+) y ([\d.]+)\.$/, "The minimum to pay an affiliate must be between $1 and $2.", "Le minimum pour payer un affilié doit être compris entre $1 et $2.", "Minimòm pou peye yon afilye dwe ant $1 ak $2.", "O mínimo para pagar um afiliado deve estar entre $1 e $2."],
   [/^El país ([A-Z]{2}) está repetido\.$/, "Country $1 is repeated.", "Le pays $1 est en double.", "Peyi $1 la repete.", "O país $1 está repetido."],
   [/^Elige el formato de ([A-Z]{2})\.$/, "Choose the format for $1.", "Choisissez le format pour $1.", "Chwazi fòma pou $1.", "Escolha o formato de $1."],
   [/^Este mes se podrá cerrar a partir del (\d{4}-\d{2}-\d{2})\.$/, "This month can be closed from $1.", "Ce mois pourra être clôturé à partir du $1.", "Mwa sa a ka fèmen apati $1.", "Este mês poderá ser fechado a partir de $1."],

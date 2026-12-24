@@ -119,6 +119,8 @@ export class CatalogController {
         holdDays: Math.max(payout ? Math.round(Number(payout.hold) / 86400) : 0, Number(s['security.controls']?.payoutHoldDays ?? 0)),
         currency,
       },
+      // «Comparte y gana»: affiliates are paid from this amount on (null = no minimum).
+      affiliates: { payoutMinimum: s['finance.affiliate_payouts']?.minimumAmount || null, currency },
       social: s['social.links'] ?? [],
     };
   }

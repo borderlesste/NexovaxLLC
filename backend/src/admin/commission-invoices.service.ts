@@ -83,7 +83,8 @@ export class CommissionInvoicesService {
     return [...groups.values()];
   }
 
-  private async billTo(sellerId: string, c?: PoolClient) {
+  /** Store details printed on an invoice (also used by the per-order invoice). */
+  async billTo(sellerId: string, c?: PoolClient) {
     const r = await this.db.one(
       `select coalesce(ssp.display_name, s.slug) as store, s.public_number::text as "storeNumber", slp.legal_name as "legalName",
               f.business_name, f.name, f.address_line1, f.address_line2, f.city, f.region, f.postal_code, f.address_country_code, f.tin_last4, f.form_type
@@ -110,7 +111,7 @@ export class CommissionInvoicesService {
     };
   }
 
-  private async issuer() {
+  async issuer() {
     const ci = await this.settings.get('company.info');
     return { legalName: ci.legalName, address: ci.address, taxId: ci.taxId || null, registrationNumber: ci.registrationNumber || null, phone: ci.phone || null };
   }

@@ -84,6 +84,7 @@ export default function AdminCommissionInvoicesPage() {
         actions={<Select value={month} onChange={(e) => setMonth(e.target.value)} className="w-52">{months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}</Select>} />
       {q.isLoading ? <PageLoader /> : q.error || !d ? <ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} /> : (
         <div className="grid gap-5">
+          <p className="text-sm text-muted">{t('¿Necesitas la factura de un solo pedido? Abre el pedido y pulsa «Factura» en la tienda que quieras.')} <Link className="font-semibold text-brand-700 hover:underline" href="/admin/pedidos">{t('Ir a Pedidos')}</Link></p>
           <Card>
             <CardHeader icon={<FileText />} title={monthLabel(month)}
               subtitle={d.rules.enabled ? t('Emisión automática el día {d} de cada mes.', { d: d.rules.autoIssueDay }) : t('La emisión automática está desactivada.')}

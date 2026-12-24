@@ -60,7 +60,9 @@ export default function AffiliatePage() {
       <p className="text-muted">{t('Recomienda productos con tu enlace y gana una comisión por cada compra. La paga la tienda; la plataforma te la transfiere.')}</p>
       <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="card p-5"><p className="text-sm text-muted">{t('Pendiente')}</p><p className="mt-1 text-2xl font-extrabold" data-aff-pending>{money(d.balances.pending)}</p><p className="text-xs text-muted">{t('Hasta la entrega y el plazo de devolución')}</p></div>
-        <div className="card p-5"><p className="text-sm text-muted">{t('Disponible para cobrar')}</p><p className="mt-1 text-2xl font-extrabold text-brand-700" data-aff-available>{money(d.balances.available)}</p><p className="text-xs text-muted">{t('Te lo pagamos a tu método de cobro')}</p></div>
+        <div className="card p-5"><p className="text-sm text-muted">{t('Disponible para cobrar')}</p><p className="mt-1 text-2xl font-extrabold text-brand-700" data-aff-available>{money(d.balances.available)}</p><p className="text-xs text-muted" data-aff-minimum>{!d.payoutMinimum ? t('Te lo pagamos a tu método de cobro')
+          : Number(d.balances.available) >= Number(d.payoutMinimum) ? t('Llegaste al mínimo de {a}: te lo pagamos a tu método de cobro.', { a: money(d.payoutMinimum) })
+          : t('Te pagamos desde {a}. Te faltan {b}; lo que tienes se sigue acumulando.', { a: money(d.payoutMinimum), b: money(Number(d.payoutMinimum) - Number(d.balances.available)) })}</p></div>
         <div className="card p-5"><p className="text-sm text-muted">{t('Cobrado')}</p><p className="mt-1 text-2xl font-extrabold text-emerald-700">{money(d.balances.paid)}</p></div>
       </div>
 

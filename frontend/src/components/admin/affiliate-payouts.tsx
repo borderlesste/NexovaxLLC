@@ -50,8 +50,8 @@ export function AffiliatePayouts() {
                 <td className="px-5 py-3 font-semibold">{a.name}<span className="block text-xs font-normal text-muted">{a.email}</span></td>
                 <td className="text-xs">{dest(a.payoutProfile)}</td>
                 <td>{a.earnings}</td>
-                <td className="font-bold">{money(a.available)}</td>
-                <td className="pr-5 text-right"><Button size="sm" disabled={!a.payoutProfile} onClick={() => setPay(a)} data-affiliate-pay>{t('Registrar pago')}</Button></td>
+                <td className="font-bold">{money(a.available)}{a.belowMinimum && <span className="block text-xs font-normal text-amber-700" data-affiliate-below-minimum>{t('Por debajo del mínimo de {a}', { a: money(a.minimum) })}</span>}</td>
+                <td className="pr-5 text-right"><Button size="sm" disabled={!a.payoutProfile || a.belowMinimum} onClick={() => setPay(a)} data-affiliate-pay>{t('Registrar pago')}</Button></td>
               </tr>
             ))}
           </tbody>

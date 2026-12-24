@@ -30,6 +30,7 @@ import { GoogleEditor } from '@/components/admin/google-editor';
 import { ProductTranslationEditor } from '@/components/admin/product-translation-editor';
 import { ProductAiEditor } from '@/components/admin/product-ai-editor';
 import { FxRatesEditor } from '@/components/admin/fx-rates-editor';
+import { AffiliatePayoutSettingsCard } from '@/components/admin/affiliate-payout-settings';
 import { SellerBalanceSettingsCard } from '@/components/admin/seller-balance-settings';
 import { TaxFormsSettingsCard } from '@/components/admin/tax-forms-settings';
 import { RollingReserveSettingsCard } from '@/components/admin/rolling-reserve-settings';
@@ -409,11 +410,12 @@ export default function SettingsPage() {
                   </div>
                 )}
                 <div className="flex items-start justify-between gap-3 rounded-xl border border-line p-4 text-sm sm:col-span-2" data-commission-breakdown-setting>
-                  <span><b className="block">{t('Mostrar el desglose de comisión al vendedor')}</b><span className="text-xs text-muted">{t('Apagado: en Finanzas de la tienda y en el correo de nueva venta el vendedor ve sus ventas y su ganancia neta, sin el monto ni el porcentaje de la comisión. El estado de cuenta y las facturas de comisión siguen mostrando el detalle, y los cálculos no cambian.')}</span></span>
+                  <span><b className="block">{t('Mostrar el desglose de comisión al vendedor')}</b><span className="text-xs text-muted">{t('Apagado: en Finanzas, en su estado de cuenta, en sus pedidos y en el correo de nueva venta el vendedor ve sus ventas y su ganancia neta, sin el monto ni el porcentaje de la comisión. Solo las facturas muestran el detalle: la mensual de comisiones y las de pedido que le envíes. Los cálculos no cambian.')}</span></span>
                   <Switch checked={!!s['features.seller_commission_breakdown']} onCheckedChange={(v) => set('features.seller_commission_breakdown', v)} />
                 </div>
               </div>
             </Card>
+            {s['finance.affiliate_payouts'] && <AffiliatePayoutSettingsCard value={s['finance.affiliate_payouts']} onChange={(v) => set('finance.affiliate_payouts', v)} />}
             <SellerBalanceSettingsCard value={s['finance.seller_balance']} onChange={(v) => set('finance.seller_balance', v)} />
             <RollingReserveSettingsCard value={s['finance.rolling_reserve']} onChange={(v) => set('finance.rolling_reserve', v)} />
             <TaxFormsSettingsCard value={s['finance.tax_forms']} onChange={(v) => set('finance.tax_forms', v)} />

@@ -10,6 +10,7 @@ import { esc, intlLocale, mailDate, mailRuntime, webUrl, ItemLine, itemsTable, i
 import { orderFxSnapshot } from '../fx/fx-snapshot';
 import { DEFAULT_SECURITY_CONTROLS } from '../common/security-controls';
 import { SettingsService } from '../settings/settings.service';
+import type { OrderInvoice } from '../admin/order-invoices.service';
 
 interface SendInput {
   template: string;
@@ -1015,6 +1016,53 @@ export class MailService {
     });
     if (r === 'SENT') await this.db.exec(`update public.nx_commission_invoices set emailed_at = now() where id = $1`, [invoiceId]);
     return r;
+  }
+
+  /**
+   * Admin → Pedidos → pedido → Factura → «Enviar al vendedor»: the order's invoice with the commission breakdown in the
+   * e-mail itself. Each send is a new e-mail (the figures may have changed after a refund).
+   */
+  async orderInvoiceSent(i: OrderInvoice): Promise<'SENT' | 'FAILED' | 'SUPPRESSED' | 'SKIPPED' | 'DUPLICATE' | 'NO_CONTACT'> {
+    const s = await this.sellerContact(i.sellerId);
+    if (!s) return 'NO_CONTACT';
+    const l = s.locale;
+    const t = tr(l);
+    const m = (v: string) => money(v, i.currency, l);
+    const minus = (v: string) => `− ${m(v)}`;
+    const subject = t(`Factura del pedido ${i.number}`, `Invoice for order ${i.number}`, `Facture de la commande ${i.number}`, `Fakti kòmand ${i.number}`, `Fatura do pedido ${i.number}`);
+    const line = t(
+      `Aquí tienes el detalle de tu venta ${i.number} (pedido ${i.order}). La comisión ya se descontó de esta venta: no tienes que pagar nada aparte.`,
+      `Here is the breakdown of your sale ${i.number} (order ${i.order}). The commission was already deducted from this sale: there is nothing extra to pay.`,
+      `Voici le détail de votre vente ${i.number} (commande ${i.order}). La commission a déjà été déduite de cette vente : vous n’avez rien à payer en plus.`,
+      `Men detay vant ou ${i.number} (kòmand ${i.order}). Komisyon an te deja retire sou vant sa a: ou pa gen anyen pou peye apa.`,
+      `Aqui está o detalhamento da sua venda ${i.number} (pedido ${i.order}). A comissão já foi descontada desta venda: não há nada a pagar à parte.`,
+    );
+    const items: ItemLine[] = i.items.map((x) => ({ title: x.title, variant: x.variant, quantity: x.quantity, total: x.net }));
+    const refunded = Number(i.final.refunded) > 0;
+    const lines: [string, string][] = [
+      [t('Venta de productos', 'Product sales', 'Ventes de produits', 'Vant pwodwi', 'Venda de produtos'), m(i.totals.products)],
+      [t('Comisión de la plataforma', 'Platform commission', 'Commission de la plateforme', 'Komisyon platfòm lan', 'Comissão da plataforma'), minus(i.totals.commission)],
+      ...(Number(i.totals.affiliate) > 0 ? [[t('Comisión de afiliado', 'Affiliate commission', 'Commission d’affiliation', 'Komisyon afilye', 'Comissão de afiliado'), minus(i.totals.affiliate)] as [string, string]] : []),
+      ...(refunded ? [[t('Devuelto por reembolsos', 'Returned for refunds', 'Restitué pour remboursements', 'Remèt pou ranbousman', 'Devolvido por reembolsos'), minus(i.final.storeReturned)] as [string, string]] : []),
+      [t('Tu ganancia', 'Your earnings', 'Vos gains', 'Benefis ou', 'Seu ganho'), m(i.final.earnings)],
+    ];
+    return this.send({
+      template: 'PAYOUT_ORDER_INVOICE',
+      dedupeKey: `order-invoice:${i.id}:${randomUUID()}`,
+      to: s.email,
+      userId: s.ownerUserId,
+      entityType: 'SELLER_ORDER',
+      entityId: i.id,
+      message: layout({
+        locale: l,
+        subject,
+        preheader: line,
+        title: subject,
+        body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`) + itemsTable(items, i.currency, l) + rows(lines.map(([k, v]) => [k, esc(v)]), { boldLast: true }),
+        cta: { label: t('Ver la factura', 'View the invoice', 'Voir la facture', 'Wè fakti a', 'Ver a fatura'), url: `${webUrl()}/vendedor/finanzas/facturas/pedido/${i.id}` },
+        text: `${line}\n\n${itemsText(items, i.currency, l)}\n\n${lines.map(([k, v]) => `${k}: ${v}`).join('\n')}`,
+      }),
+    });
   }
 
   /** The team approved or rejected the store's tax form (W-9 / W-8BEN). */

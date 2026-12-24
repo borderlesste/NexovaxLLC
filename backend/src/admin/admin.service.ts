@@ -6,6 +6,7 @@ import { invalidateCached } from '../common/single-flight';
 import { MARKETPLACE_CURRENCIES } from '../common/currencies';
 import { invalidSecurityControl, normalizeSecurityControls } from '../common/security-controls';
 import { invalidSellerBalance, normalizeSellerBalance } from '../seller/seller-balance-settings';
+import { invalidAffiliatePayouts, normalizeAffiliatePayouts } from '../promotions/affiliate-payout-settings';
 import { invalidTaxForms, normalizeTaxForms } from '../seller/tax-forms-settings';
 import { invalidCommissionInvoices, normalizeCommissionInvoices } from './commission-invoice-settings';
 import { invalidPayoutBatches, normalizePayoutBatches } from './payout-batch-settings';
@@ -97,6 +98,7 @@ export class AdminService {
     const mod = admin || user.roles.includes('MODERATOR');
     const sup = admin || user.roles.includes('SUPPORT');
     const currency = await this.settings.currency();
+    const affiliateMinimum = (await this.settings.get('finance.affiliate_payouts')).minimumAmount;
     // Same rule as Finanzas: paid orders net of completed refunds, over the chart's calendar window.
     const SALES = `select coalesce(sum(ofs.grand_total - rf.total),0)::text as sales, count(*)::int as orders
            from public.orders o join public.order_financial_snapshots ofs on ofs.order_id = o.id ${orderRefunds('o')}
@@ -126,8 +128,11 @@ export class AdminService {
                 (select count(*) from public.seller_payout_accounts where verification_status = 'PENDING' and status <> 'DISABLED')::int as payout_accounts_pending,
                 (select count(*) from public.return_requests where status in ('REQUESTED','UNDER_REVIEW','RECEIVED','INSPECTING'))::int as returns_pending,
                 (select count(*) from public.nx_order_cancellations where status = 'APPROVED')::int as cancellations_pending,
-                (select count(distinct referrer_id) from public.referral_commissions where status = 'AVAILABLE')::int as affiliates_payable,
+                (select count(*) from (select la.owner_user_id from public.ledger_accounts la where la.definition_code = 'REFERRAL_AVAILABLE' group by la.owner_user_id
+                                        having sum(public.ledger_account_posted_balance(la.id)) >= greatest($1::numeric, 0.01)) af)::int as affiliates_payable,
                 (select count(*) from public.nx_identity_verification_requests where status = 'PENDING')::int as identity_pending`,
+        // Affiliates below the minimum are not a task yet (Admin → Configuración → Comisiones → Pagos a afiliados).
+        [affiliateMinimum],
       ),
     ]);
     const recent = await this.db.many(
@@ -1310,7 +1315,7 @@ export class AdminService {
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches']);
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.affiliate_payouts']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1379,6 +1384,12 @@ export class AdminService {
       const bad = invalidSellerBalance(sb);
       if (bad) throw badRequest('SELLER_BALANCE_SETTINGS_INVALID', bad);
       s['finance.seller_balance'] = normalizeSellerBalance({ ...(await this.settings.get('finance.seller_balance')), ...(sb as any) });
+    }
+    const ap = s['finance.affiliate_payouts'];
+    if (ap != null) {
+      const bad = invalidAffiliatePayouts(ap);
+      if (bad) throw badRequest('AFFILIATE_PAYOUTS_INVALID', bad);
+      s['finance.affiliate_payouts'] = normalizeAffiliatePayouts(ap);
     }
     const tf = s['finance.tax_forms'];
     if (tf != null) {

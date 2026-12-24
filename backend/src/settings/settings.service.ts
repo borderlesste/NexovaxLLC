@@ -11,6 +11,7 @@ import { DEFAULT_PRODUCT_AI, normalizeProductAi, ProductAiSettings } from '../ca
 import { DEFAULT_FX_RATES, FxRateSettings, normalizeFxRates } from '../fx/fx-settings';
 import { DEFAULT_RECEIPT_TAX_ID, normalizeReceiptTaxId, ReceiptTaxIdSettings } from '../orders/receipt-tax-id';
 import { DEFAULT_SELLER_BALANCE, normalizeSellerBalance, SellerBalanceSettings } from '../seller/seller-balance-settings';
+import { AffiliatePayoutSettings, DEFAULT_AFFILIATE_PAYOUTS, normalizeAffiliatePayouts } from '../promotions/affiliate-payout-settings';
 import { DEFAULT_TAX_FORMS, normalizeTaxForms, TaxFormsSettings } from '../seller/tax-forms-settings';
 import { CommissionInvoiceSettings, DEFAULT_COMMISSION_INVOICES, normalizeCommissionInvoices } from '../admin/commission-invoice-settings';
 import { DEFAULT_PAYOUT_BATCHES, normalizePayoutBatches, PayoutBatchSettings } from '../admin/payout-batch-settings';
@@ -328,6 +329,8 @@ export interface PlatformSettings {
   'finance.period_close': PeriodCloseSettings;
   'finance.commission_invoices': CommissionInvoiceSettings;
   'finance.payout_batches': PayoutBatchSettings;
+  /** Smallest amount paid to an affiliate (Admin → Configuración → Comisiones → Pagos a afiliados). */
+  'finance.affiliate_payouts': AffiliatePayoutSettings;
 }
 
 const DEFAULTS: PlatformSettings = {
@@ -403,6 +406,7 @@ const DEFAULTS: PlatformSettings = {
   'finance.period_close': DEFAULT_PERIOD_CLOSE,
   'finance.commission_invoices': DEFAULT_COMMISSION_INVOICES,
   'finance.payout_batches': DEFAULT_PAYOUT_BATCHES,
+  'finance.affiliate_payouts': DEFAULT_AFFILIATE_PAYOUTS,
 };
 
 /** Reads/writes versioned, typed platform settings (public.system_setting_values). */
@@ -453,6 +457,7 @@ export class SettingsService {
     out['finance.period_close'] = normalizePeriodClose(out['finance.period_close']);
     out['finance.commission_invoices'] = normalizeCommissionInvoices(out['finance.commission_invoices']);
     out['finance.payout_batches'] = normalizePayoutBatches(out['finance.payout_batches']);
+    out['finance.affiliate_payouts'] = normalizeAffiliatePayouts(out['finance.affiliate_payouts']);
     if (!client) {
       this.cache = { at: Date.now(), value: out };
       setMailRuntime({

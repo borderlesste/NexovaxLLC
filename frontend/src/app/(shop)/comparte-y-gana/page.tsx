@@ -40,7 +40,11 @@ export default async function ShareAndEarnPage() {
   const t = await getT();
   const locale = await getServerLocale();
   const numLocale = ({ es: 'es-US', en: 'en-US', fr: 'fr-FR', ht: 'fr-HT', pt: 'pt-BR' } as const)[locale];
-  const list = await serverGet<Listing>('/products?affiliate=true&sort=commission&pageSize=12', 60);
+  const [list, help] = await Promise.all([
+    serverGet<Listing>('/products?affiliate=true&sort=commission&pageSize=12', 60),
+    serverGet<{ affiliates?: { payoutMinimum: number | null; currency: string } }>('/help', 60),
+  ]);
+  const minimum = help?.affiliates?.payoutMinimum;
   const items = list?.items ?? [];
   const top = items[0]?.affiliateRatePercent ?? null;
   return (
@@ -88,6 +92,7 @@ export default async function ShareAndEarnPage() {
         <h2 className="text-xl font-bold">{t('Lo que debes saber')}</h2>
         <ul className="mt-3 space-y-2 text-sm">
           {FACTS.map((f) => <li key={f} className="flex gap-2"><Info className="mt-0.5 size-4 shrink-0 text-muted" /> {t(f)}</li>)}
+          {!!minimum && <li className="flex gap-2" data-share-earn-minimum><Info className="mt-0.5 size-4 shrink-0 text-muted" /> {t('Te pagamos cuando juntas al menos {a} disponibles. Lo que no llega al mínimo no se pierde: se sigue acumulando.', { a: new Intl.NumberFormat(numLocale, { style: 'currency', currency: help!.affiliates!.currency }).format(minimum) })}</li>}
         </ul>
       </section>
     </div>

@@ -74,6 +74,10 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
   const cur = d?.currency;
   const brand = cfg?.name || 'NEXOVAX';
 
+  // The store's own statement comes without the platform commission while Admin → Configuración → Comisiones →
+  // «Mostrar el desglose de comisión al vendedor» is off; then there is no commission line nor CSV column.
+  const showCommission = !!d?.rows.some((r: any) => r.saleCommission !== undefined);
+
   const exportCsv = () => {
     const rows: unknown[][] = [
       [t('Estado de cuenta'), d.store?.name ?? ''],
@@ -81,11 +85,11 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
       [t('Moneda'), cur],
       [t('Saldo inicial'), d.opening.balance],
       [],
-      [t('Fecha'), t('Asiento'), t('Concepto'), t('Detalle'), t('Referencia'), t('Total pagado por el cliente'), t('Comisión de la plataforma'), t('Comisión de afiliado'),
+      [t('Fecha'), t('Asiento'), t('Concepto'), t('Detalle'), t('Referencia'), t('Total pagado por el cliente'), ...(showCommission ? [t('Comisión de la plataforma')] : []), t('Comisión de afiliado'),
        t('Pendiente'), t('Disponible'), t('En retiro'), t('A deber'), t('Movimiento'), t('Saldo')],
       ...d.rows.map((r: any) => [
         r.at, r.entry, movementLabel(r), r.note ?? '', [orderRef(r), r.payout ? `#PO-${r.payout}` : '', r.reference ?? ''].filter(Boolean).join(' '),
-        r.saleGross ?? '', r.saleCommission ?? '', r.saleAffiliate ?? '', r.pending, r.available, r.reserve, r.receivable, r.amount, r.balance,
+        r.saleGross ?? '', ...(showCommission ? [r.saleCommission ?? ''] : []), r.saleAffiliate ?? '', r.pending, r.available, r.reserve, r.receivable, r.amount, r.balance,
       ]),
       [],
       [t('Entradas'), d.totals.inflow],
@@ -185,6 +189,7 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
 
           <footer className="border-t border-line pt-4 text-xs text-muted">
             <p>{t('Saldo = pendiente + disponible + en retiro − saldo a deber. Los fondos pendientes pasan a disponibles al cumplirse la retención tras la entrega.')}</p>
+            {!showCommission && d.rows.some((r: any) => r.type === 'SALE') && <p className="mt-1">{t('En cada venta, el movimiento es tu ganancia por los productos vendidos.')}</p>}
             <p className="mt-1">{t('Emitido el {date}', { date: fmtDateTime(new Date()) })}</p>
           </footer>
         </article>

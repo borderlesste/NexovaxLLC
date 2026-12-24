@@ -561,7 +561,7 @@ export class SellerController {
   /** Every balance movement between two dates with opening/closing balances (history, CSV and monthly PDF). */
   @Get('finance/statement')
   statement(@CurrentUser() user: RequestUser, @Query('from') from?: string, @Query('to') to?: string, @Headers('x-seller-id') h?: string) {
-    return this.balances.statement(this.sid(user, h, 'FINANCE'), { from, to });
+    return this.balances.statement(this.sid(user, h, 'FINANCE'), { from, to }, true);
   }
 
   @Get('payout-accounts')

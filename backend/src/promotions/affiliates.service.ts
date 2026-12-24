@@ -8,6 +8,7 @@ import { RequestUser } from '../auth/auth';
 import { applyRate, fromMinor, Minor, toMinor } from '../common/money';
 import { orderRef } from '../common/refs';
 import { NotificationsService } from '../notifications/notifications.service';
+import { SettingsService } from '../settings/settings.service';
 import { activeAffiliateProgramSql } from './affiliates.sql';
 
 export interface ProgramInput {
@@ -45,7 +46,13 @@ export class AffiliatesService {
   constructor(
     private readonly db: DbService,
     private readonly notifications: NotificationsService,
+    private readonly settings: SettingsService,
   ) {}
+
+  /** Smallest amount paid to an affiliate (Admin → Configuración → Comisiones → Pagos a afiliados); 0 = no minimum. */
+  private async minimum(): Promise<Minor> {
+    return toMinor((await this.settings.get('finance.affiliate_payouts')).minimumAmount);
+  }
 
   // ------------------------------------------------------------------ seller program
   async program(sellerId: string) {
@@ -293,6 +300,7 @@ export class AffiliatesService {
       this.balances(user.id),
       this.db.one(`select method, paypal_email, bank from public.nx_affiliate_payout_profiles where user_id = $1`, [user.id]),
     ]);
+    const minimum = await this.minimum();
     return {
       links: links.map((l: any) => ({ code: l.code, sellerId: l.seller_id, store: l.store, slug: l.slug, active: l.status === 'ACTIVE', ratePercent: l.rate != null ? Number((Number(l.rate) * 100).toFixed(2)) : null, windowDays: l.attribution_window_days, visitors: l.visitors, orders: l.orders })),
       earnings: earnings.map((e: any) => ({
@@ -301,6 +309,8 @@ export class AffiliatesService {
         status: Number(e.reversed) >= Number(e.amount) ? 'REVERSED' : e.status,
       })),
       balances,
+      // Below it the commissions are kept adding up; null = no minimum.
+      payoutMinimum: minimum > 0n ? fromMinor(minimum) : null,
       payoutProfile: profile ? { method: profile.method, paypalEmail: profile.paypal_email, bank: openBank(profile.bank, false) } : null,
     };
   }
@@ -381,7 +391,9 @@ export class AffiliatesService {
         order by 7 desc`,
     );
     void this.resealLegacyBanks();
+    const minimum = await this.minimum();
     return rows.map((r: any) => ({ userId: r.id, name: r.name, email: r.email, available: r.available, earnings: r.earnings,
+      minimum: minimum > 0n ? fromMinor(minimum) : null, belowMinimum: toMinor(r.available) < minimum,
       payoutProfile: r.method ? { method: r.method, paypalEmail: r.paypal_email, bank: openBank(r.bank, false) } : null }));
   }
 
@@ -395,12 +407,13 @@ export class AffiliatesService {
     return rows.length;
   }
 
-  /** Admin pays the affiliate everything available (outside the platform) and records the reference. */
+  /** Admin pays the affiliate everything available (outside the platform), from the minimum on, and records the reference. */
   async pay(admin: RequestUser, userId: string, reference: string) {
     const ref = String(reference ?? '').trim();
     if (ref.length < 3 || ref.length > 80) throw badRequest('PAYOUT_REFERENCE_REQUIRED', 'Indica la referencia del pago realizado.');
     const corr = randomUUID();
     const paidAt = new Date(Date.now() - 1000);
+    const minimum = await this.minimum();
     // A double click (or two admins) must not settle the same earnings twice: one payment per affiliate
     // at a time, and what is still owed is read again under that lock.
     const { total, count } = await this.db.tx(async (c) => {
@@ -416,13 +429,13 @@ export class AffiliatesService {
         [userId],
         c,
       );
-      let sum = 0n;
-      for (const e of earnings) {
-        const amount = toMinor(e.released) - toMinor(e.settled);
-        if (amount <= 0n) continue;
-        await this.db.exec(`select public.settle_referral_user_manually($1,$2,$3,$4,$5,$6,$7)`, [e.id, admin.id, fromMinor(amount), `affiliate-pay:${e.id}:${corr}`, ref, paidAt, corr], c);
-        sum += amount;
-      }
+      const owed = earnings.map((e: any) => ({ id: e.id as string, amount: toMinor(e.released) - toMinor(e.settled) })).filter((e) => e.amount > 0n);
+      const sum = owed.reduce((a, e) => a + e.amount, 0n);
+      // Checked on the same rows that would be settled, before settling any of them.
+      if (sum > 0n && sum < minimum)
+        throw conflict('AFFILIATE_BELOW_MINIMUM', `El afiliado tiene ${fromMinor(sum)} disponibles y el pago mínimo es ${fromMinor(minimum)}. Podrás pagarle cuando lo alcance.`);
+      for (const e of owed)
+        await this.db.exec(`select public.settle_referral_user_manually($1,$2,$3,$4,$5,$6,$7)`, [e.id, admin.id, fromMinor(e.amount), `affiliate-pay:${e.id}:${corr}`, ref, paidAt, corr], c);
       return { total: sum, count: earnings.length };
     });
     if (total <= 0n) throw conflict('NOTHING_TO_PAY', 'Este afiliado no tiene comisiones disponibles para pagar.');
@@ -470,6 +483,8 @@ export class AffiliatesService {
         limit 200`,
     );
     let released = 0;
+    const minimum = due.length ? await this.minimum() : 0n;
+    const min = minimum > 0n ? fromMinor(minimum) : null;
     for (const d of due) {
       try {
         const r = await this.db.tx(async (c) => (await this.db.one(`select public.nx_release_referral_earning($1, null) as r`, [d.id], c))!.r);
@@ -477,12 +492,12 @@ export class AffiliatesService {
           released++;
           await this.notifications.notify(d.referrer_id, {
             category: 'PAYMENTS', eventType: 'AFFILIATE_AVAILABLE', title: 'Tu comisión de afiliado ya está disponible',
-            body: 'La compra se entregó y pasó el plazo de devolución. Te la pagaremos al método de cobro que registraste.', url: '/cuenta/afiliados',
+            body: `La compra se entregó y pasó el plazo de devolución. Te la pagaremos al método de cobro que registraste${min ? `, cuando juntes al menos ${min} disponibles` : ''}.`, url: '/cuenta/afiliados',
             localized: {
-              en: { title: 'Your affiliate commission is available', body: 'The purchase was delivered and the return window passed. We’ll pay it to the payout method you registered.' },
-              fr: { title: 'Votre commission d’affiliation est disponible', body: 'L’achat a été livré et le délai de retour est passé. Nous la verserons sur le moyen que vous avez enregistré.' },
-              ht: { title: 'Komisyon afilye ou disponib', body: 'Acha a livre epi delè retou a pase. N ap peye l sou metòd peman ou anrejistre a.' },
-              pt: { title: 'Sua comissão de afiliado já está disponível', body: 'A compra foi entregue e o prazo de devolução terminou. Vamos pagar no método de recebimento que você cadastrou.' },
+              en: { title: 'Your affiliate commission is available', body: `The purchase was delivered and the return window passed. We’ll pay it to the payout method you registered${min ? `, once you have at least ${min} available` : ''}.` },
+              fr: { title: 'Votre commission d’affiliation est disponible', body: `L’achat a été livré et le délai de retour est passé. Nous la verserons sur le moyen que vous avez enregistré${min ? `, dès que vous aurez au moins ${min} disponibles` : ''}.` },
+              ht: { title: 'Komisyon afilye ou disponib', body: `Acha a livre epi delè retou a pase. N ap peye l sou metòd peman ou anrejistre a${min ? `, lè ou gen omwen ${min} disponib` : ''}.` },
+              pt: { title: 'Sua comissão de afiliado já está disponível', body: `A compra foi entregue e o prazo de devolução terminou. Vamos pagar no método de recebimento que você cadastrou${min ? `, quando você tiver pelo menos ${min} disponíveis` : ''}.` },
             },
             entityType: 'REFERRAL_COMMISSION', entityId: d.earning_id, dedupeKey: `affiliate-available:${d.earning_id}`,
           });

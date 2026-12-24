@@ -34,7 +34,7 @@ const blocked = (so: any) => !!so.cancellation && ['REQUESTED', 'APPROVED', 'REF
 export function OrderDetailView({ order, role, onChanged }: { order: any; role: Role; onChanged: () => void }) {
   const router = useRouter();
   const qc = useQueryClient();
-  const { can } = useAuth();
+  const { can, sellerCan } = useAuth();
   const [shipFor, setShipFor] = useState<any>(null);
   const [trackFor, setTrackFor] = useState<any>(null);
   const [pickupFor, setPickupFor] = useState<any>(null);
@@ -143,6 +143,10 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                 )}
                 {so.canCancel && (role !== 'admin' || can('orders.cancel')) && (
                   <Button size="sm" variant="outline" className="text-red-600" onClick={() => setCancelFor(so)} data-cancel-open>{t('Cancelar compra')}</Button>
+                )}
+                {/* The invoice shows the commission: administrators always; a store only while the breakdown switch is on (the others open the ones sent to them in Finanzas → Facturas). */}
+                {order.paidAt && (role === 'admin' ? can('finance') : role === 'seller' && so.totals.commission !== undefined && sellerCan('FINANCE')) && (
+                  <Button size="sm" variant="outline" asChild><Link href={`/${role === 'admin' ? 'admin' : 'vendedor'}/finanzas/facturas/pedido/${so.id}`} data-order-invoice-link><FileText /> {t('Factura')}</Link></Button>
                 )}
                 {role === 'customer' && <Button size="sm" variant="outline" onClick={() => contactSeller(so)}><MessageSquare /> {t('Contactar vendedor')}</Button>}
                 {role === 'customer' && so.items.some((i: any) => i.delivered > 0) && (
