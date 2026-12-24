@@ -22,6 +22,7 @@ import { AddressCountryNotice } from '@/components/shop/availability';
 import { usePublicConfig } from '@/lib/config';
 import { countryName, t } from '@/lib/i18n';
 import { ChargeNotice, LocalEquivalent } from '@/components/shop/local-price';
+import { HubPicker } from '@/components/hubs/hub-picker';
 
 function Steps({ current }: { current: number }) {
   const steps = [t('Carrito'), t('Envío'), t('Pago'), t('Confirmación')];
@@ -35,7 +36,7 @@ function Steps({ current }: { current: number }) {
             </span>
             <span className={cn('text-xs font-semibold', i <= current ? 'text-brand-700' : 'text-muted')}>{s}</span>
           </div>
-          {i < steps.length - 1 && <span className={cn('mx-2 mb-5 h-0.5 w-10 sm:w-20', i < current ? 'bg-brand-600' : 'bg-line')} />}
+          {i < steps.length - 1 && <span className={cn('mx-2 mb-5 h-0.5 w-7 sm:w-20', i < current ? 'bg-brand-600' : 'bg-line')} />}
         </li>
       ))}
     </ol>
@@ -124,6 +125,8 @@ export default function CheckoutPage() {
     && q?.addressId === addressId && typeof q.addressVersion === 'string' ? q.addressVersion : null;
   const selectedCodes = Object.values(shippingSelection);
   const shippingAvailable = !destBlocked && selectedCodes.length > 0 && selectedCodes.every(Boolean);
+  // Only pickup points («Hubs») can reach the address: the buyer has to say which one.
+  const chooseHub = !shippingAvailable && !destBlocked && !!q?.groups?.length && q.groups.every((g: any) => selectedFor(g) || g.shippingOptions.some((o: any) => o.hub));
   const canPlace = !!addressVersion && shippingAvailable;
   const resetKey = q ? JSON.stringify([addressId, q.addressVersion, shippingSelection, q.total, applied]) : '';
   const readyPlacementKey = useRef<string | null>(null);
@@ -156,6 +159,7 @@ export default function CheckoutPage() {
   let shippingSummary = money(q.shipping, q.currency);
   if (quote.isPlaceholderData) shippingSummary = t('Cargando…');
   else if (q.needsAddress) shippingSummary = t('Agrega tu dirección');
+  else if (!checkoutError && chooseHub) shippingSummary = t('Elige un Hub');
   else if (checkoutError || !shippingAvailable) shippingSummary = t('No disponible');
   else if (Number(q.shipping) === 0) shippingSummary = t('Gratis');
 
@@ -164,9 +168,10 @@ export default function CheckoutPage() {
   const stripeKey: string | null = cardMethod?.provider === 'STRIPE' ? cardMethod.publishableKey ?? null : null;
   const paypalMethod = q?.paymentMethods.find((m: any) => m.code === 'PAYPAL' && m.available);
 
-  const QUOTE_CHANGED = ['CHECKOUT_ADDRESS_CHANGED', 'CHECKOUT_TOTAL_CHANGED', 'SHIPPING_ORIGIN_CHANGED', 'SHIPPING_OPTION_UNAVAILABLE', 'DESTINATION_UNAVAILABLE', 'CART_CHANGED'];
+  const QUOTE_CHANGED = ['CHECKOUT_ADDRESS_CHANGED', 'CHECKOUT_TOTAL_CHANGED', 'SHIPPING_ORIGIN_CHANGED', 'SHIPPING_OPTION_UNAVAILABLE', 'DESTINATION_UNAVAILABLE', 'CART_CHANGED', 'HUB_FULL'];
   const submitCheckout = async (payment: PaymentDetails) => {
     if (!addressId) throw new Error(t('Selecciona una dirección de envío.'));
+    if (chooseHub) throw new Error(t('Elige el Hub donde retirarás tu pedido.'));
     if (!shippingAvailable) throw new Error(t('No hay métodos de envío disponibles para esta dirección.'));
     if (!addressVersion || readyPlacementKey.current !== resetKey) throw new Error(t('Cargando…'));
     try {
@@ -277,7 +282,7 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   {!g.destinationBlocked?.length && <div className="space-y-2">
-                    {g.shippingOptions.map((r: any) => {
+                    {g.shippingOptions.filter((r: any) => !r.hub).map((r: any) => {
                       const sel = selectedFor(g) === r.code;
                       const sellerFree = (r.freeShipping === true || r.code === 'NX_SELLER_FREE_SHIPPING') && Number(r.amount) === 0;
                       return (
@@ -299,6 +304,10 @@ export default function CheckoutPage() {
                         </label>
                       );
                     })}
+                    {g.shippingOptions.some((r: any) => r.hub) && (
+                      <HubPicker name={`shipping-${g.sellerId}`} options={g.shippingOptions.filter((r: any) => r.hub)} selected={selectedFor(g)} currency={q.currency}
+                        startOpen={g.shippingOptions.every((r: any) => r.hub)} onSelect={(code) => setShipping((s) => ({ ...s, [g.sellerId]: code }))} />
+                    )}
                     {!g.shippingOptions.length && (
                       <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{t('Esta tienda no envía a la dirección seleccionada.')} {g.shippingMessages?.[0] ?? ''}</p>
                     )}
@@ -428,6 +437,7 @@ export default function CheckoutPage() {
           </dl>
           <div className="mt-4 flex items-center justify-between rounded-xl bg-brand-50 px-4 py-3 text-xl font-extrabold"><span>{t('Total a pagar')}</span><span className="text-right text-brand-800">{money(q.total, q.currency)}<LocalEquivalent amount={q.total} className="text-brand-700" /></span></div>
           <ChargeNotice total={q.total} currency={q.currency} className="mt-3" />
+          {chooseHub && !checkoutError && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800" data-choose-hub>{t('Elige el Hub donde retirarás tu pedido.')}</p>}
           {checkoutError && <div className="mt-3"><ErrorBox message={errorMessage(checkoutError)} onRetry={refreshAddressesAndQuote} /></div>}
           {method === 'CARD' && stripeKey ? (
             <StripePayButton place={() => placeOnline('CARD')} onPaid={onPaid} disabled={!canPlace} resetKey={`${resetKey}|${chosenCard?.id ?? 'new'}|${saveStripe}`} savedCard={!!chosenCard} />

@@ -19,6 +19,8 @@ import { ShippingSettlementService } from '../shipping/shipping-settlement.servi
 import { CANCELLABLE_SQL, CancellationsService } from './cancellations.service';
 import { realOrder } from '../common/live-orders';
 import { orderFxSnapshot } from '../fx/fx-snapshot';
+import { boxCodeText, HUB_CARRIER, HUB_SERVICE, HubSnapshot } from '../hubs/hub-delivery';
+import { HubDeliveryService } from '../hubs/hub-delivery.service';
 
 export type OrderScope = { kind: 'customer'; userId: string } | { kind: 'seller'; sellerId: string } | { kind: 'admin' };
 
@@ -53,6 +55,10 @@ const pickupEventDetail = (detail: string | null) =>
       : detail === 'El comprador confirmó que recibió el paquete.' ? PICKUP_BUYER_CONFIRMED_DETAIL
         : detail;
 
+/** Through a pickup point («Hub»): the buyer collects it there. */
+const HUB_LABELS: Record<string, string> = { IN_TRANSIT: 'En camino al Hub', OUT_FOR_DELIVERY: 'Listo para retirar', DELIVERED: 'Retirado en el Hub', EXCEPTION: 'Incidencia con el paquete', RETURNED: 'Devuelto a la tienda' };
+const hubShipment = () => conflict('HUB_SHIPMENT', 'Este envío va por un Hub: se actualiza cuando el Hub lo recibe y lo entrega con el código del comprador.');
+
 const RETURN_LABELS: Record<string, string> = {
   REQUESTED: 'Solicitada', UNDER_REVIEW: 'En revisión', APPROVED: 'Aprobada', AWAITING_SHIPMENT: 'Esperando envío del cliente', IN_TRANSIT: 'En camino a la tienda',
   RECEIVED: 'Recibida por la tienda', INSPECTING: 'En inspección', REFUND_PENDING: 'Reembolso pendiente', CLOSED: 'Cerrada', REJECTED: 'Rechazada', CANCELLED: 'Cancelada',
@@ -62,6 +68,12 @@ const TICKET_LABELS: Record<string, string> = {
   OPEN: 'Pendiente', IN_PROGRESS: 'En proceso', PENDING_CUSTOMER: 'Esperando al usuario', PENDING_INTERNAL: 'En revisión interna', RESOLVED: 'Resuelto', CLOSED: 'Cerrado', CANCELLED: 'Cancelado',
 };
 const DISPUTE_OPEN = ['OPEN', 'UNDER_REVIEW', 'INQUIRY_OPEN'];
+
+/** Destination of a parcel that goes through a Hub: the point, in the name of the person who will collect it. */
+const hubAddress = (h: HubSnapshot, buyer: { recipient_name: string }) => ({
+  recipient_name: buyer.recipient_name, company_name: h.name.slice(0, 120), line1: h.addressLine, line2: [h.sector, h.reference].filter(Boolean).join(' · ').slice(0, 200) || null,
+  city: h.city, region: h.region, postal_code: null, country_code: h.countryCode, phone: h.phone,
+});
 
 /**
  * Seller's public fiscal identity in the order detail: legal name, entity type and country. The tax ID is
@@ -83,6 +95,7 @@ export class OrdersService {
     private readonly settlement: ShippingSettlementService,
     private readonly cancellations: CancellationsService,
     private readonly settings?: SettingsService,
+    private readonly hubDelivery?: HubDeliveryService,
   ) {}
 
   // ------------------------------------------------------------------ listings
@@ -338,7 +351,11 @@ export class OrdersService {
     const pickupOnly = shipments.length > 0
       ? shipments.every((s: any) => s.actual_carrier_code === 'PICKUP')
       : sellerOrders.length > 0 && sellerOrders.every((so: any) => so.service_token === 'PICKUP');
-    const timeline = this.buildTimeline(o, shipments, pickupOnly);
+    // Same rule for a pickup point («Hub»); its package holds the codes, the place and the deadline.
+    const viaHub = sellerOrders.some((so: any) => so.service_token === HUB_SERVICE);
+    const hubPackages = viaHub && this.hubDelivery ? await this.hubDelivery.forOrder(o.id, scope.kind) : new Map();
+    const hubOnly = viaHub && (shipments.length > 0 ? shipments.every((s: any) => s.actual_carrier_code === HUB_CARRIER) : sellerOrders.every((so: any) => so.service_token === HUB_SERVICE));
+    const timeline = this.buildTimeline(o, shipments, pickupOnly, hubOnly);
     // A seller only sees its own part of a multi-store order: its seller-order totals,
     // never the whole basket, and no payment instrument details.
     const sum = (k: string) => fromMinor(sellerOrders.reduce((acc: bigint, so: any) => acc + BigInt(toMinor(so[k] ?? 0)), 0n));
@@ -392,6 +409,7 @@ export class OrdersService {
           ? { city: so.origin_city, region: so.origin_region, countryCode: so.origin_country,
               ...(so.service_token === 'PICKUP' ? { line1: so.origin_line1, line2: so.origin_line2, postalCode: so.origin_postal_code } : {}) }
           : null,
+        hub: hubPackages.get(so.id) ?? null,
         items: items
           .filter((i: any) => i.seller_order_id === so.id)
           .map((i: any) => ({
@@ -435,6 +453,8 @@ export class OrdersService {
             // Store pickup: the buyer shows their code at the store and the seller confirms with it.
             storePickup: s.actual_carrier_code === 'PICKUP',
             pickedUpAt: s.picked_up_at,
+            // Through a Hub: nobody updates it by hand, only the Hub when it receives it and hands it over.
+            viaHub: s.actual_carrier_code === HUB_CARRIER,
             ...(() => {
               const open = s.actual_carrier_code === 'PICKUP' && !!s.shipped_at && !s.picked_up_at
                 && !['DELIVERED', 'RETURNED', 'LOST', 'CANCELLED'].includes(s.status) && !['DELIVERED', 'RETURNED'].includes(s.current_status);
@@ -444,6 +464,8 @@ export class OrdersService {
             events: (s.events ?? []).map((e: any) =>
               s.actual_carrier_code === 'PICKUP'
                 ? { ...e, label: PICKUP_LABELS[e.status] ?? TRACKING_LABELS[e.status] ?? e.status, detail: pickupEventDetail(e.detail) }
+                : s.actual_carrier_code === HUB_CARRIER
+                ? { ...e, label: HUB_LABELS[e.status] ?? TRACKING_LABELS[e.status] ?? e.status }
                 : { ...e, label: TRACKING_LABELS[e.status] ?? e.status }),
           })),
       })),
@@ -555,7 +577,7 @@ export class OrdersService {
     };
   }
 
-  private buildTimeline(o: any, shipments: any[], pickupOnly = false) {
+  private buildTimeline(o: any, shipments: any[], pickupOnly = false, hubOnly = false) {
     const steps = [
       { code: 'CONFIRMED', label: 'Pedido confirmado', at: o.paid_at },
       { code: 'PREPARING', label: 'Preparando', at: null as any },
@@ -571,6 +593,10 @@ export class OrdersService {
     let current = 0;
     steps.forEach((s, i) => s.at && (current = i));
     const all = steps.map((s, i) => ({ ...s, done: !!s.at || i < current }));
+    if (hubOnly) {
+      const labels: Record<string, string> = { SHIPPED: 'En camino al Hub', OUT_FOR_DELIVERY: 'Listo para retirar', DELIVERED: 'Retirado' };
+      return { steps: all.map((s) => ({ ...s, label: labels[s.code] ?? s.label })), current: steps[current].code };
+    }
     if (!pickupOnly) return { steps: all, current: steps[current].code };
     // Pickup: confirmed → preparing → ready for pickup → picked up (no "on the way" step).
     const pickupSteps = all
@@ -648,8 +674,11 @@ export class OrdersService {
     actorUserId: string,
     input: { mode?: 'LABEL' | 'MANUAL'; carrierCode?: string; carrierName?: string; trackingNumber?: string; trackingUrl?: string },
   ) {
-    const { pending, mode } = await this.db.tx(async (c) => {
+    const { pending, mode, hub } = await this.db.tx(async (c) => {
       const so = await this.sellerOrderFor(sellerId, sellerOrderId, c);
+      // Bought with delivery at a Hub: the parcel goes there with its box code, and with nothing else.
+      const viaHub = !!(await this.db.one(`select 1 from public.order_shipping_groups where seller_order_id = $1 and service_token = $2 limit 1`, [so.id, HUB_SERVICE], c));
+      const hub = viaHub ? await this.hubDelivery!.toShip(so.id, c) : null;
       const fulfillments = await this.db.many(
         `select f.id, f.order_shipping_group_id from public.fulfillments f
           where f.seller_order_id = $1 and f.status in ('READY','PARTIALLY_PACKED')
@@ -659,6 +688,7 @@ export class OrdersService {
       );
       const to = await this.db.one(`select * from public.order_address_snapshots where order_id = $1 and address_type = 'SHIPPING'`, [so.order_id], c);
       const customer = await this.db.one(`select u.email::text as email from public.orders o join public.users u on u.id = o.customer_id where o.id = $1`, [so.order_id], c);
+      if (hub) Object.assign(to, hubAddress(hub.hub, to));
       for (const f of fulfillments) {
         const g = await this.db.one(`select * from public.order_shipping_groups where id = $1`, [f.order_shipping_group_id], c);
         const from = await this.db.one(
@@ -687,7 +717,7 @@ export class OrdersService {
         await this.db.exec(
           `insert into public.shipment_address_snapshots (shipment_id, address_type, recipient_name, company_name, line1, line2, city, region, postal_code, country_code, phone, email)
            values ($1,'TO',$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
-          [shipmentId, to.recipient_name, to.company_name, to.line1, to.line2, to.city, to.region, to.postal_code, to.country_code, to.phone, customer?.email],
+          [shipmentId, to.recipient_name, to.company_name, to.line1, to.line2, to.city, to.region, to.postal_code, to.country_code, to.phone, hub ? null : customer?.email],
           c,
         );
         const pkgSrc = await this.db.one(
@@ -725,16 +755,35 @@ export class OrdersService {
         c,
       );
       if (!ready.length && !fulfillments.length) throw conflict('NOTHING_TO_SHIP', 'Primero marca el pedido como "En preparación".');
+      if (hub) return { pending: ready, mode: 'MANUAL' as const, hub };
       const sellerFree = ready.some((shipment) => shipment.seller_free_shipping);
       if (input.mode === 'LABEL' && sellerFree) throw sellerFreeShippingLabelError();
       if (sellerFree && input.carrierCode === 'PICKUP') {
         throw badRequest('SELLER_FREE_SHIPPING_REQUIRES_DELIVERY', 'El comprador eligió entrega a domicilio. Selecciona una transportadora o entrega propia.');
       }
       const usePlatformLabel = !sellerFree && this.shipping.shippoEnabled && ready.some((shipment) => shipment.shipping_provider_code === 'SHIPPO');
-      return { pending: ready, mode: input.mode ?? (usePlatformLabel ? 'LABEL' : 'MANUAL') };
+      return { pending: ready, mode: input.mode ?? (usePlatformLabel ? 'LABEL' : 'MANUAL'), hub: null };
     });
 
     const results: any[] = [];
+    if (hub) {
+      for (const [i, p] of pending.entries()) {
+        // One box even when its products left from several shelves: the other shipments repeat its code.
+        const tracking = i ? `${boxCodeText(hub.boxCode)}/${i + 1}` : boxCodeText(hub.boxCode);
+        await this.db.tx(async (c) => {
+          await this.db.exec(`update public.shipments set actual_carrier_code = $2, actual_carrier_name = $3 where id = $1`, [p.id, HUB_CARRIER, hub.hub.name], c);
+          await this.db.exec(`select public.register_external_tracking($1,$2,$3,$4,null,'EXTERNAL_MANUAL')`, [p.id, p.shipping_provider_code ?? 'MARKETPLACE', HUB_CARRIER, tracking], c);
+          await this.db.exec(`select public.dispatch_shipment($1)`, [p.id], c);
+          const tr = await this.db.one(`select id from public.shipment_trackings where shipment_id = $1 order by created_at desc limit 1`, [p.id], c);
+          await this.trackingEvent(c, tr!.id, 'IN_TRANSIT', 'La tienda envió el paquete al Hub.', p.from_city, { sellerUserId: actorUserId });
+          await this.hubDelivery!.markSent(hub.id, actorUserId, c);
+        });
+        results.push({ shipmentId: p.id, trackingNumber: tracking, carrier: hub.hub.name });
+      }
+      this.mail.fire(() => this.mail.sellerOrderShipped(sellerOrderId));
+      this.mail.fire(() => this.hubDelivery!.tellIncoming(hub.id));
+      return { ok: true, mode, shipments: results };
+    }
     for (const p of pending) {
       if (mode === 'LABEL') {
         const label = await this.shipping.buyLabel(p.id);
@@ -948,6 +997,7 @@ export class OrdersService {
       if (scope.kind === 'seller' && s.seller_id !== scope.sellerId) throw notFound('Envío');
       if (scope.kind === 'customer' && s.customer_id !== scope.userId) throw notFound('Envío');
       if (scope.kind === 'customer' && s.customer_controls_seller) throw forbidden();
+      if (s.actual_carrier_code === HUB_CARRIER) throw hubShipment();
       if (s.provider_tracking_id) throw conflict('TRACKING_AUTOMATIC', 'Este envío se actualiza automáticamente con la transportista.');
       if (['CANCELLED', 'RETURNED'].includes(s.status) || s.current_status === 'RETURNED') throw conflict('SHIPMENT_CLOSED', 'Este envío está cerrado.');
       if (s.status === 'DELIVERED' || s.current_status === 'DELIVERED') {
@@ -975,18 +1025,37 @@ export class OrdersService {
     return { ok: true };
   }
 
+  /**
+   * Progress of the shipments that travel in a Hub's package (received, collected, not collected, returned),
+   * inside the caller's transaction. A delivery starts the dispute window and evaluates the release of funds.
+   */
+  async hubProgress(c: PoolClient, sellerOrderId: string, status: 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'EXCEPTION' | 'RETURNED', detail: string, city: string | null, actor: { hubUserId?: string; staffUserId?: string }) {
+    const rows = await this.db.many(
+      `select sh.id, sh.order_id, st.id as tracking_id from public.shipments sh
+         join lateral (select id from public.shipment_trackings x where x.shipment_id = sh.id order by x.created_at desc limit 1) l on true
+         join public.shipment_trackings st on st.id = l.id
+        where sh.seller_order_id = $1 and sh.actual_carrier_code = $2 and sh.status not in ('DELIVERED','RETURNED','LOST','CANCELLED')
+        order by sh.created_at, sh.id for update of st, sh`,
+      [sellerOrderId, HUB_CARRIER],
+      c,
+    );
+    for (const s of rows) await this.trackingEvent(c, s.tracking_id, status, detail, city, actor);
+    if (status === 'DELIVERED' && rows.length) await this.releaseDeliveredFunds(c, rows[0].order_id);
+    return rows.map((s: any) => s.id as string);
+  }
+
   private async trackingEvent(
     c: PoolClient,
     trackingId: string,
     status: string,
     detail: string,
     city?: string | null,
-    actor?: { sellerUserId?: string; customerUserId?: string; staffUserId?: string },
+    actor?: { sellerUserId?: string; customerUserId?: string; staffUserId?: string; hubUserId?: string },
   ) {
     await this.db.exec(
       `select public.apply_tracking_event($1,$2,$3,now(),$4,null,$5,$6,null,null,null,null,null,$7::jsonb)`,
       [trackingId, `manual:${trackingId}:${status}:${Date.now()}`, status, status.toLowerCase(), detail, city ?? null,
-       JSON.stringify({ source: actor?.customerUserId ? 'customer' : actor?.staffUserId ? 'staff' : 'manual', ...actor })],
+       JSON.stringify({ source: actor?.customerUserId ? 'customer' : actor?.staffUserId ? 'staff' : actor?.hubUserId ? 'hub' : 'manual', ...actor })],
       c,
     );
   }

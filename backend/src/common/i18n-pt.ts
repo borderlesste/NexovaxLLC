@@ -4,6 +4,31 @@
  * translateFrHt; sentences with embedded values come from PATTERNS in i18n-extra.ts (5th column).
  */
 export const PT: Record<string, string> = {
+  "Falta aplicar la migración de los paquetes de los Hubs (20261224050000).": "Falta aplicar a migração dos pacotes dos Hubs (20261224050000).",
+  "Este Hub tiene paquetes pendientes: no se puede cerrar ni cambiar su dirección hasta terminarlos.": "Este Hub tem pacotes pendentes: não é possível encerrá-lo nem mudar o endereço até terminá-los.",
+  "Este envío va por un Hub: se actualiza cuando el Hub lo recibe y lo entrega con el código del comprador.": "Este envio passa por um Hub: ele é atualizado quando o Hub o recebe e o entrega com o código do comprador.",
+  "El Hub que elegiste ya no puede recibir este paquete. Elige otro Hub u otro método de envío.": "O Hub que você escolheu não pode mais receber este pacote. Escolha outro Hub ou outra forma de envio.",
+  "El paquete para el Hub se está preparando. Inténtalo de nuevo en un momento.": "O pacote para o Hub está sendo preparado. Tente novamente em instantes.",
+  "El Hub que eligió el comprador no está recibiendo paquetes ahora. No lo envíes y escribe a soporte.": "O Hub escolhido pelo comprador não está recebendo pacotes agora. Não o envie e escreva para o suporte.",
+  "Antes de enviarlo, escribe el código en la caja y sube una foto donde se lea.": "Antes de enviar, escreva o código na caixa e envie uma foto em que ele possa ser lido.",
+  "La entrega en Hub todavía no se puede encender: falta el pago a los Hubs.": "A entrega em Hub ainda não pode ser ligada: falta o pagamento aos Hubs.",
+  "El recordatorio debe salir antes de que termine el plazo de espera.": "O lembrete precisa sair antes do fim do prazo de espera.",
+  "Sube una foto de la caja donde se lea el código.": "Envie uma foto da caixa em que o código possa ser lido.",
+  "Este paquete ya fue enviado: la foto no se puede cambiar.": "Este pacote já foi enviado: a foto não pode ser alterada.",
+  "Ese código no es de una caja. Revisa letra por letra lo que está escrito en ella.": "Esse código não é de uma caixa. Confira letra por letra o que está escrito nela.",
+  "Ese paquete es de otro Hub: no lo recibas.": "Esse pacote é de outro Hub: não o receba.",
+  "La tienda todavía no marcó este paquete como enviado. Pídele que lo haga antes de recibirlo.": "A loja ainda não marcou este pacote como enviado. Peça que faça isso antes de recebê-lo.",
+  "Este pedido es tuyo o de tu tienda: solo nuestro equipo puede registrarlo.": "Este pedido é seu ou da sua loja: só a nossa equipe pode registrá-lo.",
+  "Describe el daño de la caja.": "Descreva o dano da caixa.",
+  "Este paquete ya no está pendiente de recibir.": "Este pacote não está mais aguardando recebimento.",
+  "Este paquete no está esperando en tu Hub.": "Este pacote não está esperando no seu Hub.",
+  "Este paquete está bloqueado por varios códigos incorrectos. Nuestro equipo lo revisará; no lo entregues.": "Este pacote está bloqueado por vários códigos errados. Nossa equipe vai verificar; não o entregue.",
+  "Este paquete no está pendiente de devolver a la tienda.": "Este pacote não está pendente de devolução à loja.",
+  "El código no es correcto. Queda 1 intento.": "O código está errado. Resta 1 tentativa.",
+  "Este paquete es tuyo o de tu Hub: debe resolverlo otro administrador.": "Este pacote é seu ou do seu Hub: outro administrador precisa resolvê-lo.",
+  "Acción no válida para el estado actual del paquete.": "Ação inválida para o status atual do pacote.",
+  "Elige el tamaño de la caja.": "Escolha o tamanho da caixa.",
+  "Escribe los 6 números del código.": "Digite os 6 números do código.",
   "Los Hubs aún no están disponibles. Inténtalo más tarde.": "Os Hubs ainda não estão disponíveis. Tente mais tarde.",
   "Elige qué foto estás subiendo.": "Escolha qual foto você está enviando.",
   "Ese documento no se pide en este momento.": "Esse documento não é solicitado no momento.",
@@ -844,7 +869,7 @@ export const PT: Record<string, string> = {
 };
 
 const NOUN_PT: Record<string, string> = {
-  Hub: 'Hub', Archivo: 'Arquivo', Categoría: 'Categoria', Conversación: 'Conversa', Mensaje: 'Mensagem', Restricción: 'Restrição', Respuesta: 'Resposta', 'Tasa de cambio': 'Cotação de câmbio',
+  Hub: 'Hub', Paquete: 'Pacote', Archivo: 'Arquivo', Categoría: 'Categoria', Conversación: 'Conversa', Mensaje: 'Mensagem', Restricción: 'Restrição', Respuesta: 'Resposta', 'Tasa de cambio': 'Cotação de câmbio',
   Cuenta: 'Conta', Dirección: 'Endereço', Envío: 'Envio', Imagen: 'Imagem', Pago: 'Pagamento', Pedido: 'Pedido', Producto: 'Produto', Reporte: 'Denúncia', Tienda: 'Loja',
   Variante: 'Variante', Vendedor: 'Vendedor', Prospecto: 'Contato', Tarea: 'Tarefa', Usuario: 'Usuário', Incidencia: 'Ocorrência', Devolución: 'Devolução', 'Método de cobro': 'Método de recebimento', Tarjeta: 'Cartão',
   Solicitud: 'Solicitação', Retiro: 'Saque', Miembro: 'Membro', Impuesto: 'Imposto', Compra: 'Compra', 'Artículo del carrito': 'Item do carrinho', Artículo: 'Item', Oferta: 'Oferta',

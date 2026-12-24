@@ -1,5 +1,6 @@
 import { t } from './i18n';
 import type { Tone } from './status';
+import { fmtDay } from './utils';
 
 /** Pickup points («Hubs»): labels shared by Mi cuenta → Hub and Admin → Hubs (API codes in backend/src/hubs/hub-program.ts). */
 export const HUB_FILE_KINDS = ['EXTERIOR', 'INTERIOR', 'ID_DOCUMENT', 'CONTACT_PHOTO'] as const;
@@ -68,5 +69,47 @@ export const hubEventLabel = (a: string) =>
   ({
     SUBMIT: t('Solicitud enviada'), RESUBMIT: t('Solicitud corregida y enviada de nuevo'), CANCEL: t('Retirada por la persona'), VIEW_FILE: t('Archivo abierto'),
     PURGE_FILE: t('Archivo borrado'), CHECKS: t('Comprobaciones actualizadas'), REQUEST_CHANGES: t('Corrección pedida'), APPROVE: t('Aprobada'), REJECT: t('Rechazada'),
-    LIMITS: t('Límites cambiados'), SUSPEND: t('Hub suspendido'), REACTIVATE: t('Hub reactivado'), CLOSE: t('Hub cerrado'),
+    EDIT: t('Datos cambiados'), LIMITS: t('Límites cambiados'), SUSPEND: t('Hub suspendido'), REACTIVATE: t('Hub reactivado'), CLOSE: t('Hub cerrado'),
   })[a] ?? a;
+
+// ------------------------------------------------------------------ packages (codes in backend/src/hubs/hub-delivery.ts)
+export const HUB_SIZES = ['S', 'M', 'L'] as const;
+export type HubSize = (typeof HUB_SIZES)[number];
+export type HubPlace = { name: string; countryCode: string; region?: string | null; city: string; sector: string; addressLine: string; reference?: string | null; phone?: string; hours?: HoursRange[] };
+
+export const hubSizeLabel = (s?: string | null) => ({ S: t('Pequeño'), M: t('Mediano'), L: t('Grande') })[s ?? ''] ?? '—';
+export const hubSizeHint = (s: HubSize) =>
+  ({ S: t('Cabe en una caja de zapatos.'), M: t('Cabe en una caja de microondas.'), L: t('Más grande, pero una persona puede cargarlo.') })[s];
+
+export const hubPackageStatus = (s?: string | null): [string, Tone] =>
+  (({
+    CREATED: [t('Por enviar'), 'amber'],
+    SENT: [t('En camino al Hub'), 'blue'],
+    AT_HUB: [t('Listo para retirar'), 'violet'],
+    DELIVERED: [t('Entregado'), 'green'],
+    TO_RETURN: [t('Por devolver a la tienda'), 'amber'],
+    RETURNED: [t('Devuelto a la tienda'), 'gray'],
+    CANCELLED: [t('Cancelado'), 'gray'],
+    LOST: [t('Perdido'), 'red'],
+  }) as Record<string, [string, Tone]>)[s ?? ''] ?? ['—', 'gray'];
+
+/** Why the team has to look at a package. */
+export const hubAttentionLabel = (r: string) =>
+  ({ LOCKED: t('Bloqueado por códigos incorrectos'), DAMAGED: t('Llegó dañado'), NOT_COLLECTED: t('No lo retiraron'), LATE: t('No ha llegado al Hub') })[r] ?? r;
+
+export const hubPhotoLabel = (k: string) => ({ DROPOFF: t('Foto de la tienda antes de enviarlo'), CHECKIN: t('Foto del Hub al recibirlo') })[k] ?? k;
+
+export const hubPackageEventLabel = (a: string) =>
+  ({
+    CREATE: t('Paquete creado'), PHOTO: t('La tienda subió la foto de la caja'), SEND: t('La tienda lo envió al Hub'), CHECKIN: t('Recibido en el Hub'), CODE_WRONG: t('Código de retiro incorrecto'),
+    RETURN_CODE_WRONG: t('Código de devolución incorrecto'), LOCK: t('Paquete bloqueado'), UNLOCK: t('Desbloqueado con un código nuevo'), DELIVER: t('Entregado al comprador'), REMIND: t('Recordatorio enviado al comprador'),
+    EXPIRE: t('Pendiente de devolver a la tienda'), EXTEND: t('Plazo ampliado'), RETURN: t('Devuelto a la tienda'), LOST: t('Marcado como perdido'), CANCEL: t('Compra cancelada'),
+    VIEW_FILE: t('Foto abierta'), PURGE_FILE: t('Foto borrada'),
+  })[a] ?? a;
+
+/** Street, neighborhood and city in one line. */
+export const hubAddressLine = (h: Pick<HubPlace, 'addressLine' | 'sector' | 'city'>) => [h.addressLine, h.sector, h.city].filter(Boolean).join(', ');
+
+/** A deadline ends with the day of the Hub, wherever the reader is. */
+const HUB_TIMEZONE: Record<string, string> = { DO: 'America/Santo_Domingo', HT: 'America/Port-au-Prince' };
+export const hubDay = (d: string | null | undefined, countryCode?: string | null) => (d ? fmtDay(d, { day: '2-digit', month: 'short', year: 'numeric', timeZone: HUB_TIMEZONE[countryCode ?? ''] }) : '—');

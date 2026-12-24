@@ -3,6 +3,7 @@ import { PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { DbService } from '../db/db.service';
 import { fromMinor, toMinor } from '../common/money';
+import { HUB_CARRIER, HUB_SERVICE } from '../hubs/hub-delivery';
 
 /**
  * Settles the shipping the customer paid (SHIPPING_COLLECTED) against what the shipment
@@ -17,6 +18,10 @@ import { fromMinor, toMinor } from '../common/money';
  *  MANUAL (the seller ships and pays the carrier)
  *    DEBIT  SHIPPING_COLLECTED                 customer shipping of the scope
  *    CREDIT SELLER_PENDING (seller)            reimbursed to the seller; released with the order funds
+ *
+ *  HUB    (delivery at a pickup point)
+ *    Nothing is settled here: what the buyer paid is owed to the Hub, not to the store, and stays in
+ *    SHIPPING_COLLECTED until the Hub payments exist.
  *
  * Idempotent per shipment; never breaks the shipping operation (failures are logged and
  * retried by the hourly job).
@@ -40,6 +45,8 @@ export class ShippingSettlementService {
     const rows = await this.db.many(
       `select sh.id from public.shipments sh join public.order_shipping_groups g on g.id = sh.order_shipping_group_id
         where sh.status not in ('DRAFT','READY_TO_SHIP','CANCELLED') and g.customer_shipping_amount > 0
+          -- What the buyer paid for a pickup point («Hub») is not the store's: it stays collected until the Hub is paid.
+          and sh.actual_carrier_code is distinct from 'HUB' and g.service_token is distinct from 'NX_HUB'
           and exists (select 1 from public.shipment_trackings t where t.shipment_id = sh.id)
           and not exists (select 1 from public.shipping_label_settlements s where s.shipment_id = sh.id)
           and not exists (select 1 from public.shipping_label_settlements s join public.shipments x on x.id = s.shipment_id where x.order_shipping_group_id = g.id)
@@ -54,13 +61,13 @@ export class ShippingSettlementService {
   private async settleIn(c: PoolClient, shipmentId: string, actor: string | null) {
     const sh = await this.db.one(
       `select sh.id, sh.order_id, sh.seller_id, sh.seller_order_id, sh.actual_carrier_code, sh.actual_carrier_name, sh.actual_service_name,
-              g.id as group_id, g.customer_shipping_amount::text as charged, g.currency_code
+              g.id as group_id, g.customer_shipping_amount::text as charged, g.currency_code, g.service_token
          from public.shipments sh join public.order_shipping_groups g on g.id = sh.order_shipping_group_id
         where sh.id = $1 for update of g`,
       [shipmentId],
       c,
     );
-    if (!sh) return null;
+    if (!sh || sh.actual_carrier_code === HUB_CARRIER || sh.service_token === HUB_SERVICE) return null;
     const done = await this.db.one(`select id from public.shipping_label_settlements where shipment_id = $1`, [shipmentId], c);
     if (done) return done.id as string;
     const allocated = await this.db.one<{ a: string }>(

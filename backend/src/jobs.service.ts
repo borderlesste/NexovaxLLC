@@ -14,6 +14,7 @@ import { RecommendationsService } from './analytics/recommendations.service';
 import { PoliciesService } from './account/policies.service';
 import { StripeTaxService } from './tax/stripe-tax.service';
 import { IdentityVerificationService } from './seller/identity-verification.service';
+import { HubPackagesService } from './hubs/hub-packages.service';
 import { HubsService } from './hubs/hubs.service';
 import { DataRetentionService } from './account/data-retention.service';
 import { ProductTranslationsService } from './catalog/product-translations.service';
@@ -63,6 +64,7 @@ export class JobsService {
     private readonly readiness: LiveReadinessService,
     private readonly productVideos: ProductVideoService,
     private readonly hubs: HubsService,
+    private readonly hubPackages: HubPackagesService,
   ) {}
 
   /** Product videos whose upload was started but never finished leave Storage. */
@@ -313,6 +315,24 @@ export class JobsService {
     return this.run('purgeHubDocuments', 120, async () => {
       const n = await this.hubs.purgeExpired();
       return n ? `Hub documents purged: ${n}` : null;
+    });
+  }
+
+  /** Photos of packages delivered, returned or lost some time ago. */
+  @Cron(CronExpression.EVERY_DAY_AT_4AM)
+  purgeHubPackagePhotos() {
+    return this.run('purgeHubPackagePhotos', 120, async () => {
+      const n = await this.hubPackages.purgePhotos();
+      return n ? `Hub package photos purged: ${n}` : null;
+    });
+  }
+
+  /** Packages of new orders, reminders to collect and the ones that go back to the store. */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  hubPackagesTick() {
+    return this.run('hubPackages', 15, async () => {
+      const n = await this.hubPackages.tick();
+      return n ? `Hub packages updated: ${n}` : null;
     });
   }
 

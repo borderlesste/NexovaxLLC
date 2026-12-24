@@ -10,6 +10,9 @@ import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import {
   HUB_CHANGE_REASONS, HUB_CHECKS, HUB_COUNTRIES, HUB_PROGRAM_LIMITS, HUB_REJECT_REASONS, HubCheck, HubReason, IDENTITY_KINDS,
 } from './hub-program';
+import { DEFAULT_HUB_DELIVERY, HUB_DELIVERY_LIMITS, HUB_PAYOUTS_READY } from './hub-delivery';
+import type { HoursRange } from '../messaging/seller-replies.service';
+import { HubDeliveryService } from './hub-delivery.service';
 import { applicationView, HubsService, hubView, isDuplicate } from './hubs.service';
 
 export type HubDecision = 'APPROVE' | 'CHANGES' | 'REJECT';
@@ -22,6 +25,19 @@ export interface HubDecisionInput {
   note?: string;
   maxPackageValue?: number;
   maxHeldValue?: number;
+}
+
+export interface HubDataInput {
+  name: string;
+  contactName: string;
+  phone: string;
+  region?: string;
+  city: string;
+  sector: string;
+  addressLine: string;
+  reference?: string;
+  hours: HoursRange[];
+  capacityPackages: number;
 }
 
 const APPLICATION_STATUSES = ['PENDING', 'CHANGES_REQUESTED', 'APPROVED', 'REJECTED', 'CANCELLED'];
@@ -41,12 +57,18 @@ export class HubsAdminService {
     private readonly storage: SupabaseAdminService,
     private readonly settings: SettingsService,
     private readonly mail: MailService,
+    private readonly delivery?: HubDeliveryService,
   ) {}
 
   /** Program rules and queue sizes. `ready: false` = the migration has not run yet. */
   async overview() {
     const [program, currency, ready] = await Promise.all([this.settings.get('hubs.program'), this.settings.currency(), this.hubs.ready()]);
-    const base = { ready, currency, program, countries: HUB_COUNTRIES, limits: HUB_PROGRAM_LIMITS, identityRetentionDays: await this.hubs.retentionDays() };
+    const deliveryReady = (await this.delivery?.ready()) ?? false;
+    const delivery = {
+      ready: deliveryReady, payoutsReady: HUB_PAYOUTS_READY, limits: HUB_DELIVERY_LIMITS, attention: deliveryReady ? await this.delivery!.attentionCount() : 0,
+      settings: (await this.settings.get('hubs.delivery')) ?? DEFAULT_HUB_DELIVERY,
+    };
+    const base = { ready, currency, delivery, program, countries: HUB_COUNTRIES, limits: HUB_PROGRAM_LIMITS, identityRetentionDays: await this.hubs.retentionDays() };
     if (!ready) return { ...base, counts: { pending: 0, changes: 0, active: 0, suspended: 0 } };
     const [a, h] = await Promise.all([
       this.db.one(`select count(*) filter (where status = 'PENDING')::int as pending, count(*) filter (where status = 'CHANGES_REQUESTED')::int as changes from public.nx_hub_applications`),
@@ -116,7 +138,7 @@ export class HubsAdminService {
       files: files.filter((f: any) => !f.deletedAt),
       filesDeleted: files.filter((f: any) => f.deletedAt).length,
       declarations, events, signals,
-      hub: hub ? hubView(hub) : null,
+      hub: hub ? { ...hubView(hub), load: (await this.delivery?.load(hub.id)) ?? { packages: 0, value: 0 } } : null,
       proposedLimits: { maxPackageValue: program.maxPackageValue, maxHeldValue: program.maxHeldValue },
       currency: await this.settings.currency(),
     };
@@ -271,6 +293,44 @@ export class HubsAdminService {
     return this.application(applicationId);
   }
 
+  /**
+   * Data of an approved Hub. Its address can't change while it has packages: the orders already say where to collect.
+   * Every change keeps the previous value in the history.
+   */
+  async updateData(admin: RequestUser, hubId: string, input: HubDataInput) {
+    await this.hubs.requireReady();
+    const now = await this.db.one(`select country_code from public.nx_hubs where id = $1`, [hubId]);
+    if (!now) throw notFound('Hub');
+    const place = await this.hubs.placeData({ ...input, countryCode: now.country_code });
+    const text = (v?: string | null) => v?.trim() || null;
+    const next = {
+      name: input.name.trim(), contactName: input.contactName.trim(), phone: place.phone, region: place.region ?? null, city: place.city, sector: input.sector.trim(),
+      addressLine: input.addressLine.trim(), reference: text(input.reference), hours: place.hours, capacityPackages: input.capacityPackages,
+    };
+    const r = await this.db.tx(async (c) => {
+      const h = await this.lockHub(admin, hubId, c);
+      if (h.status === 'CLOSED') throw conflict('HUB_CLOSED', 'Este Hub está cerrado.');
+      const before: Record<string, unknown> = {
+        name: h.name, contactName: h.contact_name, phone: h.phone, region: h.region, city: h.city, sector: h.sector, addressLine: h.address_line, reference: h.reference, hours: h.hours,
+        capacityPackages: h.capacity_packages,
+      };
+      const changed = (Object.keys(next) as (keyof typeof next)[]).filter((k) => JSON.stringify(next[k] ?? null) !== JSON.stringify(before[k] ?? null));
+      if (!changed.length) return { applicationId: h.application_id as string, changed };
+      if (changed.some((k) => ['region', 'city', 'sector', 'addressLine'].includes(k)) && (await this.delivery?.load(hubId, c))?.packages)
+        throw conflict('HUB_HAS_PACKAGES', 'Este Hub tiene paquetes pendientes: no se puede cerrar ni cambiar su dirección hasta terminarlos.');
+      await this.db.exec(
+        `update public.nx_hubs set name = $2, contact_name = $3, phone = $4, region = $5, city = $6, sector = $7, address_line = $8, reference = $9, hours = $10::jsonb, capacity_packages = $11, updated_at = now() where id = $1`,
+        [hubId, next.name, next.contactName, next.phone, next.region, next.city, next.sector, next.addressLine, next.reference, JSON.stringify(next.hours), next.capacityPackages],
+        c,
+      );
+      const pick = (o: Record<string, unknown>) => Object.fromEntries(changed.map((k) => [k, o[k] ?? null]));
+      await this.hubs.event({ applicationId: h.application_id, hubId, actorId: admin.id, action: 'EDIT', details: { by: 'ADMIN', from: pick(before), to: pick(next) } }, c);
+      return { applicationId: h.application_id as string, changed };
+    });
+    if (r.changed.length) await recordAudit(this.db, { actorId: admin.id, action: 'HUBS.HUB.EDIT', entityType: 'hub', entityId: hubId, meta: { fields: r.changed } });
+    return this.application(r.applicationId);
+  }
+
   async setStatus(admin: RequestUser, hubId: string, action: HubStatusAction, reason?: string) {
     await this.hubs.requireReady();
     const why = reason?.trim() || null;
@@ -281,6 +341,8 @@ export class HubsAdminService {
     const applicationId = await this.db.tx(async (c) => {
       const h = await this.lockHub(admin, hubId, c);
       if (!from.includes(h.status)) throw conflict('INVALID_TRANSITION', 'Acción no válida para el estado actual del Hub.');
+      if (action === 'CLOSE' && (await this.delivery?.load(hubId, c))?.packages)
+        throw conflict('HUB_HAS_PACKAGES', 'Este Hub tiene paquetes pendientes: no se puede cerrar ni cambiar su dirección hasta terminarlos.');
       await this.db.exec(`update public.nx_hubs set status = $2, status_reason = $3, status_changed_at = now(), updated_at = now() where id = $1`, [hubId, to, why], c);
       if (action === 'CLOSE')
         await this.db.exec(`update public.nx_hub_files set purge_after = now() + make_interval(days => $2::int) where application_id = $1 and deleted_at is null and purge_after is null`, [h.application_id, days], c);

@@ -9,6 +9,7 @@ import { HT_COUNTRIES } from '../common/ht-intl';
 import { esc, intlLocale, mailDate, mailRuntime, webUrl, ItemLine, itemsTable, itemsText, layout, Locale, money, p, Rendered, rows } from './mail.templates';
 import { orderFxSnapshot } from '../fx/fx-snapshot';
 import { DEFAULT_SECURITY_CONTROLS } from '../common/security-controls';
+import { boxCodeText, HUB_CARRIER, HUB_TIMEZONE, HubSnapshot } from '../hubs/hub-delivery';
 import { SettingsService } from '../settings/settings.service';
 import type { OrderInvoice } from '../admin/order-invoices.service';
 
@@ -35,8 +36,8 @@ const RESEND_URL = 'https://api.resend.com/emails';
 /** User language; users who never chose one get the marketplace default language. */
 const loc = (v: unknown): Locale => (v === 'es' || v === 'en' || v === 'fr' || v === 'ht' || v === 'pt' ? v : mailRuntime.locale);
 /** Picks the Spanish or English variant. */
-/** Sent even with "Notificaciones por email" off: account access, bank details to pay, account deletion. */
-const ESSENTIAL = /^(EMAIL_VERIFICATION|PASSWORD_RECOVERY|BANK_TRANSFER_PENDING|ACCOUNT_DELET|SELLER_TEAM_INVITATION|SUPPORT_GUEST_REQUEST)/;
+/** Sent even with "Notificaciones por email" off: account access, bank details to pay, account deletion, the code to collect a package. */
+const ESSENTIAL = /^(EMAIL_VERIFICATION|PASSWORD_RECOVERY|BANK_TRANSFER_PENDING|ACCOUNT_DELET|SELLER_TEAM_INVITATION|SUPPORT_GUEST_REQUEST|ORDER_HUB_)/;
 /** Sender shows the marketplace name from Configuración, keeping the verified address. */
 const senderFrom = () => {
   const addr = /<([^>]+)>/.exec(config.mailFrom)?.[1] ?? config.mailFrom;
@@ -575,6 +576,27 @@ export class MailService {
       const t = tr(l);
       const ref = orderRef(r.public_number);
       const items = await this.orderItems(r.order_id, sellerOrderId);
+      if (r.carrier_code === HUB_CARRIER) {
+        // One parcel, one notice: the other shipments of the same box repeat its code with a suffix.
+        if (String(r.tracking_number ?? '').includes('/')) continue;
+        const line = t(`${r.store} envió tu paquete al Hub ${r.carrier}. Te avisaremos cuando llegue, con el código para retirarlo.`, `${r.store} sent your package to the Hub ${r.carrier}. We’ll let you know when it arrives, with the code to collect it.`, `${r.store} a envoyé votre colis au Hub ${r.carrier}. Nous vous préviendrons à son arrivée, avec le code de retrait.`, `${r.store} voye pakè ou a nan Hub ${r.carrier}. N ap fè w konnen lè l rive, ak kòd pou pran l lan.`, `${r.store} enviou seu pacote para o Hub ${r.carrier}. Avisaremos quando chegar, com o código para retirá-lo.`);
+        await this.send({
+          template: 'ORDER_SHIPPED', dedupeKey: `shipped:${r.shipment_id}`, to: u.email, userId: r.customer_id, entityType: 'SHIPMENT', entityId: r.shipment_id,
+          message: layout({
+            locale: l,
+            subject: t(`Tu pedido ${ref} va en camino al Hub`, `Your order ${ref} is on its way to the Hub`, `Votre commande ${ref} est en route vers le Hub`, `Kòmand ou ${ref} sou wout pou Hub la`, `Seu pedido ${ref} está a caminho do Hub`),
+            preheader: line,
+            title: t('Tu paquete va en camino al Hub', 'Your package is on its way to the Hub', 'Votre colis est en route vers le Hub', 'Pakè ou a sou wout pou Hub la', 'Seu pacote está a caminho do Hub'),
+            body:
+              p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(line)}`) +
+              rows([[t('Punto de retiro', 'Pickup point', 'Point de retrait', 'Pwen pou pran l', 'Ponto de retirada'), esc(r.carrier)], [t('Código de la caja', 'Box code', 'Code du colis', 'Kòd bwat la', 'Código da caixa'), `<b>${esc(r.tracking_number ?? '—')}</b>`]]) +
+              itemsTable(items, r.currency_code, l),
+            cta: { label: t('Seguir mi pedido', 'Track my order', 'Suivre ma commande', 'Swiv kòmand mwen', 'Acompanhar meu pedido'), url: `${webUrl()}/cuenta/pedidos/${r.order_id}` },
+            text: `${ref}: ${line}`,
+          }),
+        });
+        continue;
+      }
       const link = trackingLink(r);
       const tracking = link.url
         ? `<a href="${esc(link.url)}" style="color:#0a6cf5">${esc(r.tracking_number)}</a>${link.external ? ` <span style="color:#64748b;font-size:12px">(${esc(t('enlace externo', 'external link', 'lien externe', 'lyen deyò', 'link externo'))}: ${esc(link.host)})</span>` : ''}`
@@ -900,6 +922,142 @@ export class MailService {
         body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`) + (why ? p(`<b>${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}:</b> ${esc(why)}`) : ''),
         cta: { label: t('Ver mi Hub', 'View my Hub', 'Voir mon Hub', 'Wè Hub mwen', 'Ver meu Hub'), url: `${webUrl()}/cuenta/hub` },
         text: `${line}${why ? `\n${t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo')}: ${why}` : ''}`,
+      }),
+    });
+  }
+
+  /** Weekly hours in one line per group of days, e.g. «lunes a viernes 09:00–18:00». */
+  private hubHours(hours: HubSnapshot['hours'], l: Locale) {
+    const name = (d: number) => mailDate(new Date(Date.UTC(2026, 0, 4 + d)), l, { weekday: 'short', timeZone: 'UTC' });
+    return [1, 2, 3, 4, 5, 6, 0]
+      .map((d) => ({ d, text: hours.filter((h) => h.day === d).map((h) => `${h.open}–${h.close}`).join(', ') }))
+      .filter((x) => x.text)
+      .map((x) => `${name(x.d)} ${x.text}`)
+      .join(' · ');
+  }
+
+  private hubPackage(packageId: string) {
+    return this.db.one(
+      `select k.id, k.order_id, k.seller_order_id, k.seller_id, k.status, k.box_code, k.pickup_code, k.return_code, k.pickup_deadline, k.condition, k.condition_note, k.hub_snapshot,
+              h.phone, h.hours, o.public_number, o.customer_id, coalesce(ssp.display_name, s.slug) as store
+         from public.nx_hub_packages k join public.nx_hubs h on h.id = k.hub_id join public.orders o on o.id = k.order_id
+         join public.sellers s on s.id = k.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id where k.id = $1`,
+      [packageId],
+    );
+  }
+
+  /**
+   * Package at a pickup point («Hub»), for the buyer: it arrived (with the code to collect it), a new code, a
+   * reminder, the code was locked, nobody collected it in time, or it was lost. The code is only in the body:
+   * never in the subject, the preview or the bell notice, which show on a locked phone.
+   */
+  async hubPackageBuyer(packageId: string, event: 'READY' | 'NEW_CODE' | 'REMINDER' | 'LOCKED' | 'EXPIRED' | 'LOST', occurrence = '') {
+    const k = await this.hubPackage(packageId);
+    const u = k && (await this.userContact(k.customer_id));
+    if (!u) return;
+    const l = u.locale;
+    const t = tr(l);
+    const place = k.hub_snapshot as HubSnapshot;
+    const ref = orderRef(k.public_number);
+    const until = (x: Locale) => (k.pickup_deadline ? mailDate(new Date(k.pickup_deadline), x, { weekday: 'long', day: 'numeric', month: 'long', timeZone: HUB_TIMEZONE[place.countryCode] ?? 'UTC' }) : '');
+    const withCode = ['READY', 'NEW_CODE', 'REMINDER'].includes(event);
+    if (withCode && !k.pickup_code) return;
+    const [title, line] = {
+      READY: [
+        t('Tu paquete está listo para retirar', 'Your package is ready to collect', 'Votre colis est prêt à être retiré', 'Pakè ou a pare pou w pran l', 'Seu pacote está pronto para retirada'),
+        t(`Tu paquete de ${k.store} (pedido ${ref}) llegó al Hub ${place.name}. Tienes hasta el ${until('es')} para retirarlo.`, `Your package from ${k.store} (order ${ref}) arrived at the Hub ${place.name}. You have until ${until('en')} to collect it.`, `Votre colis de ${k.store} (commande ${ref}) est arrivé au Hub ${place.name}. Vous avez jusqu’au ${until('fr')} pour le retirer.`, `Pakè ou a soti nan ${k.store} (kòmand ${ref}) rive nan Hub ${place.name}. Ou gen jiska ${until('ht')} pou w pran l.`, `Seu pacote de ${k.store} (pedido ${ref}) chegou ao Hub ${place.name}. Você tem até ${until('pt')} para retirá-lo.`),
+      ],
+      NEW_CODE: [
+        t('Tienes un código nuevo para retirar tu paquete', 'You have a new code to collect your package', 'Vous avez un nouveau code pour retirer votre colis', 'Ou gen yon nouvo kòd pou w pran pakè ou a', 'Você tem um novo código para retirar seu pacote'),
+        t(`El código anterior del pedido ${ref} ya no sirve. Usa el nuevo hasta el ${until('es')}.`, `The previous code for order ${ref} no longer works. Use the new one until ${until('en')}.`, `L’ancien code de la commande ${ref} n’est plus valable. Utilisez le nouveau jusqu’au ${until('fr')}.`, `Ansyen kòd kòmand ${ref} pa bon ankò. Sèvi ak nouvo a jiska ${until('ht')}.`, `O código anterior do pedido ${ref} não vale mais. Use o novo até ${until('pt')}.`),
+      ],
+      REMINDER: [
+        t('Tu paquete te espera en el Hub', 'Your package is waiting at the Hub', 'Votre colis vous attend au Hub', 'Pakè ou a ap tann ou nan Hub la', 'Seu pacote espera por você no Hub'),
+        t(`Retira el paquete del pedido ${ref} antes del ${until('es')}. Después volverá a la tienda.`, `Collect the package for order ${ref} by ${until('en')}. After that it goes back to the store.`, `Retirez le colis de la commande ${ref} avant le ${until('fr')}. Ensuite, il retournera à la boutique.`, `Pran pakè kòmand ${ref} la anvan ${until('ht')}. Apre sa, l ap tounen nan boutik la.`, `Retire o pacote do pedido ${ref} até ${until('pt')}. Depois disso ele volta para a loja.`),
+      ],
+      LOCKED: [
+        t('Bloqueamos el código de tu paquete', 'We locked the code of your package', 'Nous avons bloqué le code de votre colis', 'Nou bloke kòd pakè ou a', 'Bloqueamos o código do seu pacote'),
+        t(`En el Hub ${place.name} escribieron varias veces un código incorrecto para el pedido ${ref}. Tu paquete sigue ahí; nuestro equipo lo revisará y te enviará un código nuevo.`, `At the Hub ${place.name}, a wrong code was entered several times for order ${ref}. Your package is still there; our team will check it and send you a new code.`, `Au Hub ${place.name}, un code incorrect a été saisi plusieurs fois pour la commande ${ref}. Votre colis y est toujours ; notre équipe vérifiera et vous enverra un nouveau code.`, `Nan Hub ${place.name}, yo mete yon move kòd plizyè fwa pou kòmand ${ref}. Pakè ou a toujou la; ekip nou an ap verifye epi voye yon nouvo kòd ba ou.`, `No Hub ${place.name} digitaram várias vezes um código errado para o pedido ${ref}. Seu pacote continua lá; nossa equipe vai verificar e enviar um novo código.`),
+      ],
+      EXPIRED: [
+        t('No retiraste tu paquete a tiempo', 'Your package was not collected in time', 'Votre colis n’a pas été retiré à temps', 'Ou pa t pran pakè ou a atan', 'Seu pacote não foi retirado a tempo'),
+        t(`El plazo para retirar el pedido ${ref} en el Hub ${place.name} terminó y el paquete volverá a ${k.store}. Escríbenos desde tu pedido para acordar qué hacer.`, `The time to collect order ${ref} at the Hub ${place.name} is over and the package will go back to ${k.store}. Write to us from your order to agree on what to do.`, `Le délai pour retirer la commande ${ref} au Hub ${place.name} est terminé et le colis retournera à ${k.store}. Écrivez-nous depuis votre commande pour convenir de la suite.`, `Tan pou w pran kòmand ${ref} nan Hub ${place.name} fini epi pakè a ap tounen nan ${k.store}. Ekri nou nan kòmand ou a pou nou wè sa pou nou fè.`, `O prazo para retirar o pedido ${ref} no Hub ${place.name} terminou e o pacote voltará para ${k.store}. Escreva para nós pelo seu pedido para combinar o que fazer.`),
+      ],
+      LOST: [
+        t('Hay un problema con tu paquete', 'There is a problem with your package', 'Il y a un problème avec votre colis', 'Gen yon pwoblèm ak pakè ou a', 'Há um problema com seu pacote'),
+        t(`No encontramos el paquete del pedido ${ref}. Escríbenos desde tu pedido para acordar la solución.`, `We can’t find the package for order ${ref}. Write to us from your order to agree on a solution.`, `Nous ne trouvons pas le colis de la commande ${ref}. Écrivez-nous depuis votre commande pour convenir d’une solution.`, `Nou pa jwenn pakè kòmand ${ref} la. Ekri nou nan kòmand ou a pou nou jwenn yon solisyon.`, `Não encontramos o pacote do pedido ${ref}. Escreva para nós pelo seu pedido para combinar a solução.`),
+      ],
+    }[event];
+    const advice = t('Muestra este código en el Hub solo cuando tengas la caja delante: con él confirmas que la recibiste. No lo envíes a nadie más que a quien vaya a retirarla por ti.', 'Show this code at the Hub only when the box is in front of you: it confirms that you received it. Don’t send it to anyone except the person collecting it for you.', 'Montrez ce code au Hub uniquement lorsque le colis est devant vous : il confirme que vous l’avez reçu. Ne l’envoyez à personne d’autre que celle qui le retire pour vous.', 'Montre kòd sa a nan Hub la sèlman lè bwat la devan w: li konfime ou resevwa l. Pa voye l bay pèsonn, eksepte moun ki pral pran l pou ou a.', 'Mostre este código no Hub somente quando a caixa estiver na sua frente: ele confirma que você a recebeu. Não o envie a ninguém além de quem vai retirá-la por você.');
+    const address = [place.addressLine, place.sector, place.city].filter(Boolean).join(', ');
+    const damaged = withCode && k.condition === 'DAMAGED'
+      ? t('El Hub anotó que la caja llegó con daños: revísala antes de dar el código.', 'The Hub noted that the box arrived damaged: check it before giving the code.', 'Le Hub a noté que le colis est arrivé endommagé : vérifiez-le avant de donner le code.', 'Hub la note bwat la rive domaje: verifye l anvan ou bay kòd la.', 'O Hub anotou que a caixa chegou danificada: confira antes de dar o código.')
+      : '';
+    await this.send({
+      template: `ORDER_HUB_${event}`,
+      dedupeKey: `hub-package:${packageId}:${event}${occurrence ? `:${occurrence}` : ''}`,
+      to: u.email, userId: k.customer_id, entityType: 'ORDER', entityId: k.order_id,
+      message: layout({
+        locale: l, subject: `${title} (${ref})`, preheader: line, title,
+        body:
+          p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}. ${esc(line)}`) +
+          (withCode
+            ? `<p style="margin:14px 0;padding:14px;border-radius:12px;background:#eef5ff;text-align:center;font-size:30px;font-weight:800;letter-spacing:8px">${esc(k.pickup_code)}</p>` +
+              p(esc(advice)) + (damaged ? p(`<b>${esc(damaged)}</b>`) : '') +
+              rows([
+                [t('Hub', 'Hub', 'Hub', 'Hub', 'Hub'), esc(place.name)],
+                [t('Dirección', 'Address', 'Adresse', 'Adrès', 'Endereço'), esc(address)],
+                ...(place.reference ? [[t('Referencia', 'Directions', 'Repère', 'Referans', 'Referência'), esc(place.reference)] as [string, string]] : []),
+                [t('Teléfono', 'Phone', 'Téléphone', 'Telefòn', 'Telefone'), esc(k.phone)],
+                [t('Horario', 'Opening hours', 'Horaires', 'Orè', 'Horário'), esc(this.hubHours(k.hours, l))],
+                [t('Código de la caja', 'Box code', 'Code du colis', 'Kòd bwat la', 'Código da caixa'), esc(boxCodeText(k.box_code))],
+              ])
+            : ''),
+        cta: { label: t('Ver mi pedido', 'View my order', 'Voir ma commande', 'Wè kòmand mwen', 'Ver meu pedido'), url: `${webUrl()}/cuenta/pedidos/${k.order_id}` },
+        text: [line, withCode ? `${t('Código', 'Code', 'Code', 'Kòd', 'Código')}: ${k.pickup_code}` : '', withCode ? advice : '', damaged, withCode ? `${place.name}, ${address}, ${k.phone}` : ''].filter(Boolean).join('\n'),
+      }),
+    });
+  }
+
+  /** The store has to act on a package at a Hub: nobody collected it (with the code to take it back), or it was lost. */
+  async hubPackageSeller(packageId: string, event: 'EXPIRED' | 'LOST', occurrence = '') {
+    const k = await this.hubPackage(packageId);
+    const s = k && (await this.sellerContact(k.seller_id));
+    if (!s || (event === 'EXPIRED' && !k.return_code)) return;
+    const l = s.locale;
+    const t = tr(l);
+    const place = k.hub_snapshot as HubSnapshot;
+    const ref = orderRef(k.public_number);
+    const [title, line] = {
+      EXPIRED: [
+        t('Recoge un paquete que no fue retirado', 'Pick up a package that was not collected', 'Récupérez un colis non retiré', 'Al chèche yon pakè moun pa t pran', 'Busque um pacote que não foi retirado'),
+        t(`El comprador del pedido ${ref} no retiró su paquete a tiempo. Está en el Hub ${place.name}: pasa a buscarlo y muestra tu código.`, `The buyer of order ${ref} did not collect the package in time. It is at the Hub ${place.name}: go and get it, and show your code.`, `L’acheteur de la commande ${ref} n’a pas retiré son colis à temps. Il est au Hub ${place.name} : passez le chercher et montrez votre code.`, `Achtè kòmand ${ref} la pa t pran pakè li a atan. Li nan Hub ${place.name}: pase chèche l epi montre kòd ou a.`, `O comprador do pedido ${ref} não retirou o pacote a tempo. Ele está no Hub ${place.name}: passe para buscá-lo e mostre seu código.`),
+      ],
+      LOST: [
+        t('Un paquete tuyo se perdió', 'One of your packages was lost', 'Un de vos colis a été perdu', 'Youn nan pakè ou yo pèdi', 'Um pacote seu foi perdido'),
+        t(`No encontramos el paquete del pedido ${ref} (Hub ${place.name}). Nuestro equipo te escribirá para resolverlo.`, `We can’t find the package for order ${ref} (Hub ${place.name}). Our team will write to you to sort it out.`, `Nous ne trouvons pas le colis de la commande ${ref} (Hub ${place.name}). Notre équipe vous écrira pour régler la situation.`, `Nou pa jwenn pakè kòmand ${ref} la (Hub ${place.name}). Ekip nou an ap ekri w pou rezoud sa.`, `Não encontramos o pacote do pedido ${ref} (Hub ${place.name}). Nossa equipe vai escrever para você para resolver.`),
+      ],
+    }[event];
+    const address = [place.addressLine, place.sector, place.city].filter(Boolean).join(', ');
+    await this.send({
+      template: `ORDER_HUB_SELLER_${event}`,
+      dedupeKey: `hub-package-seller:${packageId}:${event}${occurrence ? `:${occurrence}` : ''}`,
+      to: s.email, userId: s.ownerUserId, entityType: 'ORDER', entityId: k.order_id,
+      message: layout({
+        locale: l, subject: `${title} (${ref})`, preheader: line, title,
+        body:
+          p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}. ${esc(line)}`) +
+          (event === 'EXPIRED'
+            ? rows([
+                [t('Tu código de devolución', 'Your return code', 'Votre code de retour', 'Kòd retou ou a', 'Seu código de devolução'), `<b>${esc(k.return_code)}</b>`],
+                [t('Código de la caja', 'Box code', 'Code du colis', 'Kòd bwat la', 'Código da caixa'), esc(boxCodeText(k.box_code))],
+                [t('Dirección', 'Address', 'Adresse', 'Adrès', 'Endereço'), esc(address)],
+                [t('Teléfono', 'Phone', 'Téléphone', 'Telefòn', 'Telefone'), esc(k.phone)],
+                [t('Horario', 'Opening hours', 'Horaires', 'Orè', 'Horário'), esc(this.hubHours(k.hours, l))],
+              ])
+            : ''),
+        cta: { label: t('Ver el pedido', 'View the order', 'Voir la commande', 'Wè kòmand lan', 'Ver o pedido'), url: `${webUrl()}/vendedor/pedidos/${k.order_id}` },
+        text: `${line}${event === 'EXPIRED' ? `\n${t('Código', 'Code', 'Code', 'Kòd', 'Código')}: ${k.return_code}\n${place.name}, ${address}, ${k.phone}` : ''}`,
       }),
     });
   }

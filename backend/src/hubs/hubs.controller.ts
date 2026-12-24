@@ -12,9 +12,9 @@ import { HUB_CHANGE_REASONS, HUB_CHECKS, HUB_FILE_KINDS, HUB_REJECT_REASONS, Hub
 import { HubDecision, HubsAdminService, HubStatusAction } from './hubs-admin.service';
 import { HubsService } from './hubs.service';
 
-const upload = { limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 3, parts: 5 } };
+export const hubUpload = { limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 3, parts: 5 } };
 
-class HubHoursDto {
+export class HubHoursDto {
   @IsInt() @Min(0) @Max(6) day: number;
   @IsString() open: string;
   @IsString() close: string;
@@ -56,13 +56,26 @@ export class HubLimitsDto {
   @IsNumber() maxPackageValue: number;
   @IsNumber() maxHeldValue: number;
 }
+export class HubDataDto {
+  @IsBusinessName(2, 120) name: string;
+  @IsPersonName(3, 120) contactName: string;
+  @IsPhone() phone: string;
+  @IsOptional() @IsCleanText(0, 100) region?: string;
+  @IsPlaceName(2, 100) city: string;
+  @IsAddressLine(2, 100) sector: string;
+  @IsAddressLine(5, 200) addressLine: string;
+  @IsOptional() @IsCleanText(0, 200) reference?: string;
+  @IsArray() @ArrayMaxSize(21) @ValidateNested({ each: true }) @Type(() => HubHoursDto) hours: HubHoursDto[];
+  @IsInt({ message: 'Indica cuántos paquetes puedes guardar (número entero).' }) @Min(1, { message: 'Indica cuántos paquetes puedes guardar (número entero).' })
+  @Max(10000, { message: 'Indica cuántos paquetes puedes guardar (número entero).' }) capacityPackages: number;
+}
 export class HubStatusDto {
   @IsIn(['SUSPEND', 'REACTIVATE', 'CLOSE']) action: HubStatusAction;
   @IsOptional() @IsCleanText(0, 500) reason?: string;
 }
 
 /** Private photos and documents: never cached, never executed. */
-function sendPrivateFile(res: Response, f: { buffer: Buffer; mime: string; name: string }) {
+export function sendPrivateFile(res: Response, f: { buffer: Buffer; mime: string; name: string }) {
   res.setHeader('Content-Type', f.mime);
   res.setHeader('Content-Length', String(f.buffer.length));
   res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(f.name)}`);
@@ -85,7 +98,7 @@ export class HubsController {
 
   @Post('files')
   @Throttle({ default: { limit: 60, ttl: 3_600_000 } })
-  @UseInterceptors(FileInterceptor('file', upload))
+  @UseInterceptors(FileInterceptor('file', hubUpload))
   upload(@CurrentUser() user: RequestUser, @Body() dto: HubFileDto, @UploadedFile() file?: Express.Multer.File) {
     return this.hubs.uploadFile(user, dto.kind, file);
   }
@@ -164,6 +177,13 @@ export class AdminHubsController {
   @Put(':id/limits')
   limits(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: HubLimitsDto) {
     return this.hubs.updateLimits(user, id, dto);
+  }
+
+  @Roles('ADMIN')
+  @FreshUser()
+  @Put(':id/data')
+  data(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: HubDataDto) {
+    return this.hubs.updateData(user, id, dto);
   }
 
   @Roles('ADMIN')

@@ -25,6 +25,7 @@ import { ProductVideoCard } from '@/components/seller/product-video-card';
 import { uploadProductVideo, useProductVideoLimits } from '@/lib/product-video';
 import { DestinationsCard, type DestinationDraft } from '@/components/seller/destinations-card';
 import { emptyFreeShipping, FreeShippingCard, freeShippingBody, freeShippingError, type FreeShippingDraft } from '@/components/seller/free-shipping-card';
+import { HubSizeCard } from '@/components/seller/hub-size-card';
 import { isColorOption, presetsFor, quickOptions, sameOption, sameWord, swatchFor } from '@/lib/variant-words';
 import { AiPending, AiReviewDialog, AiStartCard, AiSuggestCard, AiTag, type AiReview, type AiSuggestion } from '@/components/seller/product-ai-assistant';
 
@@ -669,6 +670,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
           {productId ? <DestinationsCard productId={productId} /> : <DestinationsCard draft={dest} onDraftChange={setDest} />}
 
           {productId ? <FreeShippingCard productId={productId} /> : <FreeShippingCard draft={freeShipping} onDraftChange={setFreeShipping} />}
+          {productId && <HubSizeCard productId={productId} />}
         </div>
 
         <div className="space-y-5 xl:col-start-1 xl:row-start-2 xl:self-start">

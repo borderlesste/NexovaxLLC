@@ -5,6 +5,7 @@ import { DbService } from '../db/db.service';
 import { rateCoversRoute, SettingsService } from '../settings/settings.service';
 import { AppError, conflict, notFound } from '../common/errors';
 import { fromMinor, toMinor } from '../common/money';
+import type { HubOffer } from '../hubs/hub-delivery';
 import { SELLER_FREE_SHIPPING } from './free-shipping';
 import { normalizeTrack, NormalizedTrackEvent, ShippoAddress, ShippoParcel, ShippoRate, ShippoService } from './shippo.service';
 
@@ -16,7 +17,7 @@ export const sellerFreeShippingLabelError = () =>
 
 /** One option the buyer can choose for a seller group. */
 export interface ShippingOption {
-  code: string; // SHIPPO:<servicelevel token> | FLAT:<code> | PICKUP
+  code: string; // SHIPPO:<servicelevel token> | FLAT:<code> | PICKUP | HUB:<hub id>
   provider: 'SHIPPO' | 'MARKETPLACE';
   carrierCode: string;
   carrierName: string;
@@ -34,6 +35,8 @@ export interface ShippingOption {
   carrierLogo: string | null;
   /** Shippo carrier account behind the rate (used to skip carriers that can't issue labels). */
   carrierAccountId?: string | null;
+  /** Delivery to a pickup point («Hub»): the place, so the buyer can choose it. */
+  hub?: HubOffer | null;
 }
 
 /** Shippo rejects labels from carrier accounts whose registration isn't finished. */

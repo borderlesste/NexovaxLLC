@@ -2,14 +2,15 @@
 import Link from 'next/link';
 import { use, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Check, ClipboardCheck, ExternalLink, FileText, History, Lock, Save, Scale, ShieldAlert, Undo2, UserRound, Warehouse, X } from 'lucide-react';
+import { AlertTriangle, Check, ClipboardCheck, ExternalLink, FileText, History, Lock, Pencil, Save, Scale, ShieldAlert, Undo2, UserRound, Warehouse, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, fetchBlobUrl, get, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { countryName, t } from '@/lib/i18n';
 import { fmtDate, fmtDateTime, money, num } from '@/lib/utils';
-import { HUB_CHANGE_REASONS, HUB_REJECT_REASONS, hubApplicationStatus, hubCheckLabel, hubEventLabel, hubFileLabel, hubReasonLabel, hubReasonText, hubStatus } from '@/lib/hubs';
+import { HUB_CHANGE_REASONS, HUB_REJECT_REASONS, hubApplicationStatus, hubCheckLabel, hubEventLabel, hubAddressLine, hubFileLabel, hubReasonLabel, hubReasonText, hubStatus } from '@/lib/hubs';
 import { PageHeader } from '@/components/layout/dashboard-shell';
+import { HubDataForm } from '@/components/hubs/hub-data-form';
 import { WeekHoursList } from '@/components/week-hours';
 import { cityLine } from '@/components/shop/geo-fields';
 import { Badge } from '@/components/ui/badge';
@@ -108,6 +109,7 @@ export default function HubApplicationPage({ params }: { params: Promise<{ id: s
   const [note, setNote] = useState('');
   const [limits, setLimits] = useState({ maxPackageValue: '', maxHeldValue: '' });
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
   if (q.isLoading) return <PageLoader />;
   if (queryFailed(q)) return <QueryError q={q} />;
   const r = q.data;
@@ -137,6 +139,14 @@ export default function HubApplicationPage({ params }: { params: Promise<{ id: s
       toast.error(errorMessage(e));
       q.refetch();
     } finally { setBusy(false); }
+  };
+  const saveData = async (v: any) => {
+    setBusy(true);
+    try {
+      saved(await put(`/admin/hubs/${hub.id}/data`, v));
+      setEditing(false);
+      toast.success(t('Datos guardados.'));
+    } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
   };
   const own = me?.id === r.applicant.id;
   const pending = r.status === 'PENDING' && !own;
@@ -176,9 +186,14 @@ export default function HubApplicationPage({ params }: { params: Promise<{ id: s
                 <dl className="grid gap-4 sm:grid-cols-2">
                   <Row label={t('Valor máximo por paquete')}>{money(hub.maxPackageValue, hub.currency)}</Row>
                   <Row label={t('Valor máximo guardado a la vez')}>{money(hub.maxHeldValue, hub.currency)}</Row>
+                  <Row label={t('Dirección')}>{hubAddressLine(hub)}{hub.reference && <span className="block font-normal text-muted">{hub.reference}</span>}</Row>
+                  <Row label={t('Responsable')}>{hub.contactName}<br /><a className="text-brand-700 hover:underline" href={`tel:${hub.phone}`}>{hub.phone}</a></Row>
+                  <Row label={t('Capacidad')}>{hub.load ? t('{a} de {b} paquetes', { a: num(hub.load.packages), b: num(hub.capacityPackages) }) : t('{n} paquetes', { n: num(hub.capacityPackages) })}{!!hub.load?.packages && <span className="block font-normal text-muted">{money(hub.load.value, hub.currency)}</span>}</Row>
+                  <div><dt className="text-muted">{t('Horario del punto')}</dt><dd className="max-w-64"><WeekHoursList value={hub.hours} /></dd></div>
                 </dl>
                 {hub.status !== 'CLOSED' && !own && (
                   <div className="flex flex-wrap gap-2">
+                    {hub.load && <Button size="sm" variant="secondary" onClick={() => setEditing(true)} data-hub-edit><Pencil /> {t('Editar datos')}</Button>}
                     <Button size="sm" variant="secondary" onClick={() => start('LIMITS')} data-hub-limits>{t('Cambiar los límites')}</Button>
                     {hub.status === 'ACTIVE' ? <Button size="sm" variant="danger" onClick={() => start('SUSPEND')}>{t('Suspender')}</Button> : <Button size="sm" onClick={() => start('REACTIVATE')}>{t('Reactivar')}</Button>}
                     <Button size="sm" variant="ghost" onClick={() => start('CLOSE')}>{t('Cerrar Hub')}</Button>
@@ -242,6 +257,11 @@ export default function HubApplicationPage({ params }: { params: Promise<{ id: s
           </Card>
         </div>
       </div>
+      {editing && hub && (
+        <Dialog open onOpenChange={setEditing} size="lg" title={t('Editar datos')} description={t('El cambio vale para los pedidos nuevos. La dirección no se puede cambiar mientras el Hub tenga paquetes.')}>
+          <HubDataForm hub={hub} full busy={busy} onSave={saveData} />
+        </Dialog>
+      )}
       <Dialog open={!!dialog} onOpenChange={(o) => !o && setAction(null)} title={dialog?.title ?? ''} description={dialog?.description}
         footer={<><Button variant="secondary" onClick={() => setAction(null)}>{t('Cancelar')}</Button>
           <Button variant={['REJECT', 'SUSPEND', 'CLOSE'].includes(action ?? '') ? 'dangerSolid' : 'primary'} onClick={run} loading={busy} disabled={!ready} data-hub-confirm>{dialog?.button}</Button></>}>

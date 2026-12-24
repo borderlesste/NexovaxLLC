@@ -21,6 +21,8 @@ import { MailService } from '../mail/mail.service';
 import { AvailabilityService } from '../geo/availability';
 import { freeShippingPolicies, qualifiesForFreeShipping, SELLER_FREE_SHIPPING, sellerFreeShippingOption } from '../shipping/free-shipping';
 import { saveCheckoutFxSnapshot } from '../fx/fx-snapshot';
+import { hubOptionCode, isHubOption } from '../hubs/hub-delivery';
+import { HubDeliveryService } from '../hubs/hub-delivery.service';
 
 const ENGINE = 'nx-checkout-2.0';
 const SANDBOX_PROVIDER = 'RD_SANDBOX';
@@ -116,6 +118,7 @@ export class CheckoutService {
     private readonly affiliates: AffiliatesService,
     private readonly stripeTax: StripeTaxService,
     private readonly availability: AvailabilityService,
+    private readonly hubs?: HubDeliveryService,
   ) {}
 
   /**
@@ -244,8 +247,11 @@ export class CheckoutService {
    * Shipping options for every seller group of the current cart (also used to validate the order).
    * A store whose items leave from several warehouses is quoted once per origin: it offers only the
    * methods every origin can ship, priced as the sum of each origin's rate (what the order charges).
+   * Pickup points («Hubs») come last and never by default: a store that ships from one address of the
+   * buyer's country may use them, priced on what its products cost after `hub.couponBySeller`.
    */
-  private async groupOptions(cartId: string, groups: any[], address: any, currency: string, blocked?: ReadonlyMap<string, string>, couponBySeller?: ReadonlyMap<string, Minor>) {
+  private async groupOptions(cartId: string, groups: any[], address: any, currency: string, blocked?: ReadonlyMap<string, string>, couponBySeller?: ReadonlyMap<string, Minor>,
+    hub?: { userId: string; chosen?: Record<string, string>; couponBySeller?: ReadonlyMap<string, Minor> }) {
     const addressVersion = checkoutAddressVersion(address);
     const [dims, freePolicies] = await Promise.all([
       this.db.many(
@@ -259,7 +265,7 @@ export class CheckoutService {
       freeShippingPolicies(this.db, groups.flatMap((group) => group.items.map((item: any) => item.productId))),
     ]);
     type Opts = Awaited<ReturnType<ShippingService['options']>>;
-    const out = new Map<string, Opts & { parcel: Parcel; origins: { id: string | null; parcel: Parcel; options: ShippingOption[] }[] }>();
+    const out = new Map<string, Opts & { parcel: Parcel; origins: { id: string | null; country: string | null; parcel: Parcel; options: ShippingOption[] }[] }>();
     const purchasableDims = dims.filter((d: any) =>
       groups.some((g: any) => g.sellerId === d.seller_id && g.items.some((i: any) => i.purchasable && i.variantId === d.variant_id)),
     );
@@ -278,7 +284,7 @@ export class CheckoutService {
                 )
               : fallback;
             const parcel = ShippingService.parcelFor(lines);
-            return { id: origin?.id ?? null, parcel, res: await this.shipping.options(origin, address, parcel, currency, addressVersion) };
+            return { id: origin?.id ?? null, country: origin?.country_code ?? null, parcel, res: await this.shipping.options(origin, address, parcel, currency, addressVersion) };
           }),
         );
         // The default origin may be the same address as a warehouse already in the plan.
@@ -299,7 +305,7 @@ export class CheckoutService {
         const list = canOfferFree ? warehouses.map((q) => ({
           ...q, res: { ...q.res, options: [sellerFreeShippingOption(currency), ...q.res.options] },
         })) : warehouses;
-        const origins = list.map((q) => ({ id: q.id, parcel: q.parcel, options: q.res.options }));
+        const origins = list.map((q) => ({ id: q.id, country: q.country, parcel: q.parcel, options: q.res.options }));
         if (list.length === 1) {
           out.set(g.sellerId, { ...list[0].res, parcel: list[0].parcel, origins });
           return;
@@ -319,6 +325,23 @@ export class CheckoutService {
         out.set(g.sellerId, { options, messages, liveRates: list.every((q) => q.res.liveRates), parcel: list[0].parcel, origins });
       }),
     );
+    if (!this.hubs || !hub) return out;
+    const hubGroups = groups.flatMap((g: any) => {
+      const origins = out.get(g.sellerId)?.origins ?? [];
+      const items = g.items.filter((i: any) => i.purchasable);
+      if (origins.length !== 1 || !origins[0].id || origins[0].country !== address.country_code || !items.length || items.some((i: any) => blocked?.has(i.variantId))) return [];
+      return [{
+        sellerId: g.sellerId as string,
+        lines: items.map((i: any) => ({ productId: i.productId as string, quantity: Number(i.quantity) })),
+        value: items.reduce((sum: Minor, i: any) => sum + toMinor(i.unitPrice) * BigInt(i.quantity), 0n) - (hub.couponBySeller?.get(g.sellerId) ?? 0n),
+        chosen: isHubOption(hub.chosen?.[g.sellerId]) ? hub.chosen![g.sellerId].slice(hubOptionCode('').length) : undefined,
+      }];
+    });
+    const offers = await this.hubs.offers({ userId: hub.userId, address, currency, groups: hubGroups });
+    for (const [sellerId, extra] of offers) {
+      const o = out.get(sellerId)!;
+      if (extra.length) out.set(sellerId, { ...o, options: [...o.options, ...extra], origins: [{ ...o.origins[0], options: [...o.origins[0].options, ...extra] }] });
+    }
     return out;
   }
 
@@ -337,7 +360,7 @@ export class CheckoutService {
     const couponBySeller = new Map(promo.results.map((r) => [r.sellerId, r.discount]));
     // No address yet: no shipping options or amount until the buyer adds one.
     const optionsBySeller = address
-      ? await this.groupOptions(cart.id, cart.groups, address, cart.currency, blocked, couponBySeller)
+      ? await this.groupOptions(cart.id, cart.groups, address, cart.currency, blocked, couponBySeller, { userId, chosen: input.shipping, couponBySeller })
       : (new Map(cart.groups.map((g: any) => [g.sellerId, { options: [], messages: [], liveRates: false }])) as unknown as Awaited<ReturnType<CheckoutService['groupOptions']>>);
     const groups = [];
     const totals = { subtotal: 0n, discount: 0n, shipping: 0n, tax: 0n };
@@ -360,7 +383,8 @@ export class CheckoutService {
       }
       const coupon = promo.results.find((r) => r.sellerId === g.sellerId);
       const opt = optionsBySeller.get(g.sellerId)!;
-      const chosen = opt.options.find((o) => o.code === input.shipping?.[g.sellerId]) ?? opt.options[0] ?? null;
+      // A Hub is a place the buyer has to go to: never preselected.
+      const chosen = opt.options.find((o) => o.code === input.shipping?.[g.sellerId]) ?? opt.options.find((o) => !isHubOption(o.code)) ?? null;
       const shipping = chosen ? toMinor(chosen.amount) : 0n;
       // Taxed per physical origin, as the order does (each origin is its own shipment).
       const perOrigin = chosen ? (opt.origins ?? []).map((o) => toMinor(o.options.find((x) => x.code === chosen.code)?.amount ?? '0')) : [];
@@ -379,7 +403,7 @@ export class CheckoutService {
         shippingOptions: opt.options.map((o) => ({
           code: o.code, provider: o.provider, carrierName: o.carrierName, serviceName: o.serviceName, description: o.description,
           amount: o.amount, estimatedDays: o.estimatedDays, attributes: o.attributes, carrierLogo: o.carrierLogo,
-          freeShipping: o.code === SELLER_FREE_SHIPPING,
+          freeShipping: o.code === SELLER_FREE_SHIPPING, hub: o.hub ?? undefined,
         })),
         shippingMessages: opt.messages,
         liveRates: opt.liveRates,
@@ -497,7 +521,15 @@ export class CheckoutService {
     const preCart = await this.carts.getCart(userId);
     if (!preCart.groups.length) throw conflict('CART_EMPTY', 'Tu carrito está vacío.');
     if ((await this.destinationBlocks(preCart.groups, address.country_code)).size) throw destinationUnavailable();
-    const optionsBySeller = await this.groupOptions(preCart.id, preCart.groups, address, preCart.currency);
+    // The price of a Hub depends on the store's coupon; the coupon itself is checked and reserved in the transaction.
+    const viaHub = preCart.groups.some((g: any) => isHubOption(input.shipping?.[g.sellerId]));
+    const hubCoupons = viaHub && input.coupons?.length
+      ? new Map((await this.coupons.evaluate(input.coupons, preCart.groups.flatMap((g: any) => g.items.filter((i: any) => i.purchasable)
+          .map((i: any) => ({ key: i.variantId, sellerId: g.sellerId, productId: i.productId, gross: toMinor(i.unitPrice) * BigInt(i.quantity) }))), userId))
+          .results.map((r) => [r.sellerId, r.discount] as const))
+      : undefined;
+    const optionsBySeller = await this.groupOptions(preCart.id, preCart.groups, address, preCart.currency, undefined, undefined,
+      viaHub ? { userId, chosen: input.shipping, couponBySeller: hubCoupons } : undefined);
     for (const g of preCart.groups) {
       const code = input.shipping?.[g.sellerId];
       if (!code || !optionsBySeller.get(g.sellerId)!.options.some((o) => o.code === code)) throw shippingUnavailable();
@@ -693,7 +725,8 @@ export class CheckoutService {
         const opt = optionsBySeller.get(sellerId)!;
         const shipFrom = groupAllocs[0].shipFrom;
         const origin = opt.origins.find((o) => o.id === shipFrom)!;
-        const originOptions = origin.options;
+        // Of the Hubs, only the chosen one is kept with the order.
+        const originOptions = origin.options.filter((o) => !isHubOption(o.code) || o.code === input.shipping![sellerId]);
         const chosen = originOptions.find((o) => o.code === input.shipping![sellerId])!;
         const firstGroupOfOrigin = !chargedOrigins.has(`${sellerId}:${shipFrom}`);
         chargedOrigins.add(`${sellerId}:${shipFrom}`);
@@ -765,6 +798,20 @@ export class CheckoutService {
         if (!qualifiesForFreeShipping(freePolicies, lines.map((item) => ({ productId: item.product_id, requiresShipping: item.requires_shipping })),
           address.country_code, currency, subtotal)) throw shippingUnavailable();
       }
+      if (viaHub)
+        await this.hubs!.reserve(c, {
+          sessionId, userId, countryCode: address.country_code, currency, expiresAt,
+          groups: preCart.groups.filter((g: any) => isHubOption(input.shipping[g.sellerId])).map((g: any) => {
+            const lines = items.filter((i) => i.seller_id === g.sellerId);
+            const code = input.shipping[g.sellerId];
+            return {
+              sellerId: g.sellerId, hubId: code.slice(hubOptionCode('').length),
+              lines: lines.map((i) => ({ productId: i.product_id, quantity: i.quantity })),
+              value: lines.reduce((sum, i) => sum + toMinor(i.unit_price) * BigInt(i.quantity), 0n) - (promo.results.find((r) => r.sellerId === g.sellerId)?.discount ?? 0n),
+              fee: toMinor(optionsBySeller.get(g.sellerId)!.options.find((o) => o.code === code)!.amount),
+            };
+          }),
+        });
       const reserved: (CouponResult & { reservationId: string })[] = [];
       for (const r of promo.results) {
         try {

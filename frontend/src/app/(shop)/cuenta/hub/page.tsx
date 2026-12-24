@@ -1,7 +1,8 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, Clock, Undo2, Warehouse } from 'lucide-react';
+import { AlertCircle, ChevronRight, Clock, Undo2, Warehouse } from 'lucide-react';
 import { toast } from 'sonner';
 import { ApiError, del, errorMessage, get } from '@/lib/api';
 import { t } from '@/lib/i18n';
@@ -33,18 +34,23 @@ function PointData({ p }: { p: any }) {
 
 function HubCard({ hub }: { hub: any }) {
   const [label, tone] = hubStatus(hub.status);
+  // Fails while the API or its tables are older than the site: then there are no packages to show yet.
+  const panel = useQuery({ queryKey: ['my-hub-packages'], queryFn: () => get('/me/hub/packages'), retry: false }).data;
+  const pending = panel ? panel.coming.length + panel.stored.length + panel.returning.length : 0;
   return (
     <Card data-hub-card>
       <CardHeader icon={<Warehouse />} title={`${hub.name} · ${hub.number}`} subtitle={t('Aprobado el {d}', { d: fmtDate(hub.approvedAt) })} action={<Badge tone={tone}>{label}</Badge>} />
       <div className="space-y-4 p-5 text-sm">
         {hub.status === 'SUSPENDED' && <p className="rounded-lg bg-amber-50 p-3 text-amber-800"><b>{t('Tu Hub está suspendido: no se le asignarán paquetes.')}</b> {hub.statusReason}</p>}
-        {hub.status === 'ACTIVE' && <p className="rounded-lg bg-emerald-50 p-3 text-emerald-800">{t('Tu punto está aprobado. Todavía no recibirás paquetes: te avisaremos cuando empiece la operación en tu zona.')}</p>}
+        {hub.status === 'ACTIVE' && !panel?.receiving && <p className="rounded-lg bg-emerald-50 p-3 text-emerald-800">{t('Tu punto está aprobado. Todavía no recibirás paquetes: te avisaremos cuando empiece la operación en tu zona.')}</p>}
         <dl className="grid gap-4 sm:grid-cols-2">
           <PointData p={hub} />
           <Row label={t('Valor máximo por paquete')}>{money(hub.maxPackageValue, hub.currency)}</Row>
           <Row label={t('Valor máximo guardado a la vez')}>{money(hub.maxHeldValue, hub.currency)}</Row>
         </dl>
-        <p className="text-xs text-muted">{t('Para cambiar algún dato, escríbenos desde Mis reportes.')}</p>
+        {panel ? (
+          <Button asChild><Link href="/cuenta/hub/paquetes" data-hub-open>{pending ? t('Paquetes de tu Hub ({n})', { n: pending }) : t('Paquetes y datos de tu punto')} <ChevronRight /></Link></Button>
+        ) : <p className="text-xs text-muted">{t('Para cambiar algún dato, escríbenos desde Mis reportes.')}</p>}
       </div>
     </Card>
   );

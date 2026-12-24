@@ -5,6 +5,7 @@ import { get } from '@/lib/api';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { ErrorBox, PageLoader } from '@/components/ui/misc';
 import { isStorePickup, OrderDetailView } from '@/components/orders/order-detail';
+import { isHubOrder } from '@/components/hubs/hub-order-package';
 import { OrderNumberCopy } from '@/components/orders/order-number-copy';
 import { t } from '@/lib/i18n';
 
@@ -28,6 +29,9 @@ function sellerOrderHint(o: any) {
   if (o.lifecycleStatus === 'CANCELLED') return t('Este pedido está cancelado. Aquí tienes su detalle y su historial.');
   if (o.fulfillmentStatus === 'DELIVERED')
     return pickup ? t('El comprador ya retiró este pedido en la tienda. Aquí tienes su detalle y su historial.') : t('Este pedido ya fue entregado. Aquí tienes su detalle y su historial.');
+  const viaHub = (o.sellerOrders ?? []).find(isHubOrder);
+  if (viaHub)
+    return !viaHub.hub || viaHub.hub.status === 'CREATED' ? t('Prepara el pedido, fotografía la caja con su código y envíala al Hub que eligió el comprador.') : t('Este pedido se entrega en un Hub. Abajo ves en qué punto está la caja.');
   if (pickup) return t('Prepara el pedido y confirma el retiro con el código que muestra el comprador.');
   return t('Prepara el pedido, registra el envío y actualiza el seguimiento.');
 }

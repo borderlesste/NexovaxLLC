@@ -7,7 +7,7 @@ import { config } from '../config';
 import { DbService, Queryable } from '../db/db.service';
 import { MailService } from '../mail/mail.service';
 import { HoursRange, normalizeHours } from '../messaging/seller-replies.service';
-import { NotificationsService } from '../notifications/notifications.service';
+import { NoticeInput, NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
 import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import {
@@ -157,6 +157,16 @@ export class HubsService {
     return { program, current };
   }
 
+  /** Hours, phone and place of a Hub, in the form they are stored. */
+  async placeData(input: { countryCode: string; city: string; region?: string | null; phone: string; hours: HoursRange[] }) {
+    const hours = normalizeHours(input.hours);
+    if (!hours.length) throw badRequest('HUB_HOURS_REQUIRED', 'Indica al menos un día de atención.');
+    const geo = await normalizeAddress(this.db, { countryCode: input.countryCode, city: input.city, region: input.region, phone: input.phone });
+    if (!geo.region && (await countryGeo(this.db, geo.countryCode)).regions.length) throw badRequest('REGION_REQUIRED', 'Indica el estado o provincia.');
+    if (!geo.phone) throw badRequest('PHONE_INVALID', 'Indica un teléfono de contacto.');
+    return { ...geo, city: geo.city!, phone: geo.phone, hours };
+  }
+
   /** One photo or document at a time, so a slow connection only repeats the file that failed. */
   async uploadFile(user: RequestUser, kind: HubFileKind, file?: UploadFile) {
     await this.requireReady();
@@ -195,11 +205,7 @@ export class HubsService {
   async submit(user: RequestUser, input: HubApplicationInput, meta: { locale: string; ip?: string | null; userAgent?: string | null }) {
     await this.requireReady();
     if (input.acceptDeclaration !== true) throw badRequest('HUB_DECLARATION_REQUIRED', 'Debes aceptar la declaración para enviar la solicitud.');
-    const hours = normalizeHours(input.hours);
-    if (!hours.length) throw badRequest('HUB_HOURS_REQUIRED', 'Indica al menos un día de atención.');
-    const geo = await normalizeAddress(this.db, { countryCode: input.countryCode, city: input.city, region: input.region, phone: input.phone });
-    if (!geo.region && (await countryGeo(this.db, geo.countryCode)).regions.length) throw badRequest('REGION_REQUIRED', 'Indica el estado o provincia.');
-    if (!geo.phone) throw badRequest('PHONE_INVALID', 'Indica un teléfono de contacto.');
+    const { hours, ...geo } = await this.placeData(input);
     const ids = [...new Set(input.files ?? [])];
 
     const { id, resubmitted } = await this.db.tx(async (c) => {
@@ -299,24 +305,33 @@ export class HubsService {
   }
 
   private async notifyAdmins(applicationId: string, point: string, city: string, resubmitted: boolean) {
+    const n = await this.db.one<{ submissions: number }>(`select submissions from public.nx_hub_applications where id = $1`, [applicationId]);
+    const where = `${point} · ${city}`;
+    await this.tellAdmins({
+      eventType: 'HUB_APPLICATION_SUBMITTED',
+      title: resubmitted ? 'Solicitud de Hub corregida' : 'Nueva solicitud de Hub', body: where,
+      localized: {
+        en: { title: resubmitted ? 'Hub application corrected' : 'New Hub application', body: where },
+        fr: { title: resubmitted ? 'Demande de Hub corrigée' : 'Nouvelle demande de Hub', body: where },
+        ht: { title: resubmitted ? 'Demann Hub korije' : 'Nouvo demann Hub', body: where },
+        pt: { title: resubmitted ? 'Solicitação de Hub corrigida' : 'Nova solicitação de Hub', body: where },
+      },
+      url: `${config.webUrl}/admin/hubs/${applicationId}`, entityType: 'HUB_APPLICATION', entityId: applicationId,
+      dedupeKey: `hub-application:${applicationId}:${n?.submissions ?? 1}`,
+    });
+  }
+
+  /** Bell notice to every administrator. */
+  async tellAdmins(n: Omit<NoticeInput, 'category'>) {
     const admins = await this.db.many<{ user_id: string }>(
       `select distinct ur.user_id from public.user_roles ur join public.roles ro on ro.id = ur.role_id where ur.revoked_at is null and ro.code in ('ADMIN','SUPER_ADMIN')`,
     );
-    const n = await this.db.one<{ submissions: number }>(`select submissions from public.nx_hub_applications where id = $1`, [applicationId]);
-    const where = `${point} · ${city}`;
-    for (const a of admins)
-      await this.notifications.notify(a.user_id, {
-        category: 'ACCOUNT', eventType: 'HUB_APPLICATION_SUBMITTED',
-        title: resubmitted ? 'Solicitud de Hub corregida' : 'Nueva solicitud de Hub', body: where,
-        localized: {
-          en: { title: resubmitted ? 'Hub application corrected' : 'New Hub application', body: where },
-          fr: { title: resubmitted ? 'Demande de Hub corrigée' : 'Nouvelle demande de Hub', body: where },
-          ht: { title: resubmitted ? 'Demann Hub korije' : 'Nouvo demann Hub', body: where },
-          pt: { title: resubmitted ? 'Solicitação de Hub corrigida' : 'Nova solicitação de Hub', body: where },
-        },
-        url: `${config.webUrl}/admin/hubs/${applicationId}`, entityType: 'HUB_APPLICATION', entityId: applicationId,
-        dedupeKey: `hub-application:${applicationId}:${n?.submissions ?? 1}`,
-      });
+    for (const a of admins) await this.notifications.notify(a.user_id, { category: 'ACCOUNT', ...n });
+  }
+
+  /** Bell notice to one person. */
+  tell(userId: string, n: NoticeInput) {
+    return this.notifications.notify(userId, n);
   }
 
   // ------------------------------------------------------------------ retention and account deletion

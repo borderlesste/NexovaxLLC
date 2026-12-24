@@ -19,6 +19,7 @@ import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { ProductImage } from '@/components/shop/product-card';
 import { CancellationPanel, CancelPurchaseDialog } from './cancellation';
 import { OrderIssuesCard } from './order-issues';
+import { HubOrderPackage, isHubOrder } from '@/components/hubs/hub-order-package';
 import { OrderLocalEquivalent } from '@/components/shop/local-price';
 
 type Role = 'customer' | 'seller' | 'admin';
@@ -28,6 +29,8 @@ const STEP_ICONS: Record<string, typeof Check> = { CONFIRMED: Check, PREPARING: 
 export const isStorePickup = (so: any) => (so?.shipments?.length ? so.shipments.every((s: any) => s.storePickup) : so?.shippingMethod?.code === 'PICKUP');
 /** One line with the store's address: street (only sent for pickup), city, region and country. */
 const pickupPlace = (o: any) => [o?.line1, o?.line2, cityLine(o ?? {})].filter(Boolean).join(' · ');
+/** State of a parcel that goes through a Hub: nobody drives it to the buyer. */
+const hubTracking = (s: string) => ({ IN_TRANSIT: t('En camino al Hub'), OUT_FOR_DELIVERY: t('Listo para retirar'), DELIVERED: t('Retirado en el Hub'), EXCEPTION: t('Incidencia con el paquete'), RETURNED: t('Devuelto a la tienda') })[s];
 /** A store part with an open or approved cancellation must not be prepared or shipped. */
 const blocked = (so: any) => !!so.cancellation && ['REQUESTED', 'APPROVED', 'REFUNDED'].includes(so.cancellation.status);
 
@@ -49,6 +52,9 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
   const lastEvent = events[0];
   const pickupOrders = order.sellerOrders.filter(isStorePickup);
   const allPickup = pickupOrders.length > 0 && pickupOrders.length === order.sellerOrders.length;
+  const hubOrders = order.sellerOrders.filter(isHubOrder);
+  // Nothing travels to the buyer's address: every store part is collected at the store or at a Hub.
+  const noDelivery = order.sellerOrders.length > 0 && pickupOrders.length + hubOrders.length === order.sellerOrders.length;
   const noPickupPlace = role === 'customer' ? t('La tienda te indicará la dirección.') : '—';
 
   const act = async (key: string, fn: () => Promise<any>, ok: string) => {
@@ -96,7 +102,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
             {pickupOrders.map((so: any) => (
               <p key={`pickup-${so.id}`} className="flex items-start gap-2"><Store className="mt-0.5 size-4 shrink-0 text-muted" /><span>{t('Retiro en tienda:')}{order.sellerOrders.length > 1 ? ` (${so.seller.name})` : ''}<br /><span className="text-muted">{so.origin ? pickupPlace(so.origin) : noPickupPlace}</span></span></p>
             ))}
-            {order.shippingAddress && !allPickup && (
+            {order.shippingAddress && !noDelivery && (
               <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-muted" /><span>{t('Dirección de entrega:')}<br /><span className="text-muted">{order.shippingAddress.line1}{order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''} · {cityLine(order.shippingAddress)}</span></span></p>
             )}
             <p className="flex items-center gap-2"><CreditCard className="size-4 text-muted" /> {t('Pago:')}{' '}<b>{!order.payment?.method ? (order.payment?.status === 'PAID' ? t('Pagado') : t('Pendiente')) : order.payment.method === 'BANK_TRANSFER' ? t('Transferencia bancaria') : order.payment.method === 'PAYPAL' ? 'PayPal' : order.payment.brand ? `${order.payment.brand} •••• ${order.payment.last4}` : t('Tarjeta')}</b></p>
@@ -138,7 +144,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                 {role === 'seller' && so.fulfillmentStatus === 'UNFULFILLED' && order.paymentStatus === 'PAID' && !blocked(so) && (
                   <Button size="sm" loading={busy === `prep-${so.id}`} onClick={() => act(`prep-${so.id}`, () => post(`/seller/seller-orders/${so.id}/prepare`), t('Pedido marcado en preparación.'))}><Package /> {t('Marcar en preparación')}</Button>
                 )}
-                {role === 'seller' && ['FULFILLED', 'PARTIALLY_FULFILLED'].includes(so.fulfillmentStatus) && !blocked(so) && (
+                {role === 'seller' && ['FULFILLED', 'PARTIALLY_FULFILLED'].includes(so.fulfillmentStatus) && !blocked(so) && !isHubOrder(so) && (
                   <Button size="sm" onClick={() => setShipFor(so)}><Truck /> {t('Registrar envío')}</Button>
                 )}
                 {so.canCancel && (role !== 'admin' || can('orders.cancel')) && (
@@ -155,6 +161,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
               </div>
             </div>
             <CancellationPanel role={role} order={order} so={so} onChanged={onChanged} />
+            <HubOrderPackage role={role} so={so} blocked={blocked(so)} onChanged={onChanged} />
             <ul className="divide-y divide-line">
               {so.items.map((i: any) => (
                 <li key={i.id} className="flex items-center gap-4 px-5 py-4">
@@ -176,8 +183,8 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
             {so.shipments.map((s: any) => (
               <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface/60 px-5 py-3 text-sm">
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <Truck className="size-4 text-brand-600" /> <b>{t(s.service || s.carrier || '')}</b> · {t('Guía')} <b>{s.trackingNumber}</b>
-                  <StatusBadge status={s.trackingStatus} />
+                  <Truck className="size-4 text-brand-600" /> <b>{t(s.service || s.carrier || '')}</b> · {s.viaHub ? t('Código de la caja') : t('Guía')} <b>{s.trackingNumber}</b>
+                  <StatusBadge status={s.trackingStatus} label={s.viaHub ? hubTracking(s.trackingStatus) : undefined} />
                   {s.storePickup && s.pickedUpAt && (
                     <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700" data-picked-up>
                       <PackageCheck className="size-3" /> {t('Retirado por el comprador el {d}', { d: fmtDateTime(s.pickedUpAt) })}
@@ -211,7 +218,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                       <RefreshCw /> {t('Actualizar rastreo')}
                     </Button>
                   )}
-                  {role === 'customer' && s.shippedAt && !s.automaticTracking && !['DELIVERED', 'RETURNED'].includes(s.trackingStatus) && !['DELIVERED', 'RETURNED'].includes(s.status) && (
+                  {role === 'customer' && s.shippedAt && !s.automaticTracking && !s.viaHub && !['DELIVERED', 'RETURNED'].includes(s.trackingStatus) && !['DELIVERED', 'RETURNED'].includes(s.status) && (
                     <Button size="sm" variant="outline" loading={busy === `confirm-${s.id}`}
                       onClick={() => act(`confirm-${s.id}`, () => post(`/orders/shipments/${s.id}/confirm-delivery`), t('Entrega confirmada.'))}>
                       <PackageCheck /> {t('Confirmar recepción')}
@@ -222,7 +229,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                       <PackageCheck /> {t('Confirmar retiro')}
                     </Button>
                   )}
-                  {(role === 'seller' || (role === 'admin' && can('orders.tracking'))) && s.shippedAt && !s.automaticTracking && !['DELIVERED', 'RETURNED'].includes(s.trackingStatus) && !['DELIVERED', 'RETURNED'].includes(s.status) && (
+                  {(role === 'seller' || (role === 'admin' && can('orders.tracking'))) && s.shippedAt && !s.automaticTracking && !s.viaHub && !['DELIVERED', 'RETURNED'].includes(s.trackingStatus) && !['DELIVERED', 'RETURNED'].includes(s.status) && (
                     <Button size="sm" variant="outline" onClick={() => setTrackFor(s)}>{t('Actualizar seguimiento')}</Button>
                   )}
                 </span>
@@ -268,7 +275,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
               );
             })()}
           </div>
-          {!allPickup && <RouteCard order={order} lastEvent={lastEvent} />}
+          {!allPickup && <RouteCard order={order} to={hubOrders[0] === order.sellerOrders[0] && hubOrders[0]?.hub ? hubOrders[0].hub.hub : order.shippingAddress} lastEvent={lastEvent} />}
         </div>
       </div>
 
@@ -284,14 +291,14 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
               </div>
             ) : (
               <div key={s.id} className="space-y-1">
-                <div className="flex justify-between gap-3"><dt className="text-muted">{t('Transportista')}</dt><dd className="text-right font-semibold">{t(s.service || s.carrier || '')}</dd></div>
-                <div className="flex justify-between"><dt className="text-muted">{t('Número de guía')}</dt><dd className="flex items-center gap-1 font-semibold">{s.trackingNumber} <button onClick={() => copy(s.trackingNumber)} aria-label={t('Copiar')}><Copy className="size-3.5" /></button></dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">{s.viaHub ? t('Retiro en un Hub') : t('Transportista')}</dt><dd className="text-right font-semibold">{t(s.service || s.carrier || '')}</dd></div>
+                <div className="flex justify-between"><dt className="text-muted">{s.viaHub ? t('Código de la caja') : t('Número de guía')}</dt><dd className="flex items-center gap-1 font-semibold">{s.trackingNumber} <button onClick={() => copy(s.trackingNumber)} aria-label={t('Copiar')}><Copy className="size-3.5" /></button></dd></div>
               </div>
             )) : <p className="text-muted">{allPickup ? t('La tienda aún no ha preparado el pedido para retiro.') : t('El vendedor aún no ha despachado el pedido.')}</p>}
             {pickupOrders.map((so: any) => (
               <div key={`pickup-side-${so.id}`}><dt className="text-muted">{t('Dirección de retiro')}{order.sellerOrders.length > 1 ? ` (${so.seller.name})` : ''}</dt><dd className="font-semibold">{so.seller.name}<br />{so.origin ? <span className="font-normal text-muted">{pickupPlace(so.origin)}</span> : <span className="font-normal text-muted">{noPickupPlace}</span>}</dd></div>
             ))}
-            {order.shippingAddress && !allPickup && (
+            {order.shippingAddress && !noDelivery && (
               <>
                 <div><dt className="text-muted">{t('Dirección de entrega')}</dt><dd className="font-semibold">{order.shippingAddress.recipientName}<br />{order.shippingAddress.line1}{order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''}<br /><span className="font-normal text-muted">{cityLine(order.shippingAddress)}</span></dd></div>
                 {order.shippingAddress.phone && <div className="flex items-center gap-2"><Phone className="size-4 text-muted" /> {order.shippingAddress.phone}</div>}
@@ -413,11 +420,10 @@ function ShipDialog({ so, onClose, onDone }: { so: any; onClose: () => void; onD
 }
 
 /** Real shipment route: origin → destination with the latest carrier event (replaces a decorative map). */
-function RouteCard({ order, lastEvent }: { order: any; lastEvent: any }) {
+function RouteCard({ order, to, lastEvent }: { order: any; to: any; lastEvent: any }) {
   const so = order.sellerOrders[0];
   const sh = so?.shipments?.[0];
   const from = sh?.from?.countryCode ? sh.from : so?.origin;
-  const to = order.shippingAddress;
   const steps = order.timeline.steps;
   const doneCount = steps.filter((s: any) => s.done).length;
   const progress = Math.max(0.06, Math.min(1, (doneCount - 1) / (steps.length - 1)));
@@ -432,7 +438,7 @@ function RouteCard({ order, lastEvent }: { order: any; lastEvent: any }) {
       : !order.paidAt
         ? { title: t('Esperando pago'), detail: t('El envío empieza cuando se confirme el pago.') }
         : prepared
-          ? { title: t('Listo para despacho'), detail: t('La tienda preparó el pedido. Verás aquí los eventos de la transportadora cuando lo entregue.') }
+          ? so?.hub ? { title: t('Listo para enviar al Hub'), detail: t('La tienda preparó el pedido. Verás aquí cuando salga hacia el Hub y cuando llegue.') } : { title: t('Listo para despacho'), detail: t('La tienda preparó el pedido. Verás aquí los eventos de la transportadora cuando lo entregue.') }
           : { title: t('Esperando que la tienda prepare el pedido'), detail: t('Verás aquí los eventos de la transportadora cuando se despache.') };
   return (
     <div className="card p-5">

@@ -7,7 +7,9 @@ import { MARKETPLACE_CURRENCIES } from '../common/currencies';
 import { invalidSecurityControl, normalizeSecurityControls } from '../common/security-controls';
 import { invalidSellerBalance, normalizeSellerBalance } from '../seller/seller-balance-settings';
 import { invalidAffiliatePayouts, normalizeAffiliatePayouts } from '../promotions/affiliate-payout-settings';
+import { invalidHubDelivery, normalizeHubDelivery } from '../hubs/hub-delivery';
 import { invalidHubProgram, normalizeHubProgram } from '../hubs/hub-program';
+import { HubDeliveryService } from '../hubs/hub-delivery.service';
 import { HubsService } from '../hubs/hubs.service';
 import { invalidTaxForms, normalizeTaxForms } from '../seller/tax-forms-settings';
 import { invalidCommissionInvoices, normalizeCommissionInvoices } from './commission-invoice-settings';
@@ -89,6 +91,7 @@ export class AdminService {
     private readonly stripeTax: StripeTaxService,
     private readonly payoutBatches: PayoutBatchesService,
     private readonly hubs: HubsService,
+    private readonly hubDelivery: HubDeliveryService,
   ) {}
 
   // ------------------------------------------------------------------ dashboard
@@ -175,7 +178,7 @@ export class AdminService {
         affiliates_payable: keep('affiliates_payable', admin),
         identity_pending: keep('identity_pending', admin),
         // Asked apart: the Hub tables may not be installed yet.
-        hubs_pending: admin ? await this.hubs.pendingCount().catch(() => 0) : 0,
+        hubs_pending: admin ? (await this.hubs.pendingCount().catch(() => 0)) + (await this.hubDelivery.attentionCount().catch(() => 0)) : 0,
       },
     };
   }
@@ -1320,7 +1323,7 @@ export class AdminService {
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.affiliate_payouts', 'hubs.program']);
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.affiliate_payouts', 'hubs.program', 'hubs.delivery']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1402,6 +1405,13 @@ export class AdminService {
       if (bad) throw badRequest('HUB_PROGRAM_INVALID', bad);
       if (hp.applicationCountries.length && !(await this.hubs.ready())) throw conflict('MIGRATION_REQUIRED', 'Falta aplicar la migración de los Hubs (20261224030000).');
       s['hubs.program'] = normalizeHubProgram(hp);
+    }
+    const hd = s['hubs.delivery'];
+    if (hd != null) {
+      const bad = invalidHubDelivery(hd);
+      if (bad) throw badRequest('HUB_DELIVERY_INVALID', bad);
+      if (!(await this.hubDelivery.ready())) throw conflict('MIGRATION_REQUIRED', 'Falta aplicar la migración de los paquetes de los Hubs (20261224050000).');
+      s['hubs.delivery'] = normalizeHubDelivery(hd);
     }
     const tf = s['finance.tax_forms'];
     if (tf != null) {
