@@ -31,7 +31,7 @@ export default function AdminTaxPage() {
     <>
       <PageHeader crumbs={[{ label: t('Panel de administración') }, { label: t('Finanzas'), href: '/admin/finanzas' }, { label: t('Impuestos') }]} title={t('Impuestos de las tiendas')}
         description={t('Formularios W-9 / W-8BEN de cada tienda y seguimiento del formulario 1099-K.')}
-        actions={<Button variant="secondary" asChild><Link href="/admin/configuracion?tab=commissions">{t('Configurar umbrales')}</Link></Button>} />
+        actions={<Button variant="secondary" asChild><Link href="/admin/configuracion/comisiones">{t('Configurar umbrales')}</Link></Button>} />
       <Tabs defaultValue="forms">
         <TabsList><TabsTrigger value="forms">{t('Formularios')}</TabsTrigger><TabsTrigger value="1099k">1099-K</TabsTrigger></TabsList>
         <TabsContent value="forms" className="mt-5"><FormsTab /></TabsContent>

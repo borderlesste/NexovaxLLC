@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { errorMessage, fetchBlobUrl, get, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { countryName, t } from '@/lib/i18n';
+import { useUnsavedChanges } from '@/lib/unsaved-changes';
 import { fmtDate, fmtDateTime, money, num } from '@/lib/utils';
 import { HUB_CHANGE_REASONS, HUB_REJECT_REASONS, hubApplicationStatus, hubCheckLabel, hubEventLabel, hubAddressLine, hubFileLabel, hubReasonLabel, hubReasonText, hubStatus } from '@/lib/hubs';
 import { PageHeader } from '@/components/layout/dashboard-shell';
@@ -77,13 +78,16 @@ function Review({ r, onSaved }: { r: any; onSaved: (d: any) => void }) {
   const [checks, setChecks] = useState<string[]>(() => r.requiredChecks.filter((k: string) => r.checks[k]));
   const [note, setNote] = useState(r.internalNote ?? '');
   const [busy, setBusy] = useState(false);
-  const save = async () => {
+  const save = async (done?: () => void) => {
     setBusy(true);
     try {
       onSaved(await put(`/admin/hubs/applications/${r.id}/review`, { submission: r.submissions, checks, internalNote: note.trim() || undefined }));
       toast.success(t('Comprobaciones guardadas.'));
+      done?.();
     } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
   };
+  const dirty = note.trim() !== (r.internalNote ?? '').trim() || r.requiredChecks.some((k: string) => !!r.checks[k] !== checks.includes(k));
+  useUnsavedChanges({ dirty, where: [t('Investigación')], save });
   return (
     <Card data-hub-review>
       <CardHeader icon={<ClipboardCheck />} title={t('Investigación')} subtitle={t('Marca lo que ya confirmaste y guárdalo. Hace falta todo para poder aprobar.')} />
@@ -92,7 +96,7 @@ function Review({ r, onSaved }: { r: any; onSaved: (d: any) => void }) {
           <Checkbox key={k} className="flex items-start" checked={checks.includes(k)} onChange={(on) => setChecks((s) => (on ? [...s, k] : s.filter((x) => x !== k)))} label={hubCheckLabel(k)} />
         ))}
         <Field label={t('Nota interna')} hint={t('(la persona no la ve)')}><Textarea rows={3} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
-        <Button variant="secondary" onClick={save} loading={busy} data-hub-review-save><Save /> {t('Guardar')}</Button>
+        <Button variant="secondary" onClick={() => save()} loading={busy} data-hub-review-save><Save /> {t('Guardar')}</Button>
       </div>
     </Card>
   );

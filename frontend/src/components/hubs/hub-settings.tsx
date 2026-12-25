@@ -4,7 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Copy, Save, Settings } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, put } from '@/lib/api';
+import { sameValues } from '@/lib/form-merge';
 import { countryName, t } from '@/lib/i18n';
+import { useUnsavedChanges } from '@/lib/unsaved-changes';
 import { byLocale, TEXT_LANGS } from '@/lib/language-gaps';
 import { useLanguageCheck } from '@/components/admin/language-gaps';
 import { Button } from '@/components/ui/button';
@@ -22,18 +24,20 @@ export function HubSettings({ overview }: { overview: any }) {
   const open: string[] = v.applicationCountries;
   const wasOpen = overview.program.applicationCountries.length > 0;
   const [, textMax] = overview.limits.declaration as [number, number];
-  const save = async () => {
+  const save = async (done?: () => void) => {
     setBusy(true);
     try {
       await put('/admin/settings', { settings: { 'hubs.program': { ...v, maxPackageValue: Number(v.maxPackageValue), maxHeldValue: Number(v.maxHeldValue) } } });
       await Promise.all([qc.invalidateQueries({ queryKey: ['admin-hubs-overview'] }), qc.invalidateQueries({ queryKey: ['admin-settings'] }), qc.invalidateQueries({ queryKey: ['my-hub'] })]);
       toast.success(t('Configuración guardada.'));
+      done?.();
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
     }
   };
+  useUnsavedChanges({ dirty: !sameValues(v, overview.program), where: [t('Ajustes de los Hubs')], save: (done) => check(byLocale(v.declaration, 'Declaración que acepta quien solicita'), () => save(done)) });
   const link = `${typeof window === 'undefined' ? '' : window.location.origin}/cuenta/hub`;
   return (
     <Card data-hub-settings>
@@ -82,7 +86,7 @@ export function HubSettings({ overview }: { overview: any }) {
         </div>
       </div>
       <div className="border-t border-line px-5 py-4">
-        <Button onClick={() => check(byLocale(v.declaration, 'Declaración que acepta quien solicita'), save)} loading={busy} data-hub-settings-save><Save /> {t('Guardar')}</Button>
+        <Button onClick={() => check(byLocale(v.declaration, 'Declaración que acepta quien solicita'), () => save())} loading={busy} data-hub-settings-save><Save /> {t('Guardar')}</Button>
       </div>
       {dialog}
     </Card>

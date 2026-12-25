@@ -15,6 +15,7 @@ import { Field, Input, Textarea } from '@/components/ui/input';
 import { Dialog, PageLoader } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { t } from '@/lib/i18n';
+import { leaveSafely, useUnsavedChanges } from '@/lib/unsaved-changes';
 
 type Loc = 'es' | 'en' | 'fr' | 'ht' | 'pt';
 type Texts = Record<Loc, { title: string; text: string }>;
@@ -41,7 +42,9 @@ export default function PoliciesPage() {
     setReaccept(false);
   };
   useEffect(() => { if (pol) load(pol); }, [pol?.versions?.[0]?.id, code]); // eslint-disable-line react-hooks/exhaustive-deps
-  const changed = useMemo(() => !!pol && LANGS.some(([l]) => (pol.localizations?.[l]?.title ?? '') !== texts[l].title.trim() || (pol.localizations?.[l]?.text ?? '') !== texts[l].text.trim()), [pol, texts]);
+  const changed = useMemo(() => !!pol && LANGS.some(([l]) => (pol.localizations?.[l]?.title ?? '').trim() !== texts[l].title.trim() || (pol.localizations?.[l]?.text ?? '').trim() !== texts[l].text.trim()), [pol, texts]);
+  // Publishing has its own confirmation: here the person can only stay or leave.
+  useUnsavedChanges({ dirty: changed, where: [t(pol?.name ?? 'Políticas legales')] });
   const current = pol?.versions?.find((v: any) => v.current);
   const set = (k: 'title' | 'text', v: string) => setTexts((x) => ({ ...x, [lang]: { ...x[lang], [k]: v } }));
   const filled = (l: Loc) => !!(texts[l].title.trim() && texts[l].text.trim());
@@ -73,7 +76,7 @@ export default function PoliciesPage() {
         description={t('Edita los términos, la privacidad, los términos para vendedores y las políticas de envíos y devoluciones. Cada cambio se publica como una versión nueva y queda registrado quién la publicó y quiénes la aceptaron.')} />
       <div className="mb-5 inline-flex flex-wrap gap-1 rounded-xl border border-line bg-white p-1">
         {q.data?.map((p) => (
-          <button key={p.code} onClick={() => { setCode(p.code); setLang('es'); }} data-policy-tab={p.code}
+          <button key={p.code} onClick={() => p.code !== code && leaveSafely(() => { setCode(p.code); setLang('es'); })} data-policy-tab={p.code}
             className={cn('flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold', code === p.code ? 'bg-brand-50 text-brand-700 shadow-sm' : 'text-muted hover:text-ink')}>
             <FileText className="size-4" /> {t(p.name)}
           </button>

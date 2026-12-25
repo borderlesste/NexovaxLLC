@@ -4,7 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Coins, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, put } from '@/lib/api';
+import { sameValues } from '@/lib/form-merge';
 import { t } from '@/lib/i18n';
+import { useUnsavedChanges } from '@/lib/unsaved-changes';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Field, Input } from '@/components/ui/input';
@@ -20,19 +22,21 @@ export function HubMoneySettings({ overview }: { overview: any }) {
   const [v, setV] = useState<any>(() => forForm(d.settings));
   const [busy, setBusy] = useState(false);
   useEffect(() => setV(forForm(d.settings)), [d.settings]);
-  const save = async () => {
+  const save = async (done?: () => void) => {
     setBusy(true);
     try {
       const { checks, keepFeeNotCollected, ...numbers } = v;
       await put('/admin/settings', { settings: { 'hubs.money': { ...Object.fromEntries(Object.entries(numbers).map(([k, x]) => [k, x === '' ? null : Number(x)])), checks, keepFeeNotCollected } } });
       await Promise.all(['admin-hubs-overview', 'admin-settings', 'admin-hub-money'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
       toast.success(t('Configuración guardada.'));
+      done?.();
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
     }
   };
+  useUnsavedChanges({ dirty: !sameValues(v, forForm(d.settings)), where: [t('Dinero de los Hubs')], save });
   const field = (k: string, rule: 'integer' | 'percent' | 'money', label: string, hint: string) => (
     <Field key={k} label={label} hint={`(${d.limits[k][0]}–${d.limits[k][1]}${rule === 'percent' ? ' %' : rule === 'money' ? ` ${overview.currency}` : ''})`}>
       <Input rule={rule} value={String(v[k] ?? '')} onChange={(e) => setV({ ...v, [k]: e.target.value })} data-hub-money-field={k} />
@@ -65,7 +69,7 @@ export function HubMoneySettings({ overview }: { overview: any }) {
           </div>
         </div>
       </div>
-      <div className="border-t border-line px-5 py-4"><Button onClick={save} loading={busy} data-hub-money-save><Save /> {t('Guardar')}</Button></div>
+      <div className="border-t border-line px-5 py-4"><Button onClick={() => save()} loading={busy} data-hub-money-save><Save /> {t('Guardar')}</Button></div>
     </Card>
   );
 }

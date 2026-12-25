@@ -6,7 +6,8 @@ import { toast } from 'sonner';
 import { errorMessage, put } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { keepEdited } from '@/lib/form-merge';
-import { commissionsGaps, companyGaps, faqGaps, sellerHelpGaps } from '@/lib/language-gaps';
+import { commissionsGaps, companyGaps, faqGaps, sellerHelpGaps, type LanguageGap } from '@/lib/language-gaps';
+import { useUnsavedChanges } from '@/lib/unsaved-changes';
 import { useLanguageCheck } from '@/components/admin/language-gaps';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -77,21 +78,27 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
     setCompany((cur) => keepEdited(from.company, cur, next.company));
   }, [settings]);
   const co = (k: string, v: string) => setCompany({ ...company, [k]: v });
-  const save = async (key: keyof Parts, patch: Record<string, unknown>) => {
-    const sent: Parts = { faq, sellers: sections, com, social, company };
-    setBusy(key);
+  const now: Parts = { faq, sellers: sections, com, social, company };
+  const PATCH: Record<keyof Parts, Record<string, unknown>> = { faq: { 'help.faq': faq }, sellers: { 'help.sellers': { sections } }, com: { 'help.commissions': com }, social: { 'social.links': social }, company: { 'company.info': company } };
+  const GAPS: Record<keyof Parts, () => LanguageGap[]> = { faq: () => faqGaps(faq), sellers: () => sellerHelpGaps(sections), com: () => commissionsGaps(com), social: () => [], company: () => companyGaps(company) };
+  const save = (keys: (keyof Parts)[], done?: () => void) => languages.check(keys.flatMap((k) => GAPS[k]()), async () => {
+    setBusy(keys[0]);
     try {
-      await put('/admin/settings', { settings: patch });
-      base.current = { ...base.current, [key]: sent[key] };
+      await put('/admin/settings', { settings: Object.assign({}, ...keys.map((k) => PATCH[k])) });
+      base.current = { ...base.current, ...Object.fromEntries(keys.map((k) => [k, now[k]])) };
       qc.invalidateQueries({ queryKey: ['admin-settings'] });
       qc.invalidateQueries({ queryKey: ['public-config'] });
       toast.success(t('Cambios guardados. Ya se ven en el sitio.'));
+      done?.();
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
       setBusy(null);
     }
-  };
+  });
+  const stored = partsOf(settings);
+  const edited = (Object.keys(now) as (keyof Parts)[]).filter((k) => JSON.stringify(now[k]) !== JSON.stringify(stored[k]));
+  useUnsavedChanges({ dirty: edited.length > 0, where: [t('Ayuda y redes')], save: (done) => save(edited, done) });
   const used = new Set(social.map((s) => s.network));
   return (
     <>
@@ -119,7 +126,7 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
           ))}
           <div className="flex justify-between gap-2">
             <Button variant="outline" size="sm" disabled={faq.length >= 40} onClick={() => setFaq([...faq, { q: '', a: '' }])} data-faq-add><Plus /> {t('Agregar pregunta')}</Button>
-            <Button loading={busy === 'faq'} onClick={() => languages.check(faqGaps(faq), () => save('faq', { 'help.faq': faq }))} data-faq-save>{t('Guardar preguntas')}</Button>
+            <Button loading={busy === 'faq'} onClick={() => save(['faq'])} data-faq-save>{t('Guardar preguntas')}</Button>
           </div>
         </div>
       </Card>
@@ -142,7 +149,7 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
           ))}
           <div className="flex justify-between gap-2">
             <Button variant="outline" size="sm" disabled={sections.length >= 12} onClick={() => setSections([...sections, { title: '', body: '' }])}><Plus /> {t('Agregar sección')}</Button>
-            <Button loading={busy === 'sellers'} onClick={() => languages.check(sellerHelpGaps(sections), () => save('sellers', { 'help.sellers': { sections } }))}>{t('Guardar ayuda para vendedores')}</Button>
+            <Button loading={busy === 'sellers'} onClick={() => save(['sellers'])}>{t('Guardar ayuda para vendedores')}</Button>
           </div>
         </div>
       </Card>
@@ -158,12 +165,12 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
             <label className="flex items-center gap-2"><Switch checked={com.showRate} onCheckedChange={(v) => setCom({ ...com, showRate: v })} /> {t('Mostrar la comisión vigente')}</label>
             <label className="flex items-center gap-2"><Switch checked={com.showPayoutMinimum} onCheckedChange={(v) => setCom({ ...com, showPayoutMinimum: v })} /> {t('Mostrar el retiro mínimo')}</label>
           </div>
-          <div className="flex justify-end"><Button loading={busy === 'com'} onClick={() => languages.check(commissionsGaps(com), () => save('com', { 'help.commissions': com }))} data-commissions-save>{t('Guardar comisiones')}</Button></div>
+          <div className="flex justify-end"><Button loading={busy === 'com'} onClick={() => save(['com'])} data-commissions-save>{t('Guardar comisiones')}</Button></div>
         </div>
       </Card>
 
       <Card data-company-editor>
-        <CardHeader icon={<Building2 />} title={t('Empresa y pie de página')} subtitle={t('Datos legales y de contacto que se muestran en el pie de página y en /sobre-nosotros. Los campos vacíos no se muestran. El correo de soporte se edita en la pestaña General.')} />
+        <CardHeader icon={<Building2 />} title={t('Empresa y pie de página')} subtitle={t('Datos legales y de contacto que se muestran en el pie de página y en /sobre-nosotros. Los campos vacíos no se muestran. El correo de soporte se edita en Configuración → General.')} />
         <div className="space-y-4 p-5">
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <Field label={t('Razón social')}><Input value={company.legalName} maxLength={120} placeholder={t('Ej. NEXOVAX LLC')} onChange={(e) => co('legalName', e.target.value)} data-company-legal-name /></Field>
@@ -178,7 +185,7 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
             <Field label={t('Texto del pie de página')} hint={t('Vacío = texto predeterminado')}><Textarea rows={3} value={company.footerText} maxLength={400} onChange={(e) => co('footerText', e.target.value)} /></Field>
             <Field label={`${t('Texto del pie de página')} (${langName})`}><Textarea rows={3} value={company[`footerText${lang}`] ?? ''} maxLength={400} onChange={(e) => co(`footerText${lang}`, e.target.value)} /></Field>
           </div>
-          <div className="flex justify-end"><Button loading={busy === 'company'} onClick={() => languages.check(companyGaps(company), () => save('company', { 'company.info': company }))} data-company-save>{t('Guardar datos de la empresa')}</Button></div>
+          <div className="flex justify-end"><Button loading={busy === 'company'} onClick={() => save(['company'])} data-company-save>{t('Guardar datos de la empresa')}</Button></div>
         </div>
       </Card>
 
@@ -200,7 +207,7 @@ export function HelpEditor({ settings }: { settings: Record<string, any> }) {
           <div className="flex justify-between gap-2">
             <Button variant="outline" size="sm" disabled={social.length >= Object.keys(SOCIAL_NAMES).length}
               onClick={() => setSocial([...social, { network: Object.keys(SOCIAL_NAMES).find((n) => !used.has(n))!, url: '' }])} data-social-add><Plus /> {t('Agregar red social')}</Button>
-            <Button loading={busy === 'social'} onClick={() => save('social', { 'social.links': social })} data-social-save>{t('Guardar redes sociales')}</Button>
+            <Button loading={busy === 'social'} onClick={() => save(['social'])} data-social-save>{t('Guardar redes sociales')}</Button>
           </div>
         </div>
       </Card>

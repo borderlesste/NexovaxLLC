@@ -32,3 +32,9 @@ export function mergeRowEdits<R extends Record<string, any>>(key: keyof R & stri
 /** Replaces one row (after saving it: what was sent is the new starting point of that row). */
 export const withRow = <R extends Record<string, any>>(key: keyof R & string, rows: R[], row: R): R[] =>
   rows.map((r) => (r[key] === row[key] ? row : r));
+
+/** Same form values, with numbers and what was typed for them ("50.00" and 50) counted as equal. */
+export function sameValues(a: unknown, b: unknown) {
+  const plain = (_: string, v: unknown) => (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : v);
+  return JSON.stringify(a, plain) === JSON.stringify(b, plain);
+}

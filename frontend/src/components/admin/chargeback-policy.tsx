@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { errorMessage, get, put } from '@/lib/api';
 import { cn, fmtDateTime } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { useUnsavedChanges } from '@/lib/unsaved-changes';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,20 +25,23 @@ export function ChargebackPolicyCard() {
   useEffect(() => {
     if (q.data) setF({ principal: { payer: q.data.principal.current.payer, sellerPercent: q.data.principal.current.sellerPercent || 50 }, fee: { payer: q.data.fee.current.payer, sellerPercent: q.data.fee.current.sellerPercent || 50 } });
   }, [q.data]);
-  if (!q.data || !f) return <PageLoader />;
-  const same = (k: 'principal' | 'fee') => f[k].payer === q.data[k].current.payer && (f[k].payer !== 'SHARED' || f[k].sellerPercent === q.data[k].current.sellerPercent);
-  const save = async () => {
+  const same = (k: 'principal' | 'fee') => !q.data || !f || (f[k].payer === q.data[k].current.payer && (f[k].payer !== 'SHARED' || f[k].sellerPercent === q.data[k].current.sellerPercent));
+  const save = async (done?: () => void) => {
+    if (!f) return;
     setBusy(true);
     try {
       await put('/admin/chargeback-policy', { principal: { payer: f.principal.payer, ...(f.principal.payer === 'SHARED' ? { sellerPercent: f.principal.sellerPercent } : {}) }, fee: { payer: f.fee.payer, ...(f.fee.payer === 'SHARED' ? { sellerPercent: f.fee.sellerPercent } : {}) } });
       toast.success(t('Política de disputas actualizada. Aplica a los pedidos pagados desde ahora.'));
       q.refetch();
+      done?.();
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
     }
   };
+  useUnsavedChanges({ dirty: !same('principal') || !same('fee'), where: [t('Disputas')], save });
+  if (!q.data || !f) return <PageLoader />;
   const Row = ({ k, title, desc }: { k: 'principal' | 'fee'; title: string; desc: string }) => (
     <div className="rounded-xl border border-line p-4" data-chargeback={k}>
       <p className="font-bold">{title}</p>
@@ -65,7 +69,7 @@ export function ChargebackPolicyCard() {
         <Row k="principal" title={t('Monto de la disputa')} desc={t('El dinero que el banco o PayPal devuelve al cliente. Si lo paga la tienda, se descuenta de su saldo y se revierte la comisión.')} />
         <Row k="fee" title={t('Comisión del procesador por disputa')} desc={t('El cargo fijo que cobra Stripe o PayPal por cada disputa (por ejemplo, 15 US$).')} />
         <p className="rounded-xl bg-surface p-3 text-xs text-muted">{t('El cambio aplica a los pedidos pagados desde ahora. Los pedidos anteriores conservan la política con la que se vendieron.')}{q.data.openDisputes ? ` ${t('Hay {n} disputas abiertas: se resolverán con su política original.', { n: q.data.openDisputes })}` : ''}</p>
-        <div className="flex justify-end"><Button loading={busy} disabled={same('principal') && same('fee')} onClick={save} data-chargeback-save><Check /> {t('Guardar política')}</Button></div>
+        <div className="flex justify-end"><Button loading={busy} disabled={same('principal') && same('fee')} onClick={() => save()} data-chargeback-save><Check /> {t('Guardar política')}</Button></div>
         <details className="text-sm">
           <summary className="cursor-pointer font-semibold">{t('Historial de versiones')}</summary>
           <ul className="mt-2 space-y-1 text-xs text-muted">

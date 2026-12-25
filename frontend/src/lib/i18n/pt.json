@@ -405,7 +405,7 @@
 "El enlace expiró o ya fue usado. Solicita uno nuevo.": "O link expirou ou já foi usado. Solicite um novo.",
 "El inventario se reserva hasta que finanzas confirme el pago (plazo en Seguridad).": "O estoque fica reservado até que o financeiro confirme o pagamento (prazo em Segurança).",
 "El marketplace global que conecta compradores y vendedores de todo el mundo en un solo lugar.": "O marketplace global que conecta compradores e vendedores do mundo todo em um só lugar.",
-"El marketplace opera en una sola moneda. Los pedidos anteriores conservan su moneda original. Los impuestos se configuran por país en la pestaña Impuestos.": "O marketplace opera em uma única moeda. Os pedidos anteriores mantêm sua moeda original. Os impostos são configurados por país na aba Impostos.",
+"El marketplace opera en una sola moneda. Los pedidos anteriores conservan su moneda original. Los impuestos se configuran por país en Configuración → Impuestos.": "O marketplace opera em uma única moeda. Os pedidos anteriores mantêm sua moeda original. Os impostos são configurados por país em Configuração → Impostos.",
 "El motivo se registra en el historial.": "O motivo fica registrado no histórico.",
 "El pedido avanza según lo programado.": "O pedido avança conforme o programado.",
 "El registro de nuevos vendedores está cerrado temporalmente.": "O cadastro de novos vendedores está temporariamente fechado.",
@@ -3017,7 +3017,7 @@
 "Si tienes cuenta,": "Se você tem conta,",
 "para adjuntar evidencias y seguir el reporte desde tu cuenta.": "para anexar evidências e acompanhar o chamado pela sua conta.",
 "Empresa y pie de página": "Empresa e rodapé",
-"Datos legales y de contacto que se muestran en el pie de página y en /sobre-nosotros. Los campos vacíos no se muestran. El correo de soporte se edita en la pestaña General.": "Dados legais e de contato exibidos no rodapé e em /sobre-nosotros. Os campos vazios não são exibidos. O e-mail de suporte é editado na aba Geral.",
+"Datos legales y de contacto que se muestran en el pie de página y en /sobre-nosotros. Los campos vacíos no se muestran. El correo de soporte se edita en Configuración → General.": "Dados legais e de contato exibidos no rodapé e em /sobre-nosotros. Os campos vazios não são exibidos. O e-mail de suporte é editado em Configuração → Geral.",
 "Ej. NEXOVAX LLC": "Ex. NEXOVAX LLC",
 "Constituida en (jurisdicción)": "Constituída em (jurisdição)",
 "Ej. Pensilvania, Estados Unidos": "Ex. Pensilvânia, Estados Unidos",
@@ -5894,5 +5894,13 @@
   "Esperando el pago": "Aguardando o pagamento",
   "Sin pagar": "Não pago",
   "Con MonCash puedes pagar hasta {n} HTG por compra. Elige otro método o divide la compra.": "Com MonCash você pode pagar até {n} HTG por compra. Escolha outra forma ou divida a compra.",
-  "MonCash no está disponible en este momento. Elige otro método de pago.": "O MonCash não está disponível no momento. Escolha outra forma de pagamento."
+  "MonCash no está disponible en este momento. Elige otro método de pago.": "O MonCash não está disponível no momento. Escolha outra forma de pagamento.",
+  "Tienes cambios sin guardar": "Você tem alterações não salvas",
+  "Seguir editando": "Continuar editando",
+  "Salir sin guardar": "Sair sem salvar",
+  "Continuar sin guardar": "Continuar sem salvar",
+  "Guardar y continuar": "Salvar e continuar",
+  "Sin guardar: {a}.": "Não salvo: {a}.",
+  "Si sales sin guardar, esos cambios se pierden.": "Se você sair sem salvar, essas alterações serão perdidas.",
+  "Si continúas sin guardar, quedan pendientes mientras no salgas de Configuración.": "Se você continuar sem salvar, elas ficam pendentes enquanto você não sair de Configuração."
 }

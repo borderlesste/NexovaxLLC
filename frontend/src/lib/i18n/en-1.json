@@ -366,7 +366,7 @@
 "El enlace expiró o ya fue usado. Solicita uno nuevo.": "The link has expired or was already used. Request a new one.",
 "El inventario se reserva hasta que finanzas confirme el pago (plazo en Seguridad).": "Inventory is reserved until finance confirms the payment (time limit under Security).",
 "El marketplace global que conecta compradores y vendedores de todo el mundo en un solo lugar.": "The global marketplace connecting buyers and sellers from around the world in one place.",
-"El marketplace opera en una sola moneda. Los pedidos anteriores conservan su moneda original. Los impuestos se configuran por país en la pestaña Impuestos.": "The marketplace runs on a single currency. Earlier orders keep their original currency. Taxes are configured per country in the Taxes tab.",
+"El marketplace opera en una sola moneda. Los pedidos anteriores conservan su moneda original. Los impuestos se configuran por país en Configuración → Impuestos.": "The marketplace runs on a single currency. Earlier orders keep their original currency. Taxes are configured per country in Settings → Taxes.",
 "El motivo se registra en el historial.": "The reason is recorded in the history.",
 "El pedido avanza según lo programado.": "The order is progressing as scheduled.",
 "El registro de nuevos vendedores está cerrado temporalmente.": "New seller registration is temporarily closed.",

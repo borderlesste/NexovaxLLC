@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { errorMessage, get, put } from '@/lib/api';
 import { fmtDate, fmtDateTime } from '@/lib/utils';
 import { countryName, getIntlLocale, t } from '@/lib/i18n';
+import { useUnsavedChanges } from '@/lib/unsaved-changes';
 import { toCsv } from '@/lib/csv';
 import { ADMIN_PREVIEW_HASH } from '@/lib/search-analytics';
 import { PageHeader } from '@/components/layout/dashboard-shell';
@@ -64,23 +65,26 @@ function SearchSettings() {
       setWords((saved.ignoredTerms ?? []).join('\n'));
     }
   }, [saved]);
-  if (queryFailed(q)) return <QueryError q={q} className="mt-5" />;
-  if (q.isLoading || !v) return null;
   const num = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, [k]: Number(e.target.value.replace(/[^\d]/g, '')) || '' });
-  const save = async () => {
+  const ignoredTerms = words.split(/[\n,]/).map((w) => w.trim()).filter(Boolean);
+  const save = async (done?: () => void) => {
     setBusy(true);
     try {
-      const ignoredTerms = words.split(/[\n,]/).map((w) => w.trim()).filter(Boolean);
       await put('/admin/settings', { settings: { 'search.analytics': { ...v, ignoredTerms } } });
       await qc.invalidateQueries({ queryKey: ['admin-settings'] });
       await qc.invalidateQueries({ queryKey: ['admin-search-analytics'] });
       toast.success(t('Configuración guardada.'));
+      done?.();
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
     }
   };
+  const dirty = !!(v && saved) && JSON.stringify({ ...v, ignoredTerms }) !== JSON.stringify({ ...saved, ignoredTerms: saved.ignoredTerms ?? [] });
+  useUnsavedChanges({ dirty, where: [t('Ajustes de las búsquedas')], save });
+  if (queryFailed(q)) return <QueryError q={q} className="mt-5" />;
+  if (q.isLoading || !v) return null;
   return (
     <Card className="mt-5">
       <CardHeader icon={<Settings />} title={t('Ajustes de las búsquedas')} subtitle={t('Qué se registra y cuánto tiempo se guarda. Nunca se guarda quién buscó.')} />
@@ -146,7 +150,7 @@ function SearchSettings() {
         </Field>
       </div>
       <div className="flex justify-end border-t border-line p-4">
-        <Button onClick={save} disabled={busy}>{busy ? t('Guardando…') : t('Guardar cambios')}</Button>
+        <Button onClick={() => save()} disabled={busy}>{busy ? t('Guardando…') : t('Guardar cambios')}</Button>
       </div>
     </Card>
   );

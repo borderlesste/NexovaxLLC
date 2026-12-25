@@ -24,8 +24,8 @@ const check = (code: string, country: string): [string, string, string?] =>
     LEGAL: [t('Revisión de un abogado'), t('Márcala en Ajustes cuando la tengas.')],
     REHEARSAL: [t('Ensayo en una copia de la base de datos'), t('Márcala en Ajustes cuando la tengas.')],
     CARD: [t('Cobros reales con tarjeta'), t('Activa los pagos reales del procesador antes de abrir.')],
-    MONCASH: [t('Cobros reales con MonCash'), t('Pon las claves reales en el servidor y actívalo en Configuración → Pagos.'), '/admin/configuracion?tab=payments'],
-    DESTINATION: [t('Compras con destino a {c}', { c: country }), t('Añade el país en Configuración → País de entrega.'), '/admin/configuracion'],
+    MONCASH: [t('Cobros reales con MonCash'), t('Pon las claves reales en el servidor y actívalo en Configuración → Pagos.'), '/admin/configuracion/pagos'],
+    DESTINATION: [t('Compras con destino a {c}', { c: country }), t('Añade el país en Configuración → País de entrega.'), '/admin/configuracion/general'],
     HUBS: [t('Un Hub que participa y ya dijo cómo quiere cobrar'), t('Aprueba un Hub y pídele que complete Mi cuenta → Punto Hub → Cobros.')],
     STORES: [t('Una tienda con productos listos para un Hub'), t('Pon el país en preparación y pide a las tiendas que elijan el tamaño de la caja en cada producto.')],
   }) as Record<string, [string, string, string?]>)[code] ?? [code, ''];

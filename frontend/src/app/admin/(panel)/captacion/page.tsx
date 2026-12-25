@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { errorMessage, get, put } from '@/lib/api';
 import { money } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { leaveSafely, useUnsavedChanges } from '@/lib/unsaved-changes';
 import { templateGaps } from '@/lib/language-gaps';
 import { useLanguageCheck } from '@/components/admin/language-gaps';
 import { PageHeader } from '@/components/layout/dashboard-shell';
@@ -170,20 +171,22 @@ function Settings({ data, onSaved }: { data: KitResponse; onSaved: () => void })
   const setCh = (i: number, p: Partial<Channel>) => setK({ ...k, channels: k.channels.map((c, j) => (j === i ? { ...c, ...p } : c)) });
   const setStep = (i: number, p: Partial<PlanStep>) => setK({ ...k, plan: k.plan.map((x, j) => (j === i ? { ...x, ...p } : x)) });
   const setTp = (i: number, p: Partial<Template>) => setK({ ...k, templates: k.templates.map((x, j) => (j === i ? { ...x, ...p } : x)) });
-  const save = () => languages.check(templateGaps(k.templates), commit);
-  const commit = async () => {
+  const save = (done?: () => void) => languages.check(templateGaps(k.templates), () => commit(done));
+  useUnsavedChanges({ dirty: JSON.stringify(k) !== JSON.stringify(data.kit), where: [t('Captación de vendedores')], save });
+  const commit = async (done?: () => void) => {
     setBusy(true);
     try {
       await put('/admin/recruitment', { kit: k });
       toast.success(t('Captación guardada.'));
       onSaved();
+      done?.();
     } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
   };
   return (
     <>
       {languages.dialog}
       <Card>
-        <CardHeader title={t('General')} action={<Button onClick={save} loading={busy}><Save /> {t('Guardar')}</Button>} />
+        <CardHeader title={t('General')} action={<Button onClick={() => save()} loading={busy}><Save /> {t('Guardar')}</Button>} />
         <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
           <Field label={t('Página de destino')} hint={t('Ruta del sitio a la que llevan los enlaces.')}><Input value={k.landingPath} onChange={(e) => setK({ ...k, landingPath: e.target.value })} /></Field>
           <Field label={t('Campaña (utm_campaign)')}><Input value={k.campaign} onChange={(e) => setK({ ...k, campaign: e.target.value })} /></Field>
@@ -260,7 +263,7 @@ function Settings({ data, onSaved }: { data: KitResponse; onSaved: () => void })
           ))}
         </ul>
       </Card>
-      <div className="mt-5 flex justify-end"><Button onClick={save} loading={busy}><Save /> {t('Guardar')}</Button></div>
+      <div className="mt-5 flex justify-end"><Button onClick={() => save()} loading={busy}><Save /> {t('Guardar')}</Button></div>
     </>
   );
 }
@@ -275,7 +278,7 @@ export default function RecruitmentPage() {
   return (
     <>
       <PageHeader crumbs={[{ label: t('Captación de vendedores') }]} title={t('Captación de vendedores')} description={t('Prospectos con su avance real, el plan de tareas, mensajes listos para copiar y qué canal trae tiendas de verdad.')}
-        actions={<Pills value={tab} onChange={setTab} options={[{ value: 'prospects', label: t('Prospectos') }, { value: 'tasks', label: t('Tareas') }, { value: 'messages', label: t('Mensajes') }, { value: 'links', label: t('Enlaces y QR') }, { value: 'report', label: t('Informe') }, { value: 'settings', label: t('Ajustes') }]} />} />
+        actions={<Pills value={tab} onChange={(v) => v !== tab && leaveSafely(() => setTab(v))} options={[{ value: 'prospects', label: t('Prospectos') }, { value: 'tasks', label: t('Tareas') }, { value: 'messages', label: t('Mensajes') }, { value: 'links', label: t('Enlaces y QR') }, { value: 'report', label: t('Informe') }, { value: 'settings', label: t('Ajustes') }]} />} />
       {tab === 'prospects' && <Prospects data={q.data} />}
       {tab === 'tasks' && <Tasks data={q.data} onOpenMessages={() => setTab('messages')} />}
       {tab === 'messages' && <Messages data={q.data} />}

@@ -52,7 +52,7 @@ export default function CommissionsPage() {
   return (
     <>
       <PageHeader crumbs={[{ label: t('Finanzas') }, { label: t('Comisiones y payouts') }]} title={t('Comisiones y payouts')} description={t('Gestiona las comisiones del marketplace y las liquidaciones (payouts) de los vendedores.')}
-        actions={<><Button variant="secondary" onClick={exportCsv}><Download /> {t('Exportar reporte')}</Button><Button asChild><Link href="/admin/configuracion?tab=commissions"><Percent /> {t('Comisión:')}{' '}{d.commissionRate != null ? `${(d.commissionRate * 100).toFixed(1)} %` : '—'}</Link></Button></>} />
+        actions={<><Button variant="secondary" onClick={exportCsv}><Download /> {t('Exportar reporte')}</Button><Button asChild><Link href="/admin/configuracion/comisiones"><Percent /> {t('Comisión:')}{' '}{d.commissionRate != null ? `${(d.commissionRate * 100).toFixed(1)} %` : '—'}</Link></Button></>} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={t('Comisión total del mes')} value={money(d.kpis.month_commission, d.currency)} icon={<Percent />} hint={t('Pedidos pagados este mes, menos reembolsos')} />
         <StatCard label={t('Payouts pendientes')} value={money(d.kpis.payouts_pending, d.currency)} icon={<Coins />} tone="amber" hint={t('{n} retiro(s) por aprobar o liquidar', { n: d.kpis.payouts_pending_count ?? pending.length })} />

@@ -94,11 +94,32 @@ export const SECTIONS: { href: string; label: string; perm: Permission; pages?: 
   { href: '/admin/usuarios', label: 'Usuarios', perm: 'users' },
   { href: '/admin/busquedas', label: 'Búsquedas', perm: 'searchStats' },
   { href: '/admin/captacion', label: 'Captación de vendedores', perm: 'recruitment' },
-  { href: '/admin/configuracion', label: 'Configuración', perm: 'settings' },
+  {
+    href: '/admin/configuracion', label: 'Configuración', perm: 'settings', pages: [
+      { href: '/admin/configuracion/general', label: 'General' },
+      { href: '/admin/configuracion/portada', label: 'Portada' },
+      { href: '/admin/configuracion/impuestos', label: 'Impuestos' },
+      { href: '/admin/configuracion/comisiones', label: 'Comisiones' },
+      { href: '/admin/configuracion/envios', label: 'Envíos' },
+      { href: '/admin/configuracion/pagos', label: 'Pagos' },
+      { href: '/admin/configuracion/monedas', label: 'Monedas' },
+      { href: '/admin/configuracion/notificaciones', label: 'Notificaciones' },
+      { href: '/admin/configuracion/disputas', label: 'Disputas' },
+      { href: '/admin/configuracion/ayuda', label: 'Ayuda y redes' },
+      { href: '/admin/configuracion/seo', label: 'SEO' },
+      { href: '/admin/configuracion/google', label: 'Google' },
+      { href: '/admin/configuracion/seguridad', label: 'Seguridad' },
+      { href: '/admin/configuracion/roles', label: 'Roles y permisos' },
+      { href: '/admin/configuracion/verificacion', label: 'Verificación de producción' },
+    ],
+  },
   { href: '/admin/politicas', label: 'Políticas legales', perm: 'policies' },
 ];
 
-export const sectionFor = (path: string) => SECTIONS.find((s) => path === s.href || path.startsWith(s.href + '/'));
+const holds = (path: string) => (x: { href: string }) => path === x.href || path.startsWith(x.href + '/');
+export const sectionFor = (path: string) => SECTIONS.find(holds(path));
+/** The page of the menu, in the sections that have a list. */
+export const pageFor = (path: string) => sectionFor(path)?.pages?.find(holds(path));
 
 /** Plain-language summary of each staff role, shown on the "no permission" screen and in Settings → Roles. */
 export const ROLE_SCOPE: Partial<Record<Role, { can: string[]; cannot: string[] }>> = {

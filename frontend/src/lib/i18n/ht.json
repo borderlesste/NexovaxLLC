@@ -411,7 +411,7 @@
 "El enlace expiró o ya fue usado. Solicita uno nuevo.": "Lyen an ekspire oswa li te deja itilize. Mande yon lòt.",
 "El inventario se reserva hasta que finanzas confirme el pago (plazo en Seguridad).": "Envantè a rezève jiskaske finans konfime peman an (delè nan Sekirite).",
 "El marketplace global que conecta compradores y vendedores de todo el mundo en un solo lugar.": "Maketplas mondyal ki mete achtè ak machann toupatou nan mond lan nan yon sèl plas.",
-"El marketplace opera en una sola moneda. Los pedidos anteriores conservan su moneda original. Los impuestos se configuran por país en la pestaña Impuestos.": "Maketplas la mache ak yon sèl lajan. Ansyen kòmand yo kenbe lajan orijinal yo. Taks yo konfigire pa peyi nan onglè Taks.",
+"El marketplace opera en una sola moneda. Los pedidos anteriores conservan su moneda original. Los impuestos se configuran por país en Configuración → Impuestos.": "Maketplas la mache ak yon sèl lajan. Ansyen kòmand yo kenbe lajan orijinal yo. Taks yo konfigire pa peyi nan Konfigirasyon → Taks.",
 "El motivo se registra en el historial.": "Rezon an anrejistre nan istorik la.",
 "El pedido avanza según lo programado.": "Kòmand lan ap avanse jan sa te prevwa.",
 "El registro de nuevos vendedores está cerrado temporalmente.": "Enskripsyon nouvo machann fèmen pou kounye a.",
@@ -2977,7 +2977,7 @@
 "Si tienes cuenta,": "Si ou gen yon kont,",
 "para adjuntar evidencias y seguir el reporte desde tu cuenta.": "pou mete prèv epi swiv rapò a nan kont ou.",
 "Empresa y pie de página": "Konpayi ak pye paj",
-"Datos legales y de contacto que se muestran en el pie de página y en /sobre-nosotros. Los campos vacíos no se muestran. El correo de soporte se edita en la pestaña General.": "Done legal ak kontak ki parèt nan pye paj la ak sou /sobre-nosotros. Chan ki vid yo pa parèt. Imèl sipò a modifye nan onglè Jeneral la.",
+"Datos legales y de contacto que se muestran en el pie de página y en /sobre-nosotros. Los campos vacíos no se muestran. El correo de soporte se edita en Configuración → General.": "Done legal ak kontak ki parèt nan pye paj la ak sou /sobre-nosotros. Chan ki vid yo pa parèt. Imèl sipò a modifye nan Konfigirasyon → Jeneral.",
 "Ej. NEXOVAX LLC": "Egz. NEXOVAX LLC",
 "Constituida en (jurisdicción)": "Konstitye nan (jiridiksyon)",
 "Ej. Pensilvania, Estados Unidos": "Egz. Pennsylvania, Etazini",
@@ -5895,5 +5895,13 @@
   "Esperando el pago": "Ap tann peman an",
   "Sin pagar": "Pa peye",
   "Con MonCash puedes pagar hasta {n} HTG por compra. Elige otro método o divide la compra.": "Ak MonCash ou ka peye jiska {n} HTG pa acha. Chwazi yon lòt metòd oswa separe acha a.",
-  "MonCash no está disponible en este momento. Elige otro método de pago.": "MonCash pa disponib kounye a. Chwazi yon lòt metòd peman."
+  "MonCash no está disponible en este momento. Elige otro método de pago.": "MonCash pa disponib kounye a. Chwazi yon lòt metòd peman.",
+  "Tienes cambios sin guardar": "Ou gen chanjman ou poko sere",
+  "Seguir editando": "Kontinye modifye",
+  "Salir sin guardar": "Soti san sere",
+  "Continuar sin guardar": "Kontinye san sere",
+  "Guardar y continuar": "Sere epi kontinye",
+  "Sin guardar: {a}.": "Poko sere: {a}.",
+  "Si sales sin guardar, esos cambios se pierden.": "Si ou soti san sere, chanjman sa yo ap pèdi.",
+  "Si continúas sin guardar, quedan pendientes mientras no salgas de Configuración.": "Si ou kontinye san sere, yo rete an atant toutotan ou pa soti nan Konfigirasyon."
 }

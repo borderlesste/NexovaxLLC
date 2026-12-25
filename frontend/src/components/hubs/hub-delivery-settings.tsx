@@ -4,7 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 import { PackageCheck, Save } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, put } from '@/lib/api';
+import { sameValues } from '@/lib/form-merge';
 import { countryName, t } from '@/lib/i18n';
+import { useUnsavedChanges } from '@/lib/unsaved-changes';
 import { HUB_SIZES, hubSizeHint, hubSizeLabel } from '@/lib/hubs';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -22,7 +24,7 @@ export function HubDeliverySettings({ overview }: { overview: any }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => setV(forForm(d.settings)), [d.settings]);
   const numbers = (o: any) => Object.fromEntries(Object.entries(o).map(([k, x]) => [k, Number(x)]));
-  const save = async () => {
+  const save = async (done?: () => void) => {
     setBusy(true);
     try {
       // The countries and the Hubs that take part are chosen in the Piloto page: they go back as they came.
@@ -30,12 +32,14 @@ export function HubDeliverySettings({ overview }: { overview: any }) {
       await put('/admin/settings', { settings: { 'hubs.delivery': { countries, prepareCountries, pilotHubs, cardOnly, sizes: Object.fromEntries(HUB_SIZES.map((s) => [s, numbers(sizes[s])])), ...numbers(rest) } } });
       await Promise.all([qc.invalidateQueries({ queryKey: ['admin-hubs-overview'] }), qc.invalidateQueries({ queryKey: ['admin-settings'] })]);
       toast.success(t('Configuración guardada.'));
+      done?.();
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
     }
   };
+  useUnsavedChanges({ dirty: !sameValues(v, forForm(d.settings)), where: [t('Entrega en Hubs')], save });
   const fee = (s: string, k: string) => ({ value: String(v.sizes[s][k] ?? ''), onChange: (e: React.ChangeEvent<HTMLInputElement>) => setV({ ...v, sizes: { ...v.sizes, [s]: { ...v.sizes[s], [k]: e.target.value } } }) });
   const whole = (k: string, label: string, hint: string) => (
     <Field key={k} label={label} hint={`(${d.limits[k][0]}–${d.limits[k][1]})`}>
@@ -79,7 +83,7 @@ export function HubDeliverySettings({ overview }: { overview: any }) {
           {whole('photoDays', t('Días que se guardan las fotos'), t('Se cuentan desde que termina el paquete.'))}
         </div>
       </div>
-      <div className="border-t border-line px-5 py-4"><Button onClick={save} loading={busy} disabled={!d.ready} data-hub-delivery-save><Save /> {t('Guardar')}</Button></div>
+      <div className="border-t border-line px-5 py-4"><Button onClick={() => save()} loading={busy} disabled={!d.ready} data-hub-delivery-save><Save /> {t('Guardar')}</Button></div>
     </Card>
   );
 }
