@@ -366,8 +366,8 @@ withPostgres('Hub packages in PostgreSQL', () => {
       const [found] = await packages.find(p.hub.user, box.toLowerCase());
       expect(await packages.find(p.hub.user, `NX-${number}`)).toEqual([found]);
       expect(found).toMatchObject({ id: p.k.id, boxCode: box, status: 'SENT', recipient: 'Luis R.' });
-      // Neither the price nor the full name (dates left out: they hold any two digits).
-      expect(JSON.stringify({ ...found, sentAt: null })).not.toMatch(/40|Gómez/);
+      // Neither the price nor the full name (random ids and dates left out: they hold any two digits).
+      expect(JSON.stringify({ ...found, id: null, boxCode: null, sentAt: null })).not.toMatch(/40|Gómez/);
       expect(found).not.toHaveProperty('value');
 
       await expect(packages.checkIn(p.hub.user, p.k.id, { size: 'S' })).rejects.toEqual(code('HUB_BOX_PHOTO_REQUIRED'));
