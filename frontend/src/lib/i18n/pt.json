@@ -3279,7 +3279,6 @@
 "Si entraste con Google o Apple y aún no tienes contraseña, déjalo vacío.": "Se você entrou com Google ou Apple e ainda não tem senha, deixe vazio.",
 "Controles de seguridad": "Controles de segurança",
 "Correos de recuperación por hora": "E-mails de recuperação por hora",
-"Cuánto tiempo queda apartado el inventario mientras se espera una transferencia bancaria.": "Quanto tempo o estoque fica reservado enquanto se aguarda uma transferência bancária.",
 "Días de retención antes de liberar fondos": "Dias de retenção antes de liberar fundos",
 "Días que espera el dinero de un pedido entregado antes de pasar al saldo de la tienda (margen para reclamos).": "Dias que o dinheiro de um pedido entregue espera antes de passar ao saldo da loja (margem para reclamações).",
 "Entre {a} y {b}.": "Entre {a} e {b}.",
@@ -5902,5 +5901,18 @@
   "Guardar y continuar": "Salvar e continuar",
   "Sin guardar: {a}.": "Não salvo: {a}.",
   "Si sales sin guardar, esos cambios se pierden.": "Se você sair sem salvar, essas alterações serão perdidas.",
-  "Si continúas sin guardar, quedan pendientes mientras no salgas de Configuración.": "Se você continuar sem salvar, elas ficam pendentes enquanto você não sair de Configuração."
+  "Si continúas sin guardar, quedan pendientes mientras no salgas de Configuración.": "Se você continuar sem salvar, elas ficam pendentes enquanto você não sair de Configuração.",
+  "Minutos de reserva por tarjeta o PayPal": "Minutos de reserva por cartão ou PayPal",
+  "Cuánto tiempo queda apartado el inventario mientras el comprador paga. Al terminar, la compra se cierra sola y los productos vuelven a la venta.": "Quanto tempo o estoque fica reservado enquanto o comprador paga. Ao terminar, a compra se encerra sozinha e os produtos voltam à venda.",
+  "Cuánto tiempo queda apartado el inventario mientras se espera una transferencia bancaria. Al terminar, la compra se cierra sola: deja margen para que el dinero llegue.": "Quanto tempo o estoque fica reservado enquanto se espera uma transferência bancária. Ao terminar, a compra se encerra sozinha: deixe margem para o dinheiro chegar.",
+  "Se acabó el tiempo para pagar": "O tempo para pagar acabou",
+  "La compra se cerró sin recibir tu transferencia y los productos volvieron a la venta. Si no la enviaste, no la envíes ahora: vuelve a comprar desde el carrito.": "A compra foi encerrada sem recebermos sua transferência e os produtos voltaram à venda. Se você não a enviou, não envie agora: compre novamente pelo carrinho.",
+  "La compra se cerró y no se te cobró. Tus productos siguen en el carrito: puedes volver a iniciar la compra.": "A compra foi encerrada e você não foi cobrado. Seus produtos continuam no carrinho: você pode iniciar a compra novamente.",
+  "¿Ya enviaste el dinero? Escríbenos con la referencia {a} y el comprobante para completar la compra o devolvértelo.": "Já enviou o dinheiro? Escreva para nós com a referência {a} e o comprovante para concluir a compra ou devolvê-lo.",
+  "Si el pago no llega antes del {a}, la compra se cierra y los productos vuelven a la venta.": "Se o pagamento não chegar antes de {a}, a compra é encerrada e os produtos voltam à venda.",
+  "Reservado hasta: {a}": "Reservado até: {a}",
+  "Transferencias cerradas sin pago": "Transferências encerradas sem pagamento",
+  "Las últimas {a}. Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra.": "As últimas {a}. Se o dinheiro de uma chegar atrasado, encontre-a pela referência: devolva o dinheiro ou peça ao cliente que refaça a compra.",
+  "Se acabó el tiempo": "O tempo acabou",
+  "Cancelada o rechazada": "Cancelada ou rejeitada"
 }

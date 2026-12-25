@@ -1014,6 +1014,19 @@ export class AdminService {
     );
   }
 
+  /** Latest transfers closed without the money (expired, rejected or cancelled): whose it is when it arrives late. */
+  async closedTransfers() {
+    return this.db.many(
+      `select p.id, '${ORDER_PREFIX}-PAY-' || p.public_number as reference, p.expected_amount::text as amount, p.currency_code as currency, p.cancelled_at as "closedAt",
+              coalesce(up.display_name, u.email::text) as customer, u.email::text as email, p.cancelled_at >= cs.expires_at as expired
+         from public.payments p join public.checkout_sessions cs on cs.id = p.checkout_session_id
+         join public.users u on u.id = p.customer_id left join public.user_profiles up on up.user_id = u.id
+        where p.status = 'CANCELLED' and p.provider_code = 'RD_SANDBOX'${paymentsLive() ? " and p.environment = 'LIVE'" : ''}
+          and exists (select 1 from public.payment_provider_intents i where i.payment_id = p.id and i.sanitized_metadata->>'method' = 'BANK_TRANSFER')
+        order by p.cancelled_at desc nulls last limit 50`,
+    );
+  }
+
   async confirmTransfer(admin: RequestUser, paymentId: string, bankReference: string) {
     if (!bankReference?.trim()) throw badRequest('REFERENCE_REQUIRED', 'Indica la referencia bancaria recibida.');
     const orderId = await this.db.tx(async (c) => {
@@ -1059,7 +1072,7 @@ export class AdminService {
       await this.db.exec(`select public.cancel_unpaid_payment($1,'TRANSFER_NOT_RECEIVED',$2,$3)`, [paymentId, admin.id, randomUUID()], c);
       const cs = await this.db.one(`select status from public.checkout_sessions where id = $1`, [p.checkout_session_id], c);
       if (cs && !['CANCELLED', 'COMPLETED', 'EXPIRED', 'FAILED'].includes(cs.status))
-        await this.db.exec(`select public.cancel_checkout_session($1,$2,'TRANSFER_NOT_RECEIVED',null)`, [p.checkout_session_id, p.customer_id], c).catch(() => undefined);
+        await this.db.exec(`select public.cancel_checkout_session($1,$2,'TRANSFER_NOT_RECEIVED',null)`, [p.checkout_session_id, p.customer_id], c);
     });
     this.mail.fire(() => this.mail.transferRejected(paymentId, reason));
     return { ok: true };
@@ -1156,6 +1169,7 @@ export class AdminService {
       kpis: { ...k, payoutsPaid: paid!.paid, processorFees: fees!.fees, activeSellers: sellers!.active, sellersWithSales: sellers!.with_sales, avgCommissionRate: Number(k!.products) > 0 ? Number(k!.commission) / Number(k!.products) : null },
       series,
       pendingTransfers: await this.pendingTransfers(),
+      closedTransfers: await this.closedTransfers(),
       taxes: await this.taxSummary(currency, period),
     };
   }

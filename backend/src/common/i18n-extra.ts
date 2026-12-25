@@ -5,6 +5,7 @@
  */
 import { PT } from './i18n-pt';
 export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
+  "Esta compra ya se cerró y no se te cobró: se acabó el tiempo para pagarla o se canceló. Tus productos siguen en el carrito; vuelve a iniciar la compra.": ["This purchase is already closed and you were not charged: the time to pay ran out or it was cancelled. Your products are still in the cart; start the purchase again.", "Cet achat est déjà clos et vous n’avez pas été débité : le délai de paiement est écoulé ou il a été annulé. Vos produits sont toujours dans le panier ; recommencez l’achat.", "Acha sa a deja fèmen epi yo pa t pran lajan nan men ou: tan pou peye l la fini oswa li te anile. Pwodwi ou yo toujou nan panye a; rekòmanse acha a."],
   "Faltan las claves de MonCash en el servidor.": ["The MonCash keys are missing on the server.", "Les clés MonCash manquent sur le serveur.", "Kle MonCash yo manke sou sèvè a."],
   "No hay una tasa vigente del gourde (HTG): actualízala en Admin → Monedas.": ["There is no current gourde (HTG) rate: update it in Admin → Currencies.", "Il n’y a pas de taux en vigueur pour la gourde (HTG) : mettez-le à jour dans Admin → Devises.", "Pa gen yon to ki valab pou goud la (HTG): mete l ajou nan Admin → Lajan."],
   "Las compras que se retiran en un Hub se pagan con tarjeta o con MonCash.": ["Purchases collected at a Hub are paid by card or with MonCash.", "Les achats retirés dans un Hub se paient par carte ou avec MonCash.", "Acha ou pran nan yon Hub yo peye ak kat oswa ak MonCash."],

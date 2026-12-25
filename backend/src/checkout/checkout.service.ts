@@ -16,7 +16,7 @@ import { postSaleAllocation } from './sale-ledger';
 import { CouponResult, CouponsService } from '../promotions/coupons.service';
 import { AffiliatesService } from '../promotions/affiliates.service';
 import { orderRef, paymentRef } from '../common/refs';
-import { ONLINE_PAYMENT_TTL_MIN, PaymentsService } from '../payments/payments.service';
+import { MONCASH_PAYMENT_TTL_MIN, PaymentsService } from '../payments/payments.service';
 import { MailService } from '../mail/mail.service';
 import { AvailabilityService } from '../geo/availability';
 import { freeShippingPolicies, qualifiesForFreeShipping, SELLER_FREE_SHIPPING, sellerFreeShippingOption } from '../shipping/free-shipping';
@@ -583,7 +583,9 @@ export class CheckoutService {
       const currentAddress = await this.buyerAddress(userId, input.addressId, c);
       if (!currentAddress || checkoutAddressVersion(currentAddress) !== input.addressVersion) throw addressChanged();
 
-      const expiresAt = new Date(Date.now() + (input.paymentMethod === 'BANK_TRANSFER' ? security.bankTransferReserveHours * 60 : ONLINE_PAYMENT_TTL_MIN) * 60_000);
+      const reserveMinutes = input.paymentMethod === 'BANK_TRANSFER' ? security.bankTransferReserveHours * 60
+        : input.paymentMethod === 'MONCASH' ? MONCASH_PAYMENT_TTL_MIN : security.onlinePaymentReserveMinutes;
+      const expiresAt = new Date(Date.now() + reserveMinutes * 60_000);
       const sessionId: string = (await this.db.one(
         `select public.create_checkout_from_cart($1, $2, $3, $4, $5) as id`,
         [cart.id, userId, input.idempotencyKey, expiresAt, corr],
@@ -1138,7 +1140,9 @@ export class CheckoutService {
   async resultFor(checkoutId: string, userId?: string) {
     const r = await this.db.one(
       `select cs.id, cs.public_number, cs.status, pay.id as payment_id, pay.public_number as payment_number, pay.status as payment_status, pay.provider_code,
-              pay.expected_amount::text as amount, pay.currency_code, pay.order_id, o.public_number as order_number
+              pay.expected_amount::text as amount, pay.currency_code, pay.order_id, o.public_number as order_number, cs.expires_at,
+              pay.cancelled_at >= cs.expires_at as expired,
+              (select i.sanitized_metadata->>'method' from public.payment_provider_intents i where i.payment_id = pay.id order by i.sequence_number desc limit 1) as method
          from public.checkout_sessions cs
          left join public.payments pay on pay.checkout_session_id = cs.id
          left join public.orders o on o.id = pay.order_id
@@ -1159,6 +1163,10 @@ export class CheckoutService {
       currency: r.currency_code,
       orderId: r.order_id,
       orderNumber: r.order_number ? orderRef(r.order_number) : null,
+      // Until when the products are kept for this payment, and whether it was closed because that time was over.
+      reservedUntil: pendingOnline || bt ? r.expires_at : null,
+      expired: r.payment_status === 'CANCELLED' && !!r.expired,
+      closedTransferReference: r.payment_status === 'CANCELLED' && r.method === 'BANK_TRANSFER' ? paymentRef(r.payment_number) : null,
       bankTransfer: bt
         ? {
             reference: paymentRef(r.payment_number),

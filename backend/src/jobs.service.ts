@@ -215,6 +215,15 @@ export class JobsService {
     });
   }
 
+  /** Purchases left at the payment step (card, PayPal, bank transfer): their stock goes back on sale when their time is over. */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  expireUnpaidPurchases() {
+    return this.run('expireUnpaidPurchases', 30, async () => {
+      const r = await this.payments.expireAbandoned();
+      return r.released || r.paid || r.failed ? `Unpaid purchases: ${r.released} released, ${r.paid} were paid, ${r.failed} to retry` : null;
+    });
+  }
+
   /** Carrier tracking safety net (webhooks are the primary channel). Test keys have no real carrier tracking. */
   @Cron(CronExpression.EVERY_30_MINUTES)
   pollTracking() {

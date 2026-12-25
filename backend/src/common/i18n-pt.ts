@@ -372,6 +372,7 @@ export const PT: Record<string, string> = {
   "El pago no corresponde a PayPal.": "O pagamento não corresponde ao PayPal.",
   "El pago con tarjeta se está procesando. Espera unos segundos.": "O pagamento com cartão está sendo processado. Aguarde alguns segundos.",
   "PayPal rechazó el método de pago. Elige otro método en PayPal.": "O PayPal recusou a forma de pagamento. Escolha outra forma no PayPal.",
+  "Esta compra ya se cerró y no se te cobró: se acabó el tiempo para pagarla o se canceló. Tus productos siguen en el carrito; vuelve a iniciar la compra.": "Esta compra já foi encerrada e você não foi cobrado: o tempo para pagar acabou ou ela foi cancelada. Seus produtos continuam no carrinho; inicie a compra novamente.",
   "PayPal no pudo procesar la operación.": "O PayPal não conseguiu processar a operação.",
   "PayPal no respondió. Inténtalo de nuevo.": "O PayPal não respondeu. Tente novamente.",
   "Firma de webhook inválida.": "Assinatura de webhook inválida.",

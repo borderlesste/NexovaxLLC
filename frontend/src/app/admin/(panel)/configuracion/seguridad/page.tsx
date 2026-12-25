@@ -8,7 +8,8 @@ import { SettingsPage, useSettingsForm } from '@/components/admin/settings/setti
 /** Ranges enforced by the API (backend/src/common/security-controls.ts). */
 const SECURITY_FIELDS = [
   ['payoutHoldDays', 'Días de retención antes de liberar fondos', 'Días que espera el dinero de un pedido entregado antes de pasar al saldo de la tienda (margen para reclamos).', 1, 90],
-  ['bankTransferReserveHours', 'Horas de reserva por transferencia', 'Cuánto tiempo queda apartado el inventario mientras se espera una transferencia bancaria.', 1, 72],
+  ['onlinePaymentReserveMinutes', 'Minutos de reserva por tarjeta o PayPal', 'Cuánto tiempo queda apartado el inventario mientras el comprador paga. Al terminar, la compra se cierra sola y los productos vuelven a la venta.', 15, 120],
+  ['bankTransferReserveHours', 'Horas de reserva por transferencia', 'Cuánto tiempo queda apartado el inventario mientras se espera una transferencia bancaria. Al terminar, la compra se cierra sola: deja margen para que el dinero llegue.', 1, 168],
   ['bankTransferMaxOpenOrders', 'Transferencias abiertas por comprador', 'Máximo de pedidos por transferencia sin confirmar que puede tener una misma cuenta.', 1, 20],
   ['passwordRecoveryPerHour', 'Correos de recuperación por hora', 'Máximo de correos para restablecer la contraseña que recibe una cuenta en una hora.', 1, 10],
   ['identityDocRetentionDays', 'Días que se guardan los documentos de identidad', 'Tras aprobar o rechazar una solicitud de «Identidad verificada», sus archivos se borran pasado este plazo. El registro de la decisión se conserva.', 7, 180],

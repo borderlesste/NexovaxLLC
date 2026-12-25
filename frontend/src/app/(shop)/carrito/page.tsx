@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { ApiError, del, errorMessage, get, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { guestCart, useGuestCart } from '@/lib/guest-cart';
-import { money } from '@/lib/utils';
+import { fmtDateTime, money } from '@/lib/utils';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { Button } from '@/components/ui/button';
 import { Empty, PageLoader } from '@/components/ui/misc';
@@ -80,6 +80,7 @@ export default function CartPage() {
                   ? t('Tu carrito está reservado para ese pago. Si aún no enviaste la transferencia, cancélala para modificar el carrito.')
                   : t('Tu carrito está reservado para ese pago. Complétalo o cancélalo para modificar el carrito.')
                 : t('El pago se está procesando. Podrás modificar el carrito cuando se confirme.')}
+              {pp.cancellable && pp.expiresAt && <> {t('Reservado hasta: {a}', { a: fmtDateTime(pp.expiresAt) })}</>}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

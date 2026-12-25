@@ -3241,7 +3241,6 @@
 "Si entraste con Google o Apple y aún no tienes contraseña, déjalo vacío.": "Si vous vous êtes connecté avec Google ou Apple et n’avez pas encore de mot de passe, laissez ce champ vide.",
 "Controles de seguridad": "Contrôles de sécurité",
 "Correos de recuperación por hora": "E-mails de récupération par heure",
-"Cuánto tiempo queda apartado el inventario mientras se espera una transferencia bancaria.": "Durée pendant laquelle le stock reste réservé en attendant un virement bancaire.",
 "Días de retención antes de liberar fondos": "Jours de rétention avant de libérer les fonds",
 "Días que espera el dinero de un pedido entregado antes de pasar al saldo de la tienda (margen para reclamos).": "Jours pendant lesquels l’argent d’une commande livrée attend avant d’arriver au solde de la boutique (délai pour les réclamations).",
 "Entre {a} y {b}.": "Entre {a} et {b}.",
@@ -5903,5 +5902,18 @@
   "Guardar y continuar": "Enregistrer et continuer",
   "Sin guardar: {a}.": "Non enregistré : {a}.",
   "Si sales sin guardar, esos cambios se pierden.": "Si vous quittez sans enregistrer, ces modifications seront perdues.",
-  "Si continúas sin guardar, quedan pendientes mientras no salgas de Configuración.": "Si vous continuez sans enregistrer, elles restent en attente tant que vous ne quittez pas Configuration."
+  "Si continúas sin guardar, quedan pendientes mientras no salgas de Configuración.": "Si vous continuez sans enregistrer, elles restent en attente tant que vous ne quittez pas Configuration.",
+  "Minutos de reserva por tarjeta o PayPal": "Minutes de réservation par carte ou PayPal",
+  "Cuánto tiempo queda apartado el inventario mientras el comprador paga. Al terminar, la compra se cierra sola y los productos vuelven a la venta.": "Durée pendant laquelle le stock est réservé pendant que l’acheteur paie. À la fin, l’achat se clôt tout seul et les produits sont remis en vente.",
+  "Cuánto tiempo queda apartado el inventario mientras se espera una transferencia bancaria. Al terminar, la compra se cierra sola: deja margen para que el dinero llegue.": "Durée pendant laquelle le stock est réservé en attendant un virement bancaire. À la fin, l’achat se clôt tout seul : laissez à l’argent le temps d’arriver.",
+  "Se acabó el tiempo para pagar": "Le délai de paiement est écoulé",
+  "La compra se cerró sin recibir tu transferencia y los productos volvieron a la venta. Si no la enviaste, no la envíes ahora: vuelve a comprar desde el carrito.": "L’achat a été clos sans que votre virement soit reçu et les produits sont de nouveau en vente. Si vous ne l’avez pas envoyé, ne l’envoyez pas maintenant : recommencez l’achat depuis le panier.",
+  "La compra se cerró y no se te cobró. Tus productos siguen en el carrito: puedes volver a iniciar la compra.": "L’achat a été clos et vous n’avez pas été débité. Vos produits sont toujours dans le panier : vous pouvez recommencer l’achat.",
+  "¿Ya enviaste el dinero? Escríbenos con la referencia {a} y el comprobante para completar la compra o devolvértelo.": "Vous avez déjà envoyé l’argent ? Écrivez-nous avec la référence {a} et le justificatif pour finaliser l’achat ou vous le rendre.",
+  "Si el pago no llega antes del {a}, la compra se cierra y los productos vuelven a la venta.": "Si le paiement n’arrive pas avant le {a}, l’achat est clos et les produits sont remis en vente.",
+  "Reservado hasta: {a}": "Réservé jusqu’au : {a}",
+  "Transferencias cerradas sin pago": "Virements clos sans paiement",
+  "Las últimas {a}. Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra.": "Les {a} derniers. Si l’argent de l’un d’eux arrive en retard, retrouvez-le par sa référence : rendez l’argent ou demandez au client de refaire l’achat.",
+  "Se acabó el tiempo": "Délai écoulé",
+  "Cancelada o rechazada": "Annulé ou refusé"
 }

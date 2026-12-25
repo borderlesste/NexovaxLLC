@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CheckCircle2, Clock, Copy, Landmark, Package, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { get, post } from '@/lib/api';
-import { money } from '@/lib/utils';
+import { fmtDateTime, money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ErrorBox, PageLoader } from '@/components/ui/misc';
 import { getLocale, t } from '@/lib/i18n';
@@ -41,8 +41,9 @@ export default function ConfirmationPage({ params }: { params: Promise<{ id: str
       <div className="mx-auto max-w-2xl px-4 py-12">
         <div className="card p-8 text-center" data-payment-failed>
           <XCircle className="mx-auto size-16 text-red-500" />
-          <h1 className="mt-4 text-3xl font-extrabold">{t('No se pudo completar el pago')}</h1>
-          <p className="mt-2 text-muted">{t('El procesador rechazó el pago y no se te cobró. Tus productos siguen en el carrito: puedes intentarlo de nuevo con otro medio de pago.')}</p>
+          <h1 className="mt-4 text-3xl font-extrabold">{r.expired ? t('Se acabó el tiempo para pagar') : t('No se pudo completar el pago')}</h1>
+          <p className="mt-2 text-muted">{r.closedTransferReference ? t('La compra se cerró sin recibir tu transferencia y los productos volvieron a la venta. Si no la enviaste, no la envíes ahora: vuelve a comprar desde el carrito.') : r.expired ? t('La compra se cerró y no se te cobró. Tus productos siguen en el carrito: puedes volver a iniciar la compra.') : t('El procesador rechazó el pago y no se te cobró. Tus productos siguen en el carrito: puedes intentarlo de nuevo con otro medio de pago.')}</p>
+          {r.closedTransferReference && <p className="mt-3 text-sm font-semibold">{t('¿Ya enviaste el dinero? Escríbenos con la referencia {a} y el comprobante para completar la compra o devolvértelo.', { a: r.closedTransferReference })} <Link href="/ayuda/reportar" className="text-brand-600 underline">{t('Contactar soporte')}</Link></p>}
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Button asChild><Link href="/carrito">{t('Volver al carrito')}</Link></Button>
             <Button variant="outline" asChild><Link href="/catalogo">{t('Seguir comprando')}</Link></Button>
@@ -66,6 +67,7 @@ export default function ConfirmationPage({ params }: { params: Promise<{ id: str
                 : t('Estamos confirmando tu pago con el procesador. Esta página se actualizará automáticamente.')}
         </p>
         <p className="mt-4 text-2xl font-extrabold">{money(r.amount, r.currency)}</p>
+        {!paid && r.reservedUntil && <p className="mt-2 text-sm font-semibold" data-reserved-until>{t('Si el pago no llega antes del {a}, la compra se cierra y los productos vuelven a la venta.', { a: fmtDateTime(r.reservedUntil) })}</p>}
         {r.bankTransfer && (
           <div className="mt-6 rounded-xl border border-line bg-surface p-5 text-left text-sm">
             <p className="mb-3 flex items-center gap-2 font-bold"><Landmark className="size-5 text-brand-600" /> {t('Datos para la transferencia')}</p>

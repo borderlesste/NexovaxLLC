@@ -73,7 +73,7 @@ export class StripeService {
    */
   async cancelIntent(id: string): Promise<Stripe.PaymentIntent> {
     try {
-      return await this.stripe.paymentIntents.cancel(id, undefined, { idempotencyKey: `nx-pi-cancel-${id}` });
+      return await this.stripe.paymentIntents.cancel(id, { cancellation_reason: 'abandoned' }, { idempotencyKey: `nx-pi-cancel-${id}` });
     } catch (e: any) {
       this.logger.warn(`Stripe cancel ${id}: ${e?.message}`);
       return this.retrieveIntent(id);

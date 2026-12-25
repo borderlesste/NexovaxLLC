@@ -37,7 +37,7 @@ const RESEND_URL = 'https://api.resend.com/emails';
 const loc = (v: unknown): Locale => (v === 'es' || v === 'en' || v === 'fr' || v === 'ht' || v === 'pt' ? v : mailRuntime.locale);
 /** Picks the Spanish or English variant. */
 /** Sent even with "Notificaciones por email" off: account access, bank details to pay, account deletion, the code to collect a package. */
-const ESSENTIAL = /^(EMAIL_VERIFICATION|PASSWORD_RECOVERY|BANK_TRANSFER_PENDING|ACCOUNT_DELET|SELLER_TEAM_INVITATION|SUPPORT_GUEST_REQUEST|ORDER_HUB_)/;
+const ESSENTIAL = /^(EMAIL_VERIFICATION|PASSWORD_RECOVERY|BANK_TRANSFER_PENDING|BANK_TRANSFER_EXPIRED|ACCOUNT_DELET|SELLER_TEAM_INVITATION|SUPPORT_GUEST_REQUEST|ORDER_HUB_)/;
 /** Sender shows the marketplace name from Configuración, keeping the verified address. */
 const senderFrom = () => {
   const addr = /<([^>]+)>/.exec(config.mailFrom)?.[1] ?? config.mailFrom;
@@ -487,7 +487,8 @@ export class MailService {
 
   /** Bank-transfer instructions right after checkout. */
   async transferInstructions(paymentId: string, bt: { reference: string; bank: string; accountName: string; accountNumber: string; routingOrSwift?: string | null; iban?: string | null; instructions: string; instructionsEn?: string | null; instructionsFr?: string | null; instructionsHt?: string | null; instructionsPt?: string | null }) {
-    const pay = await this.db.one(`select p.customer_id, p.expected_amount::text as amount, p.currency_code from public.payments p where p.id = $1`, [paymentId]);
+    const pay = await this.db.one(`select p.customer_id, p.expected_amount::text as amount, p.currency_code, round(extract(epoch from cs.expires_at - p.created_at) / 3600)::int as hours
+         from public.payments p join public.checkout_sessions cs on cs.id = p.checkout_session_id where p.id = $1`, [paymentId]);
     if (!pay) return;
     const u = await this.userContact(pay.customer_id);
     if (!u) return;
@@ -503,6 +504,12 @@ export class MailService {
     ];
     if (bt.routingOrSwift) details.push(['Routing / SWIFT', esc(bt.routingOrSwift)]);
     if (bt.iban) details.push(['IBAN', esc(bt.iban)]);
+    const h = Math.max(1, pay.hours);
+    const deadline = t(`Guardamos tus productos durante ${h} h. Si el dinero no llega en ese tiempo, la compra se cierra.`,
+      `We keep your products for ${h} h. If the money does not arrive in that time, the purchase is closed.`,
+      `Nous gardons vos produits pendant ${h} h. Si l’argent n’arrive pas dans ce délai, l’achat est clos.`,
+      `N ap kenbe pwodwi ou yo pandan ${h} è. Si lajan an pa rive nan tan sa a, acha a ap fèmen.`,
+      `Guardamos seus produtos por ${h} h. Se o dinheiro não chegar nesse prazo, a compra é encerrada.`);
     const es = bt.instructions;
     const instructions = t(es, bt.instructionsEn || es, bt.instructionsFr || es, bt.instructionsHt || es, bt.instructionsPt || es);
     await this.send({
@@ -521,9 +528,56 @@ export class MailService {
           p(t(`Hola ${esc(u.name)}, para confirmar tu compra realiza una transferencia por el monto exacto e incluye la referencia.`,
               `Hi ${esc(u.name)}, to confirm your purchase send a bank transfer for the exact amount and include the reference.`, `Bonjour ${esc(u.name)}, pour confirmer votre achat, effectuez un virement bancaire du montant exact en indiquant la référence.`, `Bonjou ${esc(u.name)}, pou konfime acha ou fè yon transfè labank pou montan egzak la epi mete referans lan.`, `Olá ${esc(u.name)}, para confirmar sua compra faça uma transferência do valor exato e inclua a referência.`)) +
           rows(details) +
+          p(`<b>${esc(deadline)}</b>`) +
           p(esc(instructions)),
         cta: { label: t('Ver mis pedidos', 'View my orders', 'Voir mes commandes', 'Wè kòmand mwen yo', 'Ver meus pedidos'), url: `${webUrl()}/cuenta/pedidos` },
-        text: `${t('Transfiere', 'Transfer', 'Virement', 'Transfè', 'Transfira')} ${amount} → ${bt.bank}, ${bt.accountNumber} (${bt.accountName}). ${t('Referencia', 'Reference', 'Référence', 'Referans', 'Referência')}: ${bt.reference}. ${instructions}`,
+        text: `${t('Transfiere', 'Transfer', 'Virement', 'Transfè', 'Transfira')} ${amount} → ${bt.bank}, ${bt.accountNumber} (${bt.accountName}). ${t('Referencia', 'Reference', 'Référence', 'Referans', 'Referência')}: ${bt.reference}. ${deadline} ${instructions}`,
+      }),
+    });
+  }
+
+  /** The time for the transfer is over: the purchase was closed and its products are on sale again. */
+  async transferExpired(paymentId: string) {
+    const pay = await this.db.one(`select customer_id, public_number, expected_amount::text as amount, currency_code from public.payments where id = $1 and status = 'CANCELLED'`, [paymentId]);
+    if (!pay) return;
+    const u = await this.userContact(pay.customer_id);
+    if (!u) return;
+    const l = u.locale;
+    const t = tr(l);
+    const ref = paymentRef(pay.public_number);
+    const amount = `<b>${esc(money(pay.amount, pay.currency_code, l))}</b>`;
+    const sent = t(`Si ya enviaste la transferencia, escríbenos con la referencia ${ref} y el comprobante: buscaremos tu dinero para completar la compra o devolvértelo.`,
+      `If you already sent the transfer, write to us with reference ${ref} and the receipt: we will look for your money to complete the purchase or return it to you.`,
+      `Si vous avez déjà envoyé le virement, écrivez-nous avec la référence ${ref} et le justificatif : nous chercherons votre argent pour finaliser l’achat ou vous le rendre.`,
+      `Si ou te deja voye transfè a, ekri nou ak referans ${ref} epi resi a: n ap chèche lajan ou pou nou fini acha a oswa remèt ou li.`,
+      `Se você já enviou a transferência, escreva para nós com a referência ${ref} e o comprovante: vamos localizar seu dinheiro para concluir a compra ou devolvê-lo.`);
+    const again = t('Si no la enviaste, no la envíes ahora: tus productos siguen en el carrito y puedes volver a comprar.',
+      'If you did not send it, do not send it now: your products are still in the cart and you can buy again.',
+      'Si vous ne l’avez pas envoyé, ne l’envoyez pas maintenant : vos produits sont toujours dans le panier et vous pouvez recommencer l’achat.',
+      'Si ou pa t voye l, pa voye l kounye a: pwodwi ou yo toujou nan panye a epi ou ka achte ankò.',
+      'Se você não a enviou, não envie agora: seus produtos continuam no carrinho e você pode comprar novamente.');
+    await this.send({
+      template: 'BANK_TRANSFER_EXPIRED',
+      dedupeKey: `transfer-expired:${paymentId}`,
+      to: u.email,
+      userId: pay.customer_id,
+      entityType: 'PAYMENT',
+      entityId: paymentId,
+      message: layout({
+        locale: l,
+        subject: t(`Se acabó el tiempo para tu transferencia ${ref}`, `Time ran out for your transfer ${ref}`, `Le délai de votre virement ${ref} est écoulé`, `Tan pou transfè ou ${ref} fini`, `O prazo da sua transferência ${ref} terminou`),
+        preheader: t('No recibimos el dinero a tiempo y la compra se cerró.', 'We did not receive the money in time and the purchase was closed.', 'Nous n’avons pas reçu l’argent à temps et l’achat a été clos.', 'Nou pa t resevwa lajan an a tan epi acha a fèmen.', 'Não recebemos o dinheiro a tempo e a compra foi encerrada.'),
+        title: t('Tu compra se cerró', 'Your purchase was closed', 'Votre achat a été clos', 'Acha ou fèmen', 'Sua compra foi encerrada'),
+        body:
+          p(t(`Hola ${esc(u.name)}, no recibimos a tiempo la transferencia de ${amount} (referencia ${ref}), por lo que la compra se cerró y los productos volvieron a la venta.`,
+              `Hi ${esc(u.name)}, we did not receive the transfer of ${amount} (reference ${ref}) in time, so the purchase was closed and the products are on sale again.`,
+              `Bonjour ${esc(u.name)}, nous n’avons pas reçu à temps le virement de ${amount} (référence ${ref}) ; l’achat a donc été clos et les produits sont de nouveau en vente.`,
+              `Bonjou ${esc(u.name)}, nou pa t resevwa transfè ${amount} (referans ${ref}) a tan, kidonk acha a fèmen epi pwodwi yo retounen nan vant.`,
+              `Olá ${esc(u.name)}, não recebemos a tempo a transferência de ${amount} (referência ${ref}), por isso a compra foi encerrada e os produtos voltaram à venda.`)) +
+          p(`<b>${sent}</b>`) +
+          p(again),
+        cta: { label: t('Contactar soporte', 'Contact support', 'Contacter le support', 'Kontakte sipò', 'Falar com o suporte'), url: `${webUrl()}/ayuda/reportar` },
+        text: `${ref}: ${sent} ${again}`,
       }),
     });
   }

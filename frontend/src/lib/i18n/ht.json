@@ -3241,7 +3241,6 @@
 "Si entraste con Google o Apple y aún no tienes contraseña, déjalo vacío.": "Si ou te konekte ak Google oswa Apple epi ou poko gen modpas, kite l vid.",
 "Controles de seguridad": "Kontwòl sekirite",
 "Correos de recuperación por hora": "Imèl rekiperasyon pa èdtan",
-"Cuánto tiempo queda apartado el inventario mientras se espera una transferencia bancaria.": "Konbyen tan envantè a rete rezève pandan n ap tann yon transfè labank.",
 "Días de retención antes de liberar fondos": "Jou kenbe anvan lage lajan",
 "Días que espera el dinero de un pedido entregado antes de pasar al saldo de la tienda (margen para reclamos).": "Jou lajan yon kòmand ki livre tann anvan l ale nan balans boutik la (tan pou reklamasyon).",
 "Entre {a} y {b}.": "Ant {a} ak {b}.",
@@ -5903,5 +5902,18 @@
   "Guardar y continuar": "Sere epi kontinye",
   "Sin guardar: {a}.": "Poko sere: {a}.",
   "Si sales sin guardar, esos cambios se pierden.": "Si ou soti san sere, chanjman sa yo ap pèdi.",
-  "Si continúas sin guardar, quedan pendientes mientras no salgas de Configuración.": "Si ou kontinye san sere, yo rete an atant toutotan ou pa soti nan Konfigirasyon."
+  "Si continúas sin guardar, quedan pendientes mientras no salgas de Configuración.": "Si ou kontinye san sere, yo rete an atant toutotan ou pa soti nan Konfigirasyon.",
+  "Minutos de reserva por tarjeta o PayPal": "Minit rezèvasyon pou kat oswa PayPal",
+  "Cuánto tiempo queda apartado el inventario mientras el comprador paga. Al terminar, la compra se cierra sola y los productos vuelven a la venta.": "Konbyen tan envantè a rezève pandan achtè a ap peye. Lè tan an fini, acha a fèmen poukont li epi pwodwi yo retounen nan vant.",
+  "Cuánto tiempo queda apartado el inventario mientras se espera una transferencia bancaria. Al terminar, la compra se cierra sola: deja margen para que el dinero llegue.": "Konbyen tan envantè a rezève pandan n ap tann yon transfè labank. Lè tan an fini, acha a fèmen poukont li: kite ase tan pou lajan an rive.",
+  "Se acabó el tiempo para pagar": "Tan pou peye a fini",
+  "La compra se cerró sin recibir tu transferencia y los productos volvieron a la venta. Si no la enviaste, no la envíes ahora: vuelve a comprar desde el carrito.": "Acha a fèmen san nou pa resevwa transfè ou epi pwodwi yo retounen nan vant. Si ou pa t voye l, pa voye l kounye a: achte ankò apati panye a.",
+  "La compra se cerró y no se te cobró. Tus productos siguen en el carrito: puedes volver a iniciar la compra.": "Acha a fèmen epi yo pa t pran lajan nan men ou. Pwodwi ou yo toujou nan panye a: ou ka rekòmanse acha a.",
+  "¿Ya enviaste el dinero? Escríbenos con la referencia {a} y el comprobante para completar la compra o devolvértelo.": "Ou te deja voye lajan an? Ekri nou ak referans {a} epi resi a pou nou fini acha a oswa remèt ou li.",
+  "Si el pago no llega antes del {a}, la compra se cierra y los productos vuelven a la venta.": "Si peman an pa rive anvan {a}, acha a ap fèmen epi pwodwi yo ap retounen nan vant.",
+  "Reservado hasta: {a}": "Rezève jiska: {a}",
+  "Transferencias cerradas sin pago": "Transfè ki fèmen san peman",
+  "Las últimas {a}. Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra.": "{a} dènye yo. Si lajan youn rive an reta, chèche l ak referans li: remèt lajan an oswa mande kliyan an refè acha a.",
+  "Se acabó el tiempo": "Tan an fini",
+  "Cancelada o rechazada": "Anile oswa rejte"
 }

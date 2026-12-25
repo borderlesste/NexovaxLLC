@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { CheckoutService } from '../src/checkout/checkout.service';
 import { SELLER_FREE_SHIPPING } from '../src/shipping/free-shipping';
 import { ShippingService } from '../src/shipping/shipping.service';
+import { DEFAULT_SECURITY_CONTROLS } from '../src/common/security-controls';
 import { DEFAULT_FX_RATES, FxRateSettings } from '../src/fx/fx-settings';
 
 // Checkout validates restrictions with the confirmed address country (NX-GEO-001 §5).
@@ -90,7 +91,7 @@ describe('checkout address version', () => {
     };
     // Same surface the checkout uses from SettingsService: get(key) and the marketplace currency.
     const settings = {
-      get: jest.fn(async (key: string) => (key === 'fx.rates' ? fxRates : undefined)),
+      get: jest.fn(async (key: string): Promise<any> => (key === 'fx.rates' ? fxRates : key === 'security.controls' ? DEFAULT_SECURITY_CONTROLS : undefined)),
       currency: jest.fn(async () => 'USD'),
     };
     const svc = new CheckoutService(db as any, settings as any, carts as any, {} as any,

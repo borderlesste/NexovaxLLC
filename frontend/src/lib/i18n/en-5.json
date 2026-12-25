@@ -619,7 +619,6 @@
 "Si entraste con Google o Apple y aún no tienes contraseña, déjalo vacío.": "If you signed in with Google or Apple and don’t have a password yet, leave it blank.",
 "Controles de seguridad": "Security controls",
 "Correos de recuperación por hora": "Recovery e-mails per hour",
-"Cuánto tiempo queda apartado el inventario mientras se espera una transferencia bancaria.": "How long inventory stays reserved while waiting for a bank transfer.",
 "Días de retención antes de liberar fondos": "Hold days before releasing funds",
 "Días que espera el dinero de un pedido entregado antes de pasar al saldo de la tienda (margen para reclamos).": "Days the money from a delivered order waits before reaching the store balance (time for claims).",
 "Entre {a} y {b}.": "Between {a} and {b}.",
@@ -3242,5 +3241,18 @@
   "Guardar y continuar": "Save and continue",
   "Sin guardar: {a}.": "Not saved: {a}.",
   "Si sales sin guardar, esos cambios se pierden.": "If you leave without saving, those changes are lost.",
-  "Si continúas sin guardar, quedan pendientes mientras no salgas de Configuración.": "If you continue without saving, they stay pending until you leave Settings."
+  "Si continúas sin guardar, quedan pendientes mientras no salgas de Configuración.": "If you continue without saving, they stay pending until you leave Settings.",
+  "Minutos de reserva por tarjeta o PayPal": "Reservation minutes for card or PayPal",
+  "Cuánto tiempo queda apartado el inventario mientras el comprador paga. Al terminar, la compra se cierra sola y los productos vuelven a la venta.": "How long the stock is held while the buyer pays. When it ends, the purchase closes by itself and the products go back on sale.",
+  "Cuánto tiempo queda apartado el inventario mientras se espera una transferencia bancaria. Al terminar, la compra se cierra sola: deja margen para que el dinero llegue.": "How long the stock is held while waiting for a bank transfer. When it ends, the purchase closes by itself: leave enough time for the money to arrive.",
+  "Se acabó el tiempo para pagar": "The time to pay ran out",
+  "La compra se cerró sin recibir tu transferencia y los productos volvieron a la venta. Si no la enviaste, no la envíes ahora: vuelve a comprar desde el carrito.": "The purchase was closed without receiving your transfer and the products are on sale again. If you did not send it, do not send it now: buy again from the cart.",
+  "La compra se cerró y no se te cobró. Tus productos siguen en el carrito: puedes volver a iniciar la compra.": "The purchase was closed and you were not charged. Your products are still in the cart: you can start the purchase again.",
+  "¿Ya enviaste el dinero? Escríbenos con la referencia {a} y el comprobante para completar la compra o devolvértelo.": "Already sent the money? Write to us with reference {a} and the receipt so we can complete the purchase or return it to you.",
+  "Si el pago no llega antes del {a}, la compra se cierra y los productos vuelven a la venta.": "If the payment does not arrive before {a}, the purchase is closed and the products go back on sale.",
+  "Reservado hasta: {a}": "Reserved until: {a}",
+  "Transferencias cerradas sin pago": "Transfers closed without payment",
+  "Las últimas {a}. Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra.": "The latest {a}. If the money for one arrives late, find it by its reference: return the money or ask the customer to buy again.",
+  "Se acabó el tiempo": "Time ran out",
+  "Cancelada o rechazada": "Cancelled or rejected"
 }

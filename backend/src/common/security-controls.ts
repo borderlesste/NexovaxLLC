@@ -5,6 +5,8 @@
 export interface SecurityControls {
   /** Days a delivered order's seller funds stay pending before they can be paid out (dispute window). */
   payoutHoldDays: number;
+  /** Minutes an unpaid card or PayPal purchase keeps its inventory reserved. */
+  onlinePaymentReserveMinutes: number;
   /** Hours an unpaid bank-transfer order keeps its inventory reserved. */
   bankTransferReserveHours: number;
   /** Most unpaid bank-transfer orders one buyer may have open at once. */
@@ -55,7 +57,8 @@ export interface SecurityControls {
 
 export const SECURITY_CONTROL_LIMITS: Record<keyof SecurityControls, [min: number, max: number, def: number]> = {
   payoutHoldDays: [1, 90, 7],
-  bankTransferReserveHours: [1, 72, 24],
+  onlinePaymentReserveMinutes: [15, 120, 30],
+  bankTransferReserveHours: [1, 168, 24],
   bankTransferMaxOpenOrders: [1, 20, 3],
   passwordRecoveryPerHour: [1, 10, 3],
   identityDocRetentionDays: [7, 180, 30],

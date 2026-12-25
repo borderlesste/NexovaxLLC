@@ -19,10 +19,15 @@ import { paymentsLive } from '../common/live-orders';
 
 export type ProviderCode = 'STRIPE' | 'PAYPAL' | 'MONCASH' | 'RD_SANDBOX';
 
-/** Card/PayPal payments are short-lived; bank transfers keep the reservation longer. */
-export const ONLINE_PAYMENT_TTL_MIN = 30;
+/** Minutes an unpaid MonCash purchase stays open. Cards, PayPal and transfers: Admin → Configuración → Seguridad. */
+export const MONCASH_PAYMENT_TTL_MIN = 30;
 
 const UNPAID = ['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD'];
+/** Closed without ever being paid. */
+const CLOSED = ['CANCELLED', 'EXPIRED', 'FAILED'];
+/** Hours past its deadline from which a purchase that still can't be closed is reported to Sentry. */
+const STUCK_HOURS = 6;
+const paymentExpired = () => conflict('PAYMENT_EXPIRED', 'Esta compra ya se cerró y no se te cobró: se acabó el tiempo para pagarla o se canceló. Tus productos siguen en el carrito; vuelve a iniciar la compra.');
 
 /** SQL: payment `p` is a bank transfer (its latest provider intent says so). */
 export const BANK_TRANSFER_SQL = `exists (select 1 from public.payment_provider_intents bi where bi.payment_id = p.id and bi.sanitized_metadata->>'method' = 'BANK_TRANSFER')`;
@@ -166,6 +171,7 @@ export class PaymentsService {
       return { status: 'PAID', orderId };
     }
     if (pi.status === 'processing') return { status: 'PROCESSING' };
+    if (pi.status === 'canceled') throw paymentExpired();
     const err = pi.last_payment_error;
     throw new AppError(
       err?.code === 'card_declined' ? 'CARD_DECLINED' : 'PAYMENT_NOT_COMPLETED',
@@ -181,6 +187,8 @@ export class PaymentsService {
     if (p.provider_code !== 'PAYPAL' || !p.external_intent_id) throw conflict('PAYMENT_PROVIDER_MISMATCH', 'El pago no corresponde a PayPal.');
     if (p.status === 'PAID') return { status: 'PAID', orderId: p.order_id };
     let order = await this.paypal.getOrder(p.external_intent_id);
+    // Approved after its time was over: the stock may be someone else's, so the money is not taken at all.
+    if (order.status === 'APPROVED' && CLOSED.includes(p.status)) throw paymentExpired();
     if (order.status === 'APPROVED') order = await this.paypal.captureOrder(p.external_intent_id, p.id);
     const capture = order?.purchase_units?.[0]?.payments?.captures?.[0];
     if (capture?.status === 'PENDING') {
@@ -237,7 +245,7 @@ export class PaymentsService {
     if (!found) {
       if (['CANCELLED', 'EXPIRED', 'FAILED'].includes(row.payment_status)) return { status: 'CLOSED' };
       // The address to pay stopped working long ago and nobody paid: the stock and the cart are released.
-      if (!UNPAID.includes(row.payment_status) || Date.now() - row.created_at.getTime() < ONLINE_PAYMENT_TTL_MIN * 60_000) return { status: 'PENDING' };
+      if (!UNPAID.includes(row.payment_status) || Date.now() - row.created_at.getTime() < MONCASH_PAYMENT_TTL_MIN * 60_000) return { status: 'PENDING' };
       await this.cancelLocally({ id: row.payment_id, customer_id: row.customer_id, checkout_session_id: row.checkout_session_id }, 'PAYMENT_EXPIRED');
       return { status: 'CLOSED' };
     }
@@ -364,9 +372,18 @@ export class PaymentsService {
     }
     if (p.provider_code === 'PAYPAL' && p.external_intent_id) {
       // Unknown provider state: never cancel locally on a guess (PayPal may be capturing right now).
-      const order = await this.paypal.getOrder(p.external_intent_id).catch(() => null);
+      // An order PayPal no longer has (404) can't be captured any more: it is safe to close.
+      const order = await this.paypal.getOrder(p.external_intent_id).catch((e) =>
+        e instanceof AppError && (e.details as any)?.status === 404 && p.environment === this.paypal.environment ? { status: 'GONE' } : null);
       if (!order) throw conflict('PAYMENT_CANCEL_FAILED', 'No se pudo confirmar el estado del pago con PayPal. Inténtalo de nuevo.');
-      if (order.status === 'COMPLETED' || order.status === 'APPROVED') return this.capturePaypal(checkoutId, p.customer_id);
+      if (order.status === 'COMPLETED' || order.status === 'APPROVED') {
+        try {
+          return await this.capturePaypal(checkoutId, p.customer_id);
+        } catch (e) {
+          // PayPal refused the buyer's payment method: nothing was charged, the purchase is closed.
+          if (!(e instanceof AppError) || e.code !== 'PAYMENT_DECLINED') throw e;
+        }
+      }
     }
     if (p.provider_code === 'MONCASH') {
       // MonCash can't cancel a payment: it is closed here once MonCash says nobody paid it. If the money comes later, it is returned.
@@ -385,8 +402,47 @@ export class PaymentsService {
       await this.db.exec(`select public.cancel_unpaid_payment($1,$2,$3,$4)`, [p.id, reason, p.customer_id, randomUUID()], c);
       const cs = await this.db.one(`select status from public.checkout_sessions where id = $1`, [p.checkout_session_id], c);
       if (cs && !['CANCELLED', 'COMPLETED', 'EXPIRED', 'FAILED'].includes(cs.status))
-        await this.db.exec(`select public.cancel_checkout_session($1,$2,$3,null)`, [p.checkout_session_id, p.customer_id, reason], c).catch(() => undefined);
+        await this.db.exec(`select public.cancel_checkout_session($1,$2,$3,null)`, [p.checkout_session_id, p.customer_id, reason], c);
     });
+  }
+
+  private readonly reportedStuck = new Set<string>();
+  /**
+   * Purchases left at the payment step whose time is over (`checkout_sessions.expires_at`): the payment is closed at
+   * the provider first and only then the stock, the coupon and the cart are released. `expire_checkout_sessions` can't do it: the
+   * database doesn't know whether Stripe or PayPal took the money. One that turns out to be paid becomes its order; one the
+   * provider is still clearing (PROCESSING) keeps its stock. MonCash purchases close in `checkPendingMoncash`.
+   */
+  async expireAbandoned(limit = 200) {
+    const rows = await this.db.many<{ id: string; payment_id: string; transfer: boolean; stuck: boolean }>(
+      `select cs.id, p.id as payment_id, ${BANK_TRANSFER_SQL} as transfer, cs.expires_at < now() - make_interval(hours => $2) as stuck
+         from public.checkout_sessions cs join public.payments p on p.checkout_session_id = cs.id
+        where cs.status = 'PAYMENT_PENDING' and cs.expires_at <= now()
+          and p.status in ('REQUIRES_ACTION','REQUIRES_PAYMENT_METHOD') and p.provider_code in ('STRIPE','PAYPAL','RD_SANDBOX')
+        order by cs.expires_at limit $1`,
+      [limit, STUCK_HOURS],
+    );
+    const out = { released: 0, paid: 0, failed: 0 };
+    for (const r of rows) {
+      try {
+        const res = await this.cancelPending(r.id, null, 'PAYMENT_EXPIRED');
+        if (res.status === 'PAID') out.paid++;
+        else if (res.status === 'CANCELLED') {
+          out.released++;
+          // The buyer may have sent the money already: they have to know, with the reference.
+          if (r.transfer) this.mail.fire(() => this.mail.transferExpired(r.payment_id));
+        }
+      } catch (e: any) {
+        // Unknown state at the provider: the stock stays reserved and the next round asks again.
+        out.failed++;
+        this.logger.warn(`expire ${r.id}: ${e?.message ?? e}`);
+        if (r.stuck && !this.reportedStuck.has(r.id)) {
+          this.reportedStuck.add(r.id);
+          Sentry.captureException(e, { tags: { area: 'checkout-expiry' }, extra: { checkoutId: r.id } });
+        }
+      }
+    }
+    return out;
   }
 
   /** Provider accepted the payment but hasn't cleared it yet: keep the reservation, wait for the webhook. */
@@ -423,7 +479,7 @@ export class PaymentsService {
    * Releases abandoned payments of a buyer so the cart can be edited again: unpaid card/PayPal/MonCash
    * payments, simulated (sandbox) card payments and, once real payments are live, any TEST
    * payment. A pending bank transfer is kept (the buyer may already have sent the money): the
-   * buyer cancels it explicitly from the cart, or it expires.
+   * buyer cancels it explicitly from the cart, or it expires (`expireAbandoned`).
    *
    * A new checkout passes `scope`: it only replaces attempts that already existed when it started
    * (`createdBefore`, database clock) and never the attempt of its own idempotency key, so a twin
@@ -516,7 +572,8 @@ export class PaymentsService {
         if (!own || (event.type === 'payment_intent.payment_failed' && own.status !== 'PROCESSING')) return false;
         if (!['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD', 'PROCESSING', 'AUTHORIZED'].includes(own.status)) return false;
         await this.cancelLocally(own, event.type === 'payment_intent.canceled' ? 'PROVIDER_CANCELLED' : 'PROVIDER_DECLINED');
-        await this.paymentFailedNotice(own.customer_id, own.id, 'tarjeta');
+        // «abandoned»: we closed it (the buyer left or the time was over), no card was declined.
+        if (o.cancellation_reason !== 'abandoned') await this.paymentFailedNotice(own.customer_id, own.id, 'tarjeta');
         return true;
       }
       case 'charge.refunded': {
