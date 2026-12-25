@@ -126,9 +126,9 @@ export default function CategoriesAdminPage() {
             <Field label={t('Categoría padre')}><Select value={dlg.parentId} onChange={(e) => setDlg({ ...dlg, parentId: e.target.value })}><option value="">{t('— Categoría principal —')}</option>{roots.filter((r: any) => r.id !== dlg.id).map((r: any) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></Field>
             <Field label={t('Estado')}><Select value={dlg.status} onChange={(e) => setDlg({ ...dlg, status: e.target.value })}><option value="ACTIVE">{t('Activa')}</option><option value="INACTIVE">{t('Inactiva')}</option></Select></Field>
             <Field label={t('Orden')}><Input rule="integer" inputMode="numeric" value={dlg.sortOrder} onChange={(e) => setDlg({ ...dlg, sortOrder: e.target.value.replace(/\D/g, '') })} /></Field>
-            <Field label={t('Categoría fiscal')} hint={t('Valor por defecto de los productos de esta categoría. Cada vendedor puede cambiarlo en su producto.')}>
+            <Field label={t('Categoría fiscal')} hint={dlg.taxClass === 'CLOTHING' ? t('Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».') : t('Valor por defecto de los productos de esta categoría. Cada vendedor puede cambiarlo en su producto.')}>
               <Select value={dlg.taxClass} onChange={(e) => setDlg({ ...dlg, taxClass: e.target.value })}>
-                <option value="STANDARD">{t('General (tasa normal)')}</option><option value="REDUCED">{t('Reducida')}</option><option value="EXEMPT">{t('Exenta (sin impuesto)')}</option>
+                <option value="STANDARD">{t('General (tasa normal)')}</option><option value="CLOTHING">{t('Ropa (regla de cada estado)')}</option><option value="REDUCED">{t('Reducida')}</option><option value="EXEMPT">{t('Exenta (sin impuesto)')}</option>
               </Select>
             </Field>
           </div>

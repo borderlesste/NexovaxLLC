@@ -3254,5 +3254,7 @@
   "Transferencias cerradas sin pago": "Transfers closed without payment",
   "Las últimas {a}. Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra.": "The latest {a}. If the money for one arrives late, find it by its reference: return the money or ask the customer to buy again.",
   "Se acabó el tiempo": "Time ran out",
-  "Cancelada o rechazada": "Cancelled or rejected"
+  "Cancelada o rechazada": "Cancelled or rejected",
+"Ropa (regla de cada estado)": "Clothing (each state's rule)",
+"Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».": "For everyday clothing and shoes. With Stripe Tax, the rule of each state applies: some don't tax them. In other countries they pay the standard rate. Formal, sports and fur clothing goes under “Standard”."
 }

@@ -53,6 +53,7 @@ import { PaypalService } from '../payments/paypal.service';
 import { paymentsLive, realOrder, TEST_PENDING } from '../common/live-orders';
 import { inPreviousWindow, inWindow, orderRefunds, orderSellerNetExpr, sellerNetExpr, sellerOrderRefunds, soldOrder, soldSellerOrder } from '../common/sales-sql';
 import { merchantStores } from '../catalog/google-merchant';
+import type { TaxClass } from '../tax/tax-calc';
 
 export type ProductSuspensionAction = 'SUSPEND' | 'REACTIVATE';
 /** States of a published product: the only ones a suspension can start from, and the only ones that go back to ACTIVE after it. */
@@ -671,7 +672,7 @@ export class AdminService {
     return rows.map((r: any) => ({ id: r.id, parentId: r.parent_id, name: r.name, slug: r.slug, status: r.status, sortOrder: r.sort_order, taxClass: r.tax_class, updatedAt: r.updated_at, children: r.children, products: r.products }));
   }
 
-  async saveCategory(input: { id?: string; name: string; parentId?: string | null; status?: 'ACTIVE' | 'INACTIVE'; sortOrder?: number; description?: string; taxClass?: 'STANDARD' | 'REDUCED' | 'EXEMPT' }) {
+  async saveCategory(input: { id?: string; name: string; parentId?: string | null; status?: 'ACTIVE' | 'INACTIVE'; sortOrder?: number; description?: string; taxClass?: TaxClass }) {
     invalidateCached('catalog:categories');
     const slugBase = slugify(input.name, 60);
     return this.db.tx(async (c) => {

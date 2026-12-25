@@ -25,11 +25,12 @@ export interface StripeTaxAddress {
   country_code: string;
 }
 
-/** Stripe tax codes: general tangible goods, nontaxable, shipping. */
+/** Stripe tax codes: general tangible goods, nontaxable, clothing and footwear, shipping. */
 const TAX_CODE: Record<TaxClass | 'SHIPPING', string> = {
   STANDARD: 'txcd_99999999',
   REDUCED: 'txcd_99999999',
   EXEMPT: 'txcd_00000000',
+  CLOTHING: 'txcd_30011000',
   SHIPPING: 'txcd_92010001',
 };
 

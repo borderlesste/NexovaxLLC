@@ -17,6 +17,7 @@ import { OrdersService } from '../orders/orders.service';
 import { ShippingService } from '../shipping/shipping.service';
 import { OnboardingDto } from '../seller/seller.controller';
 import type { ProductSuspensionAction, SellerAdminAction } from './admin.service';
+import { TAX_CLASSES, type TaxClass } from '../tax/tax-calc';
 
 export class AttributeOptionDto {
   @IsOptional() @Matches(/^[a-z0-9_]{1,40}$/, { message: 'El código de la opción solo puede contener minúsculas, números y guiones bajos.' }) value?: string;
@@ -75,7 +76,7 @@ export class CategoryDto {
   @IsOptional() @IsIn(['ACTIVE', 'INACTIVE']) status?: 'ACTIVE' | 'INACTIVE';
   @IsOptional() @ToNumber() @IsInt({ message: 'El orden debe ser un número entero.' }) @Min(0) @Max(100000) sortOrder?: number;
   @IsOptional() @IsCleanText(0, 500) description?: string;
-  @IsOptional() @IsIn(['STANDARD', 'REDUCED', 'EXEMPT'], { message: 'Categoría fiscal inválida.' }) taxClass?: 'STANDARD' | 'REDUCED' | 'EXEMPT';
+  @IsOptional() @IsIn(TAX_CLASSES, { message: 'Categoría fiscal inválida.' }) taxClass?: TaxClass;
 }
 export class PayoutActionDto {
   @IsIn(['APPROVE', 'MARK_PAID', 'FAIL', 'CANCEL']) action: 'APPROVE' | 'MARK_PAID' | 'FAIL' | 'CANCEL';

@@ -5915,5 +5915,7 @@
   "Transferencias cerradas sin pago": "Virements clos sans paiement",
   "Las últimas {a}. Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra.": "Les {a} derniers. Si l’argent de l’un d’eux arrive en retard, retrouvez-le par sa référence : rendez l’argent ou demandez au client de refaire l’achat.",
   "Se acabó el tiempo": "Délai écoulé",
-  "Cancelada o rechazada": "Annulé ou refusé"
+  "Cancelada o rechazada": "Annulé ou refusé",
+"Ropa (regla de cada estado)": "Vêtements (règle de chaque État)",
+"Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».": "Pour les vêtements et chaussures de tous les jours. Avec Stripe Tax, la règle de chaque État s’applique : certains ne les taxent pas. Dans les autres pays, ils paient le taux normal. Les vêtements habillés, de sport et en fourrure vont dans « Normale »."
 }

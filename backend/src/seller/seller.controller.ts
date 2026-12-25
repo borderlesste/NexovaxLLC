@@ -24,6 +24,7 @@ import { ProductTranslationsService } from '../catalog/product-translations.serv
 import { PRODUCT_AI_LOCALES, PRODUCT_AI_MAX_IMAGE_BYTES, PRODUCT_AI_MAX_IMAGES, ProductAiService } from './product-ai.service';
 import { ProductVideoService } from './product-video.service';
 import { PRODUCT_VIDEO_TYPES } from './product-video';
+import { TAX_CLASSES, type TaxClass } from '../tax/tax-calc';
 
 const PHONE = /^\+?[0-9][0-9 ().-]{5,47}$/;
 const upload = { limits: { fileSize: 8 * 1024 * 1024, files: 8, fields: 10, parts: 20 } };
@@ -160,7 +161,7 @@ export class ProductDto {
   @IsCleanText(3, 140) title: string;
   @IsUUID() categoryId: string;
   /** Null inherits the category tax class, omission preserves the current override. */
-  @IsOptional() @IsIn(['STANDARD', 'REDUCED', 'EXEMPT'], { message: 'Categoría fiscal inválida.' }) taxClass?: 'STANDARD' | 'REDUCED' | 'EXEMPT' | null;
+  @IsOptional() @IsIn(TAX_CLASSES, { message: 'Categoría fiscal inválida.' }) taxClass?: TaxClass | null;
   @IsOptional() @IsIn(['NEW', 'USED']) condition?: 'NEW' | 'USED' | null;
   @IsOptional() @IsCleanMultiline(0, 3000) sizeGuide?: string | null;
   @IsOptional() @IsBusinessName(1, 60) brandName?: string | null;

@@ -31,6 +31,7 @@ import { SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
 import { TaxFormsService } from './tax-forms.service';
 import { ADJUSTMENT_BATCH, SellerBalanceService } from './seller-balance.service';
 import { HAITI_WALLETS, HaitiWallet, haitianPhone, isHaitiWallet, openHaitiWallets } from '../payments/moncash-settings';
+import type { TaxClass } from '../tax/tax-calc';
 
 type EntityType = 'INDIVIDUAL' | 'SOLE_PROPRIETOR' | 'COMPANY' | 'PARTNERSHIP' | 'NONPROFIT' | 'OTHER';
 
@@ -85,7 +86,7 @@ export interface VariantInput {
 export interface ProductInput {
   title: string;
   categoryId: string;
-  taxClass?: 'STANDARD' | 'REDUCED' | 'EXEMPT' | null;
+  taxClass?: TaxClass | null;
   condition?: 'NEW' | 'USED' | null;
   sizeGuide?: string | null;
   brandName?: string | null;

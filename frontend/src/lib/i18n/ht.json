@@ -5915,5 +5915,7 @@
   "Transferencias cerradas sin pago": "Transfè ki fèmen san peman",
   "Las últimas {a}. Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra.": "{a} dènye yo. Si lajan youn rive an reta, chèche l ak referans li: remèt lajan an oswa mande kliyan an refè acha a.",
   "Se acabó el tiempo": "Tan an fini",
-  "Cancelada o rechazada": "Anile oswa rejte"
+  "Cancelada o rechazada": "Anile oswa rejte",
+"Ropa (regla de cada estado)": "Rad (règ chak eta)",
+"Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».": "Pou rad ak soulye pou chak jou. Ak Stripe Tax, se règ chak eta ki aplike: gen kèk ki pa mete taks sou yo. Nan lòt peyi yo, yo peye to nòmal la. Rad seremoni, rad espò ak rad an fouri ale nan «Jeneral»."
 }

@@ -41,6 +41,27 @@ describe('Stripe Tax', () => {
     expect(p.shipping_cost).toEqual({ amount: 699, tax_behavior: 'exclusive', tax_code: 'txcd_92010001' });
   });
 
+  it('sends each tax class with its own Stripe code', async () => {
+    const created: any[] = [];
+    const stripe: any = {
+      enabled: true,
+      api: { tax: { calculations: {
+        create: async (p: any) => { created.push(p); return { id: 'taxcalc_3' }; },
+        listLineItems: async function* () { yield { reference: 'shirt', amount_tax: 0 }; },
+      } } },
+    };
+    const svc = new StripeTaxService({} as any, stripe);
+    await svc.calculate('USD', { country_code: 'US', region: 'PA', postal_code: '17101' }, [
+      { reference: 'shirt', amount: 2000n, taxClass: 'CLOTHING' },
+      { reference: 'bag', amount: 3000n, taxClass: 'STANDARD' },
+      { reference: 'free', amount: 1000n, taxClass: 'EXEMPT' },
+      { reference: 'none', amount: 1000n },
+    ]);
+    expect(created[0].line_items.map((l: any) => [l.reference, l.tax_code])).toEqual([
+      ['shirt', 'txcd_30011000'], ['bag', 'txcd_99999999'], ['free', 'txcd_00000000'], ['none', 'txcd_99999999'],
+    ]);
+  });
+
   it('adds up the shipping of several sellers and splits its tax back', async () => {
     const created: any[] = [];
     const stripe: any = {
