@@ -24,6 +24,7 @@ const check = (code: string, country: string): [string, string, string?] =>
     LEGAL: [t('Revisión de un abogado'), t('Márcala en Ajustes cuando la tengas.')],
     REHEARSAL: [t('Ensayo en una copia de la base de datos'), t('Márcala en Ajustes cuando la tengas.')],
     CARD: [t('Cobros reales con tarjeta'), t('Activa los pagos reales del procesador antes de abrir.')],
+    MONCASH: [t('Cobros reales con MonCash'), t('Pon las claves reales en el servidor y actívalo en Configuración → Pagos.'), '/admin/configuracion?tab=payments'],
     DESTINATION: [t('Compras con destino a {c}', { c: country }), t('Añade el país en Configuración → País de entrega.'), '/admin/configuracion'],
     HUBS: [t('Un Hub que participa y ya dijo cómo quiere cobrar'), t('Aprueba un Hub y pídele que complete Mi cuenta → Punto Hub → Cobros.')],
     STORES: [t('Una tienda con productos listos para un Hub'), t('Pon el país en preparación y pide a las tiendas que elijan el tamaño de la caja en cada producto.')],
@@ -93,7 +94,7 @@ export function HubPilot({ overview }: { overview: any }) {
                 })}
               </ul>
               <div className="mt-4 space-y-1 border-t border-line pt-4 text-sm text-muted">
-                <p>{p.cardOnly ? t('Las compras que se retiran en un Hub se pagan solo con tarjeta.') : t('Las compras que se retiran en un Hub se pueden pagar con cualquier método activo.')}</p>
+                <p>{p.cardOnly ? country === 'HT' ? t('Las compras que se retiran en un Hub se pagan con tarjeta o con MonCash.') : t('Las compras que se retiran en un Hub se pagan solo con tarjeta.') : t('Las compras que se retiran en un Hub se pueden pagar con cualquier método activo.')}</p>
                 <p data-hub-pilot-tax>{!p.tax ? t('{c} no tiene impuesto configurado. Confírmalo con tu contador antes de abrir.', { c: name })
                   : p.tax.onFee ? t('{tax}: se cobra también sobre la tarifa del Hub.', { tax: p.tax.provider === 'STRIPE_TAX' ? 'Stripe Tax' : `${p.tax.name} ${num(p.tax.percent)} %` })
                     : t('{tax}: no se cobra sobre la tarifa del Hub.', { tax: `${p.tax.name} ${num(p.tax.percent)} %` })}</p>

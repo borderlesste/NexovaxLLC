@@ -3,19 +3,20 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, BadgeCheck, Check, Coins, Layers, LayoutGrid, Lock, Package, RotateCcw, Settings, Shield, ShoppingCart, Users, UserCog, DollarSign, X, Scale, FileText, Search, Megaphone, Wallet, Landmark, CircleCheckBig, FileStack, Warehouse } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Check, Coins, Layers, LayoutGrid, Lock, Package, RotateCcw, Settings, Shield, ShoppingCart, Users, UserCog, DollarSign, X, Scale, FileText, Search, Megaphone, Wallet, Landmark, CircleCheckBig, FileStack, Smartphone, Warehouse } from 'lucide-react';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { PageLoader, Empty } from '@/components/ui/misc';
 import { Button } from '@/components/ui/button';
 import { useAuth, type Role } from '@/lib/auth';
 import { ApiError, MFA_REQUIRED_EVENT, get } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { useMoncashStatus } from '@/lib/moncash';
 import { ROLE_SCOPE, SECTIONS, roleList, sectionFor } from '@/lib/permissions';
 
 const ICONS: Record<string, any> = {
   '/admin/dashboard': LayoutGrid, '/admin/productos': Package, '/admin/pedidos': ShoppingCart, '/admin/categorias': Layers,
   '/admin/identidad': BadgeCheck, '/admin/vendedores': Users, '/admin/hubs': Warehouse, '/admin/moderacion': Shield, '/admin/reportes': AlertTriangle, '/admin/devoluciones': RotateCcw,
-  '/admin/finanzas': DollarSign, '/admin/incidencias-pago': Scale, '/admin/comisiones': Coins, '/admin/solicitudes': Wallet, '/admin/pagados': CircleCheckBig, '/admin/referencias-bancarias': Landmark, '/admin/pagos-lote': FileStack, '/admin/usuarios': UserCog, '/admin/busquedas': Search, '/admin/captacion': Megaphone, '/admin/configuracion': Settings, '/admin/politicas': FileText,
+  '/admin/finanzas': DollarSign, '/admin/incidencias-pago': Scale, '/admin/pagos-moncash': Smartphone, '/admin/comisiones': Coins, '/admin/solicitudes': Wallet, '/admin/pagados': CircleCheckBig, '/admin/referencias-bancarias': Landmark, '/admin/pagos-lote': FileStack, '/admin/usuarios': UserCog, '/admin/busquedas': Search, '/admin/captacion': Megaphone, '/admin/configuracion': Settings, '/admin/politicas': FileText,
 };
 
 /** Shown while the API asks for the second factor: says why and opens the code / set-up dialog. */
@@ -82,6 +83,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const incidents = useQuery({ queryKey: ['payment-incidents-count'], queryFn: () => get<{ open: number }>('/admin/payment-incidents/count'), enabled: isAdmin, refetchInterval: 60_000 });
   const chatReports = useQuery({ queryKey: ['chat-reports-count'], queryFn: () => get<{ open: number }>('/admin/chat-reports/count'), enabled: isStaff && can('moderation'), refetchInterval: 60_000 });
   const returns = useQuery({ queryKey: ['admin-returns-count'], queryFn: () => get('/admin/returns?status=REFUND_PENDING'), enabled: isAdmin, refetchInterval: 60_000 });
+  // MonCash has its section only once the server has its keys.
+  const moncash = useMoncashStatus(isAdmin);
   if (loading || !session || !me) return <PageLoader />;
   if (!isStaff) return <div className="mx-auto max-w-lg py-20"><Empty icon={<Shield />} title={t('Acceso restringido')} description={t('Esta sección es solo para el equipo del marketplace.')} /></div>;
   const a = dash.data?.attention;
@@ -96,11 +99,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     '/admin/devoluciones': (isAdmin ? returns.data?.counts?.refund_pending : a?.returns_pending) || null,
     '/admin/finanzas': a?.transfers_pending || null,
     '/admin/incidencias-pago': incidents.data?.open || null,
+    '/admin/pagos-moncash': moncash.data?.toReturn || null,
     '/admin/comisiones': (a?.payout_accounts_pending ?? 0) + (a?.affiliates_payable ?? 0) || null,
     '/admin/solicitudes': a?.payouts_pending || null,
     '/admin/usuarios': deletions.data?.length || null,
   };
-  const nav = SECTIONS.filter((x) => can(x.perm)).map((x) => ({ href: x.href, label: t(x.label), icon: ICONS[x.href], badge: badges[x.href] ?? null }));
+  const nav = SECTIONS.filter((x) => can(x.perm) && (x.href !== '/admin/pagos-moncash' || !!moncash.data?.configured || !!moncash.data?.toReturn)).map((x) => ({ href: x.href, label: t(x.label), icon: ICONS[x.href], badge: badges[x.href] ?? null }));
   const section = sectionFor(pathname);
   const allowed = !section || can(section.perm);
   const needsMfa = dash.error instanceof ApiError && dash.error.code === 'MFA_REQUIRED';

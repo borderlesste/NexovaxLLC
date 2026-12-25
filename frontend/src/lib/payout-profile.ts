@@ -1,4 +1,5 @@
 import { countryName, t } from './i18n';
+import { HAITI_WALLETS } from './moncash';
 
 export type PayoutProfile = { method: string; paypalEmail: string | null; bank: Record<string, any> | null };
 
@@ -10,7 +11,7 @@ export const WALLETS: Record<string, { label: string; account: string; hint: str
   SKRILL: { label: 'Skrill', account: 'Correo de tu cuenta Skrill', hint: 'Recibes en tu monedero Skrill.' },
 };
 
-export const payoutMethodLabel = (m?: string | null) => (m === 'PAYPAL' ? 'PayPal' : m === 'BANK' ? t('Transferencia bancaria') : WALLETS[m ?? '']?.label ?? m ?? '—');
+export const payoutMethodLabel = (m?: string | null) => (m === 'PAYPAL' ? 'PayPal' : m === 'BANK' ? t('Transferencia bancaria') : (WALLETS[m ?? ''] ?? HAITI_WALLETS[m ?? ''])?.label ?? m ?? '—');
 
 /** Where the money of an affiliate or of a Hub goes, in one line. Accounts show their last digits only. */
 export const payoutDestination = (p: PayoutProfile) =>

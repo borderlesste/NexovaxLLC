@@ -92,6 +92,7 @@ export default function ConfirmationPage({ params }: { params: Promise<{ id: str
           ) : (
             <Button asChild><Link href="/cuenta/pedidos">{t('Ir a mis pedidos')}</Link></Button>
           )}
+          {!paid && r.provider === 'MONCASH' && <Button variant="outline" asChild><Link href="/checkout/moncash">{t('Pagar en MonCash')}</Link></Button>}
           <Button variant="outline" asChild><Link href="/catalogo">{t('Seguir comprando')}</Link></Button>
         </div>
       </div>

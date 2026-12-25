@@ -30,6 +30,7 @@ import { GoogleEditor } from '@/components/admin/google-editor';
 import { ProductTranslationEditor } from '@/components/admin/product-translation-editor';
 import { ProductAiEditor } from '@/components/admin/product-ai-editor';
 import { FxRatesEditor } from '@/components/admin/fx-rates-editor';
+import { MoncashSettingsCard, moncashToSave } from '@/components/admin/moncash-settings';
 import { AffiliatePayoutSettingsCard } from '@/components/admin/affiliate-payout-settings';
 import { SellerBalanceSettingsCard } from '@/components/admin/seller-balance-settings';
 import { TaxFormsSettingsCard } from '@/components/admin/tax-forms-settings';
@@ -244,11 +245,13 @@ export default function SettingsPage() {
       // Amounts are edited as text (so decimals can be typed) and sent as numbers.
       if (Array.isArray(changed['shipping.rates']))
         changed['shipping.rates'] = (changed['shipping.rates'] as any[]).map((x) => ({ ...x, amount: Number(x.amount || 0), estimated_days: Number(x.estimated_days || 0) }));
+      if (changed['payments.moncash']) changed['payments.moncash'] = moncashToSave(changed['payments.moncash']);
       const r = await put('/admin/settings', { settings: changed, commissionRate });
       base.current = { settings: s, rate }; // what was sent; anything typed meanwhile is kept
       qc.setQueryData(['admin-settings'], r);
       qc.invalidateQueries({ queryKey: ['public-config'] });
       qc.invalidateQueries({ queryKey: ['geo-context'] });
+      if (changed['payments.moncash'] || changed['fx.rates']) qc.invalidateQueries({ queryKey: ['admin-moncash-status'] });
       toast.success(t('Configuración guardada. Cada cambio queda versionado y auditado.'));
       if (changed['marketplace.currency'] || changed['marketplace.locale']) setTimeout(() => window.location.reload(), 600);
     } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
@@ -459,6 +462,7 @@ export default function SettingsPage() {
             </>
           )}
           {tab === 'payments' && (
+            <>
             <Card>
               <CardHeader icon={<Landmark />} title={t('Transferencia bancaria')} subtitle={t('Datos que reciben los compradores que pagan por transferencia.')} />
               <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
@@ -477,6 +481,8 @@ export default function SettingsPage() {
                 ))}
               </div>
             </Card>
+            <MoncashSettingsCard value={s['payments.moncash']} base={s['marketplace.currency']} onChange={(v) => set('payments.moncash', v)} />
+            </>
           )}
           {tab === 'currencies' && <FxRatesEditor value={s['fx.rates']} onChange={(v) => set('fx.rates', v)} />}
           {tab === 'home' && <><HomeLayoutEditor value={s['home.layout']} defaults={d.homeLayoutDefaults} onChange={(v) => set('home.layout', v)} /><FlashDealsAdmin /></>}

@@ -369,7 +369,8 @@ export class OrdersService {
       ? null
       : scope.kind === 'seller'
         ? { status: payment.status, paidAt: payment.paid_at }
-        : { number: paymentRef(payment.public_number), status: payment.status, method: payment.meta?.method ?? 'CARD', brand: payment.meta?.brand, last4: payment.meta?.last4, paidAt: payment.paid_at };
+        : { number: paymentRef(payment.public_number), status: payment.status, method: payment.meta?.method ?? 'CARD', brand: payment.meta?.brand, last4: payment.meta?.last4, paidAt: payment.paid_at,
+            amountHtg: payment.meta?.amountHtg }; // MonCash: what was charged in gourdes
     return {
       id: o.id,
       number: orderRef(o.number),

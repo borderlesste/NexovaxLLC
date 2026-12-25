@@ -11,6 +11,7 @@ import { countryName, t } from '@/lib/i18n';
 import { cityLine } from '@/components/shop/geo-fields';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
+import { paymentLabel } from '@/lib/moncash';
 import { cn, fmtDateTime, money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/badge';
@@ -105,7 +106,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
             {order.shippingAddress && !noDelivery && (
               <p className="flex items-start gap-2"><MapPin className="mt-0.5 size-4 shrink-0 text-muted" /><span>{t('Dirección de entrega:')}<br /><span className="text-muted">{order.shippingAddress.line1}{order.shippingAddress.line2 ? `, ${order.shippingAddress.line2}` : ''} · {cityLine(order.shippingAddress)}</span></span></p>
             )}
-            <p className="flex items-center gap-2"><CreditCard className="size-4 text-muted" /> {t('Pago:')}{' '}<b>{!order.payment?.method ? (order.payment?.status === 'PAID' ? t('Pagado') : t('Pendiente')) : order.payment.method === 'BANK_TRANSFER' ? t('Transferencia bancaria') : order.payment.method === 'PAYPAL' ? 'PayPal' : order.payment.brand ? `${order.payment.brand} •••• ${order.payment.last4}` : t('Tarjeta')}</b></p>
+            <p className="flex items-center gap-2"><CreditCard className="size-4 text-muted" /> {t('Pago:')}{' '}<b>{paymentLabel(order.payment)}</b></p>
             <p className="flex items-center gap-2">{t('Estado:')}{' '}<StatusBadge status={order.lifecycleStatus === 'CANCELLED' ? 'CANCELLED' : order.status === 'PAID' ? 'PAID' : order.fulfillmentStatus === 'DELIVERED' ? 'DELIVERED' : order.fulfillmentStatus} /></p>
           </div>
         </div>

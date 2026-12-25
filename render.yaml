@@ -38,6 +38,8 @@ services:
         value: LIVE
       - key: PAYPAL_ENV
         value: live
+      - key: MONCASH_ENV
+        value: live
       # Public URLs: web on Vercel and this API (custom domain or https://nexovax-api.onrender.com/api).
       - key: WEB_URL
         sync: false
@@ -70,6 +72,10 @@ services:
       - key: PAYPAL_CLIENT_SECRET
         sync: false
       - key: PAYPAL_WEBHOOK_ID
+        sync: false
+      - key: MONCASH_CLIENT_ID
+        sync: false
+      - key: MONCASH_CLIENT_SECRET
         sync: false
       - key: SHIPPO_API_KEY
         sync: false

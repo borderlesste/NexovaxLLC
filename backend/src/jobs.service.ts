@@ -21,6 +21,7 @@ import { DataRetentionService } from './account/data-retention.service';
 import { ProductTranslationsService } from './catalog/product-translations.service';
 import { FxRatesService } from './fx/fx-rates.service';
 import { ProcessorPayoutsService } from './payments/processor-payouts.service';
+import { PaymentsService } from './payments/payments.service';
 import { ProcessorFeesService } from './payments/processor-fees.service';
 import { CommissionInvoicesService } from './admin/commission-invoices.service';
 import { SellerBalanceService } from './seller/seller-balance.service';
@@ -67,7 +68,17 @@ export class JobsService {
     private readonly hubs: HubsService,
     private readonly hubPackages: HubPackagesService,
     private readonly hubMoney: HubMoneyService,
+    private readonly payments: PaymentsService,
   ) {}
+
+  /** MonCash sends no signed notice of a payment: the API asks about the ones that are waiting. */
+  @Cron(CronExpression.EVERY_MINUTE)
+  checkMoncash() {
+    return this.run('checkMoncash', 5, async () => {
+      const r = await this.payments.checkPendingMoncash();
+      return r.paid || r.toReturn || r.failed ? `MonCash payments: ${r.paid} paid, ${r.toReturn} to return, ${r.failed} without an answer` : null;
+    });
+  }
 
   /** Product videos whose upload was started but never finished leave Storage. */
   @Cron(CronExpression.EVERY_HOUR)

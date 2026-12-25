@@ -49,7 +49,10 @@ export const HUB_ATTENTION = (k: string, days: string, money: boolean) => `(${mo
 export const LIVE_FILE = (f: string) => `${f}.deleted_at is null and (${f}.purge_after is null or ${f}.purge_after > now())`;
 
 /** Shown at checkout and sent back when another method is tried. */
+/** `cardOnly`: the refund goes back the way the money came, without anybody's bank data. MonCash does too (it is only offered in its countries). */
+export const HUB_PAYMENT_METHODS = ['CARD', 'MONCASH'];
 export const HUB_CARD_ONLY = 'Las compras que se retiran en un Hub se pagan con tarjeta.';
+export const HUB_CARD_OR_MONCASH = 'Las compras que se retiran en un Hub se pagan con tarjeta o con MonCash.';
 
 const unavailable = () => conflict('SHIPPING_OPTION_UNAVAILABLE', 'Una opción de envío ya no está disponible. Revisa los métodos de envío.');
 const hubFull = () => conflict('HUB_FULL', 'El Hub que elegiste ya no puede recibir este paquete. Elige otro Hub u otro método de envío.');

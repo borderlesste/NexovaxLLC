@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nestjs';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { PoolClient } from 'pg';
@@ -10,15 +11,18 @@ import { StripeTaxService } from '../tax/stripe-tax.service';
 import { orderRef } from '../common/refs';
 import { fromStripeAmount, StripeService } from './stripe.service';
 import { PaypalService } from './paypal.service';
+import { MoncashCharge, MoncashPaymentsService } from './moncash-payments.service';
 import { CardsService } from './cards.service';
 import { DisputeEvent, PaymentIncidentsService } from './incidents.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { paymentsLive } from '../common/live-orders';
 
-export type ProviderCode = 'STRIPE' | 'PAYPAL' | 'RD_SANDBOX';
+export type ProviderCode = 'STRIPE' | 'PAYPAL' | 'MONCASH' | 'RD_SANDBOX';
 
 /** Card/PayPal payments are short-lived; bank transfers keep the reservation longer. */
 export const ONLINE_PAYMENT_TTL_MIN = 30;
+
+const UNPAID = ['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD'];
 
 /** SQL: payment `p` is a bank transfer (its latest provider intent says so). */
 export const BANK_TRANSFER_SQL = `exists (select 1 from public.payment_provider_intents bi where bi.payment_id = p.id and bi.sanitized_metadata->>'method' = 'BANK_TRANSFER')`;
@@ -62,16 +66,19 @@ export class PaymentsService {
     private readonly incidents: PaymentIncidentsService,
     private readonly notifications: NotificationsService,
     private readonly stripeTax: StripeTaxService,
+    /** MonCash (Haiti): the purchase stays in the marketplace currency, the buyer pays its equivalent in gourdes. */
+    readonly moncash: MoncashPaymentsService,
   ) {}
 
-  providerFor(method: 'CARD' | 'PAYPAL' | 'BANK_TRANSFER'): { code: ProviderCode; environment: 'TEST' | 'LIVE' } | null {
+  providerFor(method: 'CARD' | 'PAYPAL' | 'MONCASH' | 'BANK_TRANSFER'): { code: ProviderCode; environment: 'TEST' | 'LIVE' } | null {
     if (method === 'CARD') return this.stripe.enabled ? { code: 'STRIPE', environment: this.stripe.environment } : null;
     if (method === 'PAYPAL') return this.paypal.enabled ? { code: 'PAYPAL', environment: this.paypal.environment } : null;
+    if (method === 'MONCASH') return this.moncash.provider;
     return null;
   }
 
   /** Inside the checkout transaction: creates the provider intent and leaves the payment REQUIRES_ACTION. */
-  async startProviderPayment(c: PoolClient, input: { paymentId: string; checkoutId: string; provider: ProviderCode; amount: string; currency: string; customerEmail?: string; reference: string; corr: string; userId?: string; saveCard?: boolean; savedCardId?: string }) {
+  async startProviderPayment(c: PoolClient, input: { paymentId: string; checkoutId: string; provider: ProviderCode; amount: string; currency: string; customerEmail?: string; reference: string; corr: string; userId?: string; saveCard?: boolean; savedCardId?: string; moncash?: MoncashCharge }) {
     if (input.provider === 'STRIPE') {
       // Saved card: pay with its PaymentMethod. "Save this card": attach the new one to the buyer's Stripe customer.
       const saved = input.savedCardId && input.userId ? await this.cards.forPayment(input.userId, input.savedCardId) : null;
@@ -98,6 +105,16 @@ export class PaymentsService {
       ))!.id;
       await this.db.exec(`select public.mark_payment_requires_action($1,$2,$3)`, [input.paymentId, intentId, input.corr], c);
       return { provider: 'PAYPAL' as const, externalId: order.id as string };
+    }
+    if (input.provider === 'MONCASH' && input.moncash) {
+      const reference = await this.moncash.start(c, { paymentId: input.paymentId, amount: input.amount, currency: input.currency, charge: input.moncash, reference: input.reference });
+      const intentId: string = (await this.db.one(
+        `select public.register_payment_provider_intent($1,$2,'created','REQUIRES_ACTION',null,null,now(),$3::jsonb) as id`,
+        [input.paymentId, reference, JSON.stringify({ method: 'MONCASH', provider: 'MONCASH', amountHtg: input.moncash.amountHtg, rate: input.moncash.rate })],
+        c,
+      ))!.id;
+      await this.db.exec(`select public.mark_payment_requires_action($1,$2,$3)`, [input.paymentId, intentId, input.corr], c);
+      return { provider: 'MONCASH' as const, externalId: reference };
     }
     throw new AppError('PAYMENT_METHOD_UNAVAILABLE', 'Método de pago no disponible.', HttpStatus.BAD_REQUEST);
   }
@@ -126,6 +143,7 @@ export class PaymentsService {
       return { provider: 'STRIPE', clientSecret: pi.client_secret, intentStatus: pi.status };
     }
     if (p.provider_code === 'PAYPAL' && p.external_intent_id) return { provider: 'PAYPAL', orderId: p.external_intent_id };
+    if (p.provider_code === 'MONCASH') return this.moncash.action(p.id);
     return null;
   }
 
@@ -206,6 +224,81 @@ export class PaymentsService {
   }
 
   /**
+   * Asks MonCash about a payment and acts on the answer: paid → order. MonCash sends no signed notice, so this
+   * question is the only proof; the return page, the notice address, «cancel» and the job all come through here.
+   * Money that arrives for a purchase already closed can't become an order: it is kept as «to return».
+   */
+  async checkMoncash(paymentId: string, actorUserId: string | null = null): Promise<{ status: 'PAID' | 'PENDING' | 'CLOSED' | 'TO_RETURN'; orderId?: string }> {
+    const row = await this.moncash.row(paymentId);
+    if (!row) throw notFound('Pago');
+    if (row.status === 'PAID') return { status: 'PAID', orderId: row.order_id ?? undefined };
+    if (row.status === 'TO_RETURN' || row.status === 'RETURNED') return { status: 'TO_RETURN' };
+    const found = await this.moncash.lookup(row);
+    if (!found) {
+      if (['CANCELLED', 'EXPIRED', 'FAILED'].includes(row.payment_status)) return { status: 'CLOSED' };
+      // The address to pay stopped working long ago and nobody paid: the stock and the cart are released.
+      if (!UNPAID.includes(row.payment_status) || Date.now() - row.created_at.getTime() < ONLINE_PAYMENT_TTL_MIN * 60_000) return { status: 'PENDING' };
+      await this.cancelLocally({ id: row.payment_id, customer_id: row.customer_id, checkout_session_id: row.checkout_session_id }, 'PAYMENT_EXPIRED');
+      return { status: 'CLOSED' };
+    }
+    if (toMinor(found.amount) < toMinor(row.amount_htg)) {
+      // Less than what was asked for: never an order.
+      await this.moncash.markToReturn(row, found, 'AMOUNT');
+      if (UNPAID.includes(row.payment_status)) await this.cancelLocally({ id: row.payment_id, customer_id: row.customer_id, checkout_session_id: row.checkout_session_id }, 'PROVIDER_AMOUNT_MISMATCH');
+      return { status: 'TO_RETURN' };
+    }
+    try {
+      const orderId = await this.finalize(paymentId, { externalChargeId: found.transactionId, amount: row.base_amount, currency: row.base_currency, eventAt: new Date() }, actorUserId);
+      await this.moncash.markPaid(row, found);
+      return { status: 'PAID', orderId };
+    } catch (e) {
+      if (!(e instanceof AppError) || e.code !== 'PAYMENT_NOT_PENDING') throw e;
+      const now = await this.db.one<{ status: string; order_id: string | null }>(`select status, order_id from public.payments where id = $1`, [paymentId]);
+      if (now && !['CANCELLED', 'EXPIRED', 'FAILED'].includes(now.status)) {
+        // Paid before and changed since (a refund, a dispute): the order exists.
+        await this.moncash.markPaid(row, found);
+        return { status: 'PAID', orderId: now.order_id ?? undefined };
+      }
+      await this.moncash.markToReturn(row, found, 'CLOSED');
+      return { status: 'TO_RETURN' };
+    }
+  }
+
+  /** The buyer comes back from MonCash: `transactionId` is only a hint of which payment to ask about. */
+  async returnFromMoncash(userId: string, transactionId?: string) {
+    const row = await this.moncash.returning(userId, transactionId);
+    if (!row) throw notFound('Pago');
+    const r = await this.checkMoncash(row.payment_id, userId);
+    return { checkoutId: row.checkout_session_id, status: r.status, orderId: r.orderId ?? null };
+  }
+
+  private moncashRun?: Promise<{ paid: number; toReturn: number; failed: number }>;
+  private moncashHintAt = 0;
+  /** Payments waiting for an answer of MonCash. `all`: also the ones whose turn has not come (MonCash says something changed). */
+  checkPendingMoncash(all = false) {
+    // Anybody can call the notice address: at most one round every ten seconds comes from it.
+    if (all && Date.now() - this.moncashHintAt < 10_000) return this.moncashRun ?? Promise.resolve({ paid: 0, toReturn: 0, failed: 0 });
+    if (all) this.moncashHintAt = Date.now();
+    this.moncashRun ??= (async () => {
+      const out = { paid: 0, toReturn: 0, failed: 0 };
+      for (const id of await this.moncash.due(40, all)) {
+        try {
+          const r = await this.checkMoncash(id);
+          if (r.status === 'PAID') out.paid++;
+          else if (r.status === 'TO_RETURN') out.toReturn++;
+        } catch (e: any) {
+          out.failed++;
+          this.logger.warn(`MonCash payment ${id}: ${e?.message ?? e}`);
+          // Paid but not turned into an order: it is tried again every minute, and somebody has to know.
+          if (!(e instanceof AppError)) Sentry.captureException(e);
+        }
+      }
+      return out;
+    })().finally(() => (this.moncashRun = undefined));
+    return this.moncashRun;
+  }
+
+  /**
    * Payment captured → order. Idempotent: returns the existing order when the
    * payment was already confirmed (e.g. by the webhook).
    */
@@ -251,7 +344,7 @@ export class PaymentsService {
   async cancelPending(checkoutId: string, userId: string | null, reason = 'CUSTOMER_ABANDONED') {
     const p = await this.paymentForCheckout(checkoutId, userId);
     if (p.status === 'PAID') return { status: 'PAID', orderId: p.order_id };
-    if (!['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD'].includes(p.status) || !['STRIPE', 'PAYPAL', 'RD_SANDBOX'].includes(p.provider_code)) return { status: p.status };
+    if (!['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD'].includes(p.status) || !['STRIPE', 'PAYPAL', 'MONCASH', 'RD_SANDBOX'].includes(p.provider_code)) return { status: p.status };
     // A TEST payment once real payments are live can never take real money (and the live
     // keys can't even look it up): close it locally. Same for sandbox payments and bank
     // transfers, which no processor holds: an admin confirms those by hand.
@@ -274,6 +367,13 @@ export class PaymentsService {
       const order = await this.paypal.getOrder(p.external_intent_id).catch(() => null);
       if (!order) throw conflict('PAYMENT_CANCEL_FAILED', 'No se pudo confirmar el estado del pago con PayPal. Inténtalo de nuevo.');
       if (order.status === 'COMPLETED' || order.status === 'APPROVED') return this.capturePaypal(checkoutId, p.customer_id);
+    }
+    if (p.provider_code === 'MONCASH') {
+      // MonCash can't cancel a payment: it is closed here once MonCash says nobody paid it. If the money comes later, it is returned.
+      const r = await this.checkMoncash(p.id, userId).catch(() => null);
+      if (!r) throw conflict('PAYMENT_CANCEL_FAILED', 'No se pudo confirmar el estado del pago con MonCash. Inténtalo de nuevo.');
+      if (r.status === 'PAID') return { status: 'PAID', orderId: r.orderId };
+      if (r.status !== 'PENDING') return { status: 'CANCELLED' };
     }
     await this.cancelLocally(p, reason);
     return { status: 'CANCELLED' };
@@ -320,7 +420,7 @@ export class PaymentsService {
   }
 
   /**
-   * Releases abandoned payments of a buyer so the cart can be edited again: unpaid card/PayPal
+   * Releases abandoned payments of a buyer so the cart can be edited again: unpaid card/PayPal/MonCash
    * payments, simulated (sandbox) card payments and, once real payments are live, any TEST
    * payment. A pending bank transfer is kept (the buyer may already have sent the money): the
    * buyer cancels it explicitly from the cart, or it expires.
@@ -334,7 +434,7 @@ export class PaymentsService {
       `select p.checkout_session_id from public.payments p
          left join public.checkout_sessions cs on cs.id = p.checkout_session_id
         where p.customer_id = $1 and p.status in ('REQUIRES_ACTION','REQUIRES_PAYMENT_METHOD')
-          and (p.provider_code in ('STRIPE','PAYPAL')
+          and (p.provider_code in ('STRIPE','PAYPAL','MONCASH')
                or (p.provider_code = 'RD_SANDBOX' and not ${BANK_TRANSFER_SQL})
                or ($2::boolean and p.environment = 'TEST'))
           and ($3::text is null or cs.idempotency_key is distinct from $3::text)

@@ -11,6 +11,7 @@ import { MailService } from '../mail/mail.service';
 import { StripeService } from '../payments/stripe.service';
 import { PaypalService } from '../payments/paypal.service';
 import { ReturnPolicyService } from '../returns/return-policy.service';
+import { manualRefundReference, moncashRefund, moncashRefundMode } from '../payments/manual-refund';
 
 export type CancelRole = 'CUSTOMER' | 'SELLER' | 'STAFF';
 
@@ -162,7 +163,8 @@ export class CancellationsService {
         providerStatus = input.external.providerStatus;
       } else if (r!.status !== 'COMPLETED') {
         const mode = pay.provider_code === 'STRIPE' ? providerRefundMode(pay.environment, this.stripe.environment)
-          : pay.provider_code === 'PAYPAL' ? providerRefundMode(pay.environment, this.paypal.environment) : 'PROVIDER';
+          : pay.provider_code === 'PAYPAL' ? providerRefundMode(pay.environment, this.paypal.environment)
+          : pay.provider_code === 'MONCASH' ? moncashRefundMode(pay.environment) : 'PROVIDER';
         if (mode === 'BOOK_ONLY') {
           ({ providerId, providerStatus } = testRefundReference(refundId));
         } else if (pay.provider_code === 'STRIPE') {
@@ -178,9 +180,7 @@ export class CancellationsService {
           providerId = pr.id;
           providerStatus = pr.status;
         } else {
-          const ref = input.manualReference?.trim();
-          if (!ref) throw badRequest('REFUND_REFERENCE_REQUIRED', 'Este pedido se pagó por transferencia: indica la referencia de la devolución del dinero.');
-          providerId = `manual:${ref}`;
+          providerId = `manual:${manualRefundReference(pay.provider_code, input.manualReference)}`;
           providerStatus = 'MANUAL';
         }
       }
@@ -304,6 +304,8 @@ export class CancellationsService {
       [id],
     );
     if (!c) throw notFound('Pedido');
+    // Paid with MonCash: what the team sends back by hand, in gourdes, and to which account.
+    const back = kind === 'staff' && c.status === 'APPROVED' ? await moncashRefund(this.db, c.order_id, [c.refund_amount ?? c.total]) : null;
     return {
       id: c.id,
       number: cancellationRef(c.public_number),
@@ -323,6 +325,7 @@ export class CancellationsService {
       currency: c.currency_code,
       refund: c.refund_number && c.refund_status === 'COMPLETED' ? { number: refundRef(c.refund_number), amount: c.refund_amount } : null,
       lastError: kind === 'staff' ? c.last_error : undefined,
+      moncash: back ? { phone: back.phone, transactionId: back.transactionId, amountHtg: back.amountsHtg[0] } : undefined,
     };
   }
 

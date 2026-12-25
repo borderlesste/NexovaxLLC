@@ -18,7 +18,7 @@ export const SKIP_REASON: Record<string, string> = {
   ACCOUNT_NOT_VERIFIED: 'Método de cobro sin verificar',
   PENDING_APPROVAL: 'Falta aprobarlo',
 };
-export const METHOD: Record<string, string> = { BANK_ACCOUNT: 'Cuenta bancaria', PAYPAL: 'PayPal' };
+export const METHOD: Record<string, string> = { BANK_ACCOUNT: 'Cuenta bancaria', PAYPAL: 'PayPal', MONCASH: 'MonCash', NATCASH: 'NatCash' };
 export const methodLabel = (m: string) => (METHOD[m] ? t(METHOD[m]) : m);
 
 /** Bank file formats (backend/src/admin/payout-files.ts). */

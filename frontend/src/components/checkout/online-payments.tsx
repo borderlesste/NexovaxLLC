@@ -12,10 +12,13 @@ import { currencyDigits } from '@/lib/utils';
 
 const minorUnits = (amount: string | number, currency: string) => Math.round(Number(amount) * 10 ** currencyDigits(currency));
 
+/** Page of MonCash where the buyer pays; it stops working after about ten minutes and then `payUrl` is null. */
+export interface MoncashAction { provider: 'MONCASH'; payUrl: string | null; payUntil: string | null; charge: { currency: string; amount: number } }
+
 export interface PlacedCheckout {
   checkoutId: string;
   orderId?: string | null;
-  paymentAction?: { provider: 'STRIPE'; clientSecret: string } | { provider: 'PAYPAL'; orderId: string } | null;
+  paymentAction?: { provider: 'STRIPE'; clientSecret: string } | { provider: 'PAYPAL'; orderId: string } | MoncashAction | null;
 }
 
 /** Stripe Elements in deferred-intent mode: the card form renders before the order is created. */

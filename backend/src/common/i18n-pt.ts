@@ -4,6 +4,20 @@
  * translateFrHt; sentences with embedded values come from PATTERNS in i18n-extra.ts (5th column).
  */
 export const PT: Record<string, string> = {
+  "Faltan las claves de MonCash en el servidor.": "Faltam as chaves do MonCash no servidor.",
+  "No hay una tasa vigente del gourde (HTG): actualízala en Admin → Monedas.": "Não há taxa vigente do gourde (HTG): atualize-a em Admin → Moedas.",
+  "Las compras que se retiran en un Hub se pagan con tarjeta o con MonCash.": "As compras retiradas em um Hub são pagas com cartão ou com MonCash.",
+  "No se pudo confirmar el estado del pago con MonCash. Inténtalo de nuevo.": "Não foi possível confirmar o status do pagamento com o MonCash. Tente novamente.",
+  "Indica el teléfono de Haití de esa cuenta (8 dígitos).": "Informe o telefone do Haiti dessa conta (8 dígitos).",
+  "Configuración de MonCash inválida.": "Configuração do MonCash inválida.",
+  "Elige al menos un país de entrega para MonCash.": "Escolha pelo menos um país de entrega para o MonCash.",
+  "Escribe la comisión que cobra MonCash antes de activarlo: está en tu contrato.": "Informe a taxa que o MonCash cobra antes de ativá-lo: está no seu contrato.",
+  "MonCash no respondió. Inténtalo de nuevo.": "O MonCash não respondeu. Tente novamente.",
+  "MonCash no está disponible en este momento. Elige otro método de pago.": "O MonCash não está disponível no momento. Escolha outra forma de pagamento.",
+  "Falta aplicar la migración de MonCash (20261225070000).": "Falta aplicar a migração do MonCash (20261225070000).",
+  "Indica la referencia de la devolución.": "Informe a referência da devolução.",
+  "Este pago ya no está por devolver.": "Este pagamento não está mais pendente de devolução.",
+  "Este pedido se pagó con MonCash: envía el dinero a la cuenta que pagó y escribe la referencia.": "Este pedido foi pago com MonCash: envie o dinheiro para a conta que pagou e escreva a referência.",
   "Su Hub tiene dinero por cobrar o una deuda sin resolver.": "O Hub dela tem dinheiro a receber ou uma dívida pendente.",
   "Falta aplicar la migración del dinero de los Hubs (20261224070000).": "Falta aplicar a migração do dinheiro dos Hubs (20261224070000).",
   "Todavía no se puede abrir un país: completa primero las comprobaciones en Dinero de los Hubs.": "Ainda não é possível abrir um país: complete primeiro as confirmações em Dinheiro dos Hubs.",

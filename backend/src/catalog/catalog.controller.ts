@@ -10,6 +10,7 @@ import { config } from '../config';
 import { CurrentUser, Public, RequestUser } from '../auth/auth';
 import { CatalogService } from './catalog.service';
 import { SettingsService } from '../settings/settings.service';
+import { openHaitiWallets } from '../payments/moncash-settings';
 import { PaymentsService } from '../payments/payments.service';
 import { notFound } from '../common/errors';
 
@@ -41,6 +42,7 @@ export class CatalogController {
   @Get('config/public')
   async publicConfig() {
     const s = await this.settings.all();
+    const moncash = await this.payments.moncash.active();
     return {
       name: s['marketplace.name'],
       currency: s['marketplace.currency'],
@@ -55,7 +57,12 @@ export class CatalogController {
         card: !!this.payments.providerFor('CARD') || config.paymentSandboxEnabled,
         paypal: !!this.payments.providerFor('PAYPAL'),
         bankTransfer: !!s['payments.bank_transfer']?.enabled,
+        moncash: !!moncash,
       },
+      // MonCash is offered only for deliveries to these countries.
+      moncashCountries: moncash?.countries ?? [],
+      // Haitian accounts that stores, affiliates and Hubs can choose to be paid in.
+      mobileWallets: openHaitiWallets(s['payments.moncash']),
       // Destinations the marketplace serves (Admin → Configuración → Entregas); empty = every country.
       deliveryCountries: ((s['geo.delivery']?.countries ?? []) as string[]).map((c) => c.toUpperCase()),
       stripePublishableKey: config.stripePublishableKey && config.stripeSecretKey ? config.stripePublishableKey : null,

@@ -76,6 +76,7 @@ export const SECTIONS: { href: string; label: string; perm: Permission }[] = [
   { href: '/admin/devoluciones', label: 'Devoluciones', perm: 'returns' },
   { href: '/admin/finanzas', label: 'Finanzas', perm: 'finance' },
   { href: '/admin/incidencias-pago', label: 'Disputas y reembolsos', perm: 'paymentIncidents' },
+  { href: '/admin/pagos-moncash', label: 'Pagos de MonCash', perm: 'paymentIncidents' },
   { href: '/admin/comisiones', label: 'Comisiones y payouts', perm: 'commissions' },
   { href: '/admin/solicitudes', label: 'Solicitudes de retiro', perm: 'payoutRequests' },
   { href: '/admin/pagados', label: 'Pagados', perm: 'paidHistory' },

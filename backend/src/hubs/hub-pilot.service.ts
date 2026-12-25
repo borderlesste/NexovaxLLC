@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { badRequest } from '../common/errors';
 import { realOrder } from '../common/live-orders';
 import { DbService } from '../db/db.service';
+import { MoncashPaymentsService } from '../payments/moncash-payments.service';
 import { StripeService } from '../payments/stripe.service';
 import { SettingsService } from '../settings/settings.service';
 import { TaxService } from '../tax/tax.service';
@@ -11,8 +12,10 @@ import { HUB_COUNTRIES, HubCountry, hubRef } from './hub-program';
 
 export type HubPilotState = 'CLOSED' | 'PREPARING' | 'OPEN';
 /** What must be right before buyers of a country can choose a Hub. */
-export const HUB_PILOT_CHECKS = ['DATABASE', 'REFUNDS', 'PROCESSOR', 'LEGAL', 'REHEARSAL', 'CARD', 'DESTINATION', 'HUBS', 'STORES'] as const;
+export const HUB_PILOT_CHECKS = ['DATABASE', 'REFUNDS', 'PROCESSOR', 'LEGAL', 'REHEARSAL', 'CARD', 'MONCASH', 'DESTINATION', 'HUBS', 'STORES'] as const;
 export type HubPilotCheck = (typeof HUB_PILOT_CHECKS)[number];
+/** MonCash is needed only in Haiti. */
+export const hubPilotChecks = (country: string) => HUB_PILOT_CHECKS.filter((c) => c !== 'MONCASH' || country === 'HT');
 
 /** Admin → Hubs → Piloto: what is missing to open a country, which of its Hubs take part and how it is going. Read only. */
 @Injectable()
@@ -23,6 +26,7 @@ export class HubPilotService {
     private readonly delivery: HubDeliveryService,
     private readonly stripe: StripeService,
     private readonly taxes: TaxService,
+    private readonly moncash: MoncashPaymentsService,
   ) {}
 
   async overview(wanted?: string) {
@@ -32,6 +36,7 @@ export class HubPilotService {
     const [s, money, program, geo, currency, tax] = await Promise.all([
       this.delivery.config(), this.settings.get('hubs.money'), this.settings.get('hubs.program'), this.settings.get('geo.delivery'), this.settings.currency(), this.taxes.forCountry(country),
     ]);
+    const moncash = await this.moncash.active();
     const taxed = tax.calculationProvider === 'STRIPE_TAX' || Number(tax.rate) > 0;
     const taxOnFee = taxed && (tax.calculationProvider === 'STRIPE_TAX' || tax.appliesToShipping);
     const [hubs, refunds] = await Promise.all([database ? this.hubs(country, s.pilotHubs) : [], this.refundsShippingTax()]);
@@ -46,6 +51,7 @@ export class HubPilotService {
       LEGAL: money.checks.legal,
       REHEARSAL: money.checks.rehearsal,
       CARD: this.stripe.enabled && this.stripe.environment === 'LIVE',
+      MONCASH: moncash?.environment === 'LIVE' && moncash.countries.includes(country),
       DESTINATION: !offered.length || offered.includes(country),
       HUBS: taking.some((h) => h.payout),
       STORES: stores.ready > 0,
@@ -53,8 +59,8 @@ export class HubPilotService {
     return {
       country,
       state: (s.countries.includes(country) ? 'OPEN' : s.prepareCountries.includes(country) ? 'PREPARING' : 'CLOSED') as HubPilotState,
-      checks: HUB_PILOT_CHECKS.map((code) => ({ code, ok: ok[code] })),
-      canOpen: HUB_PILOT_CHECKS.every((c) => ok[c]),
+      checks: hubPilotChecks(country).map((code) => ({ code, ok: ok[code] })),
+      canOpen: hubPilotChecks(country).every((c) => ok[c]),
       cardOnly: s.cardOnly,
       currency,
       /** Limits a new Hub starts with: a pilot should not go above them. */

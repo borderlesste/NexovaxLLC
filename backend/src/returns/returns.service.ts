@@ -18,6 +18,7 @@ import { MAX_MESSAGE_FILES, UploadedFile } from '../messaging/messaging.service'
 import { ResolvedPolicy, ReturnPolicyService, STORE_FAULT_REASONS } from './return-policy.service';
 import { ShippingService, Parcel } from '../shipping/shipping.service';
 import { fromMinor, toMinor } from '../common/money';
+import { manualRefundReference, moncashRefund, moncashRefundMode } from '../payments/manual-refund';
 
 export const RETURN_STATUS_LABEL: Record<string, string> = {
   REQUESTED: 'Solicitada',
@@ -400,7 +401,8 @@ export class ReturnsService {
     if (Number(r!.amount) > 0) {
       try {
         const mode = pay.provider_code === 'STRIPE' ? providerRefundMode(pay.environment, this.stripe.environment)
-          : pay.provider_code === 'PAYPAL' ? providerRefundMode(pay.environment, this.paypal.environment) : 'PROVIDER';
+          : pay.provider_code === 'PAYPAL' ? providerRefundMode(pay.environment, this.paypal.environment)
+          : pay.provider_code === 'MONCASH' ? moncashRefundMode(pay.environment) : 'PROVIDER';
         if (mode === 'BOOK_ONLY') {
           ({ providerId, providerStatus } = testRefundReference(refundId));
         } else if (pay.provider_code === 'STRIPE') {
@@ -423,10 +425,10 @@ export class ReturnsService {
           providerStatus = pr.status;
           if (providerStatus !== 'COMPLETED') await this.refundStillPending(refundId, providerId!, providerStatus!);
         } else {
-          // Bank transfer / sandbox: finance sends the money and records the reference.
-          const ref = input.manualReference?.trim();
-          if (!ref) throw badRequest('REFUND_REFERENCE_REQUIRED', 'Este pedido se pagó por transferencia: indica la referencia de la devolución del dinero.');
-          providerId = `manual:${ref}`;
+          // Bank transfer, MonCash, sandbox: finance sends the money and records the reference.
+          // MonCash: the first call fixes the amount, so the team knows how many gourdes to send; the second one records it.
+          if (pay.provider_code === 'MONCASH' && !input.manualReference?.trim()) return this.detail(user, id, { as: 'staff' });
+          providerId = `manual:${manualRefundReference(pay.provider_code, input.manualReference)}`;
           providerStatus = 'MANUAL';
         }
       } catch (e: any) {
@@ -551,6 +553,8 @@ export class ReturnsService {
       ),
     ]);
     const pol = await this.pinnedPolicy(id);
+    // Paid with MonCash: what the team sends back by hand. The amount is known once the refund has been calculated.
+    const back = scope.as === 'staff' && rr.status === 'REFUND_PENDING' ? await moncashRefund(this.db, rr.order_id, [refunds.find((f: any) => f.status !== 'COMPLETED')?.amount]) : null;
     const label = await this.db.one(`select * from public.nx_return_labels where return_request_id = $1`, [id]);
     const payer = label ? label.payer : await this.labelPayer(id);
     const can = {
@@ -607,6 +611,7 @@ export class ReturnsService {
         id: f.id, number: refundRef(f.public_number), status: f.status, amount: money(f.amount), product: money(f.product), tax: money(f.tax), shipping: money(f.shipping),
         provider: f.provider_code, providerRefundId: scope.as === 'staff' ? f.provider_refund_id : undefined, completedAt: f.completed_at, error: scope.as === 'staff' ? f.error : undefined,
       })),
+      moncash: back ? { phone: back.phone, transactionId: back.transactionId, amountHtg: back.amountsHtg[0] } : undefined,
       can,
     };
   }

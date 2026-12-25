@@ -9,6 +9,7 @@ import { applyRate, fromMinor, Minor, toMinor } from '../common/money';
 import { orderRef } from '../common/refs';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SettingsService } from '../settings/settings.service';
+import { HAITI_WALLETS, HaitiWallet, haitianPhone, isHaitiWallet, openHaitiWallets } from '../payments/moncash-settings';
 import { activeAffiliateProgramSql } from './affiliates.sql';
 
 export interface ProgramInput {
@@ -20,7 +21,7 @@ export interface ProgramInput {
 
 /** Wallets paid to an email (Zelle also accepts a US phone number). */
 export const WALLET_METHODS = ['WISE', 'PAYONEER', 'ZELLE', 'SKRILL'] as const;
-export const PAYOUT_METHODS = ['PAYPAL', 'BANK', ...WALLET_METHODS] as const;
+export const PAYOUT_METHODS = ['PAYPAL', 'BANK', ...WALLET_METHODS, ...HAITI_WALLETS] as const;
 export type PayoutMethod = (typeof PAYOUT_METHODS)[number];
 
 export interface PayoutProfileInput {
@@ -363,13 +364,18 @@ export class AffiliatesService {
          on conflict (user_id) do update set method = 'BANK', paypal_email = null, bank = excluded.bank, updated_at = now()`,
         [user.id, JSON.stringify(sealBank(bank))],
       );
-    } else if ((WALLET_METHODS as readonly string[]).includes(i.method)) {
+    } else if (isHaitiWallet(i.method) || (WALLET_METHODS as readonly string[]).includes(i.method)) {
+      if (isHaitiWallet(i.method)) await this.requireWallet(user.id, i.method);
       const holderName = String(i.wallet?.holderName ?? '').trim().replace(/\s+/g, ' ').slice(0, 80);
       let account = String(i.wallet?.account ?? '').trim().toLowerCase();
       const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(account) && account.length <= 254;
       const phone = account.replace(/[\s().-]/g, '');
       const isUsPhone = /^(\+?1)?[2-9]\d{9}$/.test(phone);
-      if (i.method === 'ZELLE' && !isEmail && isUsPhone) account = `+1${phone.slice(-10)}`;
+      if (isHaitiWallet(i.method)) {
+        const ht = haitianPhone(account);
+        if (!ht) throw badRequest('PAYOUT_PHONE_INVALID', 'Indica el teléfono de Haití de esa cuenta (8 dígitos).');
+        account = `+${ht}`;
+      } else if (i.method === 'ZELLE' && !isEmail && isUsPhone) account = `+1${phone.slice(-10)}`;
       else if (!isEmail)
         throw badRequest('PAYOUT_WALLET_INVALID', i.method === 'ZELLE' ? 'Indica el correo o el teléfono de EE. UU. registrado en Zelle.' : 'Indica el correo de tu cuenta.');
       if (holderName.length < 3) throw badRequest('PAYOUT_HOLDER_REQUIRED', 'Indica el nombre del titular de la cuenta.');
@@ -380,6 +386,12 @@ export class AffiliatesService {
       );
     } else throw badRequest('PAYOUT_METHOD_INVALID', 'Elige cómo quieres cobrar.');
     return this.payoutProfile(user.id);
+  }
+
+  /** MonCash and NatCash can be chosen while they are open in Admin; whoever already had one can still correct it. */
+  private async requireWallet(userId: string, method: HaitiWallet) {
+    if (openHaitiWallets(await this.settings.get('payments.moncash')).includes(method)) return;
+    if (!(await this.db.one(`select 1 from public.nx_affiliate_payout_profiles where user_id = $1 and method = $2`, [userId, method]))) throw badRequest('PAYOUT_METHOD_INVALID', 'Elige cómo quieres cobrar.');
   }
 
   // ------------------------------------------------------------------ admin payouts

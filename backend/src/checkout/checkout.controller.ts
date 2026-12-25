@@ -1,11 +1,11 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Length, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { IsPersonName, ToNumber } from '../common/validators';
 import { Transform, Type } from 'class-transformer';
 import { CurrentUser, RequestUser, requireBuyer } from '../auth/auth';
-import { CheckoutService } from './checkout.service';
+import { CheckoutService, PaymentMethod } from './checkout.service';
 import { DbService } from '../db/db.service';
 import { notFound } from '../common/errors';
 import { PaymentsService } from '../payments/payments.service';
@@ -31,12 +31,19 @@ export class PlaceOrderDto {
   /** Total the buyer accepted (from the quote); the order is refused if the amount changed. */
   @IsOptional() @Matches(/^\d{1,12}(\.\d{1,4})?$/) quotedTotal?: string;
   @IsObject() shipping: Record<string, string>;
-  @IsIn(['CARD', 'PAYPAL', 'BANK_TRANSFER']) paymentMethod: 'CARD' | 'PAYPAL' | 'BANK_TRANSFER';
+  /** MonCash: gourdes the buyer accepted (from the quote); refused if the rate changed meanwhile. */
+  @IsOptional() @IsInt() @Min(1) @Max(100_000_000) quotedCharge?: number;
+  @IsIn(['CARD', 'PAYPAL', 'MONCASH', 'BANK_TRANSFER']) paymentMethod: PaymentMethod;
   @IsOptional() @ValidateNested() @Type(() => CardDto) card?: CardDto;
   @IsOptional() @IsBoolean() saveCard?: boolean;
   @IsOptional() @IsUUID() savedCardId?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) @Length(1, 24, { each: true }) coupons?: string[];
   @IsString() @Length(8, 100) idempotencyKey: string;
+}
+
+export class MoncashReturnDto {
+  /** Sent by MonCash in the address of the return page; only a hint. */
+  @IsOptional() @Matches(/^[A-Za-z0-9-]{1,40}$/) transactionId?: string;
 }
 
 @ApiTags('checkout')
@@ -81,7 +88,15 @@ export class CheckoutController {
     return this.payments.capturePaypal(id, user.id);
   }
 
-  /** Cancels an unpaid payment (card, PayPal or pending bank transfer) and releases the reserved stock. */
+  /** The buyer is back from MonCash: asks MonCash about their payment and creates the order when it was paid. */
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post('moncash/return')
+  @HttpCode(200)
+  moncashReturn(@CurrentUser() user: RequestUser, @Body() dto: MoncashReturnDto) {
+    return this.payments.returnFromMoncash(user.id, dto.transactionId);
+  }
+
+  /** Cancels an unpaid payment (card, PayPal, MonCash or pending bank transfer) and releases the reserved stock. */
   @Post(':id/cancel')
   cancel(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.payments.cancelPending(id, user.id);

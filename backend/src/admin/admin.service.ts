@@ -45,6 +45,8 @@ import { describeSellerCommission, parseSellerCommission, sellerCommissionGroupC
 import { postSaleAllocation } from '../checkout/sale-ledger';
 import { attributeInput, attributeOptions } from '../common/attributes';
 import { MailService } from '../mail/mail.service';
+import { invalidMoncash, normalizeMoncash, openHaitiWallets } from '../payments/moncash-settings';
+import { MoncashPaymentsService } from '../payments/moncash-payments.service';
 import { StripeTaxService } from '../tax/stripe-tax.service';
 import { StripeService } from '../payments/stripe.service';
 import { PaypalService } from '../payments/paypal.service';
@@ -93,6 +95,7 @@ export class AdminService {
     private readonly payoutBatches: PayoutBatchesService,
     private readonly hubs: HubsService,
     private readonly hubDelivery: HubDeliveryService,
+    private readonly moncash: MoncashPaymentsService,
   ) {}
 
   // ------------------------------------------------------------------ dashboard
@@ -1111,7 +1114,7 @@ export class AdminService {
       ),
     ]);
     const paid = await this.db.one(`select coalesce(sum(requested_amount),0)::text as paid from public.payouts where status = 'PAID' and paid_at >= now() - $1::interval and currency_code = $2`, [period, currency]);
-    // What Stripe/PayPal kept from the period's payments (a platform expense; refunds don't give it back).
+    // What Stripe, PayPal and MonCash kept from the period's payments (a platform expense; refunds don't give it back).
     const fees = await this.db.one(
       `select coalesce(sum(bt.fee_amount),0)::numeric(18,2)::text as fees
          from public.payment_provider_balance_transactions bt join public.payments p on p.id = bt.payment_id
@@ -1129,7 +1132,7 @@ export class AdminService {
          from public.payment_charges c join public.payments p on p.id = c.payment_id
          join public.orders o on o.id = p.order_id
          left join public.processor_fee_sync s on s.payment_charge_id = c.id
-        where p.paid_at is not null and c.provider_code in ('STRIPE','PAYPAL') and ${inWindow('o.placed_at', '$1')} and ${realOrder('o.id')}`,
+        where p.paid_at is not null and c.provider_code in ('STRIPE','PAYPAL','MONCASH') and ${inWindow('o.placed_at', '$1')} and ${realOrder('o.id')}`,
       [days],
     ).catch(() => null); // table not created yet (migration 20261207060000): the page still loads
     const feeReview = await this.db.many(
@@ -1326,7 +1329,7 @@ export class AdminService {
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.affiliate_payouts', 'hubs.program', 'hubs.delivery', 'hubs.money']);
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.affiliate_payouts', 'hubs.program', 'hubs.delivery', 'hubs.money', 'payments.moncash']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1408,6 +1411,21 @@ export class AdminService {
       if (bad) throw badRequest('HUB_PROGRAM_INVALID', bad);
       if (hp.applicationCountries.length && !(await this.hubs.ready())) throw conflict('MIGRATION_REQUIRED', 'Falta aplicar la migración de los Hubs (20261224030000).');
       s['hubs.program'] = normalizeHubProgram(hp);
+    }
+    const mc = s['payments.moncash'];
+    if (mc != null) {
+      const saved = await this.settings.get('payments.moncash');
+      const next = mc && typeof mc === 'object' ? { ...saved, ...(mc as object) } : mc;
+      const bad = invalidMoncash(next);
+      if (bad) throw badRequest('MONCASH_SETTINGS_INVALID', bad);
+      const m = normalizeMoncash(next);
+      if (m.enabled || openHaitiWallets(m).length) await this.moncash.requireReady();
+      // Switching it on without the keys or without a rate would change nothing for the buyers: say it here.
+      if (m.enabled && !saved.enabled) {
+        if (!this.moncash.provider) throw conflict('MONCASH_NOT_READY', 'Faltan las claves de MonCash en el servidor.');
+        if (!(await this.moncash.gourde())) throw conflict('MONCASH_NOT_READY', 'No hay una tasa vigente del gourde (HTG): actualízala en Admin → Monedas.');
+      }
+      s['payments.moncash'] = m;
     }
     const hm = s['hubs.money'];
     if (hm != null) {
@@ -1716,16 +1734,18 @@ export class AdminService {
       }
     };
     const s = await this.settings.all();
-    const [db, stripe, paypal, storage] = await Promise.all([
+    const mon = await this.moncash.active();
+    const [db, stripe, paypal, moncash, storage] = await Promise.all([
       timed(() => this.db.one('select 1')),
       this.stripe.enabled ? timed(() => this.stripe.ping()) : Promise.resolve(null),
       this.paypal.enabled ? timed(() => this.paypal.ping()) : Promise.resolve(null),
+      mon ? timed(() => this.moncash.ping()) : Promise.resolve(null),
       this.supa.enabled ? timed(() => this.supa.ping()) : Promise.resolve(null),
     ]);
     const q = async <T>(sql: string, fallback: T) => (await this.db.one<any>(sql).catch(() => null)) ?? fallback;
 
     // Payments: every configured processor answers; test keys are reported as such.
-    const procs = [stripe && { name: 'Stripe', ...stripe, test: this.stripe.environment === 'TEST' }, paypal && { name: 'PayPal', ...paypal, test: this.paypal.environment === 'TEST' }].filter(Boolean) as any[];
+    const procs = [stripe && { name: 'Stripe', ...stripe, test: this.stripe.environment === 'TEST' }, paypal && { name: 'PayPal', ...paypal, test: this.paypal.environment === 'TEST' }, moncash && { name: 'MonCash', ...moncash, test: mon!.environment === 'TEST' }].filter(Boolean) as any[];
     const failedHooks = (await q(`select count(*)::int as n from public.integration_webhook_receipts where status = 'FAILED' and provider_code in ('STRIPE','PAYPAL') and received_at > now() - interval '24 hours'`, { n: 0 })).n;
     const payStatus = !procs.length ? 'Sin configurar' : procs.every((p) => !p.ok) ? 'Caído' : procs.some((p) => !p.ok) || failedHooks ? 'Con fallas' : procs.some((p) => p.test) ? 'Modo prueba' : 'Operativo';
     // Details go as translatable pieces ({text, vars}); `detail` keeps the Spanish string.

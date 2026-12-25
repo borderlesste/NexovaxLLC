@@ -3,6 +3,7 @@ import * as Sentry from '@sentry/nestjs';
 import { DbService } from '../db/db.service';
 import { SettingsService } from '../settings/settings.service';
 import { StripeService } from '../payments/stripe.service';
+import { MoncashPaymentsService } from '../payments/moncash-payments.service';
 import { PaypalService } from '../payments/paypal.service';
 import { ShippoService } from '../shipping/shippo.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -53,6 +54,7 @@ export class LiveReadinessService implements OnApplicationBootstrap {
     private readonly paypal: PaypalService,
     private readonly shippo: ShippoService,
     private readonly notifications: NotificationsService,
+    private readonly moncash: MoncashPaymentsService,
   ) {}
 
   onApplicationBootstrap() {
@@ -79,14 +81,17 @@ export class LiveReadinessService implements OnApplicationBootstrap {
     const bankTransfer = !!s['payments.bank_transfer']?.enabled;
     const card = this.stripe.enabled;
     const paypal = this.paypal.enabled;
-    const methods = [card && 'CARD', paypal && 'PAYPAL', bankTransfer && 'BANK_TRANSFER'].filter(Boolean) as string[];
+    const moncash = await this.moncash.active();
+    const methods = [card && 'CARD', paypal && 'PAYPAL', bankTransfer && 'BANK_TRANSFER', moncash && 'MONCASH'].filter(Boolean) as string[];
     add('PAYMENT_METHODS', 'PAYMENTS', !methods.length, 'ERROR', { methods: methods.join(', ') });
     if (config.stripeSecretKey) add('STRIPE_MODE', 'PAYMENTS', live && this.stripe.environment !== 'LIVE', 'ERROR', { mode: this.stripe.environment });
     if (config.paypalClientId) add('PAYPAL_MODE', 'PAYMENTS', live && this.paypal.environment !== 'LIVE', 'WARNING', { mode: this.paypal.environment });
+    if (moncash) add('MONCASH_MODE', 'PAYMENTS', live && moncash.environment !== 'LIVE', 'ERROR', { mode: moncash.environment });
     const providers: { code: string; environment: string }[] = [];
     if (card) providers.push({ code: 'STRIPE', environment: this.stripe.environment });
     if (paypal) providers.push({ code: 'PAYPAL', environment: this.paypal.environment });
     if (bankTransfer) providers.push({ code: BANK_TRANSFER_PROVIDER, environment: env });
+    if (moncash) providers.push({ code: moncash.code, environment: moncash.environment });
     for (const p of providers) {
       const r = await this.db.one<{ cfg: boolean; acct: boolean }>(
         `select exists (select 1 from public.payment_provider_configurations where provider_code = $1 and environment = $2 and status = 'ACTIVE') as cfg,
@@ -98,6 +103,8 @@ export class LiveReadinessService implements OnApplicationBootstrap {
     }
     if (card) add('STRIPE_WEBHOOK', 'PAYMENTS', !config.stripeWebhookSecrets.length, 'ERROR');
     if (paypal) add('PAYPAL_WEBHOOK', 'PAYMENTS', !config.paypalWebhookId, 'WARNING');
+    // Without a current rate of the gourde the checkout cannot offer MonCash.
+    if (moncash) add('MONCASH_RATE', 'PAYMENTS', !(await this.moncash.gourde()), 'ERROR');
 
     // ---- payouts (money out): the same lookups request_seller_payout makes
     const payoutProviders = await this.db.many<{ provider_code: string }>(

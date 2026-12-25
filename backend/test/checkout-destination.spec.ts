@@ -86,6 +86,7 @@ describe('checkout address version', () => {
     };
     const payments = {
       providerFor: jest.fn(() => ({ code: 'STRIPE', environment: 'TEST' })), releaseAbandoned: jest.fn(), startProviderPayment: jest.fn(),
+      moncash: { offer: jest.fn(async (): Promise<any> => null), terms: jest.fn(async (): Promise<any> => null), charge: jest.fn() },
     };
     // Same surface the checkout uses from SettingsService: get(key) and the marketplace currency.
     const settings = {

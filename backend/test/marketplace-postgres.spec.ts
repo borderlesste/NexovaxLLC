@@ -133,7 +133,7 @@ withPostgres('marketplace regressions in PostgreSQL', () => {
     }));
     const stripe = { enabled: true, environment: 'TEST', api: { charges: { retrieve } } };
     const settings = { get: async () => ({ processorFeeBatchSize: 25, processorFeeRetryMinutes: 60, processorFeeMaxAttempts: 12 }) };
-    const fees = new ProcessorFeesService(db, stripe as any, { enabled: false } as any, settings as any);
+    const fees = new ProcessorFeesService(db, stripe as any, { enabled: false } as any, settings as any, { enabled: false } as any);
     expect(await fees.syncPending()).toEqual({ waiting: 24, review: 1, failed: 0, recorded: 0 });
     retrieve.mockClear();
     expect(await fees.syncPending()).toEqual({ waiting: 1, review: 0, failed: 0, recorded: 0 });

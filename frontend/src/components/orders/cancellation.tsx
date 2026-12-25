@@ -4,6 +4,7 @@ import { Ban, Check, CreditCard, Undo2, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, post } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { MoncashRefundNote } from '@/lib/moncash';
 import { fmtDateTime, money } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
@@ -109,7 +110,8 @@ export function CancellationPanel({ role, order, so, onChanged }: { role: Role; 
       setBusy(null);
     }
   };
-  const transfer = order.payment?.method === 'BANK_TRANSFER';
+  // Money that is sent back by hand: its reference is recorded.
+  const byHand = order.payment?.method === 'BANK_TRANSFER' || !!c.moncash;
   const tone = c.status === 'REJECTED' ? 'border-red-200 bg-red-50/60' : c.status === 'REFUNDED' ? 'border-line bg-surface' : 'border-amber-200 bg-amber-50/60';
   const title = {
     REQUESTED: role === 'customer' ? t('Pediste cancelar esta compra') : t('El cliente pidió cancelar esta compra'),
@@ -141,7 +143,7 @@ export function CancellationPanel({ role, order, so, onChanged }: { role: Role; 
             </>
           )}
           {c.status === 'APPROVED' && role === 'admin' && can('cancellations.refund') && (
-            <Button size="sm" loading={busy === 'refund'} onClick={() => (transfer ? setRefunding(true) : act('refund', () => post(`/admin/cancellations/${c.id}/refund`, {}), t('Reembolso emitido.')))} data-cancel-refund><CreditCard /> {t('Reembolsar al cliente')}</Button>
+            <Button size="sm" loading={busy === 'refund'} onClick={() => (byHand ? setRefunding(true) : act('refund', () => post(`/admin/cancellations/${c.id}/refund`, {}), t('Reembolso emitido.')))} data-cancel-refund><CreditCard /> {t('Reembolsar al cliente')}</Button>
           )}
         </div>
       </div>
@@ -152,9 +154,12 @@ export function CancellationPanel({ role, order, so, onChanged }: { role: Role; 
         </Dialog>
       )}
       {refunding && (
-        <Dialog open onOpenChange={(o) => !o && setRefunding(false)} title={t('Reembolsar cancelación')} description={t('Este pedido se pagó por transferencia: envía el dinero al cliente y registra la referencia.')}
+        <Dialog open onOpenChange={(o) => !o && setRefunding(false)} title={t('Reembolsar cancelación')} description={c.moncash ? undefined : t('Este pedido se pagó por transferencia: envía el dinero al cliente y registra la referencia.')}
           footer={<><Button variant="secondary" onClick={() => setRefunding(false)}>{t('Volver')}</Button><Button loading={busy === 'refund'} disabled={reference.trim().length < 3} onClick={() => act('refund', () => post(`/admin/cancellations/${c.id}/refund`, { manualReference: reference.trim() }), t('Reembolso registrado.'))}>{t('Registrar reembolso')}</Button></>}>
-          <Field label={t('Referencia de la transferencia')} required><Input value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} /></Field>
+          <div className="space-y-3">
+            {c.moncash && <MoncashRefundNote {...c.moncash} />}
+            <Field label={t(c.moncash ? 'Referencia de la devolución' : 'Referencia de la transferencia')} required><Input value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} data-refund-reference /></Field>
+          </div>
         </Dialog>
       )}
     </div>

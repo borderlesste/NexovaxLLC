@@ -4,6 +4,7 @@ import { DbService } from './db/db.service';
 import { SupabaseAdminService } from './storage/supabase-admin.service';
 import { StripeService } from './payments/stripe.service';
 import { PaypalService } from './payments/paypal.service';
+import { MoncashPaymentsService } from './payments/moncash-payments.service';
 import { config } from './config';
 
 type State = 'OPERATIONAL' | 'DEGRADED' | 'DOWN';
@@ -19,6 +20,7 @@ export class HealthController {
     private readonly supa: SupabaseAdminService,
     private readonly stripe: StripeService,
     private readonly paypal: PaypalService,
+    private readonly moncash: MoncashPaymentsService,
   ) {}
 
   @Public()
@@ -67,6 +69,7 @@ export class HealthController {
     const procs = [
       ...(this.stripe.enabled ? [timed(() => this.stripe.ping())] : []),
       ...(this.paypal.enabled ? [timed(() => this.paypal.ping())] : []),
+      ...((await this.moncash.active().catch(() => null)) ? [timed(() => this.moncash.ping())] : []),
     ];
     const res = await Promise.all(procs);
     const failing = db.ok

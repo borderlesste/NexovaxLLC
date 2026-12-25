@@ -108,7 +108,7 @@ export function PayoutActions({ p, onDone }: { p: any; onDone: () => void }) {
         ]} />
         {needsApproval && <Note tone="info">{t('Este retiro aún no está aprobado: al confirmar el pago se aprueba en el mismo paso.')}</Note>}
         <Note tone="warn">{t('No se puede deshacer. Confirma solo cuando la transferencia ya salió de la cuenta de la empresa.')}</Note>
-        {p.account.id && open === 'MARK_PAID' && <div className="mb-4"><p className="mb-1.5 text-sm font-bold">{t('Datos para la transferencia')}</p><PayoutDestination accountId={p.account.id} /></div>}
+        {p.account.id && open === 'MARK_PAID' && <div className="mb-4"><p className="mb-1.5 text-sm font-bold">{t('Datos para la transferencia')}</p><PayoutDestination accountId={p.account.id} pay={{ amount: p.amount, currency: p.currency }} /></div>}
         <Field label={t('Referencia bancaria')} required><Input rule="reference" value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t('Ej. TRF-2026-000123')} /></Field>
       </Dialog>
 

@@ -66,6 +66,7 @@ La lógica financiera se apoya en funciones del dominio en PostgreSQL: instantá
 
 - **Stripe:** el checkout usa el *Payment Element* (los datos de la tarjeta nunca pasan por nuestros servidores) con 3-D Secure. La API verifica el pago con Stripe antes de crear el pedido.
 - **PayPal:** botones oficiales; la API crea y captura la orden. Se activa al configurar sus credenciales.
+- **MonCash (Haití):** el comprador paga en gourdes en la página de MonCash y la API le pregunta a MonCash antes de crear el pedido. Se activa con sus credenciales y desde el panel; las devoluciones se envían a mano y se registran.
 - **Transferencia bancaria:** confirmada manualmente por finanzas.
 - **Webhooks firmados** de Stripe y PayPal como respaldo: se verifica la firma y la repetición, y la confirmación por API y el webhook pueden llegar en cualquier orden sin duplicar pedidos.
 - En desarrollo usa las tarjetas de prueba documentadas por Stripe.

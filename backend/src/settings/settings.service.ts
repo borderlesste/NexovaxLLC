@@ -2,6 +2,7 @@ import { DEFAULT_SECURITY_CONTROLS, normalizeSecurityControls, SecurityControls 
 import { DEFAULT_RECRUITMENT_KIT, normalizeRecruitmentKit, RecruitmentKit } from '../admin/recruitment-kit';
 import { DEFAULT_SEARCH_ANALYTICS, normalizeSearchAnalytics, SearchAnalyticsSettings } from '../common/search-analytics-settings';
 import { Locale, setMailRuntime } from '../mail/mail.templates';
+import { DEFAULT_MONCASH, MoncashSettings, normalizeMoncash } from '../payments/moncash-settings';
 import { Injectable } from '@nestjs/common';
 import { DbService, Queryable } from '../db/db.service';
 import { badRequest, conflict } from '../common/errors';
@@ -279,6 +280,8 @@ export interface PlatformSettings {
   'shipping.rates': ShippingRate[];
   'shipping.shippo_enabled': boolean;
   'payments.bank_transfer': BankTransferSettings;
+  /** MonCash at checkout and MonCash / NatCash as payout methods (Admin → Configuración → Pagos). */
+  'payments.moncash': MoncashSettings;
   'features.featured_products': boolean;
   'features.seller_registration': boolean;
   'features.mandatory_moderation': boolean;
@@ -351,6 +354,7 @@ const DEFAULTS: PlatformSettings = {
   'shipping.rates': [],
   'shipping.shippo_enabled': true,
   'payments.bank_transfer': { enabled: false, bank_name: '', account_holder: '', account_number: '', instructions: '' },
+  'payments.moncash': DEFAULT_MONCASH,
   'features.featured_products': true,
   'features.seller_registration': true,
   'features.mandatory_moderation': false,
@@ -469,6 +473,7 @@ export class SettingsService {
     out['finance.commission_invoices'] = normalizeCommissionInvoices(out['finance.commission_invoices']);
     out['finance.payout_batches'] = normalizePayoutBatches(out['finance.payout_batches']);
     out['finance.affiliate_payouts'] = normalizeAffiliatePayouts(out['finance.affiliate_payouts']);
+    out['payments.moncash'] = normalizeMoncash(out['payments.moncash']);
     out['hubs.program'] = normalizeHubProgram(out['hubs.program']);
     out['hubs.money'] = normalizeHubMoney(out['hubs.money']);
     out['hubs.delivery'] = normalizeHubDelivery(out['hubs.delivery'], hubLaunchReady(out['hubs.money']));

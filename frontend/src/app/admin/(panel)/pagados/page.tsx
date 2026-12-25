@@ -43,6 +43,8 @@ const METHOD_LABEL: Record<string, string> = {
   MANUAL: 'Pago manual',
   STRIPE: 'Stripe',
   PAYPAL: 'PayPal',
+  MONCASH: 'MonCash',
+  NATCASH: 'NatCash',
   SHIPPO: 'Shippo',
 };
 const STATUS_LABEL: Record<Row['status'], string> = { PAID: 'Pagado', REVERSED: 'Revertido', VOIDED: 'Anulada' };

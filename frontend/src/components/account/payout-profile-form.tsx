@@ -4,6 +4,7 @@ import { Landmark } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, put } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { useHaitiWallets } from '@/lib/moncash';
 import { WALLETS, type PayoutProfile } from '@/lib/payout-profile';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
@@ -15,6 +16,9 @@ const EMPTY = { method: 'PAYPAL', paypalEmail: '', walletAccount: '', holderName
 export function PayoutProfileForm({ profile, description, onSaved }: { profile: PayoutProfile | null | undefined; description: string; onSaved: () => void }) {
   const [p, setP] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
+  const haiti = useHaitiWallets(profile?.method);
+  const wallets = { ...WALLETS, ...haiti };
+  const wallet = wallets[p.method];
   useEffect(() => {
     if (profile) setP({ method: profile.method, paypalEmail: profile.paypalEmail ?? '', walletAccount: profile.bank?.account ?? '', holderName: profile.bank?.holderName ?? '', bankName: profile.bank?.bankName ?? '', accountNumber: profile.bank?.accountNumber ?? '', accountType: profile.bank?.accountType || 'CHECKING', routingCode: profile.bank?.routingCode ?? '', country: profile.bank?.country ?? '' });
   }, [profile]);
@@ -23,7 +27,7 @@ export function PayoutProfileForm({ profile, description, onSaved }: { profile: 
     try {
       await put('/me/affiliates/payout-profile', p.method === 'PAYPAL'
         ? { method: 'PAYPAL', paypalEmail: p.paypalEmail }
-        : WALLETS[p.method]
+        : wallet
         ? { method: p.method, wallet: { holderName: p.holderName, account: p.walletAccount } }
         : { method: 'BANK', bank: { holderName: p.holderName, bankName: p.bankName, accountNumber: p.accountNumber, accountType: p.accountType, routingCode: p.routingCode, country: p.country } });
       toast.success(t('Método de cobro guardado.'));
@@ -43,15 +47,15 @@ export function PayoutProfileForm({ profile, description, onSaved }: { profile: 
           <Select value={p.method} onChange={(e) => setP({ ...p, method: e.target.value })} data-aff-method>
             <option value="PAYPAL">PayPal</option>
             <option value="BANK">{t('Transferencia bancaria')}</option>
-            {Object.entries(WALLETS).map(([k, w]) => <option key={k} value={k}>{w.label}</option>)}
+            {Object.entries(wallets).map(([k, w]) => <option key={k} value={k}>{w.label}</option>)}
           </Select>
         </Field>
         {p.method === 'PAYPAL' ? (
           <Field label={t('Correo de tu cuenta PayPal')} required><Input type="email" value={p.paypalEmail} onChange={(e) => setP({ ...p, paypalEmail: e.target.value })} data-aff-paypal /></Field>
-        ) : WALLETS[p.method] ? (
+        ) : wallet ? (
           <>
-            <Field label={t(WALLETS[p.method].account)} required hint={t(WALLETS[p.method].hint)}>
-              <Input type={p.method === 'ZELLE' ? 'text' : 'email'} value={p.walletAccount} maxLength={254} onChange={(e) => setP({ ...p, walletAccount: e.target.value })} data-aff-wallet />
+            <Field label={t(wallet.account)} required hint={t(wallet.hint)}>
+              <Input type={haiti[p.method] ? 'tel' : p.method === 'ZELLE' ? 'text' : 'email'} placeholder={haiti[p.method] ? '+509 3712 3456' : undefined} value={p.walletAccount} maxLength={254} onChange={(e) => setP({ ...p, walletAccount: e.target.value })} data-aff-wallet />
             </Field>
             <Field label={t('Titular')} required><Input value={p.holderName} maxLength={80} onChange={(e) => setP({ ...p, holderName: e.target.value })} /></Field>
           </>

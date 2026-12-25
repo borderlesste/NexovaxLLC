@@ -6,6 +6,7 @@ import { AlertTriangle, Coins, Eye, HandCoins, Receipt, RotateCcw, Wallet } from
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { countryName, t } from '@/lib/i18n';
+import { GourdesToSend, MoncashRefundNote } from '@/lib/moncash';
 import { fmtDate, money } from '@/lib/utils';
 import { hubClaimLabel, hubEarningState, hubLiableLabel, hubStatus, type HubBalance } from '@/lib/hubs';
 import { payoutDestination, payoutMethodLabel, type PayoutProfile } from '@/lib/payout-profile';
@@ -72,6 +73,7 @@ function PayDialog({ hub, onClose }: { hub: Payable; onClose: () => void }) {
               {hub.payoutProfile!.method === 'BANK' && <Button size="sm" variant="secondary" onClick={show} loading={busy === 'account'} data-hub-account><Eye /> {t('Ver la cuenta completa')}</Button>}</div>
           )}
         </div>
+        <GourdesToSend method={hub.payoutProfile?.method} amount={hub.payable} currency={hub.currency} />
         <Field label={t('Referencia del pago')} required><Input value={reference} maxLength={80} onChange={(e) => setReference(e.target.value)} placeholder={t('Ej.: número de la transferencia')} /></Field>
       </div>
     </Dialog>
@@ -253,7 +255,8 @@ export function HubPackageMoney({ k, onChanged }: { k: any; onChanged: (d?: any)
             </fieldset>
             {Number(k.fee) > 0 && <Checkbox className="flex items-start" disabled={!canKeepFee || !!started} checked={v.refundFee || !canKeepFee} onChange={(on) => setV({ ...v, refundFee: on })} label={t('Devolver también la tarifa del Hub ({a})', { a: m(k.fee) })} />}
             {form.canRestock && <Checkbox className="flex items-start" disabled={!!started} checked={v.restock} onChange={(on) => setV({ ...v, restock: on })} label={t('Volver a poner los productos en el inventario de la tienda')} />}
-            {form.needsReference && <Field label={t('Referencia de la devolución')} hint={t('(este pedido se pagó por transferencia)')} required><Input value={v.reference} maxLength={80} onChange={(e) => setV({ ...v, reference: e.target.value })} /></Field>}
+            {form.needsReference && form.moncash && <MoncashRefundNote phone={form.moncash.phone} transactionId={form.moncash.transactionId} amountHtg={v.refundFee || !canKeepFee ? form.moncash.amountHtg : form.moncash.amountHtgWithoutFee} />}
+            {form.needsReference && <Field label={t('Referencia de la devolución')} hint={form.moncash ? undefined : t('(este pedido se pagó por transferencia)')} required><Input value={v.reference} maxLength={80} onChange={(e) => setV({ ...v, reference: e.target.value })} /></Field>}
             {!started && <Field label={t('Nota')} hint={t('(solo lo ve el equipo)')}><Textarea rows={2} maxLength={500} value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} /></Field>}
           </div>
         </Dialog>

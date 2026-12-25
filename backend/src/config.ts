@@ -42,7 +42,7 @@ export const config = {
   authAutoConfirm: process.env.AUTH_AUTO_CONFIRM === 'true' && process.env.NODE_ENV !== 'production',
   /** TEST or LIVE. Without PAYMENT_ENVIRONMENT, a live Stripe key (sk_live_) makes the marketplace LIVE. */
   paymentEnvironment: (process.env.PAYMENT_ENVIRONMENT ??
-    (secret('STRIPE_SECRET_KEY', 'stripe_secret_key')?.startsWith('sk_live_') || process.env.PAYPAL_ENV === 'live' ? 'LIVE' : 'TEST')) as 'TEST' | 'LIVE',
+    (secret('STRIPE_SECRET_KEY', 'stripe_secret_key')?.startsWith('sk_live_') || process.env.PAYPAL_ENV === 'live' || process.env.MONCASH_ENV === 'live' ? 'LIVE' : 'TEST')) as 'TEST' | 'LIVE',
   /**
    * Test processors (Stripe test keys, PayPal sandbox) take no real money. In production they
    * are switched off so a test card can never create a paid, fulfillable order, unless
@@ -102,6 +102,14 @@ export const config = {
     return secret('PAYPAL_WEBHOOK_ID', 'paypal_webhook_id');
   },
   paypalEnv: (process.env.PAYPAL_ENV ?? 'sandbox') as 'sandbox' | 'live',
+  /** MonCash (Haiti): keys of the merchant account of Digicel. */
+  get moncashClientId() {
+    return secret('MONCASH_CLIENT_ID', 'moncash_client_id');
+  },
+  get moncashClientSecret() {
+    return secret('MONCASH_CLIENT_SECRET', 'moncash_client_secret');
+  },
+  moncashEnv: (process.env.MONCASH_ENV ?? 'sandbox') as 'sandbox' | 'live',
   /**
    * Cloudflare Turnstile (anti-bot on register, password recovery and resend verification).
    * The site key is public and served to the web through /api/config/public; the secret never leaves the API.

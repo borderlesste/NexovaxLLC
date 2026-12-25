@@ -30,6 +30,7 @@ import { inPreviousWindow, inWindow, sellerNetExpr, sellerOrderRefunds, soldSell
 import { SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
 import { TaxFormsService } from './tax-forms.service';
 import { ADJUSTMENT_BATCH, SellerBalanceService } from './seller-balance.service';
+import { HAITI_WALLETS, HaitiWallet, haitianPhone, isHaitiWallet, openHaitiWallets } from '../payments/moncash-settings';
 
 type EntityType = 'INDIVIDUAL' | 'SOLE_PROPRIETOR' | 'COMPANY' | 'PARTNERSHIP' | 'NONPROFIT' | 'OTHER';
 
@@ -109,10 +110,10 @@ const validTimezone = (tz?: string) => {
 };
 
 /** Where a store can be paid. Payouts are sent manually by finance to these destinations. */
-export const SELLER_PAYOUT_METHODS = ['BANK_ACCOUNT', 'PAYPAL', 'WISE', 'PAYONEER', 'ZELLE', 'SKRILL', 'DIGITAL_WALLET'] as const;
+export const SELLER_PAYOUT_METHODS = ['BANK_ACCOUNT', 'PAYPAL', 'WISE', 'PAYONEER', 'ZELLE', 'SKRILL', 'DIGITAL_WALLET', ...HAITI_WALLETS] as const;
 export type SellerPayoutMethod = (typeof SELLER_PAYOUT_METHODS)[number];
 const PAYOUT_METHOD_LABELS: Record<SellerPayoutMethod, string> = {
-  BANK_ACCOUNT: 'Cuenta bancaria', PAYPAL: 'PayPal', WISE: 'Wise', PAYONEER: 'Payoneer', ZELLE: 'Zelle', SKRILL: 'Skrill', DIGITAL_WALLET: 'Billetera digital',
+  BANK_ACCOUNT: 'Cuenta bancaria', PAYPAL: 'PayPal', WISE: 'Wise', PAYONEER: 'Payoneer', ZELLE: 'Zelle', SKRILL: 'Skrill', DIGITAL_WALLET: 'Billetera digital', MONCASH: 'MonCash', NATCASH: 'NatCash',
 };
 
 @Injectable()
@@ -1503,7 +1504,10 @@ export class SellerService {
   }
 
   async addPayoutAccount(user: RequestUser, sellerId: string, input: { methodCode: SellerPayoutMethod; holderName: string; bankName?: string; accountNumber?: string; accountType?: string; routingOrSwift?: string; countryCode?: string; email?: string; currency?: string; alias?: string; isPrimary?: boolean; documentId?: string }) {
-    const currency = (input.currency ?? (await this.settings.currency())).toUpperCase();
+    const wallet = isHaitiWallet(input.methodCode);
+    if (wallet && !openHaitiWallets(await this.settings.get('payments.moncash')).includes(input.methodCode as HaitiWallet)) throw badRequest('PAYOUT_METHOD_INVALID', 'Elige cómo quieres cobrar.');
+    // MonCash and NatCash: the balance stays in the marketplace currency and the team sends its value in gourdes.
+    const currency = ((wallet ? null : input.currency) ?? (await this.settings.currency())).toUpperCase();
     const cur = await this.db.one(`select 1 from public.currencies where code = $1 and is_active`, [currency]);
     if (!cur) throw badRequest('CURRENCY_INVALID', 'Moneda no soportada.');
     const store = await this.db.one(
@@ -1511,7 +1515,7 @@ export class SellerService {
               (select country_code from public.seller_ship_from_addresses where seller_id = $1 and status = 'ACTIVE' order by is_default desc limit 1) as ship_country`,
       [sellerId],
     );
-    const country = (input.countryCode ?? store?.registration_country_code ?? store?.ship_country ?? 'US').toUpperCase();
+    const country = (wallet ? 'HT' : input.countryCode ?? store?.registration_country_code ?? store?.ship_country ?? 'US').toUpperCase();
     if (!(await this.db.one(`select 1 from public.countries where alpha2 = $1`, [country]))) throw badRequest('COUNTRY_INVALID', 'Selecciona un país válido.');
     const details: Record<string, string | undefined> = { holder_name: input.holderName.trim() };
     let label: string;
@@ -1525,6 +1529,12 @@ export class SellerService {
         routing_or_swift: input.routingOrSwift?.trim().toUpperCase() || undefined, document_id: input.documentId });
       label = input.alias?.trim() || input.bankName;
       tail = last4(input.accountNumber);
+    } else if (wallet) {
+      const phone = haitianPhone(input.email);
+      if (!phone) throw badRequest('PAYOUT_PHONE_INVALID', 'Indica el teléfono de Haití de esa cuenta (8 dígitos).');
+      details.phone = `+${phone}`;
+      tail = phone.slice(-4);
+      label = input.alias?.trim() || PAYOUT_METHOD_LABELS[input.methodCode];
     } else {
       // PayPal and wallets are paid to the account's email; Zelle also accepts a US phone number.
       const raw = (input.email ?? '').trim().toLowerCase();

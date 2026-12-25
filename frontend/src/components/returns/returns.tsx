@@ -6,6 +6,7 @@ import { AlertTriangle, Check, ChevronRight, ClipboardCheck, CreditCard, Downloa
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { countryName, getLocale, t } from '@/lib/i18n';
+import { MoncashRefundNote } from '@/lib/moncash';
 import { cn, fmtDate, fmtDateTime, money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -123,6 +124,8 @@ export function ReturnDetail({ role, id }: { role: ReturnRole; id: string }) {
       const r = await post(`${API[role]}/${id}/${path}`, body);
       qc.setQueryData(['return', role, id], r);
       qc.invalidateQueries({ queryKey: ['returns'] });
+      // MonCash: the first step only says how much to send back. The dialog stays open to record the reference.
+      if (key === 'refund' && r.status === 'REFUND_PENDING') return;
       setDialog(null);
       toast.success(t(ok));
     } catch (e) {
@@ -388,15 +391,19 @@ function InspectDialog({ open, d, busy, onClose, onSubmit }: { open: boolean; d:
 function RefundDialog({ open, d, estimate, busy, onClose, onSubmit }: { open: boolean; d: any; estimate: number; busy: boolean; onClose: () => void; onSubmit: (b: any) => void }) {
   const [ref, setRef] = useState('');
   const accepted = d.items.reduce((s: number, i: any) => s + Number(i.accepted ?? 0), 0);
+  // MonCash: the amount to send is known once the refund has been calculated.
+  const toSend = !!d.moncash?.amountHtg;
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()} title={t('Reembolsar al cliente')}
       description={accepted ? t('Se devolverá el precio de {n} unidad(es) aceptadas más sus impuestos por el medio de pago original.', { n: accepted }) : t('La inspección no aceptó unidades: la devolución se cerrará sin reembolso.')}
-      footer={<><Button variant="outline" onClick={onClose}>{t('Cancelar')}</Button><Button loading={busy} onClick={() => onSubmit(ref.trim() ? { manualReference: ref.trim() } : {})}><CreditCard /> {accepted ? t('Confirmar reembolso') : t('Cerrar sin reembolso')}</Button></>}>
+      footer={<><Button variant="outline" onClick={onClose}>{t('Cancelar')}</Button><Button loading={busy} disabled={toSend && ref.trim().length < 3} onClick={() => onSubmit(ref.trim() ? { manualReference: ref.trim() } : {})} data-return-refund-confirm><CreditCard /> {!accepted ? t('Cerrar sin reembolso') : d.moncash && !toSend ? t('Calcular el reembolso') : t('Confirmar reembolso')}</Button></>}>
       <div className="space-y-3 text-sm">
         {accepted > 0 && <p className="rounded-lg bg-surface p-3">{t('Monto estimado de productos')}: <b>{money(estimate, d.currency)}</b> <span className="text-muted">{t('(+ impuestos)')}</span></p>}
-        <Field label={t('Referencia de la transferencia')} hint={t('Solo si el pedido se pagó por transferencia bancaria')}>
-          <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t('Ej. TRX-2026-00125')} maxLength={60} />
-        </Field>
+        {toSend && <MoncashRefundNote {...d.moncash} />}
+        {accepted > 0 && d.moncash && !toSend && <p className="rounded-lg bg-amber-50 p-3 text-amber-900" data-moncash-first>{t('Este pedido se pagó con MonCash. Calcula el reembolso y te diremos cuántos gourdes enviar y a qué teléfono.')}</p>}
+        {(!d.moncash || toSend) && <Field label={t(toSend ? 'Referencia de la devolución' : 'Referencia de la transferencia')} required={toSend} hint={toSend ? undefined : t('Solo si el pedido se pagó por transferencia bancaria')}>
+          <Input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={t('Ej. TRX-2026-00125')} maxLength={60} data-refund-reference />
+        </Field>}
         <p className="text-xs text-muted">{t('Pagos con tarjeta o PayPal se reembolsan automáticamente. El monto del vendedor y la comisión se revierten en la contabilidad.')}</p>
       </div>
     </Dialog>

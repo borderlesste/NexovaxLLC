@@ -21,6 +21,7 @@ import {
 } from './hub-money';
 import { hubRef } from './hub-program';
 import { HubsService, isDuplicate } from './hubs.service';
+import { manualRefundReference, moncashRefund, moncashRefundMode, returnedByProvider } from '../payments/manual-refund';
 
 export type HubMoneyAction = 'PAY' | 'DEBT_PAYMENT' | 'DEBT_WAIVER' | 'CHARGE';
 export interface HubMoneyInput { action: HubMoneyAction; amount: number; reference?: string; note?: string; packageId?: string }
@@ -366,6 +367,8 @@ export class HubMoneyService {
     const pending = !!(await this.db.one(`select 1 from public.nx_hub_packages k where k.id = $1 and ${HUB_UNREFUNDED('k')}`, [packageId]));
     const facts = await this.facts(k);
     const pay = pending ? await this.cancellations.payment(k.order_id) : null;
+    const paid = pay?.provider_code === 'MONCASH' ? await this.db.one<{ total: string }>(`select customer_total::text as total from public.seller_order_financial_snapshots where seller_order_id = $1`, [k.seller_order_id]) : null;
+    const back = paid ? await moncashRefund(this.db, k.order_id, [paid.total, fromMinor(toMinor(paid.total) - toMinor(k.fee))]) : null;
     return {
       share: e ? { hub: e.hub as string, platform: e.platform as string, state: e.state as string, claim: e.claim as string | null, availableAt: e.available_at } : null,
       charged: charges!.a,
@@ -376,7 +379,9 @@ export class HubMoneyService {
       /** What the refund form starts with; null = there is nothing to refund. */
       form: pending ? {
         ...hubRefundDefaults(facts), received: facts.received, canKeepFee: k.status === 'RETURNED' && facts.keepAgreed, canRestock: k.status === 'RETURNED',
-        needsReference: !!pay && !['STRIPE', 'PAYPAL'].includes(pay.provider_code),
+        needsReference: !!pay && !returnedByProvider(pay.provider_code) && (pay.provider_code !== 'MONCASH' || moncashRefundMode(pay.environment) === 'PROVIDER'),
+        // Paid with MonCash: gourdes to send back with and without the fee of the Hub, and to which account.
+        moncash: back ? { phone: back.phone, transactionId: back.transactionId, amountHtg: back.amountsHtg[0], amountHtgWithoutFee: back.amountsHtg[1] } : null,
       } : null,
     };
   }
@@ -408,8 +413,7 @@ export class HubMoneyService {
       if (k.hub_user_id === admin.id || k.customer_id === admin.id) throw conflict('HUB_OWN_PACKAGE', 'Este paquete es tuyo o de tu Hub: debe resolverlo otro administrador.');
       if (!['LOST', 'RETURNED'].includes(k.status)) throw conflict('INVALID_TRANSITION', 'Acción no válida para el estado actual del paquete.');
       const pay = await this.cancellations.payment(k.order_id, c);
-      if (pay && !['STRIPE', 'PAYPAL'].includes(pay.provider_code) && !i.manualReference?.trim())
-        throw badRequest('REFUND_REFERENCE_REQUIRED', 'Este pedido se pagó por transferencia: indica la referencia de la devolución del dinero.');
+      if (pay && !returnedByProvider(pay.provider_code) && (pay.provider_code !== 'MONCASH' || moncashRefundMode(pay.environment) === 'PROVIDER')) manualRefundReference(pay.provider_code, i.manualReference);
       const started = await this.db.one<{ cancellation_id: string }>(`select cancellation_id from public.nx_hub_refunds where package_id = $1`, [packageId], c);
       if (started) return started.cancellation_id; // what was decided then stands
       if (await this.db.one(`select 1 from public.return_requests where seller_order_id = $1 limit 1`, [k.seller_order_id], c))

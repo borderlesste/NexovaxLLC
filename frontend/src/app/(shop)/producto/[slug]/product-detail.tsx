@@ -34,6 +34,7 @@ import { ProductGallery } from './product-gallery';
 import { isColorOption } from '@/lib/variant-words';
 import { photoFor, photoOptionId, photoValue, pickVariant } from '@/lib/variant-selection';
 import { productMetadataLabels } from '@/lib/product-metadata';
+import { useDelivery } from '@/lib/delivery';
 import { t, getIntlLocale, getLocale } from '@/lib/i18n';
 import { IdentityMark, SellerTrustBadges } from '@/components/shop/seller-trust';
 import { usePublicConfig } from '@/lib/config';
@@ -416,7 +417,8 @@ function PurchaseFacts() {
         ? '{n} días desde la entrega. Si el problema es de la tienda, ella paga el envío de vuelta.'
         : '{n} días desde la entrega.', { n: policy.windowDays });
   const pm = cfg?.paymentMethods;
-  const methods = pm ? [pm.card && t('Tarjetas de crédito y débito'), pm.paypal && 'PayPal', pm.bankTransfer && t('Transferencia bancaria')].filter(Boolean) as string[] : [];
+  const deliveryCountry = useDelivery().context?.deliveryCountry;
+  const methods = pm ? [pm.card && t('Tarjetas de crédito y débito'), pm.paypal && 'PayPal', pm.bankTransfer && t('Transferencia bancaria'), pm.moncash && !!deliveryCountry && !!cfg?.moncashCountries?.includes(deliveryCountry) && 'MonCash'].filter(Boolean) as string[] : [];
   let list = methods.join(', ');
   try { list = new Intl.ListFormat(getIntlLocale(), { type: 'conjunction' }).format(methods); } catch { /* older browsers: comma list */ }
   const rows: [any, string, string, string?][] = [

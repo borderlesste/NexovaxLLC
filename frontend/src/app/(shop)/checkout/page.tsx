@@ -6,11 +6,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ga } from '@/lib/ga';
 import { toast } from 'sonner';
 import {
-  Zap, Building2, Check, ChevronLeft, CreditCard, Headphones, Home, Landmark, Lock, MapPin, PackageCheck, Pencil, Plus, ShieldCheck, ShoppingBag, Store, Truck, Wallet,
+  Zap, Building2, Check, ChevronLeft, CreditCard, Headphones, Home, Landmark, Lock, MapPin, PackageCheck, Pencil, Plus, ShieldCheck, ShoppingBag, Smartphone, Store, Truck, Wallet,
 } from 'lucide-react';
 import { ApiError, errorMessage, get, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { cn, money, uid } from '@/lib/utils';
+import { gourdes } from '@/lib/moncash';
+import { cn, fmtDate, money, num, uid } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Checkbox, Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
@@ -43,10 +44,12 @@ function Steps({ current }: { current: number }) {
   );
 }
 
-const PAY_ICONS: Record<string, any> = { CARD: CreditCard, PAYPAL: Wallet, BANK_TRANSFER: Landmark, CASH_ON_DELIVERY: PackageCheck };
+const PAY_ICONS: Record<string, any> = { CARD: CreditCard, PAYPAL: Wallet, MONCASH: Smartphone, BANK_TRANSFER: Landmark, CASH_ON_DELIVERY: PackageCheck };
 
 interface PaymentDetails {
-  paymentMethod: 'CARD' | 'PAYPAL' | 'BANK_TRANSFER';
+  paymentMethod: 'CARD' | 'PAYPAL' | 'MONCASH' | 'BANK_TRANSFER';
+  /** MonCash: gourdes the buyer saw. */
+  quotedCharge?: number;
   idempotencyKey: string;
   card?: { number: string; expMonth: number; expYear: number; cvc: string; name: string };
   savedCardId?: string;
@@ -92,11 +95,12 @@ export default function CheckoutPage() {
     bad.forEach((e: any) => toast.error(`${e.code}: ${t(e.message)}`));
     setCodes((c) => c.filter((x) => !bad.some((e: any) => e.code === x)));
   }, [q?.couponErrors]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The chosen method stopped being possible (a purchase collected at a Hub is only paid by card): back to the card.
+  // The chosen method stopped being possible (a purchase collected at a Hub, MonCash outside Haiti): back to the card.
   useEffect(() => {
-    const now = q?.paymentMethods.find((m: any) => m.code === method);
-    if (now && !now.available && q.paymentMethods.some((m: any) => m.code === 'CARD' && m.available)) setMethod('CARD');
-  }, [q?.paymentMethods, method]);
+    if (!q) return;
+    const now = q.paymentMethods.find((m: any) => m.code === method);
+    if (!now?.available && q.paymentMethods.some((m: any) => m.code === 'CARD' && m.available)) setMethod('CARD');
+  }, [q, method]);
   const applied: string[] = (q?.coupons ?? []).map((c: any) => c.code);
   const applyCode = () => {
     const code = codeInput.trim().toUpperCase();
@@ -172,6 +176,7 @@ export default function CheckoutPage() {
   const chosenCard = cardChoice === 'new' ? null : usableCards.find((c: any) => c.id === cardChoice) ?? (cardChoice === null ? usableCards.find((c: any) => c.isDefault) ?? usableCards[0] : null);
   const stripeKey: string | null = cardMethod?.provider === 'STRIPE' ? cardMethod.publishableKey ?? null : null;
   const paypalMethod = q?.paymentMethods.find((m: any) => m.code === 'PAYPAL' && m.available);
+  const moncash = method === 'MONCASH' ? q?.paymentMethods.find((m: any) => m.code === 'MONCASH' && m.available) : undefined;
 
   const QUOTE_CHANGED = ['CHECKOUT_ADDRESS_CHANGED', 'CHECKOUT_TOTAL_CHANGED', 'SHIPPING_ORIGIN_CHANGED', 'SHIPPING_OPTION_UNAVAILABLE', 'DESTINATION_UNAVAILABLE', 'CART_CHANGED', 'HUB_FULL'];
   const submitCheckout = async (payment: PaymentDetails) => {
@@ -215,6 +220,20 @@ export default function CheckoutPage() {
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
+      setPlacing(false);
+    }
+  };
+
+  /** Creates the payment and takes the buyer to MonCash. They come back to /checkout/moncash. */
+  const payWithMoncash = async () => {
+    setPlacing(true);
+    try {
+      const r = await submitCheckout({ paymentMethod: 'MONCASH', idempotencyKey: uid(), quotedCharge: moncash?.charge?.amount });
+      const url = r.paymentAction?.provider === 'MONCASH' ? r.paymentAction.payUrl : null;
+      if (url) window.location.assign(url);
+      else router.push('/checkout/moncash');
+    } catch (e) {
+      toast.error(errorMessage(e));
       setPlacing(false);
     }
   };
@@ -335,10 +354,10 @@ export default function CheckoutPage() {
                 const Icon = PAY_ICONS[m.code] ?? CreditCard;
                 const sel = method === m.code;
                 return (
-                  <button key={m.code} disabled={!m.available} title={m.reason ? t(m.reason) : undefined} onClick={() => setMethod(m.code)}
+                  <button key={m.code} disabled={!m.available} title={m.reason ? t(m.reason, m.reasonVars && { n: num(m.reasonVars.n) }) : undefined} onClick={() => setMethod(m.code)}
                     className={cn('flex items-center gap-3 rounded-xl border p-3 text-left text-sm font-semibold', sel ? 'border-brand-400 bg-brand-50/60 ring-1 ring-brand-200' : 'border-line', !m.available && 'cursor-not-allowed opacity-50')}>
                     <span className={cn('grid size-4 place-items-center rounded-full border', sel ? 'border-brand-600' : 'border-gray-300')}>{sel && <span className="size-2 rounded-full bg-brand-600" />}</span>
-                    <Icon className="size-5 shrink-0" /> <span className="leading-tight">{t(m.name)}{!m.available && <span className="block text-[11px] font-normal text-muted">{t('No disponible')}</span>}</span>
+                    <Icon className="size-5 shrink-0" /> <span className="leading-tight">{t(m.name)}{!m.available && <span className="block text-[11px] font-normal text-muted">{m.code === 'MONCASH' && m.reason ? t(m.reason, m.reasonVars && { n: num(m.reasonVars.n) }) : t('No disponible')}</span>}</span>
                   </button>
                 );
               })}
@@ -375,6 +394,16 @@ export default function CheckoutPage() {
               <p className="mt-4 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800">
                 {t('Pagarás con tu cuenta PayPal en una ventana segura. Tu pedido se confirma al aprobar el pago.')}
               </p>
+            )}
+            {moncash && (
+              <div className="mt-4 space-y-1 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800" data-moncash-info>
+                <p>{t('Te llevaremos a la página de MonCash para pagar {a}. Tu pedido se confirma cuando MonCash apruebe el pago.', { a: gourdes(moncash.charge.amount) })}</p>
+                <p className="text-xs">
+                  {t('Tasa del día: 1 {b} = {r} {c} ({d}).', { b: q.currency, r: num(moncash.charge.rate), c: 'HTG', d: fmtDate(moncash.charge.rateAt) })}
+                  {moncash.charge.attribution && <> <a href={moncash.charge.attribution.url} target="_blank" rel="noopener noreferrer" className="underline">{moncash.charge.attribution.text}</a></>}
+                </p>
+                {moncash.testMode && <p className="text-xs font-semibold text-amber-800">{t('MonCash está en modo de prueba: no se cobra dinero real.')}</p>}
+              </div>
             )}
             {method === 'CARD' && !stripeKey && (
               <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-[1.2fr_0.8fr_0.6fr]">
@@ -441,14 +470,20 @@ export default function CheckoutPage() {
               <dd>{money(q.taxTotal, q.currency)}</dd>
             </div>
           </dl>
-          <div className="mt-4 flex items-center justify-between rounded-xl bg-brand-50 px-4 py-3 text-xl font-extrabold"><span>{t('Total a pagar')}</span><span className="text-right text-brand-800">{money(q.total, q.currency)}<LocalEquivalent amount={q.total} className="text-brand-700" /></span></div>
-          <ChargeNotice total={q.total} currency={q.currency} className="mt-3" />
+          <div className="mt-4 flex items-center justify-between rounded-xl bg-brand-50 px-4 py-3 text-xl font-extrabold"><span>{t('Total a pagar')}</span><span className="text-right text-brand-800">{money(q.total, q.currency)}{!moncash && <LocalEquivalent amount={q.total} className="text-brand-700" />}</span></div>
+          {moncash ? (
+            <p className="mt-3 flex items-center justify-between rounded-xl border border-line px-4 py-3 text-sm font-semibold" data-moncash-total><span>{t('Pagarás con MonCash')}</span><span>{gourdes(moncash.charge.amount)}</span></p>
+          ) : <ChargeNotice total={q.total} currency={q.currency} className="mt-3" />}
           {chooseHub && !checkoutError && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800" data-choose-hub>{t('Elige el Hub donde retirarás tu pedido.')}</p>}
           {checkoutError && <div className="mt-3"><ErrorBox message={errorMessage(checkoutError)} onRetry={refreshAddressesAndQuote} /></div>}
           {method === 'CARD' && stripeKey ? (
             <StripePayButton place={() => placeOnline('CARD')} onPaid={onPaid} disabled={!canPlace} resetKey={`${resetKey}|${chosenCard?.id ?? 'new'}|${saveStripe}`} savedCard={!!chosenCard} />
           ) : method === 'PAYPAL' && paypalMethod ? (
             <PaypalPay clientId={paypalMethod.clientId} currency={q.currency} place={() => placeOnline('PAYPAL')} onPaid={onPaid} disabled={!canPlace} />
+          ) : moncash ? (
+            <Button size="lg" className="mt-5 h-14 w-full text-lg" onClick={payWithMoncash} loading={placing} disabled={!canPlace || quote.isFetching} data-moncash-pay>
+              <Lock /> {t('Pagar con MonCash')}
+            </Button>
           ) : (
           <Button size="lg" className="mt-5 h-14 w-full text-lg" onClick={place} loading={placing} disabled={!canPlace}>
             <Lock /> {t('Confirmar compra')}

@@ -68,7 +68,7 @@ export function HubDeliverySettings({ overview }: { overview: any }) {
         </div>
         {typeof v.cardOnly === 'boolean' && (
           <Checkbox className="flex items-start" checked={v.cardOnly} onChange={(on) => setV({ ...v, cardOnly: on })}
-            label={<span data-hub-card-only><b className="block">{t('Pagar solo con tarjeta')}</b><span className="text-muted">{t('Si algo sale mal, el dinero vuelve solo a la misma tarjeta. Sin marcar, vale cualquier método de pago activo.')}</span></span>} />
+            label={<span data-hub-card-only><b className="block">{t('Pagar solo con tarjeta o, en Haití, con MonCash')}</b><span className="text-muted">{t('Con tarjeta, si algo sale mal, el dinero vuelve solo. Con MonCash lo devuelve el equipo. Sin marcar, vale cualquier método de pago activo.')}</span></span>} />
         )}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {whole('unitsPerSize', t('Unidades por caja'), t('Con más unidades, la caja cuenta como el tamaño siguiente.'))}

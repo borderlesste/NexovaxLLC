@@ -11,7 +11,11 @@ export interface PublicConfig {
   liveShippingRates: boolean;
   bankTransfer: boolean;
   /** Payment methods the checkout offers right now. */
-  paymentMethods?: { card: boolean; paypal: boolean; bankTransfer: boolean };
+  paymentMethods?: { card: boolean; paypal: boolean; bankTransfer: boolean; moncash?: boolean };
+  /** Delivery countries where the checkout offers MonCash. */
+  moncashCountries?: string[];
+  /** Haitian phone accounts people can choose to be paid in: MONCASH, NATCASH. */
+  mobileWallets?: string[];
   /** Countries the marketplace delivers to; empty = all. */
   deliveryCountries?: string[];
   sellerRegistration: boolean;

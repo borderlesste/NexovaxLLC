@@ -310,7 +310,7 @@ withPostgres('Hub money in PostgreSQL', () => {
     await earned(hub, [25]); // 20 in favour of the Hub
     const s = await sale({ hub, status: 'LOST', received: true });
     expect((await packages.list('ATTENTION')).packages.find((k) => k.id === s.id)?.reasons).toEqual(['TO_REFUND']);
-    expect((await money.ofPackage(s.id))!.form).toEqual({ liable: 'HUB', refundFee: true, restock: false, received: true, canKeepFee: false, canRestock: false, needsReference: false });
+    expect((await money.ofPackage(s.id))!.form).toEqual({ liable: 'HUB', refundFee: true, restock: false, received: true, canKeepFee: false, canRestock: false, needsReference: false, moncash: null });
     await expect(money.refund({ ...hub.user, roles: ['ADMIN'] }, s.id, ALL_BACK)).rejects.toEqual(code('HUB_OWN_PACKAGE'));
     await Promise.allSettled([money.refund(ADMIN, s.id, { ...ALL_BACK, refundFee: false, note: 'No aparece' }), money.refund(ADMIN, s.id, ALL_BACK)]);
     await money.refund(ADMIN, s.id, ALL_BACK);
@@ -353,7 +353,7 @@ withPostgres('Hub money in PostgreSQL', () => {
 
   it('a package nobody collected: products back, stock back, and the fee kept is split like a delivery', async () => {
     const s = await sale({ status: 'RETURNED', expired: true });
-    expect((await money.ofPackage(s.id))!.form).toEqual({ liable: 'STORE', refundFee: false, restock: true, received: true, canKeepFee: true, canRestock: true, needsReference: false });
+    expect((await money.ofPackage(s.id))!.form).toEqual({ liable: 'STORE', refundFee: false, restock: true, received: true, canKeepFee: true, canRestock: true, needsReference: false, moncash: null });
     await money.refund(ADMIN, s.id, { liable: 'STORE', refundFee: false, restock: true });
     expect(refunds.map((r) => Number(r.amount))).toEqual([42]);
     expect(await one(`select on_hand::int as n from public.inventory_items where variant_id = $1`, [s.variant])).toEqual({ n: 6 });
@@ -452,7 +452,8 @@ withPostgres('Hub money in PostgreSQL', () => {
     const conf: any = { currency: async () => 'USD', get: async (k: string) => ({ 'hubs.money': cfg, 'hubs.delivery': rules, 'hubs.program': DEFAULT_HUB_PROGRAM, 'geo.delivery': geo } as any)[k] };
     const tax: any = { taxName: 'ITBIS', rate: '0.18', appliesToShipping: true, calculationProvider: 'RATES' };
     const card = { enabled: false, environment: 'TEST' };
-    const pilot = new HubPilotService(db, conf, new HubDeliveryService(db, conf, hubs), card as any, { forCountry: async () => tax } as any);
+    let moncash: any = null;
+    const pilot = new HubPilotService(db, conf, new HubDeliveryService(db, conf, hubs), card as any, { forCountry: async () => tax } as any, { active: async () => moncash } as any);
     const missing = (o: any) => o.checks.filter((c: any) => !c.ok).map((c: any) => c.code);
     await pool.query(`update public.nx_hubs set status = 'SUSPENDED'`);
     const before = (await pilot.overview('DO')).results!;
@@ -463,6 +464,13 @@ withPostgres('Hub money in PostgreSQL', () => {
     const empty = await pilot.overview();
     expect(empty).toMatchObject({ country: 'DO', state: 'CLOSED', canOpen: false, cardOnly: true, hubs: [], stores: { ready: 0, products: 0 }, limits: { maxPackageValue: 50, maxHeldValue: 250 }, tax: { name: 'ITBIS', percent: 18, onFee: true } });
     expect(missing(empty)).toEqual(['PROCESSOR', 'LEGAL', 'CARD', 'DESTINATION', 'HUBS', 'STORES']);
+    // Haiti also needs MonCash charging for real there; the other country does not ask for it.
+    expect(empty.checks.some((c) => c.code === 'MONCASH')).toBe(false);
+    expect(missing(await pilot.overview('HT'))).toContain('MONCASH');
+    for (const [environment, countries, ok] of [['TEST', ['HT'], false], ['LIVE', ['US'], false], ['LIVE', ['HT'], true]] as const) {
+      moncash = { environment, countries };
+      expect(missing(await pilot.overview('HT')).includes('MONCASH')).toBe(!ok);
+    }
 
     // Everything in place: a Hub that said how to be paid and a store with a sized product that fits, in stock.
     const a = await newHub({ payout: false }), b = await newHub(), resting = await newHub({ status: 'SUSPENDED' });
@@ -505,7 +513,7 @@ withPostgres('Hub money in PostgreSQL', () => {
 
   it('refunds of a purchase whose shipping carried tax need the migration of the pilot', async () => {
     const pilot = new HubPilotService(db, { ...settings, currency: async () => 'USD' }, delivery, { enabled: true, environment: 'LIVE' } as any,
-      { forCountry: async () => ({ taxName: 'ITBIS', rate: '0.18', appliesToShipping: true, calculationProvider: 'RATES' }) } as any);
+      { forCountry: async () => ({ taxName: 'ITBIS', rate: '0.18', appliesToShipping: true, calculationProvider: 'RATES' }) } as any, { active: async () => null } as any);
     const refunds = async () => (await pilot.overview('DO')).checks.find((c) => c.code === 'REFUNDS')!.ok;
     // Same conditions as the function installed in the marketplace, which is not in the repository.
     const guard = (line: string) => `create or replace function public.guard_tax_refund_lifecycle() returns trigger language plpgsql as $$

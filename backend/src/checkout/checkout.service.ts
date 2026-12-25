@@ -22,12 +22,12 @@ import { AvailabilityService } from '../geo/availability';
 import { freeShippingPolicies, qualifiesForFreeShipping, SELLER_FREE_SHIPPING, sellerFreeShippingOption } from '../shipping/free-shipping';
 import { saveCheckoutFxSnapshot } from '../fx/fx-snapshot';
 import { hubOptionCode, isHubOption } from '../hubs/hub-delivery';
-import { HUB_CARD_ONLY, HubDeliveryService } from '../hubs/hub-delivery.service';
+import { HUB_CARD_ONLY, HUB_CARD_OR_MONCASH, HUB_PAYMENT_METHODS, HubDeliveryService } from '../hubs/hub-delivery.service';
 
 const ENGINE = 'nx-checkout-2.0';
 const SANDBOX_PROVIDER = 'RD_SANDBOX';
 
-export type PaymentMethod = 'CARD' | 'PAYPAL' | 'BANK_TRANSFER';
+export type PaymentMethod = 'CARD' | 'PAYPAL' | 'MONCASH' | 'BANK_TRANSFER';
 
 export interface PlaceOrderInput {
   addressId: string;
@@ -43,6 +43,8 @@ export interface PlaceOrderInput {
   idempotencyKey: string;
   /** Total the buyer saw and accepted (from the quote); the order is refused when it no longer matches. */
   quotedTotal?: string;
+  /** MonCash: gourdes the buyer saw and accepted. */
+  quotedCharge?: number;
 }
 
 function checkoutAddressVersion(address: { id: string; row_version: string }) {
@@ -436,6 +438,9 @@ export class CheckoutService {
     const stripe = this.payments.providerFor('CARD');
     const paypal = this.payments.providerFor('PAYPAL');
     const cardOnly = await this.hubCardOnly(groups.map((g: any) => g.selectedShipping));
+    const total = fromMinor(totals.subtotal - totals.discount + totals.shipping + (tax.pricesIncludeTax ? 0n : totals.tax));
+    const moncash = await this.payments.moncash.offer(address?.country_code, total);
+    const hubNotice = moncash ? HUB_CARD_OR_MONCASH : HUB_CARD_ONLY;
     return {
       currency: cart.currency,
       addressId: address?.id ?? null,
@@ -450,7 +455,7 @@ export class CheckoutService {
       couponErrors: promo.errors,
       shipping: fromMinor(totals.shipping),
       taxTotal: fromMinor(totals.tax),
-      total: fromMinor(totals.subtotal - totals.discount + totals.shipping + (tax.pricesIncludeTax ? 0n : totals.tax)),
+      total,
       paymentMethods: [
         stripe
           ? { code: 'CARD', name: 'Tarjeta de crédito / débito', available: true, provider: 'STRIPE', testMode: stripe.environment === 'TEST', publishableKey: config.stripePublishableKey }
@@ -462,14 +467,15 @@ export class CheckoutService {
           : !paypalSupports(cart.currency)
             ? { code: 'PAYPAL', name: 'PayPal', available: false, reason: 'PayPal no acepta pagos en la moneda de este marketplace.' }
             : { code: 'PAYPAL', name: 'PayPal', available: true, provider: 'PAYPAL', testMode: paypal.environment === 'TEST', clientId: config.paypalClientId },
+        ...(moncash ? [moncash] : []),
         { code: 'BANK_TRANSFER', name: 'Transferencia bancaria', available: !!bt?.enabled },
         { code: 'CASH_ON_DELIVERY', name: 'Pago contra entrega', available: false, reason: 'No disponible en esta versión.' },
-      ].map((m) => (cardOnly && m.available && m.code !== 'CARD' ? { ...m, available: false, reason: HUB_CARD_ONLY } : m)),
-      paymentNotice: cardOnly ? HUB_CARD_ONLY : null,
+      ].map((m) => (cardOnly && m.available && !HUB_PAYMENT_METHODS.includes(m.code) ? { ...m, available: false, reason: hubNotice } : m)),
+      paymentNotice: cardOnly ? hubNotice : null,
     };
   }
 
-  /** Something in the purchase is collected at a Hub and those are only paid by card (Admin → Hubs → Ajustes). */
+  /** Something in the purchase is collected at a Hub and those are only paid by card, or MonCash where it is offered (Admin → Hubs → Ajustes). */
   private async hubCardOnly(shipping: (string | null | undefined)[]) {
     return !!this.hubs && shipping.some(isHubOption) && (await this.hubs.config()).cardOnly;
   }
@@ -495,7 +501,7 @@ export class CheckoutService {
       if (!config.paymentSandboxEnabled) throw badRequest('PAYMENT_METHOD_UNAVAILABLE', 'Método de pago no disponible.');
       this.validateSandboxCard(input.card);
     }
-    else if (input.paymentMethod === 'PAYPAL' && !online) throw badRequest('PAYMENT_METHOD_UNAVAILABLE', 'Método de pago no disponible.');
+    else if ((input.paymentMethod === 'PAYPAL' || input.paymentMethod === 'MONCASH') && !online) throw badRequest('PAYMENT_METHOD_UNAVAILABLE', 'Método de pago no disponible.');
     else if (input.paymentMethod === 'BANK_TRANSFER' && !(await this.settings.get('payments.bank_transfer'))?.enabled)
       throw badRequest('PAYMENT_METHOD_UNAVAILABLE', 'Método de pago no disponible.');
     // Unpaid transfers hold stock: cap how long and how many at once (Admin → Configuración → Seguridad).
@@ -514,6 +520,8 @@ export class CheckoutService {
     await this.coupons.guardAttempts(userId, input.coupons ?? []);
     const address = await this.buyerAddress(userId, input.addressId);
     if (!address || checkoutAddressVersion(address) !== input.addressVersion) throw addressChanged();
+    // MonCash: rate of the gourde and limits, frozen before the transaction.
+    const moncashTerms = input.paymentMethod === 'MONCASH' ? await this.payments.moncash.terms(address.country_code) : null;
     // Earlier card/PayPal attempts the buyer abandoned must not block the new checkout. A twin of this
     // request (same key) may have finished meanwhile: answer with its attempt instead of cancelling it,
     // and never touch attempts created after this one started (they are not abandoned, they are newer).
@@ -530,7 +538,7 @@ export class CheckoutService {
     if ((await this.destinationBlocks(preCart.groups, address.country_code)).size) throw destinationUnavailable();
     // The price of a Hub depends on the store's coupon; the coupon itself is checked and reserved in the transaction.
     const viaHub = preCart.groups.some((g: any) => isHubOption(input.shipping?.[g.sellerId]));
-    if (viaHub && input.paymentMethod !== 'CARD' && (await this.hubCardOnly(Object.values(input.shipping)))) throw badRequest('PAYMENT_METHOD_UNAVAILABLE', HUB_CARD_ONLY);
+    if (viaHub && !HUB_PAYMENT_METHODS.includes(input.paymentMethod) && (await this.hubCardOnly(Object.values(input.shipping)))) throw badRequest('PAYMENT_METHOD_UNAVAILABLE', HUB_CARD_ONLY);
     const hubCoupons = viaHub && input.coupons?.length
       ? new Map((await this.coupons.evaluate(input.coupons, preCart.groups.flatMap((g: any) => g.items.filter((i: any) => i.purchasable)
           .map((i: any) => ({ key: i.variantId, sellerId: g.sellerId, productId: i.productId, gross: toMinor(i.unitPrice) * BigInt(i.quantity) }))), userId))
@@ -874,6 +882,7 @@ export class CheckoutService {
           paymentId, checkoutId: sessionId, provider: online.code, amount: pay!.amount, currency: pay!.currency_code,
           customerEmail: ref?.email, reference: `NX-CHK-${ref?.public_number ?? ''}`, corr,
           userId, saveCard: input.paymentMethod === 'CARD' && !!input.saveCard, savedCardId: input.paymentMethod === 'CARD' ? input.savedCardId : undefined,
+          moncash: moncashTerms ? this.payments.moncash.charge(moncashTerms, pay!.amount, input.quotedCharge) : undefined,
         });
       } else if (input.paymentMethod === 'CARD') {
         if (!config.paymentSandboxEnabled) throw badRequest('PAYMENT_METHOD_UNAVAILABLE', 'Método de pago no disponible.');
@@ -1137,7 +1146,7 @@ export class CheckoutService {
       [checkoutId],
     );
     if (!r) throw notFound('Compra');
-    const pendingOnline = ['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD'].includes(r.payment_status) && ['STRIPE', 'PAYPAL'].includes(r.provider_code);
+    const pendingOnline = ['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD'].includes(r.payment_status) && ['STRIPE', 'PAYPAL', 'MONCASH'].includes(r.provider_code);
     const bt = r.payment_status === 'REQUIRES_ACTION' && r.provider_code === SANDBOX_PROVIDER ? await this.settings.get('payments.bank_transfer') : null;
     return {
       provider: r.provider_code,

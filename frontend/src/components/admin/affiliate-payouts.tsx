@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Handshake } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
+import { GourdesToSend } from '@/lib/moncash';
 import { money } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { payoutDestination } from '@/lib/payout-profile';
@@ -57,7 +58,7 @@ export function AffiliatePayouts() {
       {pay && (
         <Dialog open onOpenChange={(o) => !o && setPay(null)} title={t('Pagar a {n}', { n: pay.name })} description={t('Envía {a} a: ', { a: money(pay.available) })}
           footer={<><Button variant="secondary" onClick={() => setPay(null)}>{t('Cancelar')}</Button><Button loading={busy} disabled={ref.trim().length < 3} onClick={submit}>{t('Confirmar pago')}</Button></>}>
-          <p className="mb-3 rounded-lg bg-surface p-3 text-sm">{dest(pay.payoutProfile)}</p>
+          <div className="mb-3"><p className="rounded-lg bg-surface p-3 text-sm">{dest(pay.payoutProfile)}</p><GourdesToSend method={pay.payoutProfile?.method} amount={pay.available} /></div>
           <Field label={t('Referencia del pago')} required><Input value={ref} maxLength={80} onChange={(e) => setRef(e.target.value)} placeholder={t('Ej.: ID de la transacción de PayPal')} /></Field>
         </Dialog>
       )}
