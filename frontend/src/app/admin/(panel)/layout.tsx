@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, BadgeCheck, Check, Coins, Layers, LayoutGrid, Lock, Package, RotateCcw, Settings, Shield, ShoppingCart, Users, UserCog, DollarSign, X, Scale, FileText, Search, Megaphone, Wallet, Landmark, CircleCheckBig, FileStack, Smartphone, Warehouse } from 'lucide-react';
+import { hubsOverviewQuery } from '@/components/hubs/hub-admin-section';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { PageLoader, Empty } from '@/components/ui/misc';
 import { Button } from '@/components/ui/button';
@@ -85,14 +86,17 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const returns = useQuery({ queryKey: ['admin-returns-count'], queryFn: () => get('/admin/returns?status=REFUND_PENDING'), enabled: isAdmin, refetchInterval: 60_000 });
   // MonCash has its section only once the server has its keys.
   const moncash = useMoncashStatus(isAdmin);
+  const a = dash.data?.attention;
+  const hubs = useQuery({ ...hubsOverviewQuery, enabled: isAdmin && (!!a?.hubs_pending || pathname.startsWith('/admin/hubs/')) });
   if (loading || !session || !me) return <PageLoader />;
   if (!isStaff) return <div className="mx-auto max-w-lg py-20"><Empty icon={<Shield />} title={t('Acceso restringido')} description={t('Esta sección es solo para el equipo del marketplace.')} /></div>;
-  const a = dash.data?.attention;
   const badges: Record<string, number | null> = {
     '/admin/pedidos': a?.cancellations_pending || null,
     '/admin/vendedores': a?.sellers_pending || null,
     '/admin/identidad': a?.identity_pending || null,
     '/admin/hubs': a?.hubs_pending || null,
+    '/admin/hubs/solicitudes': hubs.data?.counts?.pending || null,
+    '/admin/hubs/paquetes': hubs.data?.delivery?.attention || null,
     '/admin/moderacion': (a?.products_pending ?? 0) + (chatReports.data?.open ?? 0) || null,
     '/admin/reportes': a?.open_tickets || null,
     // Admins act on refunds; support on the review / receive / inspect queue.
@@ -104,7 +108,10 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     '/admin/solicitudes': a?.payouts_pending || null,
     '/admin/usuarios': deletions.data?.length || null,
   };
-  const nav = SECTIONS.filter((x) => can(x.perm) && (x.href !== '/admin/pagos-moncash' || !!moncash.data?.configured || !!moncash.data?.toReturn)).map((x) => ({ href: x.href, label: t(x.label), icon: ICONS[x.href], badge: badges[x.href] ?? null }));
+  const nav = SECTIONS.filter((x) => can(x.perm) && (x.href !== '/admin/pagos-moncash' || !!moncash.data?.configured || !!moncash.data?.toReturn)).map((x) => ({
+    href: x.href, label: t(x.label), icon: ICONS[x.href], badge: badges[x.href] ?? null,
+    pages: x.pages?.map((p) => ({ href: p.href, label: t(p.label), badge: badges[p.href] ?? null })),
+  }));
   const section = sectionFor(pathname);
   const allowed = !section || can(section.perm);
   const needsMfa = dash.error instanceof ApiError && dash.error.code === 'MFA_REQUIRED';

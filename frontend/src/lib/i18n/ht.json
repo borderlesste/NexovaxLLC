@@ -5614,6 +5614,7 @@
   "Listo para enviar al Hub": "Pare pou voye nan Hub la",
   "La tienda preparó el pedido. Verás aquí cuando salga hacia el Hub y cuando llegue.": "Boutik la prepare kòmand lan. W ap wè isit la lè li pati pou Hub la ak lè li rive.",
   "Para preparar los pagos a los Hubs, ejecuta en Supabase la migración 20261224070000 y recarga esta página en un minuto.": "Pou prepare peman Hub yo, egzekite migrasyon 20261224070000 nan Supabase epi rechaje paj sa a nan yon minit.",
+  "La API todavía no tiene esta sección. Haz el Manual Deploy en Render y recarga esta página.": "API a poko gen seksyon sa a. Fè Manual Deploy nan Render epi rechaje paj sa a.",
   "No se puede deshacer. Después devuélvele el dinero al comprador desde esta misma página.": "Ou pa ka defèt sa. Apre sa, ranbouse achtè a nan menm paj sa a.",
   "Todos los pagos que ha hecho la plataforma: retiros a tiendas, reembolsos a clientes, comisiones de afiliados, impuestos, etiquetas de envío y pagos a Hubs. El dinero que entra está en Referencias bancarias.": "Tout peman platfòm lan fè: retrè boutik, ranbousman kliyan, komisyon afilye, taks, etikèt livrezon ak peman Hub. Lajan ki antre a nan Referans labank.",
   "Pagos a Hubs": "Peman Hub yo",

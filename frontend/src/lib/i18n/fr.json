@@ -5614,6 +5614,7 @@
   "Listo para enviar al Hub": "Prêt à être envoyé au Hub",
   "La tienda preparó el pedido. Verás aquí cuando salga hacia el Hub y cuando llegue.": "La boutique a préparé la commande. Vous verrez ici quand elle part vers le Hub et quand elle arrive.",
   "Para preparar los pagos a los Hubs, ejecuta en Supabase la migración 20261224070000 y recarga esta página en un minuto.": "Pour préparer les paiements aux Hubs, exécutez la migration 20261224070000 dans Supabase et rechargez cette page dans une minute.",
+  "La API todavía no tiene esta sección. Haz el Manual Deploy en Render y recarga esta página.": "L’API n’a pas encore cette section. Lancez le Manual Deploy dans Render et rechargez cette page.",
   "No se puede deshacer. Después devuélvele el dinero al comprador desde esta misma página.": "Cette action est irréversible. Ensuite, remboursez l’acheteur depuis cette même page.",
   "Todos los pagos que ha hecho la plataforma: retiros a tiendas, reembolsos a clientes, comisiones de afiliados, impuestos, etiquetas de envío y pagos a Hubs. El dinero que entra está en Referencias bancarias.": "Tous les paiements effectués par la plateforme : retraits des boutiques, remboursements aux clients, commissions d’affiliés, taxes, étiquettes d’envoi et paiements aux Hubs. L’argent reçu se trouve dans Références bancaires.",
   "Pagos a Hubs": "Paiements aux Hubs",

@@ -541,7 +541,7 @@ export class HubMoneyService {
           en: { title: 'A Hub balance does not match the ledger', body }, fr: { title: 'Le solde d’un Hub ne correspond pas à la comptabilité', body },
           ht: { title: 'Balans yon Hub pa koresponn ak kontablite a', body }, pt: { title: 'O saldo de um Hub não confere com a contabilidade', body },
         },
-        url: '/admin/hubs?tab=money', entityType: 'HUB', dedupeKey: `hub-money-check:${new Date().toISOString().slice(0, 10)}`,
+        url: '/admin/hubs/pagos', entityType: 'HUB', dedupeKey: `hub-money-check:${new Date().toISOString().slice(0, 10)}`,
       });
     }
     return wrong;

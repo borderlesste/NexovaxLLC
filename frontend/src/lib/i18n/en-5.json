@@ -2953,6 +2953,7 @@
   "Listo para enviar al Hub": "Ready to send to the Hub",
   "La tienda preparó el pedido. Verás aquí cuando salga hacia el Hub y cuando llegue.": "The store has prepared the order. You’ll see here when it leaves for the Hub and when it arrives.",
   "Para preparar los pagos a los Hubs, ejecuta en Supabase la migración 20261224070000 y recarga esta página en un minuto.": "To prepare payments to the Hubs, run migration 20261224070000 in Supabase and reload this page in a minute.",
+  "La API todavía no tiene esta sección. Haz el Manual Deploy en Render y recarga esta página.": "The API does not have this section yet. Run the Manual Deploy on Render and reload this page.",
   "No se puede deshacer. Después devuélvele el dinero al comprador desde esta misma página.": "This can’t be undone. Afterwards, refund the buyer from this same page.",
   "Todos los pagos que ha hecho la plataforma: retiros a tiendas, reembolsos a clientes, comisiones de afiliados, impuestos, etiquetas de envío y pagos a Hubs. El dinero que entra está en Referencias bancarias.": "Every payment the platform has made: store payouts, customer refunds, affiliate commissions, taxes, shipping labels and payments to Hubs. Money coming in is under Bank references.",
   "Pagos a Hubs": "Payments to Hubs",

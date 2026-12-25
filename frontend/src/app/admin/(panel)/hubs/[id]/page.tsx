@@ -169,7 +169,7 @@ export default function HubApplicationPage({ params }: { params: Promise<{ id: s
     : action === 'REACTIVATE' || !!note.trim();
   return (
     <>
-      <PageHeader crumbs={[{ label: t('Hubs'), href: '/admin/hubs' }, { label: r.pointName }]} title={r.pointName}
+      <PageHeader crumbs={[{ label: t('Hubs') }, hub ? { label: t('Hubs aprobados'), href: '/admin/hubs/hubs-aprobados' } : { label: t('Solicitudes'), href: '/admin/hubs/solicitudes' }, { label: r.pointName }]} title={r.pointName}
         description={`${cityLine(r)} · ${t('Enviada el {d}', { d: fmtDateTime(r.submittedAt) })}`}
         actions={pending ? <>
           <Button variant="danger" onClick={() => start('REJECT')} data-hub-reject><X /> {t('Rechazar')}</Button>

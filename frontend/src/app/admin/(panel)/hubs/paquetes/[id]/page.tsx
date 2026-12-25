@@ -71,7 +71,7 @@ export default function HubPackagePage({ params }: { params: Promise<{ id: strin
   const available = actions.filter(([a]) => can(a));
   return (
     <>
-      <PageHeader crumbs={[{ label: t('Hubs'), href: '/admin/hubs?tab=packages' }, { label: k.boxCode }]} title={t('Paquete {code}', { code: k.boxCode })} description={`${k.store} · ${k.hub.name}`} actions={<Badge tone={tone}>{label}</Badge>} />
+      <PageHeader crumbs={[{ label: t('Hubs') }, { label: t('Paquetes'), href: '/admin/hubs/paquetes' }, { label: k.boxCode }]} title={t('Paquete {code}', { code: k.boxCode })} description={`${k.store} · ${k.hub.name}`} actions={<Badge tone={tone}>{label}</Badge>} />
       {k.reasons.length > 0 && <p className="mb-5 flex gap-2 rounded-xl bg-amber-50 p-4 text-sm font-semibold text-amber-800"><AlertTriangle className="size-4 shrink-0" /> {k.reasons.map(hubAttentionLabel).join(' · ')}</p>}
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-5">

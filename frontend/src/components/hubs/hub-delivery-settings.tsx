@@ -25,7 +25,7 @@ export function HubDeliverySettings({ overview }: { overview: any }) {
   const save = async () => {
     setBusy(true);
     try {
-      // The countries and the Hubs that take part are chosen in the Piloto tab: they go back as they came.
+      // The countries and the Hubs that take part are chosen in the Piloto page: they go back as they came.
       const { sizes, countries, prepareCountries, pilotHubs, cardOnly, ...rest } = v;
       await put('/admin/settings', { settings: { 'hubs.delivery': { countries, prepareCountries, pilotHubs, cardOnly, sizes: Object.fromEntries(HUB_SIZES.map((s) => [s, numbers(sizes[s])])), ...numbers(rest) } } });
       await Promise.all([qc.invalidateQueries({ queryKey: ['admin-hubs-overview'] }), qc.invalidateQueries({ queryKey: ['admin-settings'] })]);

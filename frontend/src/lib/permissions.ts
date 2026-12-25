@@ -62,15 +62,24 @@ export function can(roles: Role[] | undefined, perm: Permission) {
   return (RULES[perm] as Role[]).some((r) => roles.includes(r));
 }
 
-/** Admin sections by path prefix; the first match decides. */
-export const SECTIONS: { href: string; label: string; perm: Permission }[] = [
+/** Admin sections by path prefix; the first match decides. A section with `pages` folds and unfolds in the menu. */
+export const SECTIONS: { href: string; label: string; perm: Permission; pages?: { href: string; label: string }[] }[] = [
   { href: '/admin/dashboard', label: 'Dashboard', perm: 'dashboard' },
   { href: '/admin/productos', label: 'Productos', perm: 'products' },
   { href: '/admin/pedidos', label: 'Pedidos', perm: 'orders' },
   { href: '/admin/categorias', label: 'Categorías', perm: 'categories' },
   { href: '/admin/identidad', label: 'Verificación de identidad', perm: 'identity' },
   { href: '/admin/vendedores', label: 'Vendedores', perm: 'sellers' },
-  { href: '/admin/hubs', label: 'Hubs', perm: 'hubs' },
+  {
+    href: '/admin/hubs', label: 'Hubs', perm: 'hubs', pages: [
+      { href: '/admin/hubs/solicitudes', label: 'Solicitudes' },
+      { href: '/admin/hubs/hubs-aprobados', label: 'Hubs aprobados' },
+      { href: '/admin/hubs/paquetes', label: 'Paquetes' },
+      { href: '/admin/hubs/pagos', label: 'Pagos' },
+      { href: '/admin/hubs/piloto', label: 'Piloto' },
+      { href: '/admin/hubs/ajustes', label: 'Ajustes' },
+    ],
+  },
   { href: '/admin/moderacion', label: 'Moderación', perm: 'moderation' },
   { href: '/admin/reportes', label: 'Reportes y soporte', perm: 'tickets' },
   { href: '/admin/devoluciones', label: 'Devoluciones', perm: 'returns' },
