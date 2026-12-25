@@ -5917,5 +5917,11 @@
   "Se acabó el tiempo": "Tan an fini",
   "Cancelada o rechazada": "Anile oswa rejte",
 "Ropa (regla de cada estado)": "Rad (règ chak eta)",
-"Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».": "Pou rad ak soulye pou chak jou. Ak Stripe Tax, se règ chak eta ki aplike: gen kèk ki pa mete taks sou yo. Nan lòt peyi yo, yo peye to nòmal la. Rad seremoni, rad espò ak rad an fouri ale nan «Jeneral»."
+"Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».": "Pou rad ak soulye pou chak jou. Ak Stripe Tax, se règ chak eta ki aplike: gen kèk ki pa mete taks sou yo. Nan lòt peyi yo, yo peye to nòmal la. Rad seremoni, rad espò ak rad an fouri ale nan «Jeneral».",
+"La de la categoría": "Pa kategori a",
+"La de la categoría: {a}": "Pa kategori a: {a}",
+"Cámbiala solo si este producto no paga impuesto como los demás de su categoría. Por ejemplo, un traje formal dentro de ropa va en «General».": "Chanje l sèlman si pwodwi sa a pa peye taks menm jan ak lòt yo nan kategori li a. Pa egzanp, yon kostim seremoni ki nan rad ale nan «Jeneral».",
+"El equipo revisa este cambio antes de publicar el producto. Si ya está publicado, deja de venderse hasta que se apruebe.": "Ekip la verifye chanjman sa a anvan pwodwi a pibliye. Si l deja pibliye, li pa vann ankò jiskaske yo apwouve l.",
+"El vendedor pide la categoría fiscal «{a}». La de su categoría es «{b}». Si apruebas el producto, se usará para calcular el impuesto.": "Machann nan mande kategori fiskal «{a}». Pa kategori pwodwi a se «{b}». Si ou apwouve pwodwi a, se li ki pral sèvi pou kalkile taks la.",
+"Categoría fiscal:": "Kategori fiskal:"
 }

@@ -3256,5 +3256,11 @@
   "Se acabó el tiempo": "Time ran out",
   "Cancelada o rechazada": "Cancelled or rejected",
 "Ropa (regla de cada estado)": "Clothing (each state's rule)",
-"Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».": "For everyday clothing and shoes. With Stripe Tax, the rule of each state applies: some don't tax them. In other countries they pay the standard rate. Formal, sports and fur clothing goes under “Standard”."
+"Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».": "For everyday clothing and shoes. With Stripe Tax, the rule of each state applies: some don't tax them. In other countries they pay the standard rate. Formal, sports and fur clothing goes under “Standard”.",
+"La de la categoría": "The category’s",
+"La de la categoría: {a}": "The category’s: {a}",
+"Cámbiala solo si este producto no paga impuesto como los demás de su categoría. Por ejemplo, un traje formal dentro de ropa va en «General».": "Change it only if this product isn’t taxed like the others in its category. For example, a formal suit within clothing goes under “Standard”.",
+"El equipo revisa este cambio antes de publicar el producto. Si ya está publicado, deja de venderse hasta que se apruebe.": "Our team reviews this change before the product is published. If it’s already published, it stops selling until it’s approved.",
+"El vendedor pide la categoría fiscal «{a}». La de su categoría es «{b}». Si apruebas el producto, se usará para calcular el impuesto.": "The seller asks for the tax category “{a}”. Its category’s is “{b}”. If you approve the product, it will be used to calculate the tax.",
+"Categoría fiscal:": "Tax category:"
 }

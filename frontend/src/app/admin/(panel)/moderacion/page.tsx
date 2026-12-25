@@ -16,6 +16,7 @@ import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { ProductImage } from '@/components/shop/product-card';
 import { getLocale, t } from '@/lib/i18n';
 import { productMetadataLabels } from '@/lib/product-metadata';
+import { taxClassLabel } from '@/lib/tax-class';
 import { videoDuration } from '@/lib/product-video';
 import { ModerationTabs } from './tabs';
 
@@ -111,11 +112,13 @@ function Moderation() {
                     <p className="text-muted">{t('SKU:')}{' '}{r.variants[0]?.sku}</p>
                     <p><span className="text-muted">{t('Vendedor:')}</span> {r.seller.name} <StatusBadge status={r.seller.status} /></p>
                     <p><span className="text-muted">{t('Categoría:')}</span> {r.category}</p>
+                    <p><span className="text-muted">{t('Categoría fiscal:')}</span> {taxClassLabel(r.taxClass ?? r.categoryTaxClass)}</p>
                     {r.condition && <p><span className="text-muted">{labels.condition}</span> <b>{r.condition === 'USED' ? labels.used : labels.new}</b></p>}
                     <p><span className="text-muted">{t('Precio:')}</span> <b>{r.variants[0]?.price ? money(r.variants[0].price) : '—'}</b></p>
                     <p><span className="text-muted">{t('Stock:')}</span> <b>{r.variants.reduce((a: number, v: any) => a + v.stock, 0)} {t('unidades')}</b> · {r.variants.length} {t('variantes')}</p>
                   </div>
                 </div>
+                {r.taxClassPending && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{t('El vendedor pide la categoría fiscal «{a}». La de su categoría es «{b}». Si apruebas el producto, se usará para calcular el impuesto.', { a: taxClassLabel(r.taxClass ?? r.categoryTaxClass), b: taxClassLabel(r.categoryTaxClass) })}</p>}
                 {r.video && <div data-review-video>
                   <p className="mb-2 flex items-center gap-2 font-bold"><Video className="size-4 text-brand-600" /> {t('Video del producto')} <span className="font-normal text-muted">{videoDuration(r.video.durationSeconds)}</span></p>
                   <video key={r.video.url} src={r.video.url} poster={r.video.posterUrl ?? undefined} controls playsInline preload="none" aria-label={t('Video del producto')} className="aspect-video w-full rounded-lg bg-black object-contain" />

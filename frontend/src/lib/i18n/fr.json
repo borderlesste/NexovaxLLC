@@ -5917,5 +5917,11 @@
   "Se acabó el tiempo": "Délai écoulé",
   "Cancelada o rechazada": "Annulé ou refusé",
 "Ropa (regla de cada estado)": "Vêtements (règle de chaque État)",
-"Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».": "Pour les vêtements et chaussures de tous les jours. Avec Stripe Tax, la règle de chaque État s’applique : certains ne les taxent pas. Dans les autres pays, ils paient le taux normal. Les vêtements habillés, de sport et en fourrure vont dans « Normale »."
+"Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».": "Pour les vêtements et chaussures de tous les jours. Avec Stripe Tax, la règle de chaque État s’applique : certains ne les taxent pas. Dans les autres pays, ils paient le taux normal. Les vêtements habillés, de sport et en fourrure vont dans « Normale ».",
+"La de la categoría": "Celle de la catégorie",
+"La de la categoría: {a}": "Celle de la catégorie : {a}",
+"Cámbiala solo si este producto no paga impuesto como los demás de su categoría. Por ejemplo, un traje formal dentro de ropa va en «General».": "Ne la changez que si ce produit n’est pas taxé comme les autres de sa catégorie. Par exemple, un costume habillé parmi les vêtements va dans « Normale ».",
+"El equipo revisa este cambio antes de publicar el producto. Si ya está publicado, deja de venderse hasta que se apruebe.": "L’équipe vérifie ce changement avant de publier le produit. S’il est déjà publié, il n’est plus en vente jusqu’à son approbation.",
+"El vendedor pide la categoría fiscal «{a}». La de su categoría es «{b}». Si apruebas el producto, se usará para calcular el impuesto.": "Le vendeur demande la catégorie fiscale « {a} ». Celle de sa catégorie est « {b} ». Si vous approuvez le produit, elle servira à calculer la taxe.",
+"Categoría fiscal:": "Catégorie fiscale :"
 }

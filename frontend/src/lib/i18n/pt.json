@@ -5916,5 +5916,11 @@
   "Se acabó el tiempo": "O tempo acabou",
   "Cancelada o rechazada": "Cancelada ou rejeitada",
 "Ropa (regla de cada estado)": "Roupas (regra de cada estado)",
-"Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».": "Para roupas e calçados do dia a dia. Com o Stripe Tax, aplica-se a regra de cada estado: em alguns não pagam imposto. Nos demais países pagam a alíquota normal. Roupas formais, esportivas e de pele ficam em «Geral»."
+"Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».": "Para roupas e calçados do dia a dia. Com o Stripe Tax, aplica-se a regra de cada estado: em alguns não pagam imposto. Nos demais países pagam a alíquota normal. Roupas formais, esportivas e de pele ficam em «Geral».",
+"La de la categoría": "A da categoria",
+"La de la categoría: {a}": "A da categoria: {a}",
+"Cámbiala solo si este producto no paga impuesto como los demás de su categoría. Por ejemplo, un traje formal dentro de ropa va en «General».": "Altere só se este produto não paga imposto como os demais da sua categoria. Por exemplo, um terno formal dentro de roupas fica em «Geral».",
+"El equipo revisa este cambio antes de publicar el producto. Si ya está publicado, deja de venderse hasta que se apruebe.": "A equipe revisa esta alteração antes de publicar o produto. Se já estiver publicado, deixa de ser vendido até ser aprovado.",
+"El vendedor pide la categoría fiscal «{a}». La de su categoría es «{b}». Si apruebas el producto, se usará para calcular el impuesto.": "O vendedor pede a categoria fiscal «{a}». A da sua categoria é «{b}». Se você aprovar o produto, ela será usada para calcular o imposto.",
+"Categoría fiscal:": "Categoria fiscal:"
 }

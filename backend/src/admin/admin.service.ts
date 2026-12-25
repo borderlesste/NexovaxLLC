@@ -250,7 +250,7 @@ export class AdminService {
       [p.seller_id],
     );
     const category = await this.db.one(
-      `select c.name, pc.name as parent from public.categories c left join public.categories pc on pc.id = c.parent_id where c.id = $1`,
+      `select c.name, pc.name as parent, c.tax_class from public.categories c left join public.categories pc on pc.id = c.parent_id where c.id = $1`,
       [detail.categoryId],
     );
     const checklist = {
@@ -260,7 +260,7 @@ export class AdminService {
       // Nobody has checked this automatically: the moderator reads the listing and decides.
       policies: null,
     };
-    return { ...detail, seller, category: category?.parent ? `${category.parent} · ${category.name}` : category?.name, checklist };
+    return { ...detail, seller, category: category?.parent ? `${category.parent} · ${category.name}` : category?.name, categoryTaxClass: category?.tax_class ?? 'STANDARD', checklist };
   }
 
   async moderate(admin: RequestUser, productId: string, decision: 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES', note?: string) {
@@ -289,6 +289,8 @@ export class AdminService {
           [productId, reviewStatus, admin.id, note?.trim() || null],
           c,
         );
+      // Approving the product approves the tax class the seller picked.
+      if (decision === 'APPROVE') await this.db.exec(`update public.products set tax_class_pending = false where id = $1 and tax_class_pending`, [productId], c);
       await this.sellers.transition(c, productId, 'PENDING_REVIEW', decision === 'APPROVE' ? 'ACTIVE' : decision === 'REJECT' ? 'REJECTED' : 'DRAFT', admin.id,
         note?.trim() || (decision === 'APPROVE' ? 'Aprobado por moderación' : 'Moderación'));
     });
@@ -306,7 +308,7 @@ export class AdminService {
     const why = reason?.trim() ?? '';
     if (action === 'SUSPEND' && !why) throw badRequest('REASON_REQUIRED', 'Indica el motivo.');
     const status = await this.db.tx(async (c) => {
-      const p = await this.db.one(`select status from public.products where id = $1 for update`, [productId], c);
+      const p = await this.db.one(`select status, tax_class_pending from public.products where id = $1 for update`, [productId], c);
       if (!p) throw notFound('Producto');
       if ((p.status === 'SUSPENDED') === (action === 'SUSPEND'))
         throw conflict('INVALID_TRANSITION', 'El producto ya cambió de estado. Actualiza la lista antes de continuar.');
@@ -320,7 +322,7 @@ export class AdminService {
           c,
         );
         const from = before?.from_status ?? 'DRAFT';
-        to = PUBLISHED_PRODUCT.includes(from) ? 'ACTIVE' : from;
+        to = !PUBLISHED_PRODUCT.includes(from) ? from : p.tax_class_pending ? 'PENDING_REVIEW' : 'ACTIVE';
       }
       await this.sellers.transition(c, productId, p.status, to, admin.id, why || 'Reactivado por administración');
       return to;

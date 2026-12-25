@@ -16,6 +16,7 @@ import { Dialog, Empty, PageLoader, Pagination } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Donut } from '@/components/charts/charts';
 import { CategoryIcon } from '@/components/shop/category-icon';
+import { taxClassOptions } from '@/lib/tax-class';
 import { t, getIntlLocale } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 
@@ -128,7 +129,7 @@ export default function CategoriesAdminPage() {
             <Field label={t('Orden')}><Input rule="integer" inputMode="numeric" value={dlg.sortOrder} onChange={(e) => setDlg({ ...dlg, sortOrder: e.target.value.replace(/\D/g, '') })} /></Field>
             <Field label={t('Categoría fiscal')} hint={dlg.taxClass === 'CLOTHING' ? t('Para ropa y calzado de uso diario. Con Stripe Tax se aplica la regla de cada estado: en algunos no pagan impuesto. En los demás países pagan la tasa normal. La ropa formal, deportiva y de piel va en «General».') : t('Valor por defecto de los productos de esta categoría. Cada vendedor puede cambiarlo en su producto.')}>
               <Select value={dlg.taxClass} onChange={(e) => setDlg({ ...dlg, taxClass: e.target.value })}>
-                <option value="STANDARD">{t('General (tasa normal)')}</option><option value="CLOTHING">{t('Ropa (regla de cada estado)')}</option><option value="REDUCED">{t('Reducida')}</option><option value="EXEMPT">{t('Exenta (sin impuesto)')}</option>
+                {taxClassOptions().map(([code, label]) => <option key={code} value={code}>{label}</option>)}
               </Select>
             </Field>
           </div>

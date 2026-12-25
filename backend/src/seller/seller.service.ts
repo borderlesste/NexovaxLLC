@@ -620,6 +620,7 @@ export class SellerService {
       status: p.status,
       categoryId: p.category_id,
       taxClass: p.tax_class ?? null,
+      taxClassPending: p.tax_class_pending === true,
       condition: p.item_condition ?? null,
       sizeGuide: p.size_guide ?? null,
       brandName: p.brand_name,
@@ -653,7 +654,9 @@ export class SellerService {
       let product: any;
       let contentChanged = true;
       let contentBefore: string | null = null;
-      let taxClassChanged = !productId && !!input.taxClass && input.taxClass !== 'STANDARD';
+      // The tax class decides how much of the price is tax: staff approve every class the seller picks. The mark stays
+      // on the product until then, so saving it in a draft or a paused product and publishing later is reviewed too.
+      let taxClassPending = !!input.taxClass;
       if (productId) {
         product = await this.db.one(`select * from public.products where id = $1 and seller_id = $2 for update`, [productId, sellerId], c);
         if (!product) throw notFound('Producto');
@@ -661,25 +664,27 @@ export class SellerService {
         contentBefore = await this.contentFingerprint(c, product.id);
         contentChanged =
           product.title !== input.title.trim() || (product.description ?? '') !== input.description.trim() || product.category_id !== input.categoryId;
-        // The tax class decides how much of the price is tax: a change always needs staff review.
-        if (input.taxClass !== undefined && (input.taxClass ?? null) !== (product.tax_class ?? null)) taxClassChanged = true;
+        taxClassPending = product.tax_class_pending === true;
+        // Going back to the category's class needs no approval on a product that was never published.
+        if (input.taxClass !== undefined && (input.taxClass ?? null) !== (product.tax_class ?? null)) taxClassPending = !!input.taxClass || !!product.published_at;
         const slug = await this.uniqueSlug(c, input.seo?.slug || input.title, product.id);
         await this.db.exec(
           `update public.products set title = $2, slug = $3, category_id = $4, brand_id = $5, short_description = $6, description = $7, tax_class = $8,
-                  item_condition = $9, size_guide = $10, version = version + 1
+                  item_condition = $9, size_guide = $10, tax_class_pending = $11, version = version + 1
             where id = $1`,
           [product.id, input.title.trim(), slug, input.categoryId, brandId, input.shortDescription?.trim() || null, input.description.trim(),
             input.taxClass === undefined ? product.tax_class : input.taxClass,
             input.condition === undefined ? product.item_condition : input.condition,
-            input.sizeGuide === undefined ? product.size_guide : input.sizeGuide?.trim() || null],
+            input.sizeGuide === undefined ? product.size_guide : input.sizeGuide?.trim() || null,
+            taxClassPending],
           c,
         );
       } else {
         const slug = await this.uniqueSlug(c, input.seo?.slug || input.title);
         product = await this.db.one(
-          `insert into public.products (seller_id, category_id, brand_id, product_type_code, title, slug, short_description, description, status, requires_shipping, tax_class, item_condition, size_guide)
-           values ($1,$2,$3,'PHYSICAL',$4,$5,$6,$7,'DRAFT',true,$8,$9,$10) returning *`,
-          [sellerId, input.categoryId, brandId, input.title.trim(), slug, input.shortDescription?.trim() || null, input.description.trim(), input.taxClass || null, input.condition ?? null, input.sizeGuide?.trim() || null],
+          `insert into public.products (seller_id, category_id, brand_id, product_type_code, title, slug, short_description, description, status, requires_shipping, tax_class, item_condition, size_guide, tax_class_pending)
+           values ($1,$2,$3,'PHYSICAL',$4,$5,$6,$7,'DRAFT',true,$8,$9,$10,$11) returning *`,
+          [sellerId, input.categoryId, brandId, input.title.trim(), slug, input.shortDescription?.trim() || null, input.description.trim(), input.taxClass || null, input.condition ?? null, input.sizeGuide?.trim() || null, taxClassPending],
           c,
         );
         await this.db.exec(`insert into public.product_status_history (product_id, from_status, to_status, changed_by, reason) values ($1,null,'DRAFT',$2,'Producto creado')`, [product.id, user.id], c);
@@ -894,14 +899,14 @@ export class SellerService {
       // Any customer-visible content (brand, texts, attributes, options, variants) counts; price/stock don't.
       if (contentBefore !== null && !contentChanged) contentChanged = contentBefore !== (await this.contentFingerprint(c, product.id));
       const current = (await this.db.one(`select status from public.products where id = $1`, [product.id], c))!.status;
-      const needsReview = ['ACTIVE', 'OUT_OF_STOCK'].includes(current) && ((contentChanged && moderation) || taxClassChanged);
+      const needsReview = ['ACTIVE', 'OUT_OF_STOCK'].includes(current) && ((contentChanged && moderation) || taxClassPending);
       if (input.action === 'SUBMIT') {
         if (!['DRAFT', 'REJECTED', 'PAUSED'].includes(current) && !needsReview)
           return product.id;
         const hasMedia = await this.db.one(`select 1 from public.product_media where product_id = $1 limit 1`, [product.id], c);
         if (!hasMedia) throw badRequest('PRODUCT_IMAGE_REQUIRED', 'Agrega al menos una imagen antes de publicar.');
         const sellerActive = seller.status === 'ACTIVE';
-        if (moderation || taxClassChanged) {
+        if (moderation || taxClassPending) {
           await this.transition(c, product.id, current, 'PENDING_REVIEW', user.id, 'Enviado a revisión');
           await this.db.exec(`update public.product_moderation_reviews set status = 'CANCELLED', updated_at = now() where product_id = $1 and status = 'PENDING'`, [product.id], c);
           await this.db.exec(
@@ -956,7 +961,12 @@ export class SellerService {
     if (!moderation) return;
     const p = await this.db.one(`select status from public.products where id = $1 for update`, [productId], c);
     if (!p || !['ACTIVE', 'OUT_OF_STOCK'].includes(p.status)) return;
-    await this.transition(c, productId, p.status, 'PENDING_REVIEW', actor, 'Cambios de imágenes requieren revisión');
+    await this.requestReview(c, productId, p.status, actor, 'Cambios de imágenes requieren revisión');
+  }
+
+  /** Moves a product to «Pendiente de revisión» and leaves one open request in the moderation queue. */
+  private async requestReview(c: PoolClient, productId: string, from: string, actor: string | null, reason: string) {
+    await this.transition(c, productId, from, 'PENDING_REVIEW', actor, reason);
     await this.db.exec(`update public.product_moderation_reviews set status = 'CANCELLED', updated_at = now() where product_id = $1 and status = 'PENDING'`, [productId], c);
     await this.db.exec(
       `insert into public.product_moderation_reviews (product_id, submitted_product_version, status, submitted_by, submitted_at)
@@ -987,7 +997,7 @@ export class SellerService {
 
   async setProductStatus(user: RequestUser, sellerId: string, productId: string, action: 'PAUSE' | 'RESUME' | 'ARCHIVE') {
     await this.db.tx(async (c) => {
-      const p = await this.db.one(`select status from public.products where id = $1 and seller_id = $2 for update`, [productId, sellerId], c);
+      const p = await this.db.one(`select status, tax_class_pending from public.products where id = $1 and seller_id = $2 for update`, [productId, sellerId], c);
       if (!p) throw notFound('Producto');
       // A suspended/closed store keeps its listings paused: resuming one would publish it again and
       // let the store send offers for it, and reactivation would no longer know which ones it paused.
@@ -997,6 +1007,7 @@ export class SellerService {
           throw new AppError('SELLER_NOT_ALLOWED', 'Tu tienda no puede publicar productos en este momento.', HttpStatus.FORBIDDEN);
       }
       if (action === 'PAUSE' && p.status === 'ACTIVE') await this.transition(c, productId, p.status, 'PAUSED', user.id, 'Pausado por el vendedor');
+      else if (action === 'RESUME' && p.status === 'PAUSED' && p.tax_class_pending) await this.requestReview(c, productId, p.status, user.id, 'Cambio de categoría fiscal requiere revisión');
       else if (action === 'RESUME' && p.status === 'PAUSED') await this.transition(c, productId, p.status, 'ACTIVE', user.id, 'Reanudado por el vendedor');
       else if (action === 'ARCHIVE' && p.status !== 'ARCHIVED') await this.transition(c, productId, p.status, 'ARCHIVED', user.id, 'Archivado por el vendedor');
       else throw conflict('INVALID_TRANSITION', 'No se puede aplicar esta acción al producto en su estado actual.');

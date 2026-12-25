@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { getLocale, t } from '@/lib/i18n';
+import { taxClassLabel, taxClassOptions } from '@/lib/tax-class';
 import { productMetadataLabels } from '@/lib/product-metadata';
 import { SellerProductPreorders } from '@/components/seller/product-preorders';
 import { MediaVariantSelect, photosWithoutColor } from '@/components/seller/media-variant-select';
@@ -57,7 +58,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const [loaded, setLoaded] = useState(!productId);
   const [dest, setDest] = useState<DestinationDraft>({ mode: 'ALL', countries: [] });
   const [freeShipping, setFreeShipping] = useState<FreeShippingDraft>(emptyFreeShipping);
-  const [f, setF] = useState({ title: '', parentCategoryId: '', categoryId: '', condition: 'NEW', sizeGuide: '', brandName: '', shortDescription: '', description: '', slug: '', metaTitle: '', metaDescription: '' });
+  const [f, setF] = useState({ title: '', parentCategoryId: '', categoryId: '', taxClass: '', condition: 'NEW', sizeGuide: '', brandName: '', shortDescription: '', description: '', slug: '', metaTitle: '', metaDescription: '' });
   const [options, setOptions] = useState<Opt[]>([]);
   const [variants, setVariants] = useState<Var[]>([{ key: 'default', optionValues: {}, sku: '', price: '', compareAtPrice: '', stock: '0', active: true }]);
   const [ship, setShip] = useState<Ship>({ weightKg: '', lengthCm: '', widthCm: '', heightCm: '' });
@@ -102,7 +103,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
     if (!product || !cats.data || loaded) return;
     const parent = cats.data.find((c: any) => c.id === product.categoryId || c.children.some((k: any) => k.id === product.categoryId));
     setF({
-      title: product.title, parentCategoryId: parent?.id ?? '', categoryId: product.categoryId, condition: product.condition ?? '', sizeGuide: product.sizeGuide ?? '', brandName: product.brandName ?? '', shortDescription: product.shortDescription ?? '',
+      title: product.title, parentCategoryId: parent?.id ?? '', categoryId: product.categoryId, taxClass: product.taxClass ?? '', condition: product.condition ?? '', sizeGuide: product.sizeGuide ?? '', brandName: product.brandName ?? '', shortDescription: product.shortDescription ?? '',
       description: product.description ?? '', slug: product.seo.slug ?? '', metaTitle: product.seo.metaTitle ?? '', metaDescription: product.seo.metaDescription ?? '',
     });
     setOptions(product.options.map((o: any) => ({ name: o.name, values: o.values.map((v: any) => ({ label: v.label, swatch: v.swatch })) })));
@@ -119,6 +120,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
 
   const parent = cats.data?.find((c: any) => c.id === f.parentCategoryId);
   const effectiveCategory = f.categoryId || f.parentCategoryId;
+  const categoryTaxClass = (parent?.children.find((c: any) => c.id === f.categoryId) ?? parent)?.taxClass;
   const attrDefs = useQuery({ queryKey: ['attr-defs', effectiveCategory], queryFn: () => get(`/seller/categories/${effectiveCategory}/attributes`), enabled: !!effectiveCategory });
   const templates = useQuery({ queryKey: ['variant-templates', effectiveCategory], queryFn: () => get(`/seller/categories/${effectiveCategory}/variant-templates`), enabled: !!effectiveCategory });
 
@@ -145,6 +147,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const payload = (action: 'SAVE_DRAFT' | 'SUBMIT') => ({
     title: f.title,
     categoryId: effectiveCategory,
+    taxClass: f.taxClass || null,
     condition: f.condition || null,
     sizeGuide: f.sizeGuide.trim() || null,
     brandName: f.brandName || null,
@@ -208,7 +211,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
       qc.invalidateQueries({ queryKey: ['seller-products'] });
       qc.invalidateQueries({ queryKey: ['seller-product-translations', r.id] });
       qc.setQueryData(['seller-product', r.id], r);
-      toast.success(action === 'SUBMIT' ? (r.status === 'ACTIVE' ? t('Producto publicado.') : t('Producto enviado a revisión.')) : t('Borrador guardado.'));
+      toast.success(action === 'SUBMIT' || (r.status === 'PENDING_REVIEW' && product?.status !== 'PENDING_REVIEW') ? (r.status === 'ACTIVE' ? t('Producto publicado.') : t('Producto enviado a revisión.')) : t('Borrador guardado.'));
       if (!productId) router.replace(`/vendedor/productos/${r.id}/editar`);
       else {
         // Show the SKUs the server generated for the rows left empty.
@@ -459,6 +462,14 @@ export function ProductEditor({ productId }: { productId?: string }) {
                 <Textarea rows={6} value={f.description} onChange={(e) => edit({ description: e.target.value })} maxLength={5000} placeholder={t('Describe tu producto de forma clara y detallada. Incluye sus características, beneficios, materiales, uso recomendado, etc.')} />
                 <p className="mt-1 text-right text-xs text-muted">{f.description.length} {t('/ 5,000 caracteres')}</p>
                 {pendingRow('description')}
+              </Field>
+              <Field label={t('Categoría fiscal')} className="sm:col-span-3">
+                <Select aria-label={t('Categoría fiscal')} value={f.taxClass} onChange={(e) => edit({ taxClass: e.target.value })}>
+                  <option value="">{categoryTaxClass ? t('La de la categoría: {a}', { a: taxClassLabel(categoryTaxClass) }) : t('La de la categoría')}</option>
+                  {taxClassOptions().map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+                </Select>
+                <p className="mt-1 text-xs text-muted">{t('Cámbiala solo si este producto no paga impuesto como los demás de su categoría. Por ejemplo, un traje formal dentro de ropa va en «General».')}</p>
+                {(product?.taxClassPending || f.taxClass !== (product?.taxClass ?? '')) && <p className="mt-1 text-xs font-medium text-amber-700">{t('El equipo revisa este cambio antes de publicar el producto. Si ya está publicado, deja de venderse hasta que se apruebe.')}</p>}
               </Field>
               <Field label={labels.sizeGuide} className="sm:col-span-3">
                 <Textarea aria-label={labels.sizeGuide} value={f.sizeGuide} maxLength={3000} rows={3} placeholder={labels.sizeExample}
