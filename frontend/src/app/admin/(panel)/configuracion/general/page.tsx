@@ -20,6 +20,7 @@ function General() {
   /** Empty box stays empty (the API then explains the allowed range); otherwise a number. */
   const numOrBlank = (v: string) => (v === '' || v === '.' ? '' : v.endsWith('.') || !Number.isFinite(Number(v)) ? v : Number(v));
   const setReco = (patch: Record<string, any>) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), recommendations: { ...(s['catalog.listing']?.recommendations ?? {}), ...patch } });
+  const setSellerStats = (patch: Record<string, any>) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), sellerStats: { ...(s['catalog.listing']?.sellerStats ?? {}), ...patch } });
   const SYS_ICON: Record<string, any> = { API: Code2, PAYMENTS: CreditCard, STORAGE: Database, MODERATION: Layers, SHIPPING: Truck, EMAIL: Send };
   const allOk = d.system.every((x: any) => x.status === 'Operativo');
   const TONE: Record<string, any> = { Operativo: 'green', 'Modo prueba': 'amber', 'Con retraso': 'amber', 'Con fallas': 'amber', Desactivado: 'gray', 'Sin configurar': 'gray', Caído: 'red' };
@@ -105,6 +106,12 @@ function General() {
             <Field label={t('Rebaja de lo ya visto')} hint={t('Cuánto baja la puntuación de lo ya visto. 100 = solo aparece si no queda nada más.')}>
               <Input inputMode="numeric" suffix="%" value={String(s['catalog.listing']?.recommendations?.seenPenalty ?? '')} onChange={(e) => setReco({ seenPenalty: numOrBlank(e.target.value.replace(/[^\d]/g, '')) })} />
             </Field>
+            <div className="sm:col-span-2 border-t border-line pt-4"><b className="block text-sm">{t('Estadísticas del vendedor')}</b><span className="text-xs text-muted">{t('Cuántas filas muestra cada tarjeta de Vendedor → Estadísticas antes de pasar de página.')}</span></div>
+            {([['productRows', 'Filas en «Por producto»', 5, 50], ['listRows', 'Filas en las demás listas', 3, 50], ['opportunityChips', 'Búsquedas en «Oportunidades»', 4, 60]] as const).map(([k, label, a, b]) => (
+              <Field key={k} label={t(label)} hint={t('Por página. Entre {a} y {b}.', { a, b })}>
+                <Input inputMode="numeric" value={String(s['catalog.listing']?.sellerStats?.[k] ?? '')} onChange={(e) => setSellerStats({ [k]: numOrBlank(e.target.value.replace(/[^\d]/g, '')) })} />
+              </Field>
+            ))}
           </div>
         </Card>
         <ProductTranslationEditor value={s['catalog.translation']} onChange={(v) => set('catalog.translation', v)} />

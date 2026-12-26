@@ -3265,5 +3265,14 @@
 "Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra. Sin búsqueda se ven las últimas 50.": "If the money for one arrives late, find it by its reference: return the money or ask the customer to buy again. Without a search, the latest 50 are shown.",
 "Buscar por referencia, cliente o correo": "Search by reference, customer or e-mail",
 "Buscando…": "Searching…",
-"Ninguna transferencia cerrada coincide": "No closed transfer matches"
+"Ninguna transferencia cerrada coincide": "No closed transfer matches",
+"sugerencias": "suggestions",
+"búsquedas": "searches",
+"ofertas": "offers",
+"Estadísticas del vendedor": "Seller statistics",
+"Cuántas filas muestra cada tarjeta de Vendedor → Estadísticas antes de pasar de página.": "How many rows each card in Seller → Statistics shows before moving to another page.",
+"Filas en «Por producto»": "Rows in “By product”",
+"Filas en las demás listas": "Rows in the other lists",
+"Búsquedas en «Oportunidades»": "Searches in “Opportunities”",
+"Por página. Entre {a} y {b}.": "Per page. Between {a} and {b}."
 }

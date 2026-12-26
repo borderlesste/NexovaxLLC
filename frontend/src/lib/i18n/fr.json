@@ -5926,5 +5926,14 @@
 "Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra. Sin búsqueda se ven las últimas 50.": "Si l’argent de l’un d’eux arrive en retard, retrouvez-le par sa référence : rendez l’argent ou demandez au client de refaire l’achat. Sans recherche, les 50 derniers sont affichés.",
 "Buscar por referencia, cliente o correo": "Rechercher par référence, client ou e-mail",
 "Buscando…": "Recherche…",
-"Ninguna transferencia cerrada coincide": "Aucun virement clos ne correspond"
+"Ninguna transferencia cerrada coincide": "Aucun virement clos ne correspond",
+"sugerencias": "suggestions",
+"búsquedas": "recherches",
+"ofertas": "offres",
+"Estadísticas del vendedor": "Statistiques du vendeur",
+"Cuántas filas muestra cada tarjeta de Vendedor → Estadísticas antes de pasar de página.": "Nombre de lignes affichées par chaque carte de Vendeur → Statistiques avant de changer de page.",
+"Filas en «Por producto»": "Lignes dans « Par produit »",
+"Filas en las demás listas": "Lignes dans les autres listes",
+"Búsquedas en «Oportunidades»": "Recherches dans « Opportunités »",
+"Por página. Entre {a} y {b}.": "Par page. Entre {a} et {b}."
 }

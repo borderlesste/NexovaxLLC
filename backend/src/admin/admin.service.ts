@@ -25,7 +25,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
-import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX, CATALOG_IMAGE_FITS, CATALOG_IMAGE_PX_MIN, CATALOG_IMAGE_PX_MAX, normalizeRecommendations, invalidRecommendations, normalizeProductVideo, invalidProductVideo } from '../settings/settings.service';
+import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX, CATALOG_IMAGE_FITS, CATALOG_IMAGE_PX_MIN, CATALOG_IMAGE_PX_MAX, normalizeRecommendations, normalizeSellerStats, invalidRecommendations, invalidSellerStats, normalizeProductVideo, invalidProductVideo } from '../settings/settings.service';
 import { normalizeReceiptTaxId, RECEIPT_TAX_ID_ELIGIBLE_TYPES } from '../orders/receipt-tax-id';
 import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import { OnboardingInput, SellerService } from '../seller/seller.service';
@@ -1379,6 +1379,8 @@ export class AdminService {
       if (badVideo) throw badRequest('PRODUCT_VIDEO_SETTINGS_INVALID', badVideo);
       const badReco = invalidRecommendations((cl as any)?.recommendations);
       if (badReco) throw badRequest('RECOMMENDATIONS_INVALID', badReco);
+      const badStats = invalidSellerStats((cl as any)?.sellerStats);
+      if (badStats) throw badRequest('SELLER_STATS_INVALID', badStats);
       if (ic.maxSide < Math.max(g.recommendedWidth, g.recommendedHeight))
         throw badRequest('IMAGE_COMPRESSION_INVALID', 'El lado máximo de compresión no puede ser menor que el tamaño recomendado de las fotos.');
       s['catalog.listing'] = {
@@ -1388,6 +1390,7 @@ export class AdminService {
         imageCompression: { enabled: ic.enabled, maxSide: ic.maxSide, quality: ic.quality },
         video: normalizeProductVideo(vid),
         recommendations: normalizeRecommendations({ ...saved.recommendations, ...((cl as any)?.recommendations ?? {}) }),
+        sellerStats: normalizeSellerStats({ ...saved.sellerStats, ...((cl as any)?.sellerStats ?? {}) }),
       };
     }
     const pt = s['catalog.translation'];

@@ -5926,5 +5926,14 @@
 "Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra. Sin búsqueda se ven las últimas 50.": "Si lajan youn rive an reta, chèche l ak referans li: remèt lajan an oswa mande kliyan an refè acha a. San rechèch, ou wè 50 dènye yo.",
 "Buscar por referencia, cliente o correo": "Chèche pa referans, kliyan oswa imel",
 "Buscando…": "N ap chèche…",
-"Ninguna transferencia cerrada coincide": "Pa gen transfè fèmen ki koresponn"
+"Ninguna transferencia cerrada coincide": "Pa gen transfè fèmen ki koresponn",
+"sugerencias": "sijesyon",
+"búsquedas": "rechèch",
+"ofertas": "òf",
+"Estadísticas del vendedor": "Estatistik vandè a",
+"Cuántas filas muestra cada tarjeta de Vendedor → Estadísticas antes de pasar de página.": "Konbyen liy chak kat nan Vandè → Estatistik montre anvan ou chanje paj.",
+"Filas en «Por producto»": "Liy nan «Pa pwodwi»",
+"Filas en las demás listas": "Liy nan lòt lis yo",
+"Búsquedas en «Oportunidades»": "Rechèch nan «Okazyon»",
+"Por página. Entre {a} y {b}.": "Pa paj. Ant {a} ak {b}."
 }

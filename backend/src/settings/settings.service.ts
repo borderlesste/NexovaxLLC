@@ -196,6 +196,26 @@ export interface CatalogListingSettings {
   video: ProductVideoSettings;
   /** How the «También te puede interesar» / «Recomendado para ti» strips pick products. */
   recommendations: RecommendationSettings;
+  /** Rows per page of the lists in Vendedor → Estadísticas. */
+  sellerStats: SellerStatsRows;
+}
+export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number }
+export const SELLER_STATS_BOUNDS = { productRows: [5, 50], listRows: [3, 50], opportunityChips: [4, 60] } as const satisfies Record<keyof SellerStatsRows, readonly [number, number]>;
+export const SELLER_STATS_DEFAULTS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12 };
+const SELLER_STATS_KEYS = Object.keys(SELLER_STATS_DEFAULTS) as (keyof SellerStatsRows)[];
+const sellerStatsOk = (k: keyof SellerStatsRows, n: unknown) => Number.isInteger(n) && (n as number) >= SELLER_STATS_BOUNDS[k][0] && (n as number) <= SELLER_STATS_BOUNDS[k][1];
+/** Missing or out-of-range values take the default. */
+export function normalizeSellerStats(v: any): SellerStatsRows {
+  return Object.fromEntries(SELLER_STATS_KEYS.map((k) => [k, sellerStatsOk(k, v?.[k]) ? v[k] : SELLER_STATS_DEFAULTS[k]])) as unknown as SellerStatsRows;
+}
+/** Problem with the admin's values, or null. */
+export function invalidSellerStats(v: any): string | null {
+  if (v == null) return null;
+  if (typeof v !== 'object' || Array.isArray(v)) return 'Ajustes de estadísticas del vendedor inválidos.';
+  const names: Record<keyof SellerStatsRows, string> = { productRows: 'Filas en «Por producto»', listRows: 'Filas en las demás listas', opportunityChips: 'Búsquedas en «Oportunidades»' };
+  for (const k of SELLER_STATS_KEYS)
+    if (v[k] != null && !sellerStatsOk(k, v[k])) return `${names[k]}: debe ser un número entero entre ${SELLER_STATS_BOUNDS[k][0]} y ${SELLER_STATS_BOUNDS[k][1]}.`;
+  return null;
 }
 export interface RecommendationSettings {
   /** The shown products are drawn at random (weighted by score) from this many best candidates, so the strip changes between visits. */
@@ -404,7 +424,7 @@ const DEFAULTS: PlatformSettings = {
   },
   'company.info': { legalName: '', jurisdiction: '', address: '', registrationNumber: '', taxId: '', legalRepresentative: '', phone: '', supportHours: '', footerText: '' },
   'home.layout': defaultHomeLayout(),
-  'catalog.listing': { pageSize: 12, imageFit: 'COVER', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 }, video: PRODUCT_VIDEO_DEFAULTS, recommendations: RECO_DEFAULTS },
+  'catalog.listing': { pageSize: 12, imageFit: 'COVER', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 }, video: PRODUCT_VIDEO_DEFAULTS, recommendations: RECO_DEFAULTS, sellerStats: SELLER_STATS_DEFAULTS },
   'catalog.translation': DEFAULT_PRODUCT_TRANSLATION,
   'catalog.ai_assistant': DEFAULT_PRODUCT_AI,
   'fx.rates': DEFAULT_FX_RATES,
@@ -459,6 +479,7 @@ export class SettingsService {
     out['catalog.listing'].imageCompression = { ...DEFAULTS['catalog.listing'].imageCompression, ...(out['catalog.listing'].imageCompression ?? {}) };
     out['catalog.listing'].recommendations = normalizeRecommendations(out['catalog.listing'].recommendations);
     out['catalog.listing'].video = normalizeProductVideo(out['catalog.listing'].video);
+    out['catalog.listing'].sellerStats = normalizeSellerStats(out['catalog.listing'].sellerStats);
     out['catalog.translation'] = normalizeProductTranslation(out['catalog.translation']);
     out['catalog.ai_assistant'] = normalizeProductAi(out['catalog.ai_assistant']);
     out['fx.rates'] = normalizeFxRates(out['fx.rates']);

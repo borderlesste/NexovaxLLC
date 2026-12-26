@@ -79,6 +79,8 @@ export class CatalogController {
       imageCompression: s['catalog.listing'].imageCompression,
       // Seller product editor: one video per product (limits in Admin → Configuración → General → Catálogo).
       productVideo: s['catalog.listing'].video,
+      // Vendedor → Estadísticas: rows per page of each list.
+      sellerStats: s['catalog.listing'].sellerStats,
       // Seller product editor: "Empieza con una foto" (AI suggestions); needs the Claude key on the server.
       productAiAssistant: s['catalog.ai_assistant'].enabled && !!config.anthropicApiKey,
       maintenance: !!s['features.maintenance_mode'],

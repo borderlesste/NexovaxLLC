@@ -150,7 +150,7 @@ export function Switch({ checked, onCheckedChange, disabled }: { checked: boolea
  * Page navigation. With `href`, each page is a real link (crawlable, shareable, opens in a new tab)
  * instead of a button; `onPage` is then optional.
  */
-export function Pagination({ page, pageSize, total, onPage, href, label = 'resultados' }: { page: number; pageSize: number; total: number; onPage?: (p: number) => void; href?: (p: number) => string; label?: string }) {
+export function Pagination({ page, pageSize, total, onPage, href, label = 'resultados', compact }: { page: number; pageSize: number; total: number; onPage?: (p: number) => void; href?: (p: number) => string; label?: string; /** Inside a card marked `@container`: narrow cards show arrows and «2 / 8» instead of words and numbers. */ compact?: boolean }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : Math.min((page - 1) * pageSize + 1, total);
   const to = Math.min(page * pageSize, total);
@@ -160,32 +160,35 @@ export function Pagination({ page, pageSize, total, onPage, href, label = 'resul
     else if (nums[nums.length - 1] !== '…') nums.push('…');
   }
   const numCls = (n: number) => cn('grid size-8 place-items-center rounded-lg border text-xs font-semibold', n === page ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-line bg-white text-ink hover:bg-surface');
+  const narrow = compact ? '@max-sm:hidden' : undefined;
   const stepCls = 'inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-sm font-semibold text-ink hover:bg-surface [&_svg]:size-4';
-  const Step = ({ to: p, rel, children }: { to: number; rel: 'prev' | 'next'; children: React.ReactNode }) => {
+  // Called as a function, not rendered as a component: the button keeps the keyboard focus from page to page.
+  const step = (p: number, rel: 'prev' | 'next', children: React.ReactNode) => {
     const disabled = p < 1 || p > pages;
     if (href) return disabled ? <span className={cn(stepCls, 'pointer-events-none opacity-40')} aria-disabled>{children}</span> : <Link href={href(p)} rel={rel} className={stepCls}>{children}</Link>;
     return <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onPage?.(p)}>{children}</Button>;
   };
   return (
-    <nav aria-label={t('Paginación')} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-muted">
+    <nav aria-label={compact ? `${t('Paginación')}: ${t(label)}` : t('Paginación')} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-muted">
       <span>
         {t('Mostrando')} <b className="text-ink">{from}–{to}</b> {t('de')} <b className="text-ink">{total.toLocaleString(getIntlLocale())}</b> {t(label)}
       </span>
       {pages > 1 && (
         <div className="flex items-center gap-1">
-          <Step to={page - 1} rel="prev"><ChevronLeft /> {t('Anterior')}</Step>
+          {step(page - 1, 'prev', <><ChevronLeft /> <span className={compact ? '@max-lg:sr-only' : undefined}>{t('Anterior')}</span></>)}
+          {compact && <span className="px-1 font-semibold text-ink @sm:hidden">{page} / {pages}</span>}
           {nums.map((n, i) =>
             n === '…' ? (
-              <span key={i} className="px-1">…</span>
+              <span key={i} className={cn('px-1', narrow)}>…</span>
             ) : href ? (
-              <Link key={i} href={href(n)} aria-current={n === page ? 'page' : undefined} className={numCls(n)}>{n}</Link>
+              <Link key={i} href={href(n)} aria-current={n === page ? 'page' : undefined} className={cn(numCls(n), narrow)}>{n}</Link>
             ) : (
-              <button key={i} onClick={() => onPage?.(n)} aria-current={n === page ? 'page' : undefined} className={numCls(n)}>
+              <button key={i} onClick={() => onPage?.(n)} aria-current={n === page ? 'page' : undefined} className={cn(numCls(n), narrow)}>
                 {n}
               </button>
             ),
           )}
-          <Step to={page + 1} rel="next">{t('Siguiente')} <ChevronRight /></Step>
+          {step(page + 1, 'next', <><span className={compact ? '@max-lg:sr-only' : undefined}>{t('Siguiente')}</span> <ChevronRight /></>)}
         </div>
       )}
     </nav>

@@ -2,6 +2,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { get } from './api';
 
+export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number }
+/** Used until the API sends the values of Admin → Configuración → General → Catálogo. */
+export const SELLER_STATS_ROWS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12 };
+
 export interface PublicConfig {
   name: string;
   currency: string;
@@ -28,6 +32,8 @@ export interface PublicConfig {
   /** Seller photos are converted to WebP and scaled down in the browser before upload. */
   imageCompression?: { enabled: boolean; maxSide: number; quality: number };
   productVideo?: { enabled: boolean; maxSeconds: number; maxMb: number };
+  /** Rows per page of the lists in Vendedor → Estadísticas. */
+  sellerStats?: SellerStatsRows;
   /** Maintenance mode: only administrators can use the site. */
   maintenance?: boolean;
   stripePublishableKey?: string | null;
@@ -44,4 +50,8 @@ export interface PublicConfig {
 
 export function usePublicConfig() {
   return useQuery({ queryKey: ['public-config'], queryFn: () => get<PublicConfig>('/config/public'), staleTime: 60_000 }).data;
+}
+
+export function useSellerStatsRows(): SellerStatsRows {
+  return { ...SELLER_STATS_ROWS, ...usePublicConfig()?.sellerStats };
 }
