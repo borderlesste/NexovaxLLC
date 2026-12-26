@@ -672,13 +672,14 @@ export class ReturnsService {
     // One purchase per return: concurrent requests (or the automatic purchase after approval) must not
     // each buy a label from Shippo before the first one is recorded.
     const key = `return-label:${id}`;
-    if (!(await this.db.claim(key))) throw conflict('LABEL_IN_PROGRESS', 'La etiqueta de devolución se está generando. Espera unos segundos.');
+    const claim = await this.db.claim(key);
+    if (!claim) throw conflict('LABEL_IN_PROGRESS', 'La etiqueta de devolución se está generando. Espera unos segundos.');
     try {
       if (await this.db.one(`select 1 from public.nx_return_labels where return_request_id = $1`, [id])) return;
       await this.purchaseLabel(user, id);
     } catch (e: any) {
       // Free the claim only when nothing was bought; after a purchase it stays until it goes stale.
-      if (!e?.labelPurchased) await this.db.releaseClaim(key);
+      if (!e?.labelPurchased) await this.db.releaseClaim(key, claim);
       throw e;
     }
   }

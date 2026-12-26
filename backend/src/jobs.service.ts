@@ -136,22 +136,40 @@ export class JobsService {
 
   /**
    * Runs one job at most once at a time. The in-process set covers this instance; the database claim
-   * covers several instances (it goes stale after `staleMinutes` if a process dies mid-run).
+   * covers several instances (it goes stale after `staleMinutes` if a process dies mid-run). The claim is renewed
+   * while the job runs; if another instance took it anyway, `owned.lost` tells the job to stop.
    */
-  async run(name: string, staleMinutes: number, job: () => Promise<string | null | undefined | void>) {
+  async run(name: string, staleMinutes: number, job: (owned: { lost: boolean }) => Promise<string | null | undefined | void>) {
     if (process.env.DISABLE_JOBS === 'true' || this.running.has(name)) return;
     this.running.add(name);
     const key = `job:${name}`;
-    let claimed = false;
+    const owned = { lost: false };
+    let token: string | null = null;
+    let renewal: NodeJS.Timeout | undefined;
+    let renewing: Promise<void> = Promise.resolve();
     try {
-      claimed = await this.db.claim(key, staleMinutes);
-      if (!claimed) return;
-      const summary = await job();
+      token = await this.db.claim(key, staleMinutes);
+      if (!token) return;
+      renewal = setInterval(() => {
+        renewing = renewing.then(async () => {
+          if (owned.lost) return;
+          const next = await this.db.renewClaim(key, token!);
+          if (next) token = next;
+          else {
+            owned.lost = true;
+            this.logger.warn(`${name}: another instance took over`);
+          }
+        }).catch(() => undefined); // database hiccup: the next tick tries again
+      }, (staleMinutes * 60_000) / 4);
+      renewal.unref();
+      const summary = await job(owned);
       if (summary) this.logger.log(summary);
     } catch (e: any) {
       this.logger.warn(`${name}: ${e?.message ?? e}`);
     } finally {
-      if (claimed) await this.db.releaseClaim(key);
+      clearInterval(renewal);
+      await renewing;
+      if (token && !owned.lost) await this.db.releaseClaim(key, token);
       this.running.delete(name);
     }
   }
@@ -218,9 +236,9 @@ export class JobsService {
   /** Purchases left at the payment step (card, PayPal, bank transfer): their stock goes back on sale when their time is over. */
   @Cron(CronExpression.EVERY_5_MINUTES)
   expireUnpaidPurchases() {
-    return this.run('expireUnpaidPurchases', 30, async () => {
-      const r = await this.payments.expireAbandoned();
-      return r.released || r.paid || r.failed ? `Unpaid purchases: ${r.released} released, ${r.paid} were paid, ${r.failed} to retry` : null;
+    return this.run('expireUnpaidPurchases', 30, async (owned) => {
+      const r = await this.payments.expireAbandoned(200, owned);
+      return Object.values(r).some(Boolean) ? `Unpaid purchases: ${r.released} released, ${r.paid} were paid, ${r.waiting} still being processed, ${r.failed} to retry` : null;
     });
   }
 

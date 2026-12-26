@@ -5913,7 +5913,6 @@
   "Si el pago no llega antes del {a}, la compra se cierra y los productos vuelven a la venta.": "Si peman an pa rive anvan {a}, acha a ap fèmen epi pwodwi yo ap retounen nan vant.",
   "Reservado hasta: {a}": "Rezève jiska: {a}",
   "Transferencias cerradas sin pago": "Transfè ki fèmen san peman",
-  "Las últimas {a}. Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra.": "{a} dènye yo. Si lajan youn rive an reta, chèche l ak referans li: remèt lajan an oswa mande kliyan an refè acha a.",
   "Se acabó el tiempo": "Tan an fini",
   "Cancelada o rechazada": "Anile oswa rejte",
 "Ropa (regla de cada estado)": "Rad (règ chak eta)",
@@ -5923,5 +5922,9 @@
 "Cámbiala solo si este producto no paga impuesto como los demás de su categoría. Por ejemplo, un traje formal dentro de ropa va en «General».": "Chanje l sèlman si pwodwi sa a pa peye taks menm jan ak lòt yo nan kategori li a. Pa egzanp, yon kostim seremoni ki nan rad ale nan «Jeneral».",
 "El equipo revisa este cambio antes de publicar el producto. Si ya está publicado, deja de venderse hasta que se apruebe.": "Ekip la verifye chanjman sa a anvan pwodwi a pibliye. Si l deja pibliye, li pa vann ankò jiskaske yo apwouve l.",
 "El vendedor pide la categoría fiscal «{a}». La de su categoría es «{b}». Si apruebas el producto, se usará para calcular el impuesto.": "Machann nan mande kategori fiskal «{a}». Pa kategori pwodwi a se «{b}». Si ou apwouve pwodwi a, se li ki pral sèvi pou kalkile taks la.",
-"Categoría fiscal:": "Kategori fiskal:"
+"Categoría fiscal:": "Kategori fiskal:",
+"Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra. Sin búsqueda se ven las últimas 50.": "Si lajan youn rive an reta, chèche l ak referans li: remèt lajan an oswa mande kliyan an refè acha a. San rechèch, ou wè 50 dènye yo.",
+"Buscar por referencia, cliente o correo": "Chèche pa referans, kliyan oswa imel",
+"Buscando…": "N ap chèche…",
+"Ninguna transferencia cerrada coincide": "Pa gen transfè fèmen ki koresponn"
 }

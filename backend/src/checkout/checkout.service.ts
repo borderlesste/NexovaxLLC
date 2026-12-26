@@ -16,7 +16,7 @@ import { postSaleAllocation } from './sale-ledger';
 import { CouponResult, CouponsService } from '../promotions/coupons.service';
 import { AffiliatesService } from '../promotions/affiliates.service';
 import { orderRef, paymentRef } from '../common/refs';
-import { MONCASH_PAYMENT_TTL_MIN, PaymentsService } from '../payments/payments.service';
+import { EXPIRED_SQL, MONCASH_PAYMENT_TTL_MIN, PaymentsService } from '../payments/payments.service';
 import { MailService } from '../mail/mail.service';
 import { AvailabilityService } from '../geo/availability';
 import { freeShippingPolicies, qualifiesForFreeShipping, SELLER_FREE_SHIPPING, sellerFreeShippingOption } from '../shipping/free-shipping';
@@ -1141,7 +1141,7 @@ export class CheckoutService {
     const r = await this.db.one(
       `select cs.id, cs.public_number, cs.status, pay.id as payment_id, pay.public_number as payment_number, pay.status as payment_status, pay.provider_code,
               pay.expected_amount::text as amount, pay.currency_code, pay.order_id, o.public_number as order_number, cs.expires_at,
-              pay.cancelled_at >= cs.expires_at as expired,
+              ${EXPIRED_SQL.replace('p.id', 'pay.id')} as expired,
               (select i.sanitized_metadata->>'method' from public.payment_provider_intents i where i.payment_id = pay.id order by i.sequence_number desc limit 1) as method
          from public.checkout_sessions cs
          left join public.payments pay on pay.checkout_session_id = cs.id

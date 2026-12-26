@@ -47,6 +47,7 @@ import { attributeInput, attributeOptions } from '../common/attributes';
 import { MailService } from '../mail/mail.service';
 import { invalidMoncash, normalizeMoncash, openHaitiWallets } from '../payments/moncash-settings';
 import { MoncashPaymentsService } from '../payments/moncash-payments.service';
+import { EXPIRED_SQL } from '../payments/payments.service';
 import { StripeTaxService } from '../tax/stripe-tax.service';
 import { StripeService } from '../payments/stripe.service';
 import { PaypalService } from '../payments/paypal.service';
@@ -1017,16 +1018,20 @@ export class AdminService {
     );
   }
 
-  /** Latest transfers closed without the money (expired, rejected or cancelled): whose it is when it arrives late. */
-  async closedTransfers() {
+  /** Latest transfers closed without the money (expired, rejected or cancelled): whose it is when it arrives late. `q`: reference, name or e-mail. */
+  async closedTransfers(q = '') {
+    const text = q.trim().slice(0, 100);
+    const number = /(\d{1,15})$/.exec(text)?.[1] ?? null;
     return this.db.many(
       `select p.id, '${ORDER_PREFIX}-PAY-' || p.public_number as reference, p.expected_amount::text as amount, p.currency_code as currency, p.cancelled_at as "closedAt",
-              coalesce(up.display_name, u.email::text) as customer, u.email::text as email, p.cancelled_at >= cs.expires_at as expired
-         from public.payments p join public.checkout_sessions cs on cs.id = p.checkout_session_id
+              coalesce(up.display_name, u.email::text) as customer, u.email::text as email, ${EXPIRED_SQL} as expired
+         from public.payments p
          join public.users u on u.id = p.customer_id left join public.user_profiles up on up.user_id = u.id
         where p.status = 'CANCELLED' and p.provider_code = 'RD_SANDBOX'${paymentsLive() ? " and p.environment = 'LIVE'" : ''}
           and exists (select 1 from public.payment_provider_intents i where i.payment_id = p.id and i.sanitized_metadata->>'method' = 'BANK_TRANSFER')
+          and ($1 = '' or p.public_number = $2::bigint or strpos(lower(coalesce(up.display_name, '')), lower($1)) > 0 or strpos(lower(u.email::text), lower($1)) > 0)
         order by p.cancelled_at desc nulls last limit 50`,
+      [text, number],
     );
   }
 

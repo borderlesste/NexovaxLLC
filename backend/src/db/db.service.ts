@@ -99,22 +99,32 @@ export class DbService implements OnModuleDestroy {
   }
 
   /**
-   * Durable single-flight claim for a non-idempotent external call (e.g. buying a label). Returns false
-   * when another request holds a fresh claim. `release` frees it (call it when the call failed).
+   * Durable single-flight claim for a non-idempotent external call (e.g. buying a label). Returns the token of
+   * this claim, or null when another request holds a fresh one. Renewing and releasing need the token: whoever
+   * lost a stale claim to somebody else can't touch the new owner's.
    */
-  async claim(key: string, staleMinutes = 15): Promise<boolean> {
-    const r = await this.one(
+  async claim(key: string, staleMinutes = 15): Promise<string | null> {
+    const r = await this.one<{ token: string }>(
       `insert into public.nx_purchase_claims (claim_key) values ($1)
        on conflict (claim_key) do update set claimed_at = now()
         where nx_purchase_claims.claimed_at < now() - make_interval(mins => $2::int)
-       returning claim_key`,
+       returning claimed_at::text as token`,
       [key, staleMinutes],
     );
-    return !!r;
+    return r?.token ?? null;
   }
 
-  async releaseClaim(key: string) {
-    await this.exec(`delete from public.nx_purchase_claims where claim_key = $1`, [key]).catch(() => undefined);
+  /** Keeps a claim fresh during long work. Returns its new token, or null when it is no longer ours. */
+  async renewClaim(key: string, token: string): Promise<string | null> {
+    const r = await this.one<{ token: string }>(
+      `update public.nx_purchase_claims set claimed_at = clock_timestamp() where claim_key = $1 and claimed_at = $2::timestamptz returning claimed_at::text as token`,
+      [key, token],
+    );
+    return r?.token ?? null;
+  }
+
+  async releaseClaim(key: string, token: string) {
+    await this.exec(`delete from public.nx_purchase_claims where claim_key = $1 and claimed_at = $2::timestamptz`, [key, token]).catch(() => undefined);
   }
 
   /** Runs `fn` inside a single transaction; rolls back on any error. */

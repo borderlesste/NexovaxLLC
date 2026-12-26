@@ -56,7 +56,7 @@ describe('coupons and the marketplace currency', () => {
 
 describe('scheduled jobs', () => {
   function jobs(claim = true) {
-    const db = { claim: jest.fn(async () => claim), releaseClaim: jest.fn(async () => undefined) };
+    const db = { claim: jest.fn(async () => (claim ? 't1' : null)), renewClaim: jest.fn(async (_k: string, _t: string): Promise<string | null> => 't2'), releaseClaim: jest.fn(async () => undefined) };
     const j = new (JobsService as any)(db, ...Array(10).fill({})) as JobsService;
     (j as any).logger = { log: jest.fn(), warn: jest.fn() };
     return { j, db };
@@ -76,7 +76,7 @@ describe('scheduled jobs', () => {
     expect(work).toHaveBeenCalledTimes(1);
     gate.resolve();
     await first;
-    expect(db.releaseClaim).toHaveBeenCalledWith('job:slow');
+    expect(db.releaseClaim).toHaveBeenCalledWith('job:slow', 't1');
     await j.run('slow', 15, work);
     expect(work).toHaveBeenCalledTimes(2);
   });
@@ -95,10 +95,29 @@ describe('scheduled jobs', () => {
       throw new Error('boom');
     });
     expect((j as any).logger.warn).toHaveBeenCalledWith('flaky: boom');
-    expect(db.releaseClaim).toHaveBeenCalledWith('job:flaky');
+    expect(db.releaseClaim).toHaveBeenCalledWith('job:flaky', 't1');
     const work = jest.fn(async () => null);
     await j.run('flaky', 15, work);
     expect(work).toHaveBeenCalledTimes(1);
+  });
+
+  it('renews its claim during a long run, and stops when another instance took it', async () => {
+    jest.useFakeTimers();
+    try {
+      const { j, db } = jobs();
+      const gate = deferred();
+      let owned!: { lost: boolean };
+      const run = j.run('long', 20, (o) => { owned = o; return gate.promise.then(() => null); });
+      await jest.advanceTimersByTimeAsync(5 * 60_000);
+      expect(db.renewClaim).toHaveBeenLastCalledWith('job:long', 't1');
+      db.renewClaim.mockResolvedValue(null);
+      await jest.advanceTimersByTimeAsync(5 * 60_000);
+      expect(db.renewClaim).toHaveBeenLastCalledWith('job:long', 't2');
+      expect(owned.lost).toBe(true);
+      gate.resolve();
+      await run;
+      expect(db.releaseClaim).not.toHaveBeenCalled();
+    } finally { jest.useRealTimers(); }
   });
 
   it('does nothing with DISABLE_JOBS=true', async () => {

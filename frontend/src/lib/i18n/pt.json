@@ -5912,7 +5912,6 @@
   "Si el pago no llega antes del {a}, la compra se cierra y los productos vuelven a la venta.": "Se o pagamento não chegar antes de {a}, a compra é encerrada e os produtos voltam à venda.",
   "Reservado hasta: {a}": "Reservado até: {a}",
   "Transferencias cerradas sin pago": "Transferências encerradas sem pagamento",
-  "Las últimas {a}. Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra.": "As últimas {a}. Se o dinheiro de uma chegar atrasado, encontre-a pela referência: devolva o dinheiro ou peça ao cliente que refaça a compra.",
   "Se acabó el tiempo": "O tempo acabou",
   "Cancelada o rechazada": "Cancelada ou rejeitada",
 "Ropa (regla de cada estado)": "Roupas (regra de cada estado)",
@@ -5922,5 +5921,9 @@
 "Cámbiala solo si este producto no paga impuesto como los demás de su categoría. Por ejemplo, un traje formal dentro de ropa va en «General».": "Altere só se este produto não paga imposto como os demais da sua categoria. Por exemplo, um terno formal dentro de roupas fica em «Geral».",
 "El equipo revisa este cambio antes de publicar el producto. Si ya está publicado, deja de venderse hasta que se apruebe.": "A equipe revisa esta alteração antes de publicar o produto. Se já estiver publicado, deixa de ser vendido até ser aprovado.",
 "El vendedor pide la categoría fiscal «{a}». La de su categoría es «{b}». Si apruebas el producto, se usará para calcular el impuesto.": "O vendedor pede a categoria fiscal «{a}». A da sua categoria é «{b}». Se você aprovar o produto, ela será usada para calcular o imposto.",
-"Categoría fiscal:": "Categoria fiscal:"
+"Categoría fiscal:": "Categoria fiscal:",
+"Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra. Sin búsqueda se ven las últimas 50.": "Se o dinheiro de uma chegar atrasado, encontre-a pela referência: devolva o dinheiro ou peça ao cliente que refaça a compra. Sem busca, aparecem as últimas 50.",
+"Buscar por referencia, cliente o correo": "Buscar por referência, cliente ou e-mail",
+"Buscando…": "Buscando…",
+"Ninguna transferencia cerrada coincide": "Nenhuma transferência encerrada corresponde"
 }

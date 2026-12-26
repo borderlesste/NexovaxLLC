@@ -3252,7 +3252,6 @@
   "Si el pago no llega antes del {a}, la compra se cierra y los productos vuelven a la venta.": "If the payment does not arrive before {a}, the purchase is closed and the products go back on sale.",
   "Reservado hasta: {a}": "Reserved until: {a}",
   "Transferencias cerradas sin pago": "Transfers closed without payment",
-  "Las últimas {a}. Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra.": "The latest {a}. If the money for one arrives late, find it by its reference: return the money or ask the customer to buy again.",
   "Se acabó el tiempo": "Time ran out",
   "Cancelada o rechazada": "Cancelled or rejected",
 "Ropa (regla de cada estado)": "Clothing (each state's rule)",
@@ -3262,5 +3261,9 @@
 "Cámbiala solo si este producto no paga impuesto como los demás de su categoría. Por ejemplo, un traje formal dentro de ropa va en «General».": "Change it only if this product isn’t taxed like the others in its category. For example, a formal suit within clothing goes under “Standard”.",
 "El equipo revisa este cambio antes de publicar el producto. Si ya está publicado, deja de venderse hasta que se apruebe.": "Our team reviews this change before the product is published. If it’s already published, it stops selling until it’s approved.",
 "El vendedor pide la categoría fiscal «{a}». La de su categoría es «{b}». Si apruebas el producto, se usará para calcular el impuesto.": "The seller asks for the tax category “{a}”. Its category’s is “{b}”. If you approve the product, it will be used to calculate the tax.",
-"Categoría fiscal:": "Tax category:"
+"Categoría fiscal:": "Tax category:",
+"Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra. Sin búsqueda se ven las últimas 50.": "If the money for one arrives late, find it by its reference: return the money or ask the customer to buy again. Without a search, the latest 50 are shown.",
+"Buscar por referencia, cliente o correo": "Search by reference, customer or e-mail",
+"Buscando…": "Searching…",
+"Ninguna transferencia cerrada coincide": "No closed transfer matches"
 }

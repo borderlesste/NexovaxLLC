@@ -5913,7 +5913,6 @@
   "Si el pago no llega antes del {a}, la compra se cierra y los productos vuelven a la venta.": "Si le paiement n’arrive pas avant le {a}, l’achat est clos et les produits sont remis en vente.",
   "Reservado hasta: {a}": "Réservé jusqu’au : {a}",
   "Transferencias cerradas sin pago": "Virements clos sans paiement",
-  "Las últimas {a}. Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra.": "Les {a} derniers. Si l’argent de l’un d’eux arrive en retard, retrouvez-le par sa référence : rendez l’argent ou demandez au client de refaire l’achat.",
   "Se acabó el tiempo": "Délai écoulé",
   "Cancelada o rechazada": "Annulé ou refusé",
 "Ropa (regla de cada estado)": "Vêtements (règle de chaque État)",
@@ -5923,5 +5922,9 @@
 "Cámbiala solo si este producto no paga impuesto como los demás de su categoría. Por ejemplo, un traje formal dentro de ropa va en «General».": "Ne la changez que si ce produit n’est pas taxé comme les autres de sa catégorie. Par exemple, un costume habillé parmi les vêtements va dans « Normale ».",
 "El equipo revisa este cambio antes de publicar el producto. Si ya está publicado, deja de venderse hasta que se apruebe.": "L’équipe vérifie ce changement avant de publier le produit. S’il est déjà publié, il n’est plus en vente jusqu’à son approbation.",
 "El vendedor pide la categoría fiscal «{a}». La de su categoría es «{b}». Si apruebas el producto, se usará para calcular el impuesto.": "Le vendeur demande la catégorie fiscale « {a} ». Celle de sa catégorie est « {b} ». Si vous approuvez le produit, elle servira à calculer la taxe.",
-"Categoría fiscal:": "Catégorie fiscale :"
+"Categoría fiscal:": "Catégorie fiscale :",
+"Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra. Sin búsqueda se ven las últimas 50.": "Si l’argent de l’un d’eux arrive en retard, retrouvez-le par sa référence : rendez l’argent ou demandez au client de refaire l’achat. Sans recherche, les 50 derniers sont affichés.",
+"Buscar por referencia, cliente o correo": "Rechercher par référence, client ou e-mail",
+"Buscando…": "Recherche…",
+"Ninguna transferencia cerrada coincide": "Aucun virement clos ne correspond"
 }

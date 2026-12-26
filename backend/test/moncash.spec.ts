@@ -177,7 +177,7 @@ describe('MonCash answers become orders', () => {
     const svc = new PaymentsService(db, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any, moncash);
     (svc as any).logger = { warn() {} };
     const finalize = jest.spyOn(svc, 'finalize').mockImplementation(o.finalize ?? (async () => 'order-1'));
-    const cancel = jest.spyOn(svc as any, 'cancelLocally').mockResolvedValue(undefined as never);
+    const cancel = jest.spyOn(svc as any, 'cancelLocally').mockResolvedValue(true as never);
     return { svc, moncash, finalize, cancel };
   }
 

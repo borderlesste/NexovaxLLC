@@ -490,6 +490,12 @@ export class AdminController {
   }
 
   @Roles('ADMIN')
+  @Get('transfers/closed')
+  closedTransfers(@Query('q') q?: string) {
+    return this.admin.closedTransfers(typeof q === 'string' ? q : '');
+  }
+
+  @Roles('ADMIN')
   @Post('transfers/:id/confirm')
   confirmTransfer(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: TransferDto) {
     return this.admin.confirmTransfer(user, id, dto.reference ?? '');

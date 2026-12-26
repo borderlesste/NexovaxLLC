@@ -48,6 +48,12 @@ const CODE_RE = /^[A-Z0-9][A-Z0-9_-]{2,23}$/;
  * funding SELLER, requires a code) and its promotion_codes row. The discount lowers
  * the store's product net, so the store funds it entirely.
  */
+/**
+ * SQL: coupon reservation `x` still counts. Past its time it does too while its payment is not settled: that
+ * purchase may turn out to be paid, and its coupon would have been used twice.
+ */
+export const RESERVED_IN_USE = `(x.expires_at > now() or exists (select 1 from public.checkout_sessions cs where cs.id = x.checkout_session_id and cs.status = 'PAYMENT_PENDING'))`;
+
 @Injectable()
 export class CouponsService {
   constructor(
@@ -155,8 +161,8 @@ export class CouponsService {
               d.benefit_type, d.percentage_rate::text as rate, d.fixed_amount::text as fixed_amount, d.maximum_discount_amount::text as max_discount,
               d.fixed_currency_code as fixed_currency, d.maximum_discount_currency_code as max_discount_currency,
               d.funding_source_code,
-              (select count(*)::int from public.promotion_code_reservations x where x.promotion_code_id = pc.id and (x.status = 'CONSUMED' or (x.status = 'RESERVED' and x.expires_at > now()))) as used,
-              (select count(*)::int from public.promotion_code_reservations x where x.promotion_code_id = pc.id and x.customer_id = $2 and (x.status = 'CONSUMED' or (x.status = 'RESERVED' and x.expires_at > now()))) as used_by_me
+              (select count(*)::int from public.promotion_code_reservations x where x.promotion_code_id = pc.id and (x.status = 'CONSUMED' or (x.status = 'RESERVED' and ${RESERVED_IN_USE}))) as used,
+              (select count(*)::int from public.promotion_code_reservations x where x.promotion_code_id = pc.id and x.customer_id = $2 and (x.status = 'CONSUMED' or (x.status = 'RESERVED' and ${RESERVED_IN_USE}))) as used_by_me
          from public.promotion_codes pc
          join public.business_rule_groups g on g.id = pc.rule_group_id and g.rule_type_code = 'PROMOTION' and g.scope_type_code = 'SELLER'
          left join lateral (select * from public.business_rule_versions x where x.rule_group_id = g.id and x.status = 'ACTIVE'
