@@ -902,6 +902,14 @@ export const PT: Record<string, string> = {
   "Indica si quieres suspender o reactivar el producto. Recarga la página si no ves la opción.": "Informe se você quer suspender ou reativar o produto. Recarregue a página se não vir a opção.",
   "Solo se puede suspender un producto publicado.": "Só é possível suspender um produto publicado.",
   "El producto ya cambió de estado. Actualiza la lista antes de continuar.": "O produto já mudou de status. Atualize a lista antes de continuar.",
+  "Este pedido no está esperando a que lo retiren en la tienda.": "Este pedido não está aguardando retirada na loja.",
+  "El comprador todavía está a tiempo de retirar este pedido.": "O comprador ainda está no prazo para retirar este pedido.",
+  "Ya diste todo el tiempo extra permitido para este pedido. Si el comprador necesita más, soporte puede dárselo.": "Você já deu todo o tempo extra permitido para este pedido. Se o comprador precisar de mais, o suporte pode dá-lo.",
+  "Retiro en tienda: configuración inválida.": "Retirada na loja: configuração inválida.",
+  "Retiro en tienda: el plazo para recoger debe ser un número entero entre 1 y 60 días.": "Retirada na loja: o prazo para retirar deve ser um número inteiro entre 1 e 60 dias.",
+  "Retiro en tienda: el recordatorio debe ser menor que el plazo para recoger (0 = sin recordatorio).": "Retirada na loja: o lembrete deve ser menor que o prazo para retirar (0 = sem lembrete).",
+  "Retiro en tienda: el tiempo extra debe ser un número entero entre 1 y 60 días.": "Retirada na loja: o tempo extra deve ser um número inteiro entre 1 e 60 dias.",
+  "Retiro en tienda: las veces que la tienda puede dar más tiempo deben estar entre 0 y 10.": "Retirada na loja: as vezes que a loja pode dar mais tempo devem estar entre 0 e 10.",
 };
 
 const NOUN_PT: Record<string, string> = {

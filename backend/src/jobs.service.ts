@@ -207,6 +207,15 @@ export class JobsService {
     });
   }
 
+  /** Orders waiting at the store: reminder to the buyer and notice when the time to collect them is over. */
+  @Cron(CronExpression.EVERY_HOUR)
+  pickupReminders() {
+    return this.run('pickupReminders', 60, async () => {
+      const n = await this.orders.pickupReminders();
+      return n ? `Store pickup notices: ${n}` : null;
+    });
+  }
+
   /** Automatic payouts chosen by sellers (weekly / biweekly / monthly). */
   @Cron(CronExpression.EVERY_HOUR)
   scheduledPayouts() {

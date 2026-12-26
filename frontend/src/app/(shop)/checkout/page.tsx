@@ -322,7 +322,7 @@ export default function CheckoutPage() {
                               {r.attributes?.includes('CHEAPEST') && <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">{t('Más económico')}</span>}
                               {r.attributes?.includes('FASTEST') && <span className="rounded bg-accent-50 px-1.5 py-0.5 text-[11px] font-semibold text-accent-700">{t('Más rápido')}</span>}
                             </p>
-                            <p className="text-muted">{r.estimatedDays ? t('Entrega estimada: {n} días', { n: r.estimatedDays }) : t(r.description)}</p>
+                            <p className="text-muted">{r.code === 'PICKUP' ? t('Recoges tu pedido en la tienda. Verás la dirección completa después de comprar.') : r.estimatedDays ? t('Entrega estimada: {n} días', { n: r.estimatedDays }) : t(r.description)}</p>
                           </div>
                           <span className={cn('whitespace-nowrap font-bold', sellerFree && 'text-emerald-700')}>{Number(r.amount) === 0 ? t('Gratis') : money(r.amount, q.currency)}</span>
                         </label>

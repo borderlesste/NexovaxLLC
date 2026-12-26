@@ -32,6 +32,13 @@ describe('availability by destination (NX-GEO-001)', () => {
     expect(ev({ liveRates: false, destination: 'US', flatRates: [flatIntl] }).status).toBe('UNAVAILABLE');
   });
 
+  it('a store that turned its pickup off has no pickup to offer', () => {
+    const local = { liveRates: false, destination: 'US', flatRates: [pickup] };
+    expect(ev({ ...local, storePickup: true })).toMatchObject({ status: 'AVAILABLE', reason: 'PICKUP_ONLY' });
+    expect(ev({ ...local, storePickup: false })).toMatchObject({ status: 'UNAVAILABLE', reason: 'NO_SHIPPING_OPTION' });
+    expect(ev({ storePickup: false, knownLane: true }).status).toBe('AVAILABLE'); // delivery is not affected
+  });
+
   it('a product that a Hub of the country takes can be bought there, without breaking the other rules', () => {
     const hub = { liveRates: false, origin: 'DO', hub: true };
     expect(ev(hub)).toMatchObject({ status: 'AVAILABLE', reason: 'HUB_ONLY' });

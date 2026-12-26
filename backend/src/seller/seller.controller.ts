@@ -69,6 +69,12 @@ export class ShipFromDto {
   @IsPhone() phone: string;
 }
 
+export class StorePickupDto {
+  @IsBoolean() enabled: boolean;
+  @IsOptional() @IsCleanText(0, 200) hours?: string;
+  @IsOptional() @IsCleanMultiline(0, 500) instructions?: string;
+}
+
 export class OnboardingDto {
   /** Seller terms (current version), the marketplace commission and the content policies. */
   @IsBoolean() acceptTerms: boolean;
@@ -279,6 +285,17 @@ export class SellerController {
   @Put('store/ship-from')
   updateShipFrom(@CurrentUser() user: RequestUser, @Body() dto: ShipFromDto, @Headers('x-seller-id') h?: string) {
     return this.seller.updateShipFrom(this.sid(user, h, 'SETTINGS'), dto);
+  }
+
+  @FreshUser()
+  @Get('store/pickup')
+  storePickup(@CurrentUser() user: RequestUser, @Headers('x-seller-id') h?: string) {
+    return this.seller.storePickup(this.sid(user, h, 'SETTINGS'));
+  }
+
+  @Put('store/pickup')
+  updateStorePickup(@CurrentUser() user: RequestUser, @Body() dto: StorePickupDto, @Headers('x-seller-id') h?: string) {
+    return this.seller.updateStorePickup(this.sid(user, h, 'SETTINGS'), dto);
   }
 
   /** Free shipping the store pays for this product (countries and optional store-subtotal minimum). */
@@ -544,6 +561,13 @@ export class SellerController {
   @Post('shipments/:id/picked-up')
   pickedUp(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PickupDto, @Headers('x-seller-id') h?: string) {
     return this.orders.confirmPickup({ kind: 'seller', userId: user.id, sellerId: this.sid(user, h, 'ORDERS') }, id, dto.code);
+  }
+
+  /** Store pickup: gives the buyer more days to collect the order. */
+  @FreshUser()
+  @Post('shipments/:id/extend-pickup')
+  extendPickup(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Headers('x-seller-id') h?: string) {
+    return this.orders.extendPickup({ kind: 'seller', userId: user.id, sellerId: this.sid(user, h, 'ORDERS') }, id);
   }
 
   @FreshUser()

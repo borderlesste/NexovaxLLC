@@ -95,6 +95,7 @@ export function SettingsFormProvider({ children }: { children: React.ReactNode }
       // Amounts are edited as text (so decimals can be typed) and sent as numbers.
       if (Array.isArray(changed['shipping.rates']))
         changed['shipping.rates'] = (changed['shipping.rates'] as any[]).map((x) => ({ ...x, amount: Number(x.amount || 0), estimated_days: Number(x.estimated_days || 0) }));
+      if (changed['shipping.pickup']) changed['shipping.pickup'] = Object.fromEntries(Object.entries(changed['shipping.pickup']).map(([k, v]) => [k, typeof v === 'boolean' ? v : Number(v)]));
       if (changed['payments.moncash']) changed['payments.moncash'] = moncashToSave(changed['payments.moncash']);
       const r = await put('/admin/settings', { settings: changed, commissionRate });
       base.current = { settings: s, rate }; // what was sent; anything typed meanwhile is kept

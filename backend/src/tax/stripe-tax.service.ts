@@ -14,6 +14,8 @@ export interface StripeTaxLine {
   quantity?: number;
   taxClass?: TaxClass;
   shipping?: boolean;
+  /** Where the buyer receives it when it is not their address (the store, for a store pickup). */
+  place?: StripeTaxAddress | null;
 }
 
 export interface StripeTaxAddress {
@@ -33,6 +35,9 @@ const TAX_CODE: Record<TaxClass | 'SHIPPING', string> = {
   CLOTHING: 'txcd_30011000',
   SHIPPING: 'txcd_92010001',
 };
+
+/** API version that accepts a place per line (docs.stripe.com/tax/optional-tax-location); the rest of the calls keep the account's. */
+const PLACE_API_VERSION = '2025-05-28.basil';
 
 const US_STATES: Record<string, string> = {
   alabama: 'AL', alaska: 'AK', arizona: 'AZ', arkansas: 'AR', california: 'CA', colorado: 'CO', connecticut: 'CT', delaware: 'DE',
@@ -70,6 +75,33 @@ export class StripeTaxService {
     private readonly stripe: StripeService,
   ) {}
 
+  /** Stripe's id of each place where goods are received, by address. */
+  private places = new Map<string, string>();
+
+  private stripeAddress(a: StripeTaxAddress) {
+    const country = a.country_code.toUpperCase();
+    return {
+      country,
+      postal_code: a.postal_code?.trim() || undefined,
+      state: stateCode(country, a.region),
+      city: a.city?.trim() || undefined,
+      line1: a.line1?.trim() || undefined,
+      line2: a.line2?.trim() || undefined,
+    };
+  }
+
+  /** The «performance location» of an address (created once): Stripe taxes a line there instead of at the buyer's address. */
+  private async placeId(a: StripeTaxAddress) {
+    const address = this.stripeAddress(a);
+    const key = createHash('sha256').update(`${this.stripe.environment}:${JSON.stringify(address)}`).digest('hex');
+    const known = this.places.get(key);
+    if (known) return known;
+    const r: any = await this.stripe.api.rawRequest('POST', '/v1/tax/locations', { type: 'performance', address }, { apiVersion: PLACE_API_VERSION, idempotencyKey: `nx-taxloc-${key.slice(0, 40)}` } as any);
+    if (this.places.size > 500) this.places.clear();
+    this.places.set(key, r.id);
+    return r.id as string;
+  }
+
   private registrationsCache?: { at: number; value: Map<string, string[]> | null };
 
   /**
@@ -98,9 +130,34 @@ export class StripeTaxService {
     return value;
   }
 
+  /**
+   * Carts with some stores to collect at and others that ship: each pickup line is taxed at its store. Null when there
+   * is none, or when Stripe refuses the places: the buyer's address decides then, as for any shipped order.
+   * Shipping has one amount and one place per calculation, always the buyer's; a pickup is normally free.
+   */
+  private async calculateByPlace(params: any, lines: StripeTaxLine[]) {
+    const placeOf = new Map(lines.filter((l) => l.place && !l.shipping && l.taxClass !== 'EXEMPT').map((l) => [l.reference.slice(0, 200), l.place!]));
+    if (!params.line_items.some((i: any) => placeOf.has(i.reference))) return null;
+    try {
+      const line_items = [];
+      for (const i of params.line_items) line_items.push(placeOf.has(i.reference) ? { ...i, performance_location: await this.placeId(placeOf.get(i.reference)!) } : i);
+      return await this.stripe.api.tax.calculations.create({ ...params, line_items }, { apiVersion: PLACE_API_VERSION } as any);
+    } catch (e: any) {
+      if (e?.code === 'customer_tax_location_invalid') throw e;
+      this.logger.warn(`Stripe Tax by store address failed, the buyer's address is used: ${e?.message}`);
+      return null;
+    }
+  }
+
   async calculate(currency: string, address: StripeTaxAddress, lines: StripeTaxLine[], opts: { cache?: boolean } = {}) {
     if (!this.stripe.enabled) throw new AppError('TAX_UNAVAILABLE', 'No pudimos calcular los impuestos. Inténtalo de nuevo en unos minutos.', HttpStatus.SERVICE_UNAVAILABLE);
-    const country = address.country_code.toUpperCase();
+    // Everything is received at the same place (one store pickup): that place is the address.
+    const charged = lines.filter((l) => l.amount > 0n);
+    const placeKey = (l: StripeTaxLine) => (l.place ? JSON.stringify(this.stripeAddress(l.place)) : '');
+    if (charged.length && placeKey(charged[0]) && charged.every((l) => placeKey(l) === placeKey(charged[0]))) {
+      address = charged[0].place!;
+      lines = lines.map((l) => ({ ...l, place: null }));
+    }
     // Stripe only taxes shipping through `shipping_cost` (one amount per calculation); a line item with
     // the shipping tax code is rejected. Multi-seller carts add up their shipping and the tax is split back.
     const shipLines = lines.filter((l) => l.shipping && l.amount > 0n);
@@ -118,14 +175,7 @@ export class StripeTaxService {
     const params = {
       currency: currency.toLowerCase(),
       customer_details: {
-        address: {
-          country,
-          postal_code: address.postal_code?.trim() || undefined,
-          state: stateCode(country, address.region),
-          city: address.city?.trim() || undefined,
-          line1: address.line1?.trim() || undefined,
-          line2: address.line2?.trim() || undefined,
-        },
+        address: this.stripeAddress(address),
         address_source: 'shipping' as const,
       },
       line_items: items,
@@ -134,11 +184,11 @@ export class StripeTaxService {
         : {}),
     };
     // The per-seller shipping split is part of the result, so it is part of the key too.
-    const key = createHash('sha256').update(JSON.stringify([params, shipLines.map((l) => [l.reference, l.amount.toString()])])).digest('hex');
+    const key = createHash('sha256').update(JSON.stringify([params, shipLines.map((l) => [l.reference, l.amount.toString()]), lines.filter((l) => l.place).map((l) => [l.reference, placeKey(l)])])).digest('hex');
     const hit = opts.cache ? this.cache.get(key) : undefined;
     if (hit && Date.now() - hit.at < 10 * 60_000) return hit.value;
     try {
-      const calc = await this.stripe.api.tax.calculations.create(params);
+      const calc = (await this.calculateByPlace(params, lines)) ?? (await this.stripe.api.tax.calculations.create(params));
       const byRef = new Map<string, Minor>();
       let total = 0n;
       for await (const li of this.stripe.api.tax.calculations.listLineItems(calc.id!, { limit: 100 })) {

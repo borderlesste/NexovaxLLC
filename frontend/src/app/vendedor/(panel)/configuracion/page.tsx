@@ -20,6 +20,7 @@ import { cityLine, CountrySelect, GeoFields, PhoneInput } from '@/components/sho
 import { t } from '@/lib/i18n';
 import { SellerTrustList } from '@/components/shop/seller-trust';
 import { IdentityVerificationCard } from '@/components/seller/identity-card';
+import { StorePickupCard } from '@/components/seller/store-pickup-card';
 import { DestinationsCard } from '@/components/seller/destinations-card';
 
 function ShipFromCard({ store, onSaved }: { store: any; onSaved: () => void }) {
@@ -41,7 +42,7 @@ function ShipFromCard({ store, onSaved }: { store: any; onSaved: () => void }) {
   return (
     <Card className="p-5 text-sm">
       <p className="flex items-center gap-2 text-lg font-bold"><MapPin className="size-5 text-brand-600" /> {t('Dirección de despacho')}</p>
-      <p className="mt-1 text-muted">{t('Se usa para calcular tarifas de envío en vivo y generar etiquetas.')}</p>
+      <p className="mt-1 text-muted">{t('Se usa para calcular tarifas de envío en vivo y generar etiquetas.')} {t('Los pedidos con retiro en tienda ya comprados conservan la dirección que tenían.')}</p>
       <div className="mt-4 grid gap-3">
         <Field label={t('Persona de contacto')} required><Input rule="personName" value={f.contactName} onChange={(e) => setF({ ...f, contactName: e.target.value })} /></Field>
         <Field label={t('Dirección')} required><Input value={f.line1} onChange={(e) => setF({ ...f, line1: e.target.value })} /></Field>
@@ -252,11 +253,12 @@ export default function StoreSettingsPage() {
             {s.shipFrom && <p className="mt-4 flex gap-2 rounded-lg bg-surface p-3"><MapPin className="size-4 shrink-0 text-brand-600" /> <span><b>{t('Almacén principal:')}</b> {s.shipFrom.line1} · {cityLine(s.shipFrom)}</span></p>}
           </Card>
           <IdentityVerificationCard canEdit={!!seller?.isOwner} />
+          <StorePickupCard />
           <DestinationsCard shipFromCountry={s.shipFrom?.countryCode ?? null} />
         </div>
         <div className="space-y-5 xl:col-start-1 xl:row-start-2 xl:self-start">
           <LegalCard store={s} canEdit={!!seller?.isOwner} onSaved={(r) => qc.setQueryData(['seller-store'], r)} />
-          <ShipFromCard store={s} onSaved={() => qc.invalidateQueries({ queryKey: ['seller-store'] })} />
+          <ShipFromCard store={s} onSaved={() => { qc.invalidateQueries({ queryKey: ['seller-store'] }); qc.invalidateQueries({ queryKey: ['seller-store-pickup'] }); }} />
         </div>
       </div>
     </>

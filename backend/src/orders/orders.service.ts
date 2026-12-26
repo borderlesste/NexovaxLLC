@@ -9,6 +9,7 @@ import { clampPage, clampPageSize } from '../common/paging';
 import { mediaUrl } from '../catalog/catalog.sql';
 import { CARRIERS, sellerFreeShippingLabelError, ShippingService } from '../shipping/shipping.service';
 import { SELLER_FREE_SHIPPING } from '../shipping/free-shipping';
+import { DEFAULT_STORE_PICKUP, STORE_PICKUP, WAITING_PICKUP_SQL } from '../shipping/store-pickup';
 import { orderRef, parseOrderRef, paymentRef, returnRef, ticketRef } from '../common/refs';
 import { fromMinor, toMinor } from '../common/money';
 import { decrypt } from '../common/crypto';
@@ -46,9 +47,12 @@ const TRACKING_LABELS: Record<string, string> = {
 };
 
 /** Store pickup reads as pickup, not as a parcel: labels and the sentences older events were saved with. */
-const PICKUP_LABELS: Record<string, string> = { IN_TRANSIT: 'Listo para retirar', OUT_FOR_DELIVERY: 'Listo para retirar', DELIVERED: 'Retirado en la tienda' };
+const PICKUP_LABELS: Record<string, string> = { IN_TRANSIT: 'Listo para retirar', OUT_FOR_DELIVERY: 'Listo para retirar', DELIVERED: 'Retirado en la tienda', RETURNED: 'No se retiró' };
 const PICKUP_READY_DETAIL = 'La tienda dejó el pedido listo para retirar.';
 const PICKUP_BUYER_CONFIRMED_DETAIL = 'El comprador confirmó que retiró el pedido en la tienda.';
+/** Left ready at the store and not collected yet (a row of the shipments of an order). */
+const waitingPickup = (s: any) => s.actual_carrier_code === 'PICKUP' && !!s.shipped_at && !s.picked_up_at
+  && !['DELIVERED', 'RETURNED', 'LOST', 'CANCELLED'].includes(s.status) && !['DELIVERED', 'RETURNED'].includes(s.current_status);
 const pickupEventDetail = (detail: string | null) =>
   !detail ? detail
     : /^El vendedor despachó el paquete con /.test(detail) ? PICKUP_READY_DETAIL
@@ -285,8 +289,8 @@ export class OrdersService {
                 sofs.referral_commission_total::text as affiliate,
                 osg.id as shipping_group_id, osg.service_name, osg.carrier_name, osg.service_token, osg.customer_shipping_amount::text as shipping_amount,
                 exists (select 1 from public.order_shipping_groups g where g.seller_order_id = so.id and g.service_token = $3) as seller_free_shipping,
-                osg.estimated_days, osg.shipping_provider_code, sfa.city as origin_city, sfa.region as origin_region, sfa.country_code as origin_country,
-                sfa.line1 as origin_line1, sfa.line2 as origin_line2, sfa.postal_code as origin_postal_code,
+                osg.estimated_days, osg.shipping_provider_code, org.city as origin_city, org.region as origin_region, org.country_code as origin_country,
+                org.line1 as origin_line1, org.line2 as origin_line2, org.postal_code as origin_postal_code, pl.hours as pickup_hours, pl.instructions as pickup_instructions,
                 ${CANCELLABLE_SQL('so', 'o')} as cancellable
            from public.seller_orders so join public.orders o on o.id = so.order_id join public.sellers s on s.id = so.seller_id
            left join public.seller_store_profiles ssp on ssp.seller_id = s.id
@@ -295,6 +299,13 @@ export class OrdersService {
            left join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id
            left join lateral (select * from public.order_shipping_groups g where g.seller_order_id = so.id order by g.created_at limit 1) osg on true
            left join public.seller_ship_from_addresses sfa on sfa.id = osg.ship_from_address_id
+           -- The address of the day of the purchase: it doesn't move when the store changes its own.
+           left join lateral (
+             select x.* from jsonb_to_record(osg.ship_from_snapshot) as x(city text, region text, country_code text, line1 text, line2 text, postal_code text) where x.country_code is not null
+             union all
+             select sfa.city, sfa.region, sfa.country_code, sfa.line1, sfa.line2, sfa.postal_code where osg.ship_from_snapshot->>'country_code' is null) org on true
+           left join lateral (select to_jsonb(il)->>'pickup_hours' as hours, to_jsonb(il)->>'pickup_instructions' as instructions from public.inventory_locations il
+                               where il.ship_from_address_id = osg.ship_from_address_id and il.status = 'ACTIVE' order by il.fulfillment_priority limit 1) pl on true
           where so.order_id = $1 and ($2::uuid is null or so.seller_id = $2)
           order by so.created_at`,
         [o.id, sellerFilter, SELLER_FREE_SHIPPING],
@@ -315,7 +326,8 @@ export class OrdersService {
         [o.id, sellerFilter],
       ),
       this.db.many(
-        `select sh.id, sh.public_number, sh.seller_order_id, sh.status, sh.shipped_at, sh.delivered_at, sh.picked_up_at, sh.actual_carrier_code, sh.pickup_code, sh.actual_carrier_name, sh.actual_service_name,
+        `select sh.id, sh.public_number, sh.seller_order_id, sh.status, sh.shipped_at, sh.delivered_at, sh.picked_up_at, sh.actual_carrier_code, sh.pickup_code, sh.actual_carrier_name,
+                (to_jsonb(sh)->>'pickup_deadline')::timestamptz as pickup_deadline, coalesce((to_jsonb(sh)->>'pickup_extensions')::int, 0) as pickup_extensions, sh.actual_service_name,
                 sh.shipping_provider_code,
                 st.id as tracking_id, st.tracking_number, st.tracking_url, st.carrier_code, st.current_status, st.provider_tracking_id, st.source_code,
                 fa.city as from_city, fa.country_code as from_country, ta.city as to_city, ta.country_code as to_country,
@@ -340,6 +352,7 @@ export class OrdersService {
       ),
     ]);
 
+    const pickup = (await this.settings?.get('shipping.pickup')) ?? DEFAULT_STORE_PICKUP;
     const cancellations = await this.cancellations.forOrder(o.id, scope.kind === 'admin' ? 'staff' : scope.kind);
     const activity = await this.orderActivity(scope, o.id, sellerFilter);
     // Only the requesting store's cancellations (sellerOrders is already scoped to it).
@@ -400,6 +413,11 @@ export class OrdersService {
         // Cancellable now (nothing shipped, no label/refund/return) and no request open.
         canCancel: !!so.cancellable && !['REQUESTED', 'APPROVED', 'REFUNDED'].includes(cancellations[so.id]?.status),
         cancelNeedsApproval: so.fulfillment_status !== 'UNFULFILLED',
+        // Ready at the store and not collected yet: cancelling it undoes the sale, and once it is late the store can do it.
+        ...(() => {
+          const waiting = shipments.filter((s: any) => s.seller_order_id === so.id && waitingPickup(s));
+          return { pickupWaiting: waiting.length > 0, pickupLate: waiting.length > 0 && waiting.every((s: any) => s.pickup_deadline && new Date(s.pickup_deadline) <= new Date()) };
+        })(),
         coupon: so.coupon ?? null,
         totals: { subtotal: so.gross_subtotal ?? so.subtotal, discount: so.discount ?? '0', shipping: so.shipping, tax: so.tax, total: so.total, commission: showCommission ? so.commission : undefined,
           affiliate: scope.kind === 'customer' ? undefined : so.affiliate,
@@ -408,7 +426,7 @@ export class OrdersService {
         // The street is only shared for store pickup, where the buyer has to go to it; otherwise city/country is enough.
         origin: so.origin_country
           ? { city: so.origin_city, region: so.origin_region, countryCode: so.origin_country,
-              ...(so.service_token === 'PICKUP' ? { line1: so.origin_line1, line2: so.origin_line2, postalCode: so.origin_postal_code } : {}) }
+              ...(so.service_token === 'PICKUP' ? { line1: so.origin_line1, line2: so.origin_line2, postalCode: so.origin_postal_code, hours: so.pickup_hours, instructions: so.pickup_instructions } : {}) }
           : null,
         hub: hubPackages.get(so.id) ?? null,
         items: items
@@ -457,9 +475,11 @@ export class OrdersService {
             // Through a Hub: nobody updates it by hand, only the Hub when it receives it and hands it over.
             viaHub: s.actual_carrier_code === HUB_CARRIER,
             ...(() => {
-              const open = s.actual_carrier_code === 'PICKUP' && !!s.shipped_at && !s.picked_up_at
-                && !['DELIVERED', 'RETURNED', 'LOST', 'CANCELLED'].includes(s.status) && !['DELIVERED', 'RETURNED'].includes(s.current_status);
-              return scope.kind === 'customer' ? { pickupCode: open ? s.pickup_code : null } : { canConfirmPickup: open };
+              const open = waitingPickup(s);
+              const deadline = open ? s.pickup_deadline : null;
+              return scope.kind === 'customer'
+                ? { pickupCode: open ? s.pickup_code : null, pickupDeadline: deadline }
+                : { canConfirmPickup: open, pickupDeadline: deadline, canExtendPickup: open && !!deadline && (scope.kind === 'admin' || s.pickup_extensions < pickup.maxExtensions) };
             })(),
             deliveredAt: s.delivered_at,
             events: (s.events ?? []).map((e: any) =>
@@ -699,6 +719,9 @@ export class OrdersService {
           [g.ship_from_address_id],
           c,
         );
+        // The buyer goes to the address of the purchase, even if the store changed its own since then. Labels need the current one.
+        if (from && g.service_token === STORE_PICKUP && g.ship_from_snapshot?.line1)
+          for (const k of ['contact_name', 'company_name', 'line1', 'line2', 'city', 'region', 'postal_code', 'country_code', 'phone']) from[k] = g.ship_from_snapshot[k] ?? null;
         const sh = await this.db.one(
           `insert into public.shipments (fulfillment_id, seller_order_id, order_id, seller_id, order_shipping_group_id, shipping_provider_code,
                    requested_carrier_code, requested_service_token, requested_service_name, actual_carrier_code, actual_carrier_name,
@@ -831,6 +854,10 @@ export class OrdersService {
           );
           await this.db.exec(`select public.dispatch_shipment($1)`, [p.id], c);
           const tr = await this.db.one(`select id from public.shipment_trackings where shipment_id = $1 order by created_at desc limit 1`, [p.id], c);
+          if (carrier.code === STORE_PICKUP) {
+            const { collectDays } = (await this.settings?.get('shipping.pickup')) ?? DEFAULT_STORE_PICKUP;
+            await this.db.exec(`update public.shipments set pickup_deadline = now() + make_interval(days => $2::int) where id = $1`, [p.id, collectDays], c);
+          }
           if (provider) await this.db.exec(`update public.shipment_trackings set provider_tracking_id = $2 where id = $1`, [tr!.id, provider], c);
           await this.trackingEvent(c, tr!.id, 'IN_TRANSIT', carrier.code === 'PICKUP' ? PICKUP_READY_DETAIL : `El vendedor despachó el paquete con ${carrierName}.`, p.from_city, { sellerUserId: actorUserId });
         });
@@ -917,7 +944,7 @@ export class OrdersService {
     const entered = (code ?? '').replace(/\D/g, '');
     const r = await this.db.tx(async (c) => {
       const s = await this.db.one(
-        `select sh.id, sh.seller_id, sh.order_id, sh.status, sh.shipped_at, sh.picked_up_at, sh.actual_carrier_code, sh.pickup_code,
+        `select sh.id, sh.seller_id, sh.order_id, sh.seller_order_id, sh.status, sh.shipped_at, sh.picked_up_at, sh.actual_carrier_code, sh.pickup_code,
                 sh.pickup_code_attempts, st.id as tracking_id, st.current_status,
                 (exists (select 1 from public.sellers own where own.id = sh.seller_id and own.owner_user_id = o.customer_id)
                  or exists (select 1 from public.seller_members m where m.seller_id = sh.seller_id and m.user_id = o.customer_id and m.status = 'ACTIVE'))
@@ -961,12 +988,72 @@ export class OrdersService {
         [s.id, randomUUID()],
         c,
       );
+      await this.cancellations.withdrawCollected(c, s.seller_order_id);
       await this.releaseDeliveredFunds(c, s.order_id);
       return { applied: true, at: u!.picked_up_at };
     });
     if ('wrong' in r) throw badRequest('PICKUP_CODE_INVALID', 'El código de retiro no es correcto.');
-    if (r.applied) this.mail.fire(() => this.mail.shipmentDelivered(shipmentId));
+    if (r.applied) {
+      await this.settlement?.settle(shipmentId, null); // a pickup with a price is the store's once the buyer has the order
+      this.mail.fire(() => this.mail.shipmentDelivered(shipmentId));
+    }
     return { ok: true, pickedUpAt: r.at };
+  }
+
+  /** Store pickup: more days for the buyer. The store has a limited number of times (Admin → Configuración → Envíos); staff don't. */
+  async extendPickup(scope: ShipmentActor, shipmentId: string) {
+    if (scope.kind === 'customer') throw forbidden();
+    const { extendDays, maxExtensions } = (await this.settings?.get('shipping.pickup')) ?? DEFAULT_STORE_PICKUP;
+    const deadline = await this.db.tx(async (c) => {
+      const s = await this.db.one(
+        `select sh.id, sh.seller_id, sh.actual_carrier_code, sh.pickup_extensions, ${WAITING_PICKUP_SQL('sh')} as waiting,
+                exists (select 1 from public.nx_order_cancellations x where x.seller_order_id = sh.seller_order_id and x.status in ('APPROVED','REFUNDED')) as cancelled
+           from public.shipments sh where sh.id = $1 for update of sh`,
+        [shipmentId],
+        c,
+      );
+      if (!s || (scope.kind === 'seller' && s.seller_id !== scope.sellerId)) throw notFound('Envío');
+      if (s.actual_carrier_code !== STORE_PICKUP) throw conflict('NOT_STORE_PICKUP', 'Este pedido no es de retiro en tienda.');
+      if (!s.waiting || s.cancelled) throw conflict('SHIPMENT_CLOSED', 'Este envío está cerrado.');
+      if (scope.kind === 'seller' && s.pickup_extensions >= maxExtensions)
+        throw conflict('PICKUP_EXTENSIONS_USED', 'Ya diste todo el tiempo extra permitido para este pedido. Si el comprador necesita más, soporte puede dárselo.');
+      const u = await this.db.one<{ pickup_deadline: string }>(
+        `update public.shipments set pickup_deadline = greatest(now(), coalesce(pickup_deadline, now())) + make_interval(days => $2::int), pickup_extensions = pickup_extensions + 1,
+                pickup_reminded_at = null, pickup_expired_notified_at = null where id = $1 returning pickup_deadline`,
+        [s.id, extendDays],
+        c,
+      );
+      return u!.pickup_deadline;
+    });
+    this.mail.fire(() => this.mail.storePickupBuyer(shipmentId, 'EXTENDED', new Date(deadline).toISOString()));
+    return { ok: true, pickupDeadline: deadline };
+  }
+
+  /** Hourly: tells buyers their pickup order is still waiting, and both sides when its time is over. Nothing is cancelled by itself. */
+  async pickupReminders() {
+    const { collectDays, reminderDays } = (await this.settings?.get('shipping.pickup')) ?? DEFAULT_STORE_PICKUP;
+    // Orders that were ready before deadlines existed start counting now.
+    await this.db.exec(`update public.shipments sh set pickup_deadline = now() + make_interval(days => $1::int) where sh.pickup_deadline is null and ${WAITING_PICKUP_SQL('sh')}`, [collectDays]);
+    // One that is being cancelled is not coming back to the counter: no notices.
+    const OPEN_ORDER = `not exists (select 1 from public.nx_order_cancellations x where x.seller_order_id = sh.seller_order_id and x.status in ('REQUESTED','APPROVED','REFUNDED'))`;
+    const due = reminderDays > 0
+      ? await this.db.many<{ id: string; pickup_deadline: string }>(
+          `update public.shipments sh set pickup_reminded_at = now() where ${WAITING_PICKUP_SQL('sh')} and ${OPEN_ORDER} and sh.pickup_reminded_at is null
+              and sh.pickup_deadline > now() and sh.pickup_deadline < now() + make_interval(days => $1::int) returning sh.id, sh.pickup_deadline`,
+          [reminderDays],
+        )
+      : [];
+    for (const s of due) this.mail.fire(() => this.mail.storePickupBuyer(s.id, 'REMINDER', new Date(s.pickup_deadline).toISOString()));
+    const late = await this.db.many<{ id: string; pickup_deadline: string }>(
+      `update public.shipments sh set pickup_expired_notified_at = now() where ${WAITING_PICKUP_SQL('sh')} and ${OPEN_ORDER} and sh.pickup_expired_notified_at is null
+          and sh.pickup_deadline <= now() returning sh.id, sh.pickup_deadline`,
+    );
+    for (const s of late) {
+      const once = new Date(s.pickup_deadline).toISOString();
+      this.mail.fire(() => this.mail.storePickupBuyer(s.id, 'EXPIRED', once));
+      this.mail.fire(() => this.mail.storePickupExpiredSeller(s.id, once));
+    }
+    return due.length + late.length;
   }
 
   /** Applies manual progress updates or the buyer's delivery confirmation. */
@@ -983,7 +1070,7 @@ export class OrdersService {
     if (status === 'DELIVERED' ? scope.kind !== 'customer' : scope.kind === 'customer') throw forbidden();
     const applied = await this.db.tx(async (c) => {
       const s = await this.db.one(
-        `select sh.id, sh.seller_id, sh.order_id, sh.shipped_at, sh.status, sh.actual_carrier_code, o.customer_id,
+        `select sh.id, sh.seller_id, sh.order_id, sh.seller_order_id, sh.shipped_at, sh.status, sh.actual_carrier_code, o.customer_id,
                 st.id as tracking_id, st.provider_tracking_id, st.current_status,
                 (exists (select 1 from public.sellers own where own.id = sh.seller_id and own.owner_user_id = o.customer_id)
                  or exists (select 1 from public.seller_members m where m.seller_id = sh.seller_id and m.user_id = o.customer_id and m.status = 'ACTIVE'))
@@ -1019,10 +1106,16 @@ export class OrdersService {
           : undefined;
       const auto = s.actual_carrier_code === 'PICKUP' && status === 'DELIVERED' ? PICKUP_BUYER_CONFIRMED_DETAIL : labels[status];
       await this.trackingEvent(c, s.tracking_id, status, detail?.trim() || auto, city, actor);
-      if (status === 'DELIVERED') await this.releaseDeliveredFunds(c, s.order_id);
+      if (status === 'DELIVERED') {
+        if (s.actual_carrier_code === STORE_PICKUP) await this.cancellations.withdrawCollected(c, s.seller_order_id);
+        await this.releaseDeliveredFunds(c, s.order_id);
+      }
       return true;
     });
-    if (applied && status === 'DELIVERED') this.mail.fire(() => this.mail.shipmentDelivered(shipmentId));
+    if (applied && status === 'DELIVERED') {
+      await this.settlement?.settle(shipmentId, null); // a pickup with a price is the store's once the buyer has the order
+      this.mail.fire(() => this.mail.shipmentDelivered(shipmentId));
+    }
     return { ok: true };
   }
 

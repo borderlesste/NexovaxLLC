@@ -86,7 +86,7 @@ withPostgres('store pickup in PostgreSQL', () => {
     const db = Object.assign(Object.create(DbService.prototype), { pool: runtime, logger: { error() {}, warn() {} } }) as DbService;
     const mail = { fire: (job: () => unknown) => job(), shipmentDelivered: async (id: string) => { delivered.push(id); } };
     const settings = { get: async () => ({ payoutHoldDays: HOLD_DAYS }) };
-    orders = new OrdersService(db, mail as any, null!, null!, null!, settings as any);
+    orders = new OrdersService(db, mail as any, null!, null!, { withdrawCollected: async () => undefined } as any, settings as any);
     (orders as any).logger = { warn() {}, log() {}, error() {} };
   });
 

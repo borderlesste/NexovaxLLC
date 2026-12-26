@@ -1,6 +1,6 @@
 'use client';
 import { ShippoCarriers } from '@/components/admin/shippo-carriers';
-import { Globe2, Plus, Trash2, Truck } from 'lucide-react';
+import { Globe2, Plus, Store, Trash2, Truck } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -13,6 +13,8 @@ function Shipping() {
   const { s, set } = useSettingsForm();
   const cur = s['marketplace.currency'];
   const rates = s['shipping.rates'] as any[];
+  const pickup = s['shipping.pickup'];
+  const setPickup = (k: string, v: string | boolean) => set('shipping.pickup', { ...pickup, [k]: v });
   const setRateRow = (i: number, k: string, v: any) => set('shipping.rates', rates.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   return (
     <>
@@ -47,6 +49,32 @@ function Shipping() {
           <Button variant="outline" size="sm" onClick={() => set('shipping.rates', [...rates, { code: 'NUEVO', name: t('Nueva tarifa'), description: '', amount: 0, estimated_days: 3, requires_address: true }])}><Plus /> {t('Agregar tarifa')}</Button>
         </div>
       </Card>
+      {pickup && (
+        <Card data-store-pickup-settings>
+          <CardHeader icon={<Store />} title={t('Retiro en tienda')} subtitle={rates.some((r) => r.code === 'PICKUP')
+            ? t('Cuánto espera un pedido en la tienda y qué pasa si nadie lo recoge. Cada tienda decide en su configuración si ofrece el retiro.')
+            : t('Hoy no se ofrece: agrega arriba una tarifa con el código PICKUP para que las tiendas puedan ofrecerlo.')} />
+          <div className="space-y-4 p-5">
+            <div className="grid items-end gap-3 sm:grid-cols-2">
+              {([
+                ['collectDays', 'Días para recoger', 'Desde que la tienda avisa que está listo (1 a 60).'],
+                ['reminderDays', 'Recordatorio', 'Días antes de que termine el plazo. 0 = sin recordatorio.'],
+                ['extendDays', 'Días extra', 'Los que se agregan cada vez que la tienda da más tiempo (1 a 60).'],
+                ['maxExtensions', 'Veces que puede dar más tiempo', 'Por pedido, de 0 a 10. Soporte no tiene límite.'],
+              ] as const).map(([k, label, hint]) => (
+                <Field key={k} label={t(label)} hint={t(hint)}>
+                  <Input rule="integer" inputMode="numeric" value={String(pickup[k])} onChange={(e) => setPickup(k, e.target.value.replace(/\D/g, ''))} data-pickup-setting={k} />
+                </Field>
+              ))}
+            </div>
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-line p-4 text-sm">
+              <span><b className="block">{t('Las tiendas nuevas empiezan con el retiro activado')}</b><span className="text-xs text-muted">{t('Las tiendas que ya existen no cambian.')}</span></span>
+              <Switch checked={pickup.newStoresEnabled} onCheckedChange={(v) => setPickup('newStoresEnabled', v)} />
+            </div>
+            <p className="text-xs text-muted">{t('Al terminar el plazo se avisa al comprador y a la tienda, pero nada se cancela solo: la tienda da más tiempo o cancela el pedido, y el reembolso lo emite un administrador.')}</p>
+          </div>
+        </Card>
+      )}
     </>
   );
 }

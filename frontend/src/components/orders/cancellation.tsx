@@ -25,6 +25,7 @@ export const CANCEL_REASON_LABELS: Record<string, string> = {
   CUSTOMER_REQUEST: 'A pedido del cliente',
   FRAUD_SUSPECTED: 'Sospecha de fraude',
   SELLER_UNRESPONSIVE: 'La tienda no despacha',
+  NOT_COLLECTED: 'No se retiró a tiempo',
   OTHER: 'Otro motivo',
   HUB_PACKAGE_LOST: 'El paquete se perdió camino al Hub o en el Hub',
   HUB_PACKAGE_RETURNED: 'El paquete no se retiró del Hub y volvió a la tienda',
@@ -56,6 +57,8 @@ export function CancelPurchaseDialog({ role, order, so, onClose, onDone }: { rol
       setBusy(false);
     }
   };
+  // Ready at the store and not collected: «nobody came» is a reason too, for the store only once its time is over.
+  const reasons = (role === 'seller' ? so.pickupLate : role === 'admin' && so.pickupWaiting) ? ['NOT_COLLECTED', ...REASONS[role]] : REASONS[role];
   const many = order.sellerOrders.length > 1;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={t('Cancelar compra')}
@@ -66,6 +69,8 @@ export function CancelPurchaseDialog({ role, order, so, onClose, onDone }: { rol
           {role === 'customer'
             ? instant
               ? t('La tienda aún no prepara tu compra: se cancela de inmediato y te devolvemos {amount} (productos, impuestos y envío) al mismo medio de pago.', { amount: money(so.totals.total, order.currency) })
+              : so.pickupWaiting
+                ? t('Tu pedido está listo para retirar en la tienda: le enviaremos tu solicitud y, si la acepta, te devolvemos {amount} al mismo medio de pago.', { amount: money(so.totals.total, order.currency) })
               : t('La tienda ya está preparando tu compra: le enviaremos tu solicitud y, si la acepta, te devolvemos {amount} al mismo medio de pago.', { amount: money(so.totals.total, order.currency) })
             : role === 'seller'
               ? t('El cliente recibe el reembolso completo ({amount}), el stock vuelve a tu inventario y el ingreso pendiente de esta venta se anula.', { amount: money(so.totals.total, order.currency) })
@@ -74,7 +79,7 @@ export function CancelPurchaseDialog({ role, order, so, onClose, onDone }: { rol
         <Field label={t('Motivo')} required>
           <Select value={reason} onChange={(e) => setReason(e.target.value)} data-cancel-reason>
             <option value="">{t('Elige un motivo')}</option>
-            {REASONS[role].map((r) => <option key={r} value={r}>{t(CANCEL_REASON_LABELS[r])}</option>)}
+            {reasons.map((r) => <option key={r} value={r}>{t(CANCEL_REASON_LABELS[r])}</option>)}
           </Select>
         </Field>
         <Field label={reason === 'OTHER' ? t('Detalle') : t('Comentario (opcional)')} required={reason === 'OTHER'}>
@@ -125,7 +130,7 @@ export function CancellationPanel({ role, order, so, onChanged }: { role: Role; 
         <div className="space-y-1">
           <p className="flex items-center gap-2 font-bold"><Ban className="size-4" /> {title} <span className="font-normal text-muted">· {c.number}</span></p>
           <p className="text-muted">{t('Motivo:')} {t(CANCEL_REASON_LABELS[c.reasonCode] ?? c.reasonCode)}{c.note ? ` — ${c.note}` : ''}</p>
-          {c.status === 'REQUESTED' && role !== 'customer' && <p className="text-muted">{t('No prepares ni envíes esta compra hasta resolver la solicitud.')}</p>}
+          {c.status === 'REQUESTED' && role !== 'customer' && <p className="text-muted">{so.pickupWaiting ? t('No entregues esta compra hasta resolver la solicitud. Si el comprador ya la retiró, confirma el retiro.') : t('No prepares ni envíes esta compra hasta resolver la solicitud.')}</p>}
           {c.status === 'REQUESTED' && role === 'customer' && <p className="text-muted">{t('La tienda debe aceptarla porque ya estaba preparando tu compra.')}</p>}
           {c.status === 'APPROVED' && <p className="text-muted">{role === 'customer' ? t('Te devolveremos {amount} al mismo medio de pago.', { amount: money(c.amount, c.currency) }) : t('El stock volvió al inventario. El reembolso de {amount} lo emite un administrador.', { amount: money(c.amount, c.currency) })}</p>}
           {c.status === 'REFUNDED' && c.refund && <p className="text-muted">{t('Reembolso {n} de {amount} emitido el {date}.', { n: c.refund.number, amount: money(c.refund.amount, c.currency), date: fmtDateTime(c.refundedAt) })}</p>}
@@ -148,9 +153,9 @@ export function CancellationPanel({ role, order, so, onChanged }: { role: Role; 
         </div>
       </div>
       {rejecting && (
-        <Dialog open onOpenChange={(o) => !o && setRejecting(false)} title={t('Rechazar cancelación')} description={t('El cliente verá tu respuesta. Solo rechaza si la compra ya va en camino.')}
+        <Dialog open onOpenChange={(o) => !o && setRejecting(false)} title={t('Rechazar cancelación')} description={so.pickupWaiting ? t('El cliente verá tu respuesta.') : t('El cliente verá tu respuesta. Solo rechaza si la compra ya va en camino.')}
           footer={<><Button variant="secondary" onClick={() => setRejecting(false)}>{t('Volver')}</Button><Button variant="dangerSolid" loading={busy === 'reject'} disabled={reason.trim().length < 5} onClick={() => act('reject', () => post(`${base}/${c.id}/reject`, { note: reason.trim() }), t('Solicitud rechazada.'))}><XCircle /> {t('Rechazar')}</Button></>}>
-          <Textarea rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('Ej.: el paquete ya fue entregado a la transportadora.')} data-cancel-reject-note />
+          <Textarea rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={so.pickupWaiting ? undefined : t('Ej.: el paquete ya fue entregado a la transportadora.')} data-cancel-reject-note />
         </Dialog>
       )}
       {refunding && (

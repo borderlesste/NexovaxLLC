@@ -5,6 +5,7 @@ import { DbService } from '../db/db.service';
 import { fromMinor, toMinor } from '../common/money';
 import { HUB_CARRIER, HUB_SERVICE } from '../hubs/hub-delivery';
 import { hubLedgerOwner } from '../hubs/hub-money';
+import { STORE_PICKUP } from './store-pickup';
 
 /** The Hub's part of the fee of one of its packages. */
 export interface HubShare { hubId: string; packageId: string; fee: bigint; amount: bigint }
@@ -52,6 +53,8 @@ export class ShippingSettlementService {
         where sh.status not in ('DRAFT','READY_TO_SHIP','CANCELLED') and g.customer_shipping_amount > 0
           -- What the buyer paid for a pickup point («Hub») is not the store's: HubMoneyService settles it when the package ends.
           and sh.actual_carrier_code is distinct from 'HUB' and g.service_token is distinct from 'NX_HUB'
+          -- Store pickup with a price: the store earns it when the buyer collects the order; if nobody does, it goes back with the refund.
+          and (sh.actual_carrier_code is distinct from 'PICKUP' or sh.status = 'DELIVERED')
           and exists (select 1 from public.shipment_trackings t where t.shipment_id = sh.id)
           and not exists (select 1 from public.shipping_label_settlements s where s.shipment_id = sh.id)
           and not exists (select 1 from public.shipping_label_settlements s join public.shipments x on x.id = s.shipment_id where x.order_shipping_group_id = g.id)
@@ -71,7 +74,7 @@ export class ShippingSettlementService {
 
   private async settleIn(c: PoolClient, shipmentId: string, actor: string | null, hub?: HubShare) {
     const sh = await this.db.one(
-      `select sh.id, sh.order_id, sh.seller_id, sh.seller_order_id, sh.actual_carrier_code, sh.actual_carrier_name, sh.actual_service_name,
+      `select sh.id, sh.order_id, sh.seller_id, sh.seller_order_id, sh.status, sh.actual_carrier_code, sh.actual_carrier_name, sh.actual_service_name,
               g.id as group_id, g.customer_shipping_amount::text as charged, g.currency_code, g.service_token
          from public.shipments sh join public.order_shipping_groups g on g.id = sh.order_shipping_group_id
         where sh.id = $1 for update of g`,
@@ -80,6 +83,7 @@ export class ShippingSettlementService {
     );
     // What the buyer paid for a Hub is not the store's: only the package itself settles it.
     if (!sh || (sh.actual_carrier_code === HUB_CARRIER || sh.service_token === HUB_SERVICE) !== !!hub) return null;
+    if (sh.actual_carrier_code === STORE_PICKUP && sh.status !== 'DELIVERED') return null;
     const done = await this.db.one(`select id from public.shipping_label_settlements where shipment_id = $1`, [shipmentId], c);
     if (done) return done.id as string;
     const allocated = await this.db.one<{ a: string }>(

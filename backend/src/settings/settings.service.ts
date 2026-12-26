@@ -1,3 +1,4 @@
+import { DEFAULT_STORE_PICKUP, normalizeStorePickup, StorePickupSettings } from '../shipping/store-pickup';
 import { DEFAULT_SECURITY_CONTROLS, normalizeSecurityControls, SecurityControls } from '../common/security-controls';
 import { DEFAULT_RECRUITMENT_KIT, normalizeRecruitmentKit, RecruitmentKit } from '../admin/recruitment-kit';
 import { DEFAULT_SEARCH_ANALYTICS, normalizeSearchAnalytics, SearchAnalyticsSettings } from '../common/search-analytics-settings';
@@ -299,6 +300,8 @@ export interface PlatformSettings {
   'marketplace.default_country': string;
   'shipping.rates': ShippingRate[];
   'shipping.shippo_enabled': boolean;
+  /** Store pickup: days to collect, reminder and extra time (Admin → Configuración → Envíos). */
+  'shipping.pickup': StorePickupSettings;
   'payments.bank_transfer': BankTransferSettings;
   /** MonCash at checkout and MonCash / NatCash as payout methods (Admin → Configuración → Pagos). */
   'payments.moncash': MoncashSettings;
@@ -373,6 +376,7 @@ const DEFAULTS: PlatformSettings = {
   'marketplace.default_country': 'US',
   'shipping.rates': [],
   'shipping.shippo_enabled': true,
+  'shipping.pickup': DEFAULT_STORE_PICKUP,
   'payments.bank_transfer': { enabled: false, bank_name: '', account_holder: '', account_number: '', instructions: '' },
   'payments.moncash': DEFAULT_MONCASH,
   'features.featured_products': true,
@@ -494,6 +498,7 @@ export class SettingsService {
     out['finance.commission_invoices'] = normalizeCommissionInvoices(out['finance.commission_invoices']);
     out['finance.payout_batches'] = normalizePayoutBatches(out['finance.payout_batches']);
     out['finance.affiliate_payouts'] = normalizeAffiliatePayouts(out['finance.affiliate_payouts']);
+    out['shipping.pickup'] = normalizeStorePickup(out['shipping.pickup']);
     out['payments.moncash'] = normalizeMoncash(out['payments.moncash']);
     out['hubs.program'] = normalizeHubProgram(out['hubs.program']);
     out['hubs.money'] = normalizeHubMoney(out['hubs.money']);

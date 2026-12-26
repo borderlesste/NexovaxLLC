@@ -32,6 +32,7 @@ import { TaxFormsService } from './tax-forms.service';
 import { ADJUSTMENT_BATCH, SellerBalanceService } from './seller-balance.service';
 import { HAITI_WALLETS, HaitiWallet, haitianPhone, isHaitiWallet, openHaitiWallets } from '../payments/moncash-settings';
 import type { TaxClass } from '../tax/tax-calc';
+import { ADDRESS_PICKUP_SQL, STORE_PICKUP, WAITING_PICKUP_SQL } from '../shipping/store-pickup';
 
 type EntityType = 'INDIVIDUAL' | 'SOLE_PROPRIETOR' | 'COMPANY' | 'PARTNERSHIP' | 'NONPROFIT' | 'OTHER';
 
@@ -195,6 +196,8 @@ export class SellerService {
         [id, addr!.id],
         c,
       );
+      if (!(await this.settings.get('shipping.pickup')).newStoresEnabled)
+        await this.db.exec(`update public.inventory_locations set pickup_enabled = false where seller_id = $1`, [id], c);
       await this.db.exec(
         `insert into public.user_roles (user_id, role_id, assigned_by, reason)
          select $1, r.id, $1, 'Seller onboarding' from public.roles r
@@ -330,6 +333,45 @@ export class SellerService {
     );
     if (!n) throw notFound('Dirección de despacho');
     return this.store(sellerId);
+  }
+
+  /** Store pickup: whether this store hands orders over at its address, with its hours and instructions. */
+  async storePickup(sellerId: string) {
+    const [all, a] = await Promise.all([
+      this.settings.all(),
+      this.db.one(
+        `select a.line1, a.line2, a.city, a.region, a.postal_code, a.country_code, ${ADDRESS_PICKUP_SQL('a')} as enabled, l.hours, l.instructions,
+                (select count(*)::int from public.shipments sh where sh.seller_id = $1 and ${WAITING_PICKUP_SQL('sh')}) as waiting
+           from public.seller_ship_from_addresses a
+           left join lateral (select to_jsonb(il)->>'pickup_hours' as hours, to_jsonb(il)->>'pickup_instructions' as instructions
+                                from public.inventory_locations il where il.ship_from_address_id = a.id and il.status = 'ACTIVE' order by il.fulfillment_priority limit 1) l on true
+          where a.seller_id = $1 and a.status = 'ACTIVE' order by a.is_default desc, a.created_at limit 1`,
+        [sellerId],
+      ),
+    ]);
+    const rate = (all['shipping.rates'] ?? []).find((r) => r.code === STORE_PICKUP);
+    const { collectDays, reminderDays, extendDays, maxExtensions } = all['shipping.pickup'];
+    return {
+      /** The marketplace offers store pickup (it has a rate). */
+      offered: !!rate,
+      enabled: !!a && a.enabled !== false,
+      hours: a?.hours ?? '',
+      instructions: a?.instructions ?? '',
+      address: a ? { line1: a.line1, line2: a.line2, city: a.city, region: a.region, postalCode: a.postal_code, countryCode: a.country_code } : null,
+      waiting: a?.waiting ?? 0,
+      terms: { collectDays, reminderDays, extendDays, maxExtensions },
+    };
+  }
+
+  /** Orders already bought for pickup are not touched: the store still has to hand them over. */
+  async updateStorePickup(sellerId: string, input: { enabled: boolean; hours?: string; instructions?: string }) {
+    const n = await this.db.exec(
+      `update public.inventory_locations set pickup_enabled = $2, pickup_hours = $3, pickup_instructions = $4, updated_at = now()
+        where status = 'ACTIVE' and ship_from_address_id = (select id from public.seller_ship_from_addresses where seller_id = $1 and status = 'ACTIVE' order by is_default desc, created_at limit 1)`,
+      [sellerId, input.enabled, input.hours?.trim() || null, input.instructions?.trim() || null],
+    );
+    if (!n) throw notFound('Dirección de despacho');
+    return this.storePickup(sellerId);
   }
 
   /**

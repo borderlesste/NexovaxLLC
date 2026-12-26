@@ -7,6 +7,7 @@ import { AppError, conflict, notFound } from '../common/errors';
 import { fromMinor, toMinor } from '../common/money';
 import type { HubOffer } from '../hubs/hub-delivery';
 import { SELLER_FREE_SHIPPING } from './free-shipping';
+import { ADDRESS_PICKUP_SQL } from './store-pickup';
 import { normalizeTrack, NormalizedTrackEvent, ShippoAddress, ShippoParcel, ShippoRate, ShippoService } from './shippo.service';
 
 export const SHIPPO = 'SHIPPO';
@@ -53,7 +54,12 @@ export interface OriginAddress {
   postal_code: string | null;
   country_code: string;
   phone: string | null;
+  /** The store hands orders over here; undefined = yes. */
+  pickup_enabled?: boolean;
 }
+
+/** Columns of an OriginAddress, from seller_ship_from_addresses `a`. */
+export const ORIGIN_COLUMNS = `a.id, a.contact_name, a.company_name, a.line1, a.line2, a.city, a.region, a.postal_code, a.country_code, a.phone, ${ADDRESS_PICKUP_SQL('a')} as pickup_enabled`;
 
 export interface DestinationAddress {
   recipient_name: string;
@@ -327,8 +333,7 @@ export class ShippingService {
 
   async originFor(sellerId: string, c?: PoolClient): Promise<OriginAddress | null> {
     return this.db.one<OriginAddress>(
-      `select id, contact_name, company_name, line1, line2, city, region, postal_code, country_code, phone
-         from public.seller_ship_from_addresses where seller_id = $1 and status = 'ACTIVE' order by is_default desc, created_at limit 1`,
+      `select ${ORIGIN_COLUMNS} from public.seller_ship_from_addresses a where a.seller_id = $1 and a.status = 'ACTIVE' order by a.is_default desc, a.created_at limit 1`,
       [sellerId],
       c,
     );
@@ -422,7 +427,7 @@ export class ShippingService {
       });
     }
     const pickup = flat.find((r) => r.code === 'PICKUP');
-    if (pickup && origin && (!dest || dest.country_code === origin.country_code))
+    if (pickup && origin && origin.pickup_enabled !== false && (!dest || dest.country_code === origin.country_code))
       out.push({
         code: 'PICKUP',
         provider: 'MARKETPLACE',

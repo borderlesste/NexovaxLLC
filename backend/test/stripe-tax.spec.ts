@@ -86,4 +86,59 @@ describe('Stripe Tax', () => {
     expect(r.byRef.get('ship:b')).toBe(70n);
     expect(r.total).toBe(600n);
   });
+
+  describe('orders collected at the store', () => {
+    const buyer = { country_code: 'US', region: 'NJ', postal_code: '08601', city: 'Trenton', line1: '1 Main St' };
+    const shop = { country_code: 'US', region: 'Pennsylvania', postal_code: '17101', city: 'Harrisburg', line1: '200 Market St' };
+    const setup = (fail?: 'location' | 'calculation') => {
+      const created: any[] = [];
+      const raw = jest.fn(async () => { if (fail === 'location') throw new Error('not allowed'); return { id: 'taxloc_1' }; });
+      const stripe: any = {
+        enabled: true, environment: 'LIVE',
+        api: {
+          rawRequest: raw,
+          tax: { calculations: {
+            create: async (...a: any[]) => {
+              if (fail === 'calculation' && a[0].line_items.some((l: any) => l.performance_location)) throw new Error('not_allowed');
+              created.push(a);
+              return { id: 'taxcalc_4' };
+            },
+            listLineItems: async function* () { yield { reference: 'pick', amount_tax: 60 }; },
+          } },
+        },
+      };
+      const svc = new StripeTaxService({} as any, stripe);
+      (svc as any).logger = { warn() {} };
+      return { svc, created, raw };
+    };
+    const mixed = [{ reference: 'pick', amount: 1000n, place: shop }, { reference: 'ship', amount: 2000n, place: null }, { reference: 'free', amount: 500n, taxClass: 'EXEMPT' as const, place: shop }];
+
+    it('are taxed at the address of the store when the whole cart is collected there', async () => {
+      const { svc, created, raw } = setup();
+      await svc.calculate('USD', buyer, [{ reference: 'pick', amount: 1000n, place: shop }, { reference: 'ship:g', amount: 0n, shipping: true, place: shop }]);
+      expect(created[0]).toHaveLength(1);
+      expect(created[0][0].customer_details.address).toMatchObject({ state: 'PA', postal_code: '17101', city: 'Harrisburg' });
+      expect(created[0][0].line_items[0]).not.toHaveProperty('performance_location');
+      expect(raw).not.toHaveBeenCalled();
+    });
+
+    it('use the place of the store line by line when other products are shipped, and create it once', async () => {
+      const { svc, created, raw } = setup();
+      await svc.calculate('USD', buyer, mixed);
+      await svc.calculate('USD', buyer, mixed);
+      expect(raw).toHaveBeenCalledTimes(1);
+      expect((raw.mock.calls as any)[0].slice(0, 3)).toEqual(['POST', '/v1/tax/locations', { type: 'performance', address: expect.objectContaining({ state: 'PA', postal_code: '17101' }) }]);
+      expect(created[0][0].customer_details.address).toMatchObject({ state: 'NJ' });
+      expect(created[0][0].line_items.map((l: any) => [l.reference, l.performance_location])).toEqual([['pick', 'taxloc_1'], ['ship', undefined], ['free', undefined]]);
+      expect(created[0][1]).toEqual({ apiVersion: '2025-05-28.basil' });
+    });
+
+    it.each(['location', 'calculation'] as const)('never block the purchase when Stripe refuses the %s', async (what) => {
+      const { svc, created } = setup(what);
+      expect((await svc.calculate('USD', buyer, mixed)).id).toBe('taxcalc_4');
+      expect(created).toHaveLength(1);
+      expect(created[0]).toHaveLength(1);
+      expect(created[0][0].line_items.some((l: any) => l.performance_location)).toBe(false);
+    });
+  });
 });

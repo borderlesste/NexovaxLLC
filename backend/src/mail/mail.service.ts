@@ -10,6 +10,7 @@ import { esc, intlLocale, mailDate, mailRuntime, webUrl, ItemLine, itemsTable, i
 import { orderFxSnapshot } from '../fx/fx-snapshot';
 import { DEFAULT_SECURITY_CONTROLS } from '../common/security-controls';
 import { boxCodeText, HUB_CARRIER, HUB_TIMEZONE, HubSnapshot } from '../hubs/hub-delivery';
+import { STORE_PICKUP } from '../shipping/store-pickup';
 import { SettingsService } from '../settings/settings.service';
 import type { OrderInvoice } from '../admin/order-invoices.service';
 
@@ -331,7 +332,7 @@ export class MailService {
     const o = await this.db.one(
       `select o.id, o.public_number, o.customer_id, o.currency_code, ofs.product_net_amount::text as subtotal, ofs.product_gross_amount::text as gross_subtotal, ofs.discount_total::text as discount,
               ofs.shipping_total::text as shipping, ofs.tax_total::text as tax, ofs.grand_total::text as total,
-              ofs.calculation_breakdown->'tax'->>'code' as tax_name, ofs.calculation_breakdown->'tax'->>'rate' as tax_rate,
+              case when ofs.calculation_breakdown->'tax'->>'mixed' is null then ofs.calculation_breakdown->'tax'->>'code' end as tax_name, ofs.calculation_breakdown->'tax'->>'rate' as tax_rate,
               a.recipient_name, a.line1, a.line2, a.city, a.region, a.postal_code, a.country_code
          from public.orders o
          left join public.order_financial_snapshots ofs on ofs.order_id = o.id
@@ -624,6 +625,11 @@ export class MailService {
       [sellerOrderId],
     );
     for (const r of list) {
+      if (r.carrier_code === STORE_PICKUP) {
+        // Nothing travels: the buyer goes to the store.
+        await this.storePickupBuyer(r.shipment_id, 'READY');
+        continue;
+      }
       const u = await this.userContact(r.customer_id);
       if (!u) continue;
       const l = u.locale;
@@ -679,6 +685,106 @@ export class MailService {
         }),
       });
     }
+  }
+
+  /** An order left ready at the store: the place of the purchase, the store's hours and until when it waits. */
+  private pickupShipment(shipmentId: string) {
+    return this.db.one(
+      `select sh.id, sh.order_id, sh.seller_id, sh.seller_order_id, sh.pickup_code, sh.pickup_deadline, sh.picked_up_at, sh.status, o.public_number, o.customer_id, o.currency_code,
+              coalesce(ssp.display_name, s.slug) as store, ssp.support_phone, ssp.timezone, g.ship_from_snapshot as place, l.hours, l.instructions
+         from public.shipments sh join public.orders o on o.id = sh.order_id join public.sellers s on s.id = sh.seller_id
+         left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+         left join public.order_shipping_groups g on g.id = sh.order_shipping_group_id
+         left join lateral (select il.pickup_hours as hours, il.pickup_instructions as instructions from public.inventory_locations il
+                             where il.ship_from_address_id = g.ship_from_address_id and il.status = 'ACTIVE' order by il.fulfillment_priority limit 1) l on true
+        where sh.id = $1`,
+      [shipmentId],
+    );
+  }
+
+  private pickupDay(r: any, l: Locale) {
+    if (!r.pickup_deadline) return '';
+    const day = (timeZone: string) => mailDate(new Date(r.pickup_deadline), l, { weekday: 'long', day: 'numeric', month: 'long', timeZone });
+    try {
+      return day(r.timezone || 'UTC');
+    } catch {
+      return day('UTC'); // time zone the runtime doesn't know
+    }
+  }
+
+  /**
+   * Store pickup, for the buyer: the order is ready, a reminder, more time, or its time is over. The code is only in
+   * the body: never in the subject, the preview or the bell notice, which show on a locked phone.
+   */
+  async storePickupBuyer(shipmentId: string, event: 'READY' | 'REMINDER' | 'EXTENDED' | 'EXPIRED', occurrence = '') {
+    const r = await this.pickupShipment(shipmentId);
+    if (!r || r.picked_up_at || ['DELIVERED', 'RETURNED', 'LOST', 'CANCELLED'].includes(r.status)) return;
+    const u = await this.userContact(r.customer_id);
+    if (!u) return;
+    const l = u.locale;
+    const t = tr(l);
+    const ref = orderRef(r.public_number);
+    const until = (x: Locale) => this.pickupDay(r, x);
+    const [title, line] = {
+      READY: [
+        t('Tu pedido está listo para retirar', 'Your order is ready to collect', 'Votre commande est prête à être retirée', 'Kòmand ou pare pou w pran l', 'Seu pedido está pronto para retirada'),
+        t(`${r.store} tiene listo tu pedido ${ref}. Puedes retirarlo en la tienda hasta el ${until('es')}.`, `${r.store} has your order ${ref} ready. You can collect it at the store until ${until('en')}.`, `${r.store} a préparé votre commande ${ref}. Vous pouvez la retirer à la boutique jusqu’au ${until('fr')}.`, `${r.store} gen kòmand ou ${ref} pare. Ou ka pran l nan boutik la jiska ${until('ht')}.`, `${r.store} está com seu pedido ${ref} pronto. Você pode retirá-lo na loja até ${until('pt')}.`),
+      ],
+      REMINDER: [
+        t('Tu pedido te espera en la tienda', 'Your order is waiting at the store', 'Votre commande vous attend à la boutique', 'Kòmand ou ap tann ou nan boutik la', 'Seu pedido espera por você na loja'),
+        t(`Retira el pedido ${ref} en ${r.store} antes de que termine el ${until('es')}. Si necesitas más tiempo, escríbele a la tienda.`, `Collect order ${ref} at ${r.store} by the end of ${until('en')}. If you need more time, write to the store.`, `Retirez la commande ${ref} chez ${r.store} avant la fin du ${until('fr')}. S’il vous faut plus de temps, écrivez à la boutique.`, `Pran kòmand ${ref} nan ${r.store} anvan ${until('ht')} fini. Si w bezwen plis tan, ekri boutik la.`, `Retire o pedido ${ref} em ${r.store} até o fim de ${until('pt')}. Se precisar de mais tempo, escreva para a loja.`),
+      ],
+      EXTENDED: [
+        t('Tienes más tiempo para retirar tu pedido', 'You have more time to collect your order', 'Vous avez plus de temps pour retirer votre commande', 'Ou gen plis tan pou w pran kòmand ou', 'Você tem mais tempo para retirar seu pedido'),
+        t(`Ahora puedes retirar el pedido ${ref} en ${r.store} hasta el ${until('es')}.`, `You can now collect order ${ref} at ${r.store} until ${until('en')}.`, `Vous pouvez maintenant retirer la commande ${ref} chez ${r.store} jusqu’au ${until('fr')}.`, `Kounye a ou ka pran kòmand ${ref} nan ${r.store} jiska ${until('ht')}.`, `Agora você pode retirar o pedido ${ref} em ${r.store} até ${until('pt')}.`),
+      ],
+      EXPIRED: [
+        t('Se acabó el plazo para retirar tu pedido', 'The time to collect your order is over', 'Le délai pour retirer votre commande est terminé', 'Tan pou w pran kòmand ou fini', 'O prazo para retirar seu pedido terminou'),
+        t(`No retiraste a tiempo el pedido ${ref} en ${r.store}. Si todavía lo quieres, escríbele hoy a la tienda. Si no, puedes pedir la cancelación desde tu pedido; la tienda también puede cancelarlo y te devolveremos el dinero.`, `Order ${ref} was not collected in time at ${r.store}. If you still want it, write to the store today. If not, you can ask to cancel it from your order; the store can cancel it too, and we will refund you.`, `La commande ${ref} n’a pas été retirée à temps chez ${r.store}. Si vous la voulez toujours, écrivez à la boutique aujourd’hui. Sinon, vous pouvez demander l’annulation depuis votre commande ; la boutique peut aussi l’annuler et nous vous rembourserons.`, `Ou pa t pran kòmand ${ref} atan nan ${r.store}. Si w toujou vle l, ekri boutik la jodi a. Si w pa vle l, ou ka mande anile l nan kòmand ou; boutik la ka anile l tou epi n ap ranbouse w.`, `O pedido ${ref} não foi retirado a tempo em ${r.store}. Se você ainda o quer, escreva para a loja hoje. Se não, pode pedir o cancelamento no seu pedido; a loja também pode cancelá-lo e devolveremos o seu dinheiro.`),
+      ],
+    }[event];
+    const place = r.place ?? {};
+    const address = [place.line1, place.line2, [place.city, place.region, place.postal_code].filter(Boolean).join(', ')].filter(Boolean).join(', ');
+    const advice = t('Muestra este código en la tienda cuando te entreguen el pedido: con él confirmas que lo recibiste. No lo compartas antes.', 'Show this code at the store when they hand you the order: it confirms that you received it. Don’t share it before.', 'Montrez ce code à la boutique lorsque l’on vous remet la commande : il confirme que vous l’avez reçue. Ne le partagez pas avant.', 'Montre kòd sa a nan boutik la lè yo ba w kòmand lan: li konfime ou resevwa l. Pa pataje l anvan.', 'Mostre este código na loja quando entregarem o pedido: ele confirma que você o recebeu. Não o compartilhe antes.');
+    const items = event === 'READY' ? await this.orderItems(r.order_id, r.seller_order_id) : [];
+    await this.send({
+      template: `ORDER_PICKUP_${event}`,
+      dedupeKey: event === 'READY' ? `shipped:${shipmentId}` : `store-pickup:${shipmentId}:${event}:${occurrence}`,
+      to: u.email, userId: r.customer_id, entityType: 'ORDER', entityId: r.order_id,
+      message: layout({
+        locale: l, subject: `${title} (${ref})`, preheader: line, title,
+        body:
+          p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(u.name)}. ${esc(line)}`) +
+          `<p style="margin:14px 0;padding:14px;border-radius:12px;background:#eef5ff;text-align:center;font-size:30px;font-weight:800;letter-spacing:8px">${esc(r.pickup_code)}</p>` +
+          p(esc(advice)) +
+          rows([
+            [t('Tienda', 'Store', 'Boutique', 'Boutik', 'Loja'), esc(r.store)],
+            [t('Dirección', 'Address', 'Adresse', 'Adrès', 'Endereço'), esc(address || '—')],
+            ...(r.hours ? [[t('Horario', 'Opening hours', 'Horaires', 'Orè', 'Horário'), esc(r.hours)] as [string, string]] : []),
+            ...(r.instructions ? [[t('Instrucciones', 'Instructions', 'Instructions', 'Enstriksyon', 'Instruções'), esc(r.instructions)] as [string, string]] : []),
+            ...(r.support_phone ? [[t('Teléfono', 'Phone', 'Téléphone', 'Telefòn', 'Telefone'), esc(r.support_phone)] as [string, string]] : []),
+          ]) +
+          (items.length ? itemsTable(items, r.currency_code, l) : ''),
+        cta: { label: t('Ver mi pedido', 'View my order', 'Voir ma commande', 'Wè kòmand mwen', 'Ver meu pedido'), url: `${webUrl()}/cuenta/pedidos/${r.order_id}` },
+        text: [line, `${t('Código', 'Code', 'Code', 'Kòd', 'Código')}: ${r.pickup_code}`, advice, `${r.store}, ${address}`, r.hours ?? '', r.instructions ?? ''].filter(Boolean).join('\n'),
+      }),
+    });
+  }
+
+  /** The buyer did not come for the order in time: the store decides whether to wait or to cancel it. */
+  async storePickupExpiredSeller(shipmentId: string, occurrence = '') {
+    const r = await this.pickupShipment(shipmentId);
+    const s = r && (await this.sellerContact(r.seller_id));
+    if (!s) return;
+    const t = tr(s.locale);
+    const ref = orderRef(r.public_number);
+    const title = t('No retiraron un pedido a tiempo', 'An order was not collected in time', 'Une commande n’a pas été retirée à temps', 'Yo pa t pran yon kòmand atan', 'Um pedido não foi retirado a tempo');
+    const line = t(`El plazo para retirar el pedido ${ref} terminó. Puedes darle más tiempo al comprador o cancelar el pedido: el stock vuelve a tu inventario y le devolvemos el dinero.`, `The time to collect order ${ref} is over. You can give the buyer more time or cancel the order: the stock goes back to your inventory and we refund the buyer.`, `Le délai pour retirer la commande ${ref} est terminé. Vous pouvez donner plus de temps à l’acheteur ou annuler la commande : le stock revient dans votre inventaire et nous remboursons l’acheteur.`, `Tan pou pran kòmand ${ref} fini. Ou ka bay achtè a plis tan oswa anile kòmand lan: stòk la tounen nan envantè ou epi n ap ranbouse achtè a.`, `O prazo para retirar o pedido ${ref} terminou. Você pode dar mais tempo ao comprador ou cancelar o pedido: o estoque volta para o seu inventário e devolvemos o dinheiro ao comprador.`);
+    await this.send({
+      template: 'ORDER_PICKUP_EXPIRED_SELLER', dedupeKey: `store-pickup:${shipmentId}:EXPIRED:seller:${occurrence}`, to: s.email, userId: s.ownerUserId, entityType: 'ORDER', entityId: r.order_id,
+      message: layout({ locale: s.locale, subject: `${title} (${ref})`, preheader: line, title, body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}. ${esc(line)}`),
+        cta: { label: t('Ver pedido', 'View order', 'Voir la commande', 'Wè kòmand lan', 'Ver pedido'), url: `${webUrl()}/vendedor/pedidos/${r.order_id}` }, text: line }),
+    });
   }
 
   async shipmentDelivered(shipmentId: string) {
@@ -1708,7 +1814,8 @@ export class MailService {
     const c = await this.db.one(
       `select c.id, c.public_number, c.customer_id, c.seller_id, c.order_id, c.requested_by_role, c.reason_code, c.decision_note, c.note,
               o.public_number as order_number, o.currency_code, coalesce(ssp.display_name, s.slug) as store,
-              f.refund_amount::text as refunded, f.public_number as refund_number
+              f.refund_amount::text as refunded, f.public_number as refund_number,
+              exists (select 1 from public.shipments sh where sh.seller_order_id = c.seller_order_id and sh.status <> 'CANCELLED' and sh.actual_carrier_code = 'PICKUP' and sh.shipped_at is not null) as at_store
          from public.nx_order_cancellations c join public.orders o on o.id = c.order_id
          join public.sellers s on s.id = c.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          left join public.refunds f on f.id = c.refund_id and f.status = 'COMPLETED'
@@ -1745,6 +1852,32 @@ export class MailService {
           cta: { label: t('Ver mi pedido', 'View my order', 'Voir ma commande', 'Wè kòmand mwen', 'Ver meu pedido'), url: customerUrl }, text: l }),
       });
     };
+    if (event === 'REQUESTED' && c.at_store) {
+      await toSeller(['Solicitud de cancelación', 'Cancellation request', 'Demande d’annulation', 'Demann anilasyon', 'Solicitação de cancelamento'],
+        [`El cliente pidió cancelar el pedido ${oref}, que está listo para retirar en tu tienda. Acepta o rechaza la solicitud desde el pedido.`,
+         `The customer asked to cancel order ${oref}, which is ready to collect at your store. Accept or reject the request from the order.`,
+         `Le client a demandé l’annulation de la commande ${oref}, qui est prête à être retirée à votre boutique. Acceptez ou refusez la demande depuis la commande.`,
+         `Kliyan an mande anile kòmand ${oref}, ki pare pou yo pran l nan boutik ou. Aksepte oswa refize demann lan nan kòmand lan.`,
+         `O cliente pediu para cancelar o pedido ${oref}, que está pronto para retirada na sua loja. Aceite ou recuse a solicitação no pedido.`], 'REQUESTED');
+      return;
+    }
+    if (event === 'APPROVED' && c.at_store) {
+      const late = c.reason_code === 'NOT_COLLECTED';
+      await toCustomer(['Pedido cancelado', 'Order cancelled', 'Commande annulée', 'Kòmand anile', 'Pedido cancelado'],
+        [`Cancelamos tu pedido ${oref} de ${c.store}${late ? ' porque no se retiró en la tienda' : ''}. Ya no puedes retirarlo. Estamos procesando el reembolso completo al mismo medio de pago; te avisaremos cuando se emita.`,
+         `We cancelled your order ${oref} from ${c.store}${late ? ' because it was not collected at the store' : ''}. You can no longer collect it. We’re processing the full refund to your original payment method and will let you know when it’s issued.`,
+         `Nous avons annulé votre commande ${oref} chez ${c.store}${late ? ' car elle n’a pas été retirée à la boutique' : ''}. Vous ne pouvez plus la retirer. Nous traitons le remboursement complet sur votre moyen de paiement d’origine et vous préviendrons quand il sera effectué.`,
+         `Nou anile kòmand ou ${oref} nan ${c.store}${late ? ' paske yo pa t pran l nan boutik la' : ''}. Ou pa ka pran l ankò. N ap trete ranbousman konplè a sou metòd peman orijinal ou epi n ap fè w konnen lè l fèt.`,
+         `Cancelamos seu pedido ${oref} de ${c.store}${late ? ' porque ele não foi retirado na loja' : ''}. Você não pode mais retirá-lo. Estamos processando o reembolso total no mesmo meio de pagamento; avisaremos quando for emitido.`], 'APPROVED');
+      if (c.requested_by_role !== 'SELLER')
+        await toSeller(['Pedido cancelado', 'Order cancelled', 'Commande annulée', 'Kòmand anile', 'Pedido cancelado'],
+          [`El pedido ${oref} que esperaba en tu tienda fue cancelado. No lo entregues; el stock volvió a tu inventario.`,
+           `Order ${oref}, which was waiting at your store, was cancelled. Don’t hand it over; the stock is back in your inventory.`,
+           `La commande ${oref}, qui attendait à votre boutique, a été annulée. Ne la remettez pas ; le stock est de retour dans votre inventaire.`,
+           `Kòmand ${oref} ki t ap tann nan boutik ou a anile. Pa bay li; stòk la retounen nan envantè ou.`,
+           `O pedido ${oref}, que esperava na sua loja, foi cancelado. Não o entregue; o estoque voltou para o seu inventário.`], 'APPROVED');
+      return;
+    }
     if (event === 'REQUESTED') {
       await toSeller(['Solicitud de cancelación', 'Cancellation request', 'Demande d’annulation', 'Demann anilasyon', 'Solicitação de cancelamento'],
         [`El cliente pidió cancelar su compra del pedido ${oref} antes del envío. No lo prepares ni lo envíes: acéptala o recházala desde el pedido.`,

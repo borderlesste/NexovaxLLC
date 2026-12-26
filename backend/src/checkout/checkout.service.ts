@@ -5,9 +5,11 @@ import { createHash, randomUUID } from 'node:crypto';
 import { DbService } from '../db/db.service';
 import { SettingsService } from '../settings/settings.service';
 import { TaxService } from '../tax/tax.service';
+import type { TaxRate } from '../tax/tax.service';
 import { lineTax, normalizeTaxClass, shippingTax, TaxClass } from '../tax/tax-calc';
-import { StripeTaxLine, StripeTaxService } from '../tax/stripe-tax.service';
-import { OriginAddress, Parcel, ShippingOption, ShippingService } from '../shipping/shipping.service';
+import { StripeTaxAddress, StripeTaxLine, StripeTaxService } from '../tax/stripe-tax.service';
+import { STORE_PICKUP } from '../shipping/store-pickup';
+import { ORIGIN_COLUMNS, OriginAddress, Parcel, ShippingOption, ShippingService } from '../shipping/shipping.service';
 import { CartService } from '../cart/cart.service';
 import { AppError, badRequest, conflict, notFound } from '../common/errors';
 import { allocate, applyRate, fromMinor, Minor, toMinor } from '../common/money';
@@ -78,6 +80,12 @@ interface LineCalc {
   commissionRaw: string;
   entitlement: Minor;
 }
+
+/** Where the buyer receives the goods of a store when that is not their own address: the store itself, for a store pickup. */
+const pickupPlace = (option: { code: string } | null | undefined, origins: readonly { place: StripeTaxAddress | null }[] | undefined): StripeTaxAddress | null =>
+  option?.code === STORE_PICKUP ? origins?.find((o) => o.place)?.place ?? null : null;
+const sameTax = (a: TaxRate, b: TaxRate) =>
+  a.taxName === b.taxName && a.rate === b.rate && a.reducedRate === b.reducedRate && a.appliesToShipping === b.appliesToShipping && (a.regionCode ?? null) === (b.regionCode ?? null);
 
 /** Shipping of one fulfillment group: tax-exclusive amount and its tax. */
 interface ShippingTaxLine {
@@ -267,7 +275,7 @@ export class CheckoutService {
       freeShippingPolicies(this.db, groups.flatMap((group) => group.items.map((item: any) => item.productId))),
     ]);
     type Opts = Awaited<ReturnType<ShippingService['options']>>;
-    const out = new Map<string, Opts & { parcel: Parcel; origins: { id: string | null; country: string | null; parcel: Parcel; options: ShippingOption[] }[] }>();
+    const out = new Map<string, Opts & { parcel: Parcel; origins: { id: string | null; country: string | null; place: StripeTaxAddress | null; parcel: Parcel; options: ShippingOption[] }[] }>();
     const purchasableDims = dims.filter((d: any) =>
       groups.some((g: any) => g.sellerId === d.seller_id && g.items.some((i: any) => i.purchasable && i.variantId === d.variant_id)),
     );
@@ -280,13 +288,13 @@ export class CheckoutService {
           [...byOrigin.entries()].map(async ([originId, lines]) => {
             const origin = originId
               ? await this.db.one<OriginAddress>(
-                  `select id, contact_name, company_name, line1, line2, city, region, postal_code, country_code, phone
-                     from public.seller_ship_from_addresses where id = $1 and seller_id = $2 and status = 'ACTIVE'`,
+                  `select ${ORIGIN_COLUMNS} from public.seller_ship_from_addresses a where a.id = $1 and a.seller_id = $2 and a.status = 'ACTIVE'`,
                   [originId, g.sellerId],
                 )
               : fallback;
             const parcel = ShippingService.parcelFor(lines);
-            return { id: origin?.id ?? null, country: origin?.country_code ?? null, parcel, res: await this.shipping.options(origin, address, parcel, currency, addressVersion) };
+            const place = origin ? { line1: origin.line1, line2: origin.line2, city: origin.city, region: origin.region, postal_code: origin.postal_code, country_code: origin.country_code } : null;
+            return { id: origin?.id ?? null, country: origin?.country_code ?? null, place, parcel, res: await this.shipping.options(origin, address, parcel, currency, addressVersion) };
           }),
         );
         // The default origin may be the same address as a warehouse already in the plan.
@@ -307,7 +315,7 @@ export class CheckoutService {
         const list = canOfferFree ? warehouses.map((q) => ({
           ...q, res: { ...q.res, options: [sellerFreeShippingOption(currency), ...q.res.options] },
         })) : warehouses;
-        const origins = list.map((q) => ({ id: q.id, country: q.country, parcel: q.parcel, options: q.res.options }));
+        const origins = list.map((q) => ({ id: q.id, country: q.country, place: q.place, parcel: q.parcel, options: q.res.options }));
         if (list.length === 1) {
           out.set(g.sellerId, { ...list[0].res, parcel: list[0].parcel, origins });
           return;
@@ -352,7 +360,7 @@ export class CheckoutService {
     const cart = await this.carts.getCart(userId);
     if (!cart.groups.length) throw conflict('CART_EMPTY', 'Tu carrito está vacío.');
     const address = await this.buyerAddress(userId, input.addressId);
-    const tax = await this.tax.forDestination(address?.country_code, address?.region);
+    const buyerTax = await this.tax.forDestination(address?.country_code, address?.region);
     const classOf = await this.tax.classesFor(cart.groups.flatMap((g: any) => g.items.map((i: any) => i.productId)));
     const blocked = await this.destinationBlocks(cart.groups, address?.country_code);
     const lines = cart.groups.flatMap((g: any) => g.items.filter((i: any) => i.purchasable).map((i: any) => ({ key: i.variantId, sellerId: g.sellerId, productId: i.productId, gross: toMinor(i.unitPrice) * BigInt(i.quantity) })));
@@ -368,31 +376,36 @@ export class CheckoutService {
     const totals = { subtotal: 0n, discount: 0n, shipping: 0n, tax: 0n };
     const discountOf = new Map<string, bigint>();
     for (const r of promo.results) for (const a of r.allocations) discountOf.set(a.key, (discountOf.get(a.key) ?? 0n) + a.discount);
-    const viaStripe = tax.calculationProvider === 'STRIPE_TAX' && !!address;
+    const viaStripe = buyerTax.calculationProvider === 'STRIPE_TAX' && !!address;
     const stripeLines: (StripeTaxLine & { sellerId: string })[] = [];
+    const applied: TaxRate[] = [];
     for (const g of cart.groups) {
       const items = g.items.filter((i: any) => i.purchasable);
       let subtotal = 0n;
       let discount = 0n;
       let taxAmount = 0n;
+      const opt = optionsBySeller.get(g.sellerId)!;
+      // A Hub is a place the buyer has to go to: never preselected.
+      const chosen = opt.options.find((o) => o.code === input.shipping?.[g.sellerId]) ?? opt.options.find((o) => !isHubOption(o.code)) ?? null;
+      // Collected at the store: taxed where the store is, not where the buyer lives.
+      const place = pickupPlace(chosen, opt.origins);
+      const tax = place ? await this.tax.forDestination(place.country_code, place.region) : buyerTax;
+      applied.push(tax);
       for (const i of items) {
         const gross = toMinor(i.unitPrice) * BigInt(i.quantity);
         const d = discountOf.get(i.variantId) ?? 0n;
         subtotal += gross;
         discount += d;
         taxAmount += lineTax(tax, classOf.get(i.productId) ?? 'STANDARD', toMinor(i.unitPrice), i.quantity, d).tax;
-        if (viaStripe) stripeLines.push({ reference: i.variantId, amount: gross - d, quantity: i.quantity, taxClass: classOf.get(i.productId) ?? 'STANDARD', sellerId: g.sellerId });
+        if (viaStripe) stripeLines.push({ reference: i.variantId, amount: gross - d, quantity: i.quantity, taxClass: classOf.get(i.productId) ?? 'STANDARD', sellerId: g.sellerId, place });
       }
       const coupon = promo.results.find((r) => r.sellerId === g.sellerId);
-      const opt = optionsBySeller.get(g.sellerId)!;
-      // A Hub is a place the buyer has to go to: never preselected.
-      const chosen = opt.options.find((o) => o.code === input.shipping?.[g.sellerId]) ?? opt.options.find((o) => !isHubOption(o.code)) ?? null;
       const shipping = chosen ? toMinor(chosen.amount) : 0n;
       // Taxed per physical origin, as the order does (each origin is its own shipment).
       const perOrigin = chosen ? (opt.origins ?? []).map((o) => toMinor(o.options.find((x) => x.code === chosen.code)?.amount ?? '0')) : [];
       for (const amt of perOrigin.length ? perOrigin : [shipping]) taxAmount += shippingTax(tax, amt).tax;
       if (viaStripe)
-        (perOrigin.length ? perOrigin : [shipping]).forEach((amt, n) => stripeLines.push({ reference: `ship:${g.sellerId}:${n}`, amount: amt, shipping: true, sellerId: g.sellerId }));
+        (perOrigin.length ? perOrigin : [shipping]).forEach((amt, n) => stripeLines.push({ reference: `ship:${g.sellerId}:${n}`, amount: amt, shipping: true, sellerId: g.sellerId, place }));
       // Inclusive countries: the listed amounts already contain the tax (shown as "includes").
       const groupTotal = subtotal - discount + shipping + (tax.pricesIncludeTax ? 0n : taxAmount);
       totals.subtotal += subtotal;
@@ -421,7 +434,10 @@ export class CheckoutService {
       });
     }
     // Stripe Tax (e.g. US sales tax): exact tax for the address replaces the configured rates.
-    let effectiveRate = Number(tax.rate);
+    // One rate for the whole cart when every store has the same; otherwise (some collected in another state) none to show.
+    const tax = applied.length && applied.every((x) => sameTax(x, applied[0])) ? applied[0] : buyerTax;
+    const base = totals.subtotal - totals.discount + totals.shipping;
+    let effectiveRate = applied.some((x) => !sameTax(x, tax)) ? 0 : Number(tax.rate);
     if (viaStripe) {
       const r = await this.stripeTax.calculate(cart.currency, address, stripeLines, { cache: true });
       totals.tax = 0n;
@@ -431,7 +447,6 @@ export class CheckoutService {
         g.total = fromMinor(toMinor(g.subtotal) - toMinor(g.discount) + toMinor(g.shipping) + t);
         totals.tax += t;
       }
-      const base = totals.subtotal - totals.discount + totals.shipping;
       effectiveRate = base > 0n ? Number((totals.tax * 1_000_000n) / base) / 1_000_000 : 0;
     }
     const bt = await this.settings.get('payments.bank_transfer');
@@ -708,7 +723,16 @@ export class CheckoutService {
       // ---- packages, quotes and selected rate per group
       const shippingBySeller = new Map<string, Minor>();
       const chargedOrigins = new Set<string>();
-      const taxInfo = await this.tax.forDestination(address.country_code, address.region, c);
+      const buyerTax = await this.tax.forDestination(address.country_code, address.region, c);
+      // Stores where the buyer collects the order: their address is the one that sets the tax.
+      const pickups = new Map<string, StripeTaxAddress>();
+      const pickupTax = new Map<string, TaxRate>();
+      for (const [sellerId, opt] of optionsBySeller) {
+        const place = pickupPlace(opt.options.find((o) => o.code === input.shipping?.[sellerId]), opt.origins);
+        if (!place) continue;
+        pickups.set(sellerId, place);
+        pickupTax.set(sellerId, await this.tax.forDestination(place.country_code, place.region, c));
+      }
       const shippingLines: ShippingTaxLine[] = [];
       for (const [key, groupId] of groupIds) {
         const sellerId = key.split(':')[0];
@@ -749,7 +773,7 @@ export class CheckoutService {
         const firstGroupOfOrigin = !chargedOrigins.has(`${sellerId}:${shipFrom}`);
         chargedOrigins.add(`${sellerId}:${shipFrom}`);
         // The stored shipping is tax-exclusive; its tax (when the country taxes shipping) is kept per group.
-        const shipSplit = shippingTax(taxInfo, firstGroupOfOrigin ? toMinor(chosen.amount) : 0n);
+        const shipSplit = shippingTax(pickupTax.get(sellerId) ?? buyerTax, firstGroupOfOrigin ? toMinor(chosen.amount) : 0n);
         const charge = shipSplit.amount;
         shippingLines.push({ groupId, sellerId, amount: charge, tax: shipSplit.tax, rate: shipSplit.rate });
         const quoteIds = new Map<string, string>();
@@ -841,7 +865,7 @@ export class CheckoutService {
         }
       }
 
-      await this.calculate(c, sessionId, currency, items, shippingBySeller, corr, address.country_code, reserved, userId, shippingLines, address);
+      await this.calculate(c, sessionId, currency, items, shippingBySeller, corr, address.country_code, reserved, userId, shippingLines, address, pickups);
 
       // ---- inventory reservations
       for (const a of allocations) {
@@ -928,12 +952,21 @@ export class CheckoutService {
 
   /** Writes calculation run + immutable snapshots + commission evidence, then finalizes. */
   private async calculate(c: PoolClient, sessionId: string, currency: string, items: any[], shippingBySeller: Map<string, Minor>, corr: string, destinationCountry: string,
-    coupons: (CouponResult & { reservationId: string })[] = [], customerId?: string, shippingLines: ShippingTaxLine[] = [], address?: any) {
+    coupons: (CouponResult & { reservationId: string })[] = [], customerId?: string, shippingLines: ShippingTaxLine[] = [], address?: any,
+    pickups: ReadonlyMap<string, StripeTaxAddress> = new Map()) {
     const taxInfo = await this.tax.forDestination(destinationCountry, address?.region, c);
-    const taxEvidence = {
-      code: taxInfo.taxName, rate: taxInfo.rate, reducedRate: taxInfo.reducedRate, country: destinationCountry, region: taxInfo.regionCode ?? null,
-      source: taxInfo.regionCode ? 'marketplace_tax_region_rates' : 'marketplace_tax_rates',
-      pricesIncludeTax: taxInfo.pricesIncludeTax, appliesToShipping: taxInfo.appliesToShipping,
+    const evidenceOf = (x: TaxRate, country: string) => ({
+      code: x.taxName, rate: x.rate as string | null, reducedRate: x.reducedRate, country, region: x.regionCode ?? null,
+      source: x.regionCode ? 'marketplace_tax_region_rates' : 'marketplace_tax_rates',
+      pricesIncludeTax: x.pricesIncludeTax, appliesToShipping: x.appliesToShipping,
+    });
+    // An order collected at the store is taxed at the store's address; the rest, at the buyer's.
+    const pickupTax = new Map<string, TaxRate>();
+    for (const [sellerId, place] of pickups) pickupTax.set(sellerId, await this.tax.forDestination(place.country_code, place.region, c));
+    const taxOf = (sellerId: string) => pickupTax.get(sellerId) ?? taxInfo;
+    const evidenceFor = (sellerId: string) => {
+      const place = pickups.get(sellerId);
+      return place ? { ...evidenceOf(taxOf(sellerId), place.country_code), place: 'STORE_PICKUP' } : evidenceOf(taxInfo, destinationCountry);
     };
     const dec = await this.db.one(`select decimal_places from public.currencies where code = $1`, [currency], c);
     const rev = await this.db.one(`select coalesce(max(revision),0)+1 as r from public.checkout_calculation_runs where checkout_session_id = $1`, [sessionId], c);
@@ -951,7 +984,7 @@ export class CheckoutService {
     for (const it of items) {
       // Listed price and coupon are what the buyer sees; in tax-inclusive countries they are
       // converted to tax-exclusive amounts so commission and seller earnings never include tax.
-      const lt = lineTax(taxInfo, normalizeTaxClass(it.tax_class), toMinor(it.unit_price), it.quantity, discountOf.get(it.id)?.amount ?? 0n);
+      const lt = lineTax(taxOf(it.seller_id), normalizeTaxClass(it.tax_class), toMinor(it.unit_price), it.quantity, discountOf.get(it.id)?.amount ?? 0n);
       const { unit, gross, discount, net } = lt;
       const rule = await this.commissionRule(c, it.seller_id, it.category_id, it.product_id, it.variant_id);
       const com = this.computeCommission(rule, gross, net);
@@ -965,8 +998,8 @@ export class CheckoutService {
     let stripeCalculationId: string | null = null;
     if (taxInfo.calculationProvider === 'STRIPE_TAX' && address) {
       const r = await this.stripeTax.calculate(currency, address, [
-        ...lines.map((l) => ({ reference: l.key, amount: l.net, quantity: l.quantity, taxClass: l.taxClass })),
-        ...shippingLines.map((x) => ({ reference: `ship:${x.groupId}`, amount: x.amount, shipping: true })),
+        ...lines.map((l) => ({ reference: l.key, amount: l.net, quantity: l.quantity, taxClass: l.taxClass, place: pickups.get(l.sellerId) ?? null })),
+        ...shippingLines.map((x) => ({ reference: `ship:${x.groupId}`, amount: x.amount, shipping: true, place: pickups.get(x.sellerId) ?? null })),
       ]);
       stripeCalculationId = r.id;
       const eff = (t: Minor, b: Minor) => (b > 0n ? (Number((t * 1_000_000n) / b) / 1_000_000).toFixed(6).replace(/0+$/, '').replace(/\.$/, '') : '0');
@@ -999,7 +1032,7 @@ export class CheckoutService {
         [runId, sessionId, l.key, l.sellerId, l.quantity, fromMinor(l.unit), fromMinor(l.gross), fromMinor(l.discount), fromMinor(l.net), fromMinor(l.tax),
          fromMinor(l.commission), fromMinor(l.referral), fromMinor(l.entitlement), currency,
          JSON.stringify({
-           engine: ENGINE, tax: { ...taxEvidence, rate: l.taxRate, taxClass: l.taxClass, base: fromMinor(l.net), amount: fromMinor(l.tax) }, commission_rule_version_id: l.rule?.versionId ?? null,
+           engine: ENGINE, tax: { ...evidenceFor(l.sellerId), rate: l.taxRate, taxClass: l.taxClass, base: fromMinor(l.net), amount: fromMinor(l.tax) }, commission_rule_version_id: l.rule?.versionId ?? null,
            ...(promo ? { promotion: { platformFunded: '0', sellerFunded: fromMinor(l.discount), applications: [{ code: promo.coupon.code, ruleVersionId: promo.coupon.ruleVersionId, discount: fromMinor(l.discount) }] } } : {}),
            ...(l.referral > 0n ? { referral: { commission: fromMinor(l.referral), fundingSource: 'SELLER' } } : {}),
          })],
@@ -1090,7 +1123,7 @@ export class CheckoutService {
                  customer_total, currency_code, calculation_breakdown)
          values ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,$10,0,$11,$12,$13,$14::jsonb)`,
         [runId, sessionId, sellerId, fromMinor(gross), fromMinor(disc), fromMinor(net), fromMinor(ship), fromMinor(tax), fromMinor(com), fromMinor(ref), fromMinor(ent),
-         fromMinor(total), currency, JSON.stringify({ engine: ENGINE, tax: { ...taxEvidence, shippingTax: fromMinor(shipTax) }, ...(disc > 0n ? { coupon: coupons.find((x) => x.sellerId === sellerId)?.code } : {}) })],
+         fromMinor(total), currency, JSON.stringify({ engine: ENGINE, tax: { ...evidenceFor(sellerId), shippingTax: fromMinor(shipTax) }, ...(disc > 0n ? { coupon: coupons.find((x) => x.sellerId === sellerId)?.code } : {}) })],
         c,
       );
       G.gross += gross; G.disc += disc; G.net += net; G.ship += ship; G.tax += tax; G.com += com; G.ref += ref; G.ent += ent; G.total += total;
@@ -1098,8 +1131,11 @@ export class CheckoutService {
     // When shipping carries tax, the order keeps the per-group evidence the refund engine needs
     // to return that tax proportionally (tax-versioned refunds: snapshots + shippingLines).
     const hasShippingTax = shippingLines.some((x) => x.tax > 0n);
+    // Stores taxed at different places have no single rate: each line keeps its own.
+    const sellers = [...bySeller.keys()];
+    const uniform = sellers.every((x) => sameTax(taxOf(x), taxOf(sellers[0])));
     const globalTax = {
-      ...taxEvidence,
+      ...(uniform && sellers.length ? evidenceFor(sellers[0]) : { ...evidenceOf(taxInfo, destinationCountry), rate: null, mixed: true }),
       ...(stripeCalculationId ? { provider: 'STRIPE_TAX', stripeCalculationId } : {}),
       ...(hasShippingTax
         ? {

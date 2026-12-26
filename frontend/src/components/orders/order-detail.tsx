@@ -12,7 +12,7 @@ import { cityLine } from '@/components/shop/geo-fields';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { paymentLabel } from '@/lib/moncash';
-import { cn, fmtDateTime, money } from '@/lib/utils';
+import { cn, fmtDate, fmtDateTime, money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, Empty } from '@/components/ui/misc';
@@ -30,6 +30,8 @@ const STEP_ICONS: Record<string, typeof Check> = { CONFIRMED: Check, PREPARING: 
 export const isStorePickup = (so: any) => (so?.shipments?.length ? so.shipments.every((s: any) => s.storePickup) : so?.shippingMethod?.code === 'PICKUP');
 /** One line with the store's address: street (only sent for pickup), city, region and country. */
 const pickupPlace = (o: any) => [o?.line1, o?.line2, cityLine(o ?? {})].filter(Boolean).join(' · ');
+/** State of an order collected at the store: it never travels. */
+const pickupTracking = (s: any) => (s.trackingStatus === 'DELIVERED' ? t('Retirado') : s.trackingStatus === 'RETURNED' ? t('No se retiró') : ['IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.trackingStatus) ? t('Listo para retirar') : undefined);
 /** State of a parcel that goes through a Hub: nobody drives it to the buyer. */
 const hubTracking = (s: string) => ({ IN_TRANSIT: t('En camino al Hub'), OUT_FOR_DELIVERY: t('Listo para retirar'), DELIVERED: t('Retirado en el Hub'), EXCEPTION: t('Incidencia con el paquete'), RETURNED: t('Devuelto a la tienda') })[s];
 /** A store part with an open or approved cancellation must not be prepared or shipped. */
@@ -140,13 +142,13 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                 <p className="text-xs text-muted">{t(so.shippingMethod.name ?? '')} {so.shippingMethod.estimatedDays ? `· ${t('{n} días hábiles', { n: so.shippingMethod.estimatedDays })}` : ''}{so.origin ? ` · ${t('Despacha desde {place}', { place: [so.origin.city, countryName(so.origin.countryCode)].filter(Boolean).join(', ') })}` : ''}</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <StatusBadge status={so.fulfillmentStatus} />
+                <StatusBadge status={so.fulfillmentStatus} label={so.pickupWaiting && so.fulfillmentStatus === 'SHIPPED' ? t('Listo para retirar') : undefined} />
                 {so.cancellation && ['REQUESTED', 'APPROVED'].includes(so.cancellation.status) && <StatusBadge status={so.cancellation.status === 'REQUESTED' ? 'CANCEL_REQUESTED' : 'CANCELLING'} />}
                 {role === 'seller' && so.fulfillmentStatus === 'UNFULFILLED' && order.paymentStatus === 'PAID' && !blocked(so) && (
                   <Button size="sm" loading={busy === `prep-${so.id}`} onClick={() => act(`prep-${so.id}`, () => post(`/seller/seller-orders/${so.id}/prepare`), t('Pedido marcado en preparación.'))}><Package /> {t('Marcar en preparación')}</Button>
                 )}
                 {role === 'seller' && ['FULFILLED', 'PARTIALLY_FULFILLED'].includes(so.fulfillmentStatus) && !blocked(so) && !isHubOrder(so) && (
-                  <Button size="sm" onClick={() => setShipFor(so)}><Truck /> {t('Registrar envío')}</Button>
+                  <Button size="sm" onClick={() => setShipFor(so)}>{isStorePickup(so) ? <><PackageCheck /> {t('Listo para retirar')}</> : <><Truck /> {t('Registrar envío')}</>}</Button>
                 )}
                 {so.canCancel && (role !== 'admin' || can('orders.cancel')) && (
                   <Button size="sm" variant="outline" className="text-red-600" onClick={() => setCancelFor(so)} data-cancel-open>{t('Cancelar compra')}</Button>
@@ -185,7 +187,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
               <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface/60 px-5 py-3 text-sm">
                 <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <Truck className="size-4 text-brand-600" /> <b>{t(s.service || s.carrier || '')}</b> · {s.viaHub ? t('Código de la caja') : t('Guía')} <b>{s.trackingNumber}</b>
-                  <StatusBadge status={s.trackingStatus} label={s.viaHub ? hubTracking(s.trackingStatus) : undefined} />
+                  <StatusBadge status={s.trackingStatus} label={s.viaHub ? hubTracking(s.trackingStatus) : s.storePickup ? pickupTracking(s) : undefined} />
                   {s.storePickup && s.pickedUpAt && (
                     <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700" data-picked-up>
                       <PackageCheck className="size-3" /> {t('Retirado por el comprador el {d}', { d: fmtDateTime(s.pickedUpAt) })}
@@ -197,6 +199,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                       <span className="text-muted">{t('Muéstralo en la tienda al retirar tu pedido.')}</span>
                     </span>
                   )}
+                  {s.pickupDeadline && <PickupDeadline role={role} at={s.pickupDeadline} />}
                   {s.automaticTracking && <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"><Zap className="size-3" /> {t('Rastreo automático')}</span>}
                   {s.trackingUrl && (
                     <a href={s.trackingUrl} target="_blank" rel="noopener noreferrer nofollow" className="text-brand-700 underline"
@@ -223,6 +226,12 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                     <Button size="sm" variant="outline" loading={busy === `confirm-${s.id}`}
                       onClick={() => act(`confirm-${s.id}`, () => post(`/orders/shipments/${s.id}/confirm-delivery`), t('Entrega confirmada.'))}>
                       <PackageCheck /> {t('Confirmar recepción')}
+                    </Button>
+                  )}
+                  {(role === 'seller' || (role === 'admin' && can('orders.tracking'))) && s.canExtendPickup && (
+                    <Button size="sm" variant="outline" loading={busy === `extend-${s.id}`} data-extend-pickup
+                      onClick={() => act(`extend-${s.id}`, () => post(`/${role}/shipments/${s.id}/extend-pickup`), t('Le diste más tiempo al comprador y se lo avisamos.'))}>
+                      <Clock /> {t('Dar más tiempo')}
                     </Button>
                   )}
                   {(role === 'seller' || (role === 'admin' && can('orders.tracking'))) && s.canConfirmPickup && (
@@ -289,6 +298,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
               <div key={s.id} className="space-y-1">
                 <div className="flex justify-between gap-3"><dt className="text-muted">{t('Entrega')}</dt><dd className="text-right font-semibold">{t('Retiro en tienda')}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-muted">{t('Retirado')}</dt><dd className="text-right font-semibold">{s.pickedUpAt ? fmtDateTime(s.pickedUpAt) : t('Pendiente')}</dd></div>
+                {s.pickupDeadline && <div className="flex justify-between gap-3"><dt className="text-muted">{t('Retirar hasta')}</dt><dd className="text-right font-semibold">{fmtDate(s.pickupDeadline)}</dd></div>}
               </div>
             ) : (
               <div key={s.id} className="space-y-1">
@@ -297,7 +307,9 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
               </div>
             )) : <p className="text-muted">{allPickup ? t('La tienda aún no ha preparado el pedido para retiro.') : t('El vendedor aún no ha despachado el pedido.')}</p>}
             {pickupOrders.map((so: any) => (
-              <div key={`pickup-side-${so.id}`}><dt className="text-muted">{t('Dirección de retiro')}{order.sellerOrders.length > 1 ? ` (${so.seller.name})` : ''}</dt><dd className="font-semibold">{so.seller.name}<br />{so.origin ? <span className="font-normal text-muted">{pickupPlace(so.origin)}</span> : <span className="font-normal text-muted">{noPickupPlace}</span>}</dd></div>
+              <div key={`pickup-side-${so.id}`}><dt className="text-muted">{t('Dirección de retiro')}{order.sellerOrders.length > 1 ? ` (${so.seller.name})` : ''}</dt><dd className="font-semibold">{so.seller.name}<br />{so.origin ? <span className="font-normal text-muted">{pickupPlace(so.origin)}</span> : <span className="font-normal text-muted">{noPickupPlace}</span>}
+                {so.origin?.hours && <span className="mt-1 block font-normal text-muted" data-pickup-hours>{t('Horario')}: {so.origin.hours}</span>}
+                {so.origin?.instructions && <span className="mt-1 block whitespace-pre-line font-normal text-muted" data-pickup-instructions>{so.origin.instructions}</span>}</dd></div>
             ))}
             {order.shippingAddress && !noDelivery && (
               <>
@@ -334,6 +346,17 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
   );
 }
 
+/** Until when an order waits at the store, or that its time is over and what can be done. */
+function PickupDeadline({ role, at }: { role: Role; at: string }) {
+  const late = new Date(at) <= new Date();
+  return (
+    <span className={cn('inline-flex flex-wrap items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold', late ? 'bg-amber-50 text-amber-800' : 'bg-surface text-muted')} data-pickup-deadline={late ? 'late' : 'open'}>
+      <Clock className="size-3" /> {late ? t('El plazo para retirar terminó el {d}', { d: fmtDate(at) }) : t('Retirar hasta el {d}', { d: fmtDate(at) })}
+      {late && <span className="font-normal">{role === 'customer' ? t('Escríbele a la tienda si todavía lo quieres.') : t('Dale más tiempo al comprador o cancela la compra.')}</span>}
+    </span>
+  );
+}
+
 function ShipDialog({ so, onClose, onDone }: { so: any; onClose: () => void; onDone: () => void }) {
   const sellerFree = so.shippingMethod.sellerArrangedFree;
   const viaShippo = !sellerFree && so.shippingMethod.provider === 'SHIPPO';
@@ -349,6 +372,7 @@ function ShipDialog({ so, onClose, onDone }: { so: any; onClose: () => void; onD
       setF((s) => ({ ...s, carrierCode: s.carrierCode || available[0]?.code || '' }));
     }).catch(() => undefined);
   }, [sellerFree]);
+  const pickup = mode === 'MANUAL' && f.carrierCode === 'PICKUP';
   const internal = ['OWN_DELIVERY', 'PICKUP'].includes(f.carrierCode);
   const submit = async () => {
     setBusy(true);
@@ -361,7 +385,7 @@ function ShipDialog({ so, onClose, onDone }: { so: any; onClose: () => void; onD
         setResult(r.shipments?.[0] ?? null);
         toast.success(t('Etiqueta comprada. El cliente fue notificado.'));
       } else {
-        toast.success(t('Envío registrado. El cliente fue notificado.'));
+        toast.success(f.carrierCode === 'PICKUP' ? t('Pedido listo para retirar. El cliente recibió la dirección y su código.') : t('Envío registrado. El cliente fue notificado.'));
         onDone();
       }
     } catch (e) {
@@ -383,8 +407,8 @@ function ShipDialog({ so, onClose, onDone }: { so: any; onClose: () => void; onD
       </Dialog>
     );
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()} title={t('Registrar envío')} description={`${so.number} · ${t(so.shippingMethod.name ?? '')}`}
-      footer={<><Button variant="secondary" onClick={onClose}>{t('Cancelar')}</Button><Button onClick={submit} loading={busy}>{mode === 'LABEL' ? <><Tag /> {t('Comprar etiqueta')}</> : <><Truck /> {t('Confirmar despacho')}</>}</Button></>}>
+    <Dialog open onOpenChange={(o) => !o && onClose()} title={pickup ? t('Listo para retirar') : t('Registrar envío')} description={`${so.number} · ${t(so.shippingMethod.name ?? '')}`}
+      footer={<><Button variant="secondary" onClick={onClose}>{t('Cancelar')}</Button><Button onClick={submit} loading={busy}>{mode === 'LABEL' ? <><Tag /> {t('Comprar etiqueta')}</> : pickup ? <><PackageCheck /> {t('Avisar al comprador')}</> : <><Truck /> {t('Confirmar despacho')}</>}</Button></>}>
       <div className="grid gap-4">
         {viaShippo && (
           <div className="grid grid-cols-2 gap-2 rounded-xl bg-surface p-1 text-sm font-semibold">
@@ -408,11 +432,13 @@ function ShipDialog({ so, onClose, onDone }: { so: any; onClose: () => void; onD
                 {carriers.map((c) => <option key={c.code} value={c.code}>{t(c.name)}</option>)}
               </Select>
             </Field>
+            {pickup ? <p className="rounded-xl bg-brand-50 p-4 text-sm text-brand-900">{t('Confirma solo cuando el pedido ya esté preparado en la tienda. El comprador recibirá la dirección, el plazo para recogerlo y su código de retiro.')}</p> : <>
             {f.carrierCode === 'OTHER' && <Field label={t('Nombre de la transportadora')} required><Input rule="businessName" value={f.carrierName} onChange={(e) => setF({ ...f, carrierName: e.target.value })} /></Field>}
             <Field label={t('Número de guía')} required={!internal} hint={internal ? t('(opcional: generamos una referencia interna)') : undefined}>
               <Input rule="trackingNumber" value={f.trackingNumber} onChange={(e) => setF({ ...f, trackingNumber: e.target.value })} placeholder={t('1Z999AA10123456784')} />
             </Field>
             {['OTHER', 'SERVIENTREGA', 'VIMENCA'].includes(f.carrierCode) && <Field label={t('Enlace de rastreo')} hint={t('(opcional, solo https)')}><Input value={f.trackingUrl} onChange={(e) => setF({ ...f, trackingUrl: e.target.value })} placeholder={t('https://…')} /></Field>}
+            </>}
           </>
         )}
       </div>
