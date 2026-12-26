@@ -5935,5 +5935,11 @@
 "Filas en «Por producto»": "Liy nan «Pa pwodwi»",
 "Filas en las demás listas": "Liy nan lòt lis yo",
 "Búsquedas en «Oportunidades»": "Rechèch nan «Okazyon»",
-"Por página. Entre {a} y {b}.": "Pa paj. Ant {a} ak {b}."
+"Por página. Entre {a} y {b}.": "Pa paj. Ant {a} ak {b}.",
+"Ordenado por «{a}», de mayor a menor": "Klase pa «{a}», pi wo anvan",
+"Ordenado por «{a}», de menor a mayor": "Klase pa «{a}», pi ba anvan",
+"Ordenado por nombre, de la A a la Z": "Klase pa non, de A a Z",
+"Ordenado por nombre, de la Z a la A": "Klase pa non, de Z a A",
+"Ningún producto coincide con «{a}»": "Pa gen pwodwi ki koresponn ak «{a}»",
+"Quitar la búsqueda": "Retire rechèch la"
 }

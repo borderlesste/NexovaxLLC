@@ -5935,5 +5935,11 @@
 "Filas en «Por producto»": "Lignes dans « Par produit »",
 "Filas en las demás listas": "Lignes dans les autres listes",
 "Búsquedas en «Oportunidades»": "Recherches dans « Opportunités »",
-"Por página. Entre {a} y {b}.": "Par page. Entre {a} et {b}."
+"Por página. Entre {a} y {b}.": "Par page. Entre {a} et {b}.",
+"Ordenado por «{a}», de mayor a menor": "Trié par « {a} », du plus élevé au plus bas",
+"Ordenado por «{a}», de menor a mayor": "Trié par « {a} », du plus bas au plus élevé",
+"Ordenado por nombre, de la A a la Z": "Trié par nom, de A à Z",
+"Ordenado por nombre, de la Z a la A": "Trié par nom, de Z à A",
+"Ningún producto coincide con «{a}»": "Aucun produit ne correspond à « {a} »",
+"Quitar la búsqueda": "Effacer la recherche"
 }

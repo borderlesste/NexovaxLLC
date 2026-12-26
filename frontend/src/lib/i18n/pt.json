@@ -5934,5 +5934,11 @@
 "Filas en «Por producto»": "Linhas em «Por produto»",
 "Filas en las demás listas": "Linhas nas outras listas",
 "Búsquedas en «Oportunidades»": "Buscas em «Oportunidades»",
-"Por página. Entre {a} y {b}.": "Por página. Entre {a} e {b}."
+"Por página. Entre {a} y {b}.": "Por página. Entre {a} e {b}.",
+"Ordenado por «{a}», de mayor a menor": "Ordenado por «{a}», do maior para o menor",
+"Ordenado por «{a}», de menor a mayor": "Ordenado por «{a}», do menor para o maior",
+"Ordenado por nombre, de la A a la Z": "Ordenado por nome, de A a Z",
+"Ordenado por nombre, de la Z a la A": "Ordenado por nome, de Z a A",
+"Ningún producto coincide con «{a}»": "Nenhum produto corresponde a «{a}»",
+"Quitar la búsqueda": "Limpar a busca"
 }

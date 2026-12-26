@@ -1,18 +1,20 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, Heart, Lightbulb, MousePointerClick, Package, Percent, Send, ShoppingCart, TicketPercent } from 'lucide-react';
+import { ChevronDown, ChevronsUpDown, ChevronUp, Eye, Heart, Lightbulb, MousePointerClick, Package, Percent, Search, Send, ShoppingCart, TicketPercent } from 'lucide-react';
 import { get } from '@/lib/api';
-import { money } from '@/lib/utils';
+import { cn, money } from '@/lib/utils';
 import { formatDate, getIntlLocale, t } from '@/lib/i18n';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { Empty, PageLoader, Pills } from '@/components/ui/misc';
 import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { useSellerStatsRows } from '@/lib/config';
+import { DEFAULT_STATS_SORT, nextStatsSort, productStatsList, type StatsSort, type StatsSortKey } from '@/lib/product-stats-list';
 import { Bars } from '@/components/charts/charts';
 import { OfferCampaigns, OfferDialog } from '@/components/seller/offer-dialog';
 import { SearchInsights } from '@/components/seller/search-insights';
@@ -25,14 +27,41 @@ const ACTION: Record<string, (p: any) => { label: string; href: string; icon: an
   STOCK: () => ({ label: 'Reponer inventario', href: '/vendedor/inventario', icon: Package }),
 };
 
+const COLUMNS: [StatsSortKey, string][] = [
+  ['title', 'Producto'], ['views', 'Visitas'], ['visitors', 'Visitantes'], ['avgDwellSeconds', 'Tiempo medio'], ['addToCart', 'Carrito'],
+  ['favorites', 'Favoritos'], ['units', 'Vendidos'], ['conversion', 'Conversión'], ['stock', 'Stock'],
+];
+function sortText({ key, desc }: StatsSort) {
+  if (key === 'title') return desc ? t('Ordenado por nombre, de la Z a la A') : t('Ordenado por nombre, de la A a la Z');
+  if (key === DEFAULT_STATS_SORT.key && desc) return t('Ordenado por visitas');
+  const a = t(COLUMNS.find(([k]) => k === key)![1]);
+  return desc ? t('Ordenado por «{a}», de mayor a menor', { a }) : t('Ordenado por «{a}», de menor a mayor', { a });
+}
+
+/** Column title that orders the table. The arrow uses the gap between columns, so it takes no width. */
+function SortHead({ column, label, sort, onSort }: { column: StatsSortKey; label: string; sort: StatsSort; onSort: (s: StatsSort) => void }) {
+  const on = sort.key === column;
+  const Icon = !on ? ChevronsUpDown : sort.desc ? ChevronDown : ChevronUp;
+  return (
+    <th className={column === 'title' ? 'px-5 py-2.5' : undefined} aria-sort={on ? (sort.desc ? 'descending' : 'ascending') : undefined}>
+      <button type="button" onClick={() => onSort(nextStatsSort(sort, column))} className={cn('relative py-1 text-left hover:text-ink', on && 'text-ink')} data-stats-sort={column}>
+        {t(label)}<Icon aria-hidden className={cn('absolute -right-3.5 top-1/2 size-3 -translate-y-1/2', !on && 'opacity-40')} />
+      </button>
+    </th>
+  );
+}
+
 export default function SellerStatsPage() {
   const [days, setDays] = useState('30');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState(DEFAULT_STATS_SORT);
   const [offerFor, setOfferFor] = useState<any>(null);
   const q = useQuery({ queryKey: ['seller-analytics', days], queryFn: () => get<any>(`/seller/analytics?days=${days}`), placeholderData: (p) => p });
   const size = useSellerStatsRows();
-  const all: any[] = q.data?.products ?? [];
+  const all = useMemo<any[]>(() => q.data?.products ?? [], [q.data]);
+  const listed = useMemo(() => productStatsList(all, search, sort), [all, search, sort]);
   const tips = usePager(all.flatMap((p) => p.suggestions.map((sg: any) => ({ p, sg }))), size.listRows, days);
-  const products = usePager(all, size.productRows, days);
+  const products = usePager(listed, size.productRows, `${days}|${sort.key}|${sort.desc}|${search.trim()}`);
   if (q.isLoading || !q.data) return <PageLoader />;
   const d = q.data;
   const s = d.summary;
@@ -77,12 +106,13 @@ export default function SellerStatsPage() {
         </Card>
       )}
       <Card className="mt-5">
-        <CardHeader title={t('Por producto')} subtitle={t('Ordenado por visitas')} />
+        <CardHeader title={t('Por producto')} subtitle={sortText(sort)} />
+        {all.length > 0 && <div className="border-b border-line p-4"><Input type="search" icon={<Search />} aria-label={t('Buscar en mis productos')} placeholder={t('Buscar en mis productos')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" data-stats-search /></div>}
         {products.total ? (
           <PagedArea pager={products} label="productos"><div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] text-sm [&_:is(th,td):not(:first-child)]:whitespace-nowrap [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5" data-stats-products>
+            <table className="w-full min-w-[920px] text-sm [&_:is(th,td):not(:first-child)]:whitespace-nowrap [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!" data-stats-products>
               <thead className="bg-surface text-left text-xs text-muted">
-                <tr><th className="px-5 py-2.5">{t('Producto')}</th><th>{t('Visitas')}</th><th>{t('Visitantes')}</th><th>{t('Tiempo medio')}</th><th>{t('Carrito')}</th><th>{t('Favoritos')}</th><th>{t('Vendidos')}</th><th>{t('Conversión')}</th><th>{t('Stock')}</th></tr>
+                <tr>{COLUMNS.map(([k, label]) => <SortHead key={k} column={k} label={label} sort={sort} onSort={setSort} />)}</tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {products.rows.map((p) => (
@@ -103,6 +133,8 @@ export default function SellerStatsPage() {
               </tbody>
             </table>
           </div></PagedArea>
+        ) : all.length ? (
+          <Empty icon={<Search />} title={t('Ningún producto coincide con «{a}»', { a: search.trim() })} action={<Button size="sm" variant="outline" onClick={() => setSearch('')}>{t('Quitar la búsqueda')}</Button>} />
         ) : <Empty icon={<Eye />} title={t('Aún no hay datos')} description={t('Las estadísticas aparecen cuando tus productos reciben visitas.')} />}
       </Card>
       <SearchInsights days={days} />

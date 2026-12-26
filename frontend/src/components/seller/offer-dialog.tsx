@@ -96,7 +96,7 @@ export function OfferCampaigns() {
   return (
     <div className="card mt-5" data-offer-campaigns>
       <div className="border-b border-line px-5 py-4"><p className="font-bold">{t('Ofertas enviadas')}</p><p className="text-sm text-muted">{t('Resultados en totales: cuántas personas recibieron la oferta y cuántas compraron con el cupón.')}</p></div>
-      <PagedArea pager={offers} label="ofertas"><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5 [&_td]:py-3">
+      <PagedArea pager={offers} label="ofertas"><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5! [&_td]:py-3">
         <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Fecha')}</th><th>{t('Producto')}</th><th>{t('Cupón')}</th><th>{t('Enviado a')}</th><th>{t('Compraron')}</th><th>{t('Ventas')}</th></tr></thead>
         <tbody className="divide-y divide-line">
           {offers.rows.map((c) => (

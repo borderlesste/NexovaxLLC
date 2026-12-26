@@ -1,5 +1,6 @@
 // Vendedor → Estadísticas: page of an in-memory list (frontend/src/lib/pager) and the admin's rows per page.
 import { pageOf } from '../../frontend/src/lib/pager';
+import { DEFAULT_STATS_SORT, nextStatsSort, productStatsList } from '../../frontend/src/lib/product-stats-list';
 import { localizeMessage } from '../src/common/i18n-errors';
 import { invalidSellerStats, normalizeSellerStats, SELLER_STATS_BOUNDS, SELLER_STATS_DEFAULTS } from '../src/settings/settings.service';
 
@@ -45,5 +46,37 @@ describe('rows per page set by the admin (catalog.listing.sellerStats)', () => {
     }
     expect(invalidSellerStats(null)).toBeNull();
     expect(invalidSellerStats([])).toBe('Ajustes de estadísticas del vendedor inválidos.');
+  });
+});
+
+describe('search and order of «Por producto»', () => {
+  const row = (title: string, views: number, stock: number, units = 0, revenue = '0', conversion: number | null = null) => ({ title, views, stock, units, revenue, conversion });
+  const items = [row('Camisa Élite azul', 40, 3, 2, '10.00', 1), row('Zapato 10', 30, 0, 2, '90.00', 5), row('Zapato 2', 20, 8), row('bolso', 20, 0, 1, '500.00', 0)];
+  const names = (search: string, sort = DEFAULT_STATS_SORT) => productStatsList(items, search, sort).map((p) => p.title);
+
+  it('finds by any words of the name, without accents or capitals, and keeps the original list', () => {
+    expect(names('AZUL elite')).toEqual(['Camisa Élite azul']);
+    expect(names('  zapato ')).toEqual(['Zapato 10', 'Zapato 2']);
+    expect(names('zapato azul')).toEqual([]);
+    productStatsList(items, '', { key: 'stock', desc: false });
+    expect(items[0].title).toBe('Camisa Élite azul');
+  });
+
+  it('orders by each kind of column', () => {
+    expect(names('')).toEqual(items.map((p) => p.title));
+    expect(names('', { key: 'stock', desc: false })).toEqual(['Zapato 10', 'bolso', 'Camisa Élite azul', 'Zapato 2']);
+    expect(names('', { key: 'units', desc: true })).toEqual(['Zapato 10', 'Camisa Élite azul', 'bolso', 'Zapato 2']);
+    expect(names('', { key: 'title', desc: false })).toEqual(['bolso', 'Camisa Élite azul', 'Zapato 2', 'Zapato 10']);
+  });
+
+  it('leaves products without a figure at the end in both directions', () => {
+    expect(names('', { key: 'conversion', desc: true })).toEqual(['Zapato 10', 'Camisa Élite azul', 'bolso', 'Zapato 2']);
+    expect(names('', { key: 'conversion', desc: false })).toEqual(['bolso', 'Camisa Élite azul', 'Zapato 10', 'Zapato 2']);
+  });
+
+  it('starts with what matters on the first click and reverses on the second', () => {
+    expect(nextStatsSort(DEFAULT_STATS_SORT, 'stock')).toEqual({ key: 'stock', desc: false });
+    expect(nextStatsSort(DEFAULT_STATS_SORT, 'units')).toEqual({ key: 'units', desc: true });
+    expect(nextStatsSort({ key: 'stock', desc: false }, 'stock')).toEqual({ key: 'stock', desc: true });
   });
 });

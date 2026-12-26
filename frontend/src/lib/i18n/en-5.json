@@ -3274,5 +3274,11 @@
 "Filas en «Por producto»": "Rows in “By product”",
 "Filas en las demás listas": "Rows in the other lists",
 "Búsquedas en «Oportunidades»": "Searches in “Opportunities”",
-"Por página. Entre {a} y {b}.": "Per page. Between {a} and {b}."
+"Por página. Entre {a} y {b}.": "Per page. Between {a} and {b}.",
+"Ordenado por «{a}», de mayor a menor": "Sorted by “{a}”, highest first",
+"Ordenado por «{a}», de menor a mayor": "Sorted by “{a}”, lowest first",
+"Ordenado por nombre, de la A a la Z": "Sorted by name, A to Z",
+"Ordenado por nombre, de la Z a la A": "Sorted by name, Z to A",
+"Ningún producto coincide con «{a}»": "No product matches “{a}”",
+"Quitar la búsqueda": "Clear the search"
 }
