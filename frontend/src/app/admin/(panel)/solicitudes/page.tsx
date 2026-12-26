@@ -103,6 +103,7 @@ export default function PayoutRequestsPage() {
                   {p.status === 'CANCELLED' && (p.cancellationReason ? t('Motivo: {a}', { a: p.cancellationReason }) : t('Rechazado'))}
                   {p.status === 'FAILED' && (p.failureDetail ? t('Motivo: {a}', { a: p.failureDetail }) : t('Transferencia fallida'))}
                   {['APPROVED', 'PROCESSING'].includes(p.status) && p.approvedAt && t('Aprobado el {a}', { a: fmtDate(p.approvedAt) })}
+                  {p.unpaid && p.unpaid.days > 0 && <span className={p.unpaid.overdue ? 'block font-semibold text-red-600' : 'block'}>{p.unpaid.days === 1 ? t('Lleva 1 día sin pagar') : t('Lleva {n} días sin pagar', { n: p.unpaid.days })}</span>}
                   {p.batch && <span className="block">{t('En el lote {n}', { n: p.batch.number })}</span>}
                 </td>
                 <td className="py-3 pr-5 text-right"><PayoutActions p={p} onDone={refresh} /></td>

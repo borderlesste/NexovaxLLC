@@ -114,6 +114,9 @@ const validTimezone = (tz?: string) => {
   }
 };
 
+/** Payouts the store itself can still cancel: finance has not approved them yet. */
+export const SELLER_CANCELLABLE_PAYOUTS = ['REQUESTED', 'APPROVAL_REQUIRED'];
+
 /** Where a store can be paid. Payouts are sent manually by finance to these destinations. */
 export const SELLER_PAYOUT_METHODS = ['BANK_ACCOUNT', 'PAYPAL', 'WISE', 'PAYONEER', 'ZELLE', 'SKRILL', 'DIGITAL_WALLET', ...HAITI_WALLETS] as const;
 export type SellerPayoutMethod = (typeof SELLER_PAYOUT_METHODS)[number];
@@ -1613,6 +1616,12 @@ export class SellerService {
         order by currency_code`,
       [sellerId, currency],
     );
+    // Withdrawals on their way: their money already left the available balance, so the page says where it is.
+    const openPayouts = await this.db.many(
+      `select id, 'PO-' || public_number as number, requested_amount::text as amount, status, requested_at as "requestedAt", approved_at as "approvedAt"
+         from public.payouts where seller_id = $1 and currency_code = $2 and status in ('REQUESTED','APPROVAL_REQUIRED','APPROVED','PROCESSING') order by requested_at`,
+      [sellerId, currency],
+    );
     // When each pending sale becomes available: delivery + the longer of the dispute window (Admin →
     // Configuración → Seguridad) and the payout policy hold; the release job moves it within 30 minutes.
     // Not delivered yet → releaseAt null. Blocked (open return, dispute or payment incident) → blocked.
@@ -1633,6 +1642,7 @@ export class SellerService {
       currency,
       otherBalances,
       pendingReleases,
+      openPayouts,
       balances: { pending: bal?.pending ?? '0.00', available: bal?.available ?? '0.00', reserve: bal?.reserve ?? '0.00', receivable: bal?.receivable ?? '0.00' },
       /** Owed money is taken from the next released sales when Admin → Configuración has it on. */
       debtAutoRecovery: (await this.settings.get('finance.seller_balance')).autoRecoverDebt,
@@ -1814,9 +1824,17 @@ export class SellerService {
   }
 
   async cancelPayout(user: RequestUser, sellerId: string, payoutId: string) {
-    const p = await this.db.one(`select id from public.payouts where id = $1 and seller_id = $2`, [payoutId, sellerId]);
-    if (!p) throw notFound('Retiro');
-    await this.db.tx((c) => this.db.exec(`select public.cancel_payout($1,$2,'Cancelado por el vendedor',$3,now())`, [payoutId, user.id, randomUUID()], c));
+    await this.db.tx(async (c) => {
+      // Locked: an approval at the same moment is either seen here or waits for the cancellation.
+      const p = await this.db.one<{ status: string }>(`select status from public.payouts where id = $1 and seller_id = $2 for update`, [payoutId, sellerId], c);
+      if (!p) throw notFound('Retiro');
+      if (p.status === 'CANCELLED') return;
+      // Once approved the transfer may already be on its way (paid by hand or in a batch file): giving the money
+      // back to the balance could pay it twice. Only finance can stop it then (Admin → Solicitudes).
+      if (!SELLER_CANCELLABLE_PAYOUTS.includes(p.status))
+        throw conflict('PAYOUT_ALREADY_APPROVED', 'Este retiro ya está aprobado y su pago puede estar en camino, por eso no se puede cancelar desde aquí. Si necesitas detenerlo, escribe a soporte.');
+      await this.db.exec(`select public.cancel_payout($1,$2,'Cancelado por el vendedor',$3,now())`, [payoutId, user.id, randomUUID()], c);
+    });
     return { ok: true };
   }
 

@@ -16,6 +16,7 @@ import { invalidTaxForms, normalizeTaxForms } from '../seller/tax-forms-settings
 import { invalidCommissionInvoices, normalizeCommissionInvoices } from './commission-invoice-settings';
 import { invalidPayoutBatches, normalizePayoutBatches } from './payout-batch-settings';
 import { PayoutBatchesService } from './payout-batches.service';
+import { unpaidPayout } from './payout-reminders.service';
 import { invalidPeriodClose, normalizePeriodClose } from './period-close-settings';
 import { invalidRollingReserve, normalizeRollingReserve } from '../seller/rolling-reserve-settings';
 import { defaultHomeLayout } from '../catalog/home-layout';
@@ -139,6 +140,7 @@ export class AdminService {
                           having coalesce(sum(available_to_sell), 0) <= coalesce(max(low_stock_threshold), 5)) low)::int as low_stock,
                 (select count(*) from public.support_tickets where status in ('OPEN','IN_PROGRESS'))::int as open_tickets,
                 (select count(*) from public.payouts where status = 'APPROVAL_REQUIRED')::int as payouts_pending,
+                (select count(*) from public.payouts where status in ('APPROVED','PROCESSING'))::int as payouts_unpaid,
                 (select count(*) from public.payments p where p.status = 'REQUIRES_ACTION' and p.provider_code = 'RD_SANDBOX' and exists (select 1 from public.payment_provider_intents bi where bi.payment_id = p.id and bi.sanitized_metadata->>'method' = 'BANK_TRANSFER')${paymentsLive() ? " and p.environment = 'LIVE'" : ''})::int as transfers_pending,
                 (select count(*) from public.seller_payout_accounts where verification_status = 'PENDING' and status <> 'DISABLED')::int as payout_accounts_pending,
                 (select count(*) from public.return_requests where status in ('REQUESTED','UNDER_REVIEW','RECEIVED','INSPECTING'))::int as returns_pending,
@@ -181,6 +183,8 @@ export class AdminService {
         open_tickets: att.open_tickets,
         returns_pending: keep('returns_pending', sup),
         payouts_pending: keep('payouts_pending', admin),
+        // Approved but the transfer is not recorded yet: still a task for finance.
+        payouts_unpaid: keep('payouts_unpaid', admin),
         transfers_pending: keep('transfers_pending', admin),
         payout_accounts_pending: keep('payout_accounts_pending', admin),
         cancellations_pending: keep('cancellations_pending', admin),
@@ -973,7 +977,9 @@ export class AdminService {
         return [k, { count: rows.reduce((a, r) => a + r.n, 0), amount: fromMinor(rows.reduce((a, r) => a + toMinor(r.amount), 0n)) }];
       }),
     );
-    return { currency, stage, stages, payouts };
+    // Approved ones waiting longer than Admin → Pagos por lote allows are flagged.
+    const alertDays = (await this.settings.get('finance.payout_batches')).unpaidAlertDays;
+    return { currency, stage, stages, payouts: payouts.map((p) => ({ ...p, unpaid: unpaidPayout(p, alertDays) })) };
   }
 
   async payoutAction(admin: RequestUser, payoutId: string, action: 'APPROVE' | 'MARK_PAID' | 'FAIL' | 'CANCEL', input: { reference?: string; reason?: string }) {

@@ -4,6 +4,8 @@
  * translateFrHt; sentences with embedded values come from PATTERNS in i18n-extra.ts (5th column).
  */
 export const PT: Record<string, string> = {
+  "Este retiro ya está aprobado y su pago puede estar en camino, por eso no se puede cancelar desde aquí. Si necesitas detenerlo, escribe a soporte.": "Este saque já foi aprovado e o pagamento pode estar a caminho, por isso não pode ser cancelado por aqui. Se precisar interrompê-lo, fale com o suporte.",
+  "Faltan los datos bancarios de tu empresa para hacer el archivo de estos retiros. Complétalos en Admin → Pagos por lote o paga los retiros uno por uno en Solicitudes de retiro.": "Faltam os dados bancários da sua empresa para gerar o arquivo destes saques. Complete-os em Admin → Pagamentos em lote ou pague os saques um por um em Solicitações de saque.",
   "Faltan las claves de MonCash en el servidor.": "Faltam as chaves do MonCash no servidor.",
   "No hay una tasa vigente del gourde (HTG): actualízala en Admin → Monedas.": "Não há taxa vigente do gourde (HTG): atualize-a em Admin → Moedas.",
   "Las compras que se retiran en un Hub se pagan con tarjeta o con MonCash.": "As compras retiradas em um Hub são pagas com cartão ou com MonCash.",

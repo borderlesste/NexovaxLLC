@@ -11,7 +11,7 @@ import { PayoutFileSettings } from '@/components/admin/payout-file-settings';
  * for the bank or PayPal. Limits are enforced by the API (backend/src/admin/payout-batch-settings.ts).
  */
 export function PayoutBatchSettingsCard({ value, onChange }: { value: any; onChange: (v: any) => void }) {
-  const v = value ?? { enabled: true, maxPayoutsPerBatch: 10, maxAmountPerBatch: 0, approvePendingOnBuild: false, requireVerifiedAccount: true, numberPrefix: 'NXP' };
+  const v = value ?? { enabled: true, maxPayoutsPerBatch: 10, maxAmountPerBatch: 0, approvePendingOnBuild: false, requireVerifiedAccount: true, numberPrefix: 'NXP', unpaidAlertDays: 2 };
   const set = (k: string, x: any) => onChange({ ...v, [k]: x });
   return (
     <Card className="mt-5" data-payout-batch-settings>
@@ -40,6 +40,9 @@ export function PayoutBatchSettingsCard({ value, onChange }: { value: any; onCha
           <span><b>{t('Solo métodos de cobro verificados')}</b><span className="block text-muted">{t('Los retiros a un método sin verificar quedan fuera del lote hasta que lo verifiques.')}</span></span>
           <Switch checked={v.requireVerifiedAccount !== false} onCheckedChange={(x) => set('requireVerifiedAccount', x)} />
         </label>
+        <Field label={t('Avisar si un retiro aprobado sigue sin pagar')} hint={t('Días desde la aprobación, de 0 a 60. Los administradores reciben un aviso y se repite cada vez que pasan esos días. 0 = sin aviso.')}>
+          <Input inputMode="numeric" className="max-w-40" value={String(v.unpaidAlertDays ?? 2)} onChange={(e) => set('unpaidAlertDays', e.target.value === '' ? '' : Number(e.target.value.replace(/\D/g, '')))} />
+        </Field>
         <PayoutFileSettings value={v.files} onChange={(x) => set('files', x)} />
       </div>
     </Card>

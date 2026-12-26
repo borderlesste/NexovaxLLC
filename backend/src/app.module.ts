@@ -45,6 +45,7 @@ import { OrderInvoicesService } from './admin/order-invoices.service';
 import { AdminOrderInvoicesController, SellerOrderInvoicesController } from './admin/order-invoices.controller';
 import { PayoutBatchesService } from './admin/payout-batches.service';
 import { LiveReadinessService } from './admin/live-readiness.service';
+import { PayoutRemindersService } from './admin/payout-reminders.service';
 import { AdminReadinessController } from './admin/live-readiness.controller';
 import { BankReferencesService } from './admin/bank-references.service';
 import { AdminBankReferencesController } from './admin/bank-references.controller';
@@ -189,6 +190,7 @@ import { FxController } from './fx/fx.controller';
     OrderInvoicesService,
     PayoutBatchesService,
     LiveReadinessService,
+    PayoutRemindersService,
     BankReferencesService,
     PaidHistoryService,
     ProductAiService,

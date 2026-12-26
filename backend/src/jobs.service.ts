@@ -28,6 +28,7 @@ import { SellerBalanceService } from './seller/seller-balance.service';
 import { TaxFormsService } from './seller/tax-forms.service';
 import { LiveReadinessService } from './admin/live-readiness.service';
 import { ProductVideoService } from './seller/product-video.service';
+import { PayoutRemindersService } from './admin/payout-reminders.service';
 
 /**
  * Scheduled maintenance (in-process worker for the MVP):
@@ -69,6 +70,7 @@ export class JobsService {
     private readonly hubPackages: HubPackagesService,
     private readonly hubMoney: HubMoneyService,
     private readonly payments: PaymentsService,
+    private readonly payoutReminders: PayoutRemindersService,
   ) {}
 
   /** MonCash sends no signed notice of a payment: the API asks about the ones that are waiting. */
@@ -122,6 +124,15 @@ export class JobsService {
     return this.run('syncReserveHolds', 30, async () => {
       const n = await this.sellerBalances.syncReserveHolds(null);
       return n ? `Reserve holds created: ${n}` : null;
+    });
+  }
+
+  /** Daily (9:30 AM US Eastern): administrators hear about approved payouts nobody paid (days in Admin → Pagos por lote). */
+  @Cron('30 13 * * *')
+  remindUnpaidPayouts() {
+    return this.run('remindUnpaidPayouts', 60, async () => {
+      const n = await this.payoutReminders.remindUnpaid();
+      return n ? `Approved payouts still unpaid: ${n}` : null;
     });
   }
 

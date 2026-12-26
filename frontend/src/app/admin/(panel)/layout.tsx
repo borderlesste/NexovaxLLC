@@ -105,7 +105,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     '/admin/incidencias-pago': incidents.data?.open || null,
     '/admin/pagos-moncash': moncash.data?.toReturn || null,
     '/admin/comisiones': (a?.payout_accounts_pending ?? 0) + (a?.affiliates_payable ?? 0) || null,
-    '/admin/solicitudes': a?.payouts_pending || null,
+    '/admin/solicitudes': (a?.payouts_pending ?? 0) + (a?.payouts_unpaid ?? 0) || null,
     '/admin/usuarios': deletions.data?.length || null,
   };
   const nav = SECTIONS.filter((x) => can(x.perm) && (x.href !== '/admin/pagos-moncash' || !!moncash.data?.configured || !!moncash.data?.toReturn)).map((x) => ({

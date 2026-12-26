@@ -9,7 +9,7 @@ import { AppError, badRequest, conflict, notFound } from '../common/errors';
 import { decrypt, encrypt, fingerprint } from '../common/crypto';
 import { planBatches, PayoutBatchSettings } from './payout-batch-settings';
 import {
-  buildFile, destinationOf, Excluded, fileDate, fileIdModifier, NACHA_FILE_IDS, nachaScope, painMessageId, PayoutFilePlan, PayoutFileRow, planPayoutFiles,
+  buildFile, destinationOf, Excluded, fileBlocker, fileDate, fileIdModifier, NACHA_FILE_IDS, nachaScope, painMessageId, PayoutFilePlan, PayoutFileRow, planPayoutFiles,
 } from './payout-files';
 
 /** Changes whenever the file builder changes what it writes; stored with each export. */
@@ -22,9 +22,10 @@ type LiveExport = { id: string; revision: number; status: 'ACTIVE' | 'SUBMITTED'
 type Candidate = {
   id: string; number: string; amount: string; currency: string; method: string; requestedAt: Date; status: string;
   sellerId: string; seller: string; accountId: string | null; accountLabel: string | null; accountLast4: string | null;
-  accountStatus: string | null; verification: string | null;
+  accountStatus: string | null; verification: string | null; accountCountry?: string | null;
 };
-export type SkipReason = 'NO_ACCOUNT' | 'ACCOUNT_NOT_ACTIVE' | 'ACCOUNT_NOT_VERIFIED' | 'PENDING_APPROVAL';
+export type SkipReason = 'NO_ACCOUNT' | 'ACCOUNT_NOT_ACTIVE' | 'ACCOUNT_NOT_VERIFIED' | 'PENDING_APPROVAL' | 'NO_FILE_FORMAT' | 'FILE_SETUP_MISSING';
+type Skipped = Candidate & { reason: SkipReason; format?: string; missing?: string[] };
 
 const PENDING = ['REQUESTED', 'APPROVAL_REQUIRED'];
 
@@ -92,7 +93,7 @@ export class PayoutBatchesService {
               coalesce(a.method_code, 'UNKNOWN') as method, p.requested_at as "requestedAt", p.status,
               p.seller_id as "sellerId", coalesce(ssp.display_name, s.slug) as seller,
               a.id as "accountId", a.display_label as "accountLabel", a.display_last4 as "accountLast4",
-              a.status as "accountStatus", a.verification_status as verification
+              a.status as "accountStatus", a.verification_status as verification, a.country_code as "accountCountry"
          from public.payouts p join public.sellers s on s.id = p.seller_id
          left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          left join public.seller_payout_accounts a on a.id = p.seller_payout_account_id
@@ -105,14 +106,17 @@ export class PayoutBatchesService {
       c,
     );
     const eligible: Candidate[] = [];
-    const skipped: (Candidate & { reason: SkipReason })[] = [];
+    const skipped: Skipped[] = [];
     for (const r of rows) {
       const reason: SkipReason | null = !r.accountId ? 'NO_ACCOUNT'
         : r.accountStatus !== 'ACTIVE' ? 'ACCOUNT_NOT_ACTIVE'
         : s.requireVerifiedAccount && !['VERIFIED', 'NOT_REQUIRED'].includes(r.verification ?? '') ? 'ACCOUNT_NOT_VERIFIED'
         : PENDING.includes(r.status) && !s.approvePendingOnBuild ? 'PENDING_APPROVAL'
         : null;
+      // Inside a batch a payout can't be paid one by one: it only goes in if its bank file can be made.
+      const blocker = reason ? null : fileBlocker({ method: r.method, country: r.accountCountry ?? null }, r.currency, s.files);
       if (reason) skipped.push({ ...r, reason });
+      else if (blocker) skipped.push({ ...r, ...blocker });
       else eligible.push(r);
     }
     return { eligible, skipped };
@@ -134,7 +138,7 @@ export class PayoutBatchesService {
     return {
       settings: s,
       batches: plan.map((b) => ({ currency: b.currency, method: b.method, total: b.total, count: b.items.length, oversize: b.oversize, payouts: b.items.map((i) => this.view(i)) })),
-      skipped: skipped.map((r) => ({ ...this.view(r), reason: r.reason })),
+      skipped: skipped.map((r) => ({ ...this.view(r), reason: r.reason, format: r.format ?? null, missing: r.missing ?? [] })),
     };
   }
 
@@ -156,7 +160,9 @@ export class PayoutBatchesService {
     if (!s.enabled) throw conflict('PAYOUT_BATCHES_DISABLED', 'Los pagos por lote están desactivados en Configuración.');
     const created = await this.db.tx(async (c) => {
       await this.db.exec(`select pg_advisory_xact_lock(hashtext('nexovax:payout-batches'))`, [], c);
-      const { eligible } = await this.candidates(s, f, c);
+      const { eligible, skipped } = await this.candidates(s, f, c);
+      if (!eligible.length && skipped.some((x) => x.reason === 'FILE_SETUP_MISSING'))
+        throw conflict('PAYOUT_FILE_SETUP_MISSING', 'Faltan los datos bancarios de tu empresa para hacer el archivo de estos retiros. Complétalos en Admin → Pagos por lote o paga los retiros uno por uno en Solicitudes de retiro.');
       if (!eligible.length) throw conflict('NO_PAYOUTS_READY', 'No hay retiros listos para pagar en lote.');
       const corr = randomUUID();
       for (const p of eligible.filter((x) => PENDING.includes(x.status)))
