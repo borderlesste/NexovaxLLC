@@ -64,6 +64,8 @@ export type ProductSuspensionAction = 'SUSPEND' | 'REACTIVATE';
 const PUBLISHED_PRODUCT = ['ACTIVE', 'OUT_OF_STOCK'];
 export type SellerAdminAction = 'APPROVE' | 'REJECT' | 'SUSPEND' | 'REACTIVATE' | 'VERIFY' | 'REJECT_VERIFICATION' | 'REVOKE_IDENTITY';
 
+export type PayoutAction = 'APPROVE' | 'START' | 'MARK_PAID' | 'NOT_PAID' | 'CANCEL';
+
 /** Stages of a seller payout in Admin → Solicitudes de retiro (REQUESTED only lasts inside the request). */
 const PAYOUT_STAGES = {
   pending: ['REQUESTED', 'APPROVAL_REQUIRED'],
@@ -932,10 +934,12 @@ export class AdminService {
       `select p.id, 'PO-' || p.public_number as number, p.seller_id, coalesce(ssp.display_name, s.slug) as seller, p.requested_amount::text as amount,
               p.currency_code as currency, p.status, p.requested_at, p.approved_at, p.paid_at, p.cancelled_at, p.failed_at, p.failure_detail,
               p.cancellation_reason, a.id as account_id, a.display_label as account_label, a.display_last4 as account_last4, a.method_code,
-              pa.external_transfer_id as transfer_ref, pa.provider_evidence->>'method' as paid_via, pa.provider_evidence->>'bank_reference' as batch_bank_ref
+              pa.external_transfer_id as transfer_ref, pa.provider_evidence->>'method' as paid_via, pa.provider_evidence->>'bank_reference' as batch_bank_ref,
+              pa.created_at as started_at, pa.provider_evidence->>'started_by' as started_by, starter.display_name as started_by_name
          from public.payouts p join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          left join public.seller_payout_accounts a on a.id = p.seller_payout_account_id
-         left join lateral (select x.external_transfer_id, x.provider_evidence from public.payout_attempts x where x.payout_id = p.id order by x.created_at desc limit 1) pa on true
+         left join lateral (select x.external_transfer_id, x.provider_evidence, x.created_at from public.payout_attempts x where x.payout_id = p.id order by x.created_at desc limit 1) pa on true
+         left join public.user_profiles starter on starter.user_id::text = pa.provider_evidence->>'started_by'
         where ($1::text is null or p.status = $1) and ($2::text[] is null or p.status = any($2::text[]))
           and ($3::text is null or coalesce(ssp.display_name, s.slug) ilike $3 or ('PO-' || p.public_number) ilike $3 or pa.external_transfer_id ilike $3)
         order by p.requested_at desc limit ${Math.min(Math.max(q.limit ?? 100, 1), 300)}`,
@@ -957,6 +961,8 @@ export class AdminService {
       reference: r.paid_via === 'BATCH_FILE' ? r.batch_bank_ref || null : r.transfer_ref || null,
       account: { id: r.account_id, label: r.account_label, last4: r.account_last4, method: r.method_code },
       batch: batches.get(r.id) ?? null,
+      // Who pressed «Iniciar pago»: the payout is theirs to transfer, so nobody else sends it again.
+      payment: r.status === 'PROCESSING' && r.started_at ? { startedAt: r.started_at, startedById: r.started_by ?? null, startedBy: r.started_by_name ?? null } : null,
     }));
   }
 
@@ -982,7 +988,13 @@ export class AdminService {
     return { currency, stage, stages, payouts: payouts.map((p) => ({ ...p, unpaid: unpaidPayout(p, alertDays) })) };
   }
 
-  async payoutAction(admin: RequestUser, payoutId: string, action: 'APPROVE' | 'MARK_PAID' | 'FAIL' | 'CANCEL', input: { reference?: string; reason?: string }) {
+  /**
+   * One-by-one payout: APPROVE → START → MARK_PAID (or NOT_PAID). START locks the payout before the bank details are
+   * shown: from then on neither the store nor another administrator can cancel it, reject it or start it again, so a
+   * transfer that already left can't go back to the store's balance and be paid twice. The only ways out are
+   * recording the transfer, or stating that the bank never sent it (or returned it), which gives the money back.
+   */
+  async payoutAction(admin: RequestUser, payoutId: string, action: PayoutAction, input: { reference?: string; reason?: string; confirmed?: boolean }) {
     await this.db.tx(async (c) => {
       const p = await this.db.one(`select status, requested_amount::text as amount from public.payouts where id = $1 for update`, [payoutId], c);
       if (!p) throw notFound('Retiro');
@@ -991,27 +1003,47 @@ export class AdminService {
       const corr = randomUUID();
       if (action === 'APPROVE') {
         await this.db.exec(`select public.approve_payout($1,$2,$3,$4,now())`, [payoutId, admin.id, input.reason ?? 'Aprobado por finanzas', corr], c);
-      } else if (action === 'MARK_PAID') {
-        if (!input.reference?.trim()) throw badRequest('REFERENCE_REQUIRED', 'Indica la referencia de la transferencia bancaria.');
-        if (p.status === 'APPROVAL_REQUIRED') await this.db.exec(`select public.approve_payout($1,$2,$3,$4,now())`, [payoutId, admin.id, 'Aprobado al liquidar', corr], c);
-        let attempt = await this.db.one(`select id, status from public.payout_attempts where payout_id = $1 order by created_at desc limit 1`, [payoutId], c);
-        if (!attempt || !['SUBMITTING', 'SUBMITTED', 'PENDING'].includes(attempt.status)) {
-          const a = await this.db.one(`select public.begin_payout_processing($1,$2,$3,now()) as id`, [payoutId, `payout:${payoutId}:${Date.now()}`, corr], c);
-          attempt = { id: a!.id, status: 'SUBMITTING' };
-        }
-        if (attempt.status === 'SUBMITTING')
-          await this.db.exec(`select public.record_payout_provider_submission($1,$2,$3,$4::jsonb,now())`,
-            [attempt.id, `manual-${payoutId}`, input.reference.trim(), JSON.stringify({ method: 'MANUAL_BANK_TRANSFER', recorded_by: admin.id })], c);
-        await this.db.exec(`select public.confirm_payout_paid($1,$2,null,$3,0,$3,$4,$5,now())`, [payoutId, attempt.id, p.amount, admin.id, corr], c);
-      } else if (action === 'FAIL') {
-        const attempt = await this.db.one(`select id from public.payout_attempts where payout_id = $1 order by created_at desc limit 1`, [payoutId], c);
+      } else if (action === 'START') {
+        if (p.status === 'PROCESSING') throw conflict('PAYOUT_ALREADY_STARTED', 'El pago de este retiro ya está iniciado. No hagas otra transferencia: actualiza la página para ver quién lo inició.');
+        if (p.status !== 'APPROVED') throw conflict('PAYOUT_NOT_APPROVED', 'Aprueba el retiro antes de iniciar el pago.');
+        const a = await this.db.one<{ id: string }>(`select public.begin_payout_processing($1,$2,$3,now()) as id`, [payoutId, `payout:${payoutId}:${Date.now()}`, corr], c);
+        await this.db.exec(`update public.payout_attempts set provider_evidence = $2::jsonb where id = $1`,
+          [a!.id, JSON.stringify({ method: 'MANUAL_BANK_TRANSFER', started_by: admin.id })], c);
+      } else if (action === 'MARK_PAID' || action === 'NOT_PAID') {
+        if (p.status === 'PAID') throw conflict('PAYOUT_ALREADY_PAID', 'Este retiro ya está pagado. No hagas otra transferencia.');
+        if (p.status !== 'PROCESSING') throw conflict('PAYOUT_NOT_STARTED', 'Pulsa «Iniciar pago» antes de hacer la transferencia: así nadie puede cancelar el retiro mientras el dinero está en camino.');
+        const attempt = await this.db.one(`select id, status, provider_evidence->>'started_by' as started_by from public.payout_attempts where payout_id = $1 order by created_at desc limit 1`, [payoutId], c);
         if (!attempt) throw conflict('NO_ATTEMPT', 'El retiro no está en procesamiento.');
-        await this.db.exec(`select public.fail_payout_processing($1,$2,'MANUAL_FAILURE',$3,now())`, [payoutId, attempt.id, input.reason ?? 'Transferencia rechazada'], c);
+        if (action === 'NOT_PAID') {
+          const reason = input.reason?.trim() ?? '';
+          if (reason.length < 5) throw badRequest('REASON_REQUIRED', 'Escribe el motivo.');
+          if (input.confirmed !== true) throw badRequest('NOT_PAID_CONFIRMATION_REQUIRED', 'Confirma que revisaste el banco y que la transferencia no salió o fue devuelta.');
+          await this.db.exec(`select public.fail_payout_processing($1,$2,'MANUAL_FAILURE',$3,now())`, [payoutId, attempt.id, reason], c);
+          // A failed payout keeps its money set aside: cancelling it is what returns the money to the store.
+          await this.db.exec(`select public.cancel_payout($1,$2,$3,$4,now())`, [payoutId, admin.id, reason, corr], c);
+        } else {
+          if (!input.reference?.trim()) throw badRequest('REFERENCE_REQUIRED', 'Indica la referencia de la transferencia bancaria.');
+          try {
+            if (attempt.status === 'SUBMITTING')
+              await this.db.exec(`select public.record_payout_provider_submission($1,$2,$3,$4::jsonb,now())`,
+                [attempt.id, `manual-${payoutId}`, input.reference.trim(), JSON.stringify({ method: 'MANUAL_BANK_TRANSFER', recorded_by: admin.id, started_by: attempt.started_by ?? null })], c);
+            await this.db.exec(`select public.confirm_payout_paid($1,$2,null,$3,0,$3,$4,$5,now())`, [payoutId, attempt.id, p.amount, admin.id, corr], c);
+          } catch (e: any) {
+            // The money may already be out: say what to do instead of a generic error.
+            const code = e?.getResponse?.()?.code;
+            if (code === 'DUPLICATE') throw conflict('PAYOUT_REFERENCE_USED', 'Esa referencia bancaria ya está registrada en otro retiro. Revisa en el banco que no sea la misma transferencia.');
+            if (code === 'PAYOUT_BLOCKED_OPEN_INCIDENT')
+              throw conflict('PAYOUT_RECORD_BLOCKED', 'La tienda tiene un contracargo, disputa o reembolso abierto y el pago no se puede registrar hasta que se resuelva. Si ya hiciste la transferencia, no uses «No se pagó»: el retiro sigue bloqueado y podrás registrarlo después.');
+            throw e;
+          }
+        }
       } else {
+        if (p.status === 'PROCESSING') throw conflict('PAYOUT_ALREADY_STARTED', 'El pago de este retiro ya está iniciado. No hagas otra transferencia: actualiza la página para ver quién lo inició.');
         await this.db.exec(`select public.cancel_payout($1,$2,$3,$4,now())`, [payoutId, admin.id, input.reason ?? 'Cancelado por finanzas', corr], c);
       }
     });
-    if (action !== 'APPROVE') this.mail.fire(() => this.mail.payoutUpdated(payoutId, action, action === 'MARK_PAID' ? input.reference : input.reason));
+    if (action !== 'APPROVE' && action !== 'START')
+      this.mail.fire(() => this.mail.payoutUpdated(payoutId, action === 'NOT_PAID' ? 'FAIL' : action, action === 'MARK_PAID' ? input.reference : input.reason));
     return { ok: true };
   }
 

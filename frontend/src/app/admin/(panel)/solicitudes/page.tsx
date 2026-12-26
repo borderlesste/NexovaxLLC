@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Empty, PageLoader, Segmented } from '@/components/ui/misc';
-import { PayoutActions } from '@/components/admin/payout-actions';
+import { PayoutActions, payoutStartedBy } from '@/components/admin/payout-actions';
 import { t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 
@@ -43,9 +43,9 @@ export default function PayoutRequestsPage() {
   const d = data.data;
   if (!d) return <Empty title={t('No se pudieron cargar las solicitudes.')} />;
   const refresh = () => {
-    qc.invalidateQueries({ queryKey: ['admin-payout-requests'] });
     qc.invalidateQueries({ queryKey: ['admin-attention'] });
     qc.invalidateQueries({ queryKey: ['admin-commissions'] });
+    return qc.invalidateQueries({ queryKey: ['admin-payout-requests'] });
   };
   const st = d.stages;
   const exportCsv = () => {
@@ -76,7 +76,7 @@ export default function PayoutRequestsPage() {
         <ol className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
           {[
             [t('Aprobar'), t('Revisa el destino y el monto. No se mueve dinero.')],
-            [t('Transferir'), t('Envía el dinero desde la banca de la empresa (o en un pago por lote).')],
+            [t('Iniciar pago'), t('Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.')],
             [t('Liquidar'), t('Registra la referencia del banco. La tienda recibe un correo.')],
           ].map(([title, text], i) => (
             <li key={title} className="flex gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-700">{i + 1}</span><span><b className="block">{title}</b><span className="text-muted">{text}</span></span></li>
@@ -103,6 +103,7 @@ export default function PayoutRequestsPage() {
                   {p.status === 'CANCELLED' && (p.cancellationReason ? t('Motivo: {a}', { a: p.cancellationReason }) : t('Rechazado'))}
                   {p.status === 'FAILED' && (p.failureDetail ? t('Motivo: {a}', { a: p.failureDetail }) : t('Transferencia fallida'))}
                   {['APPROVED', 'PROCESSING'].includes(p.status) && p.approvedAt && t('Aprobado el {a}', { a: fmtDate(p.approvedAt) })}
+                  {p.payment && <span className="block font-semibold text-ink">{payoutStartedBy(p)}</span>}
                   {p.unpaid && p.unpaid.days > 0 && <span className={p.unpaid.overdue ? 'block font-semibold text-red-600' : 'block'}>{p.unpaid.days === 1 ? t('Lleva 1 día sin pagar') : t('Lleva {n} días sin pagar', { n: p.unpaid.days })}</span>}
                   {p.batch && <span className="block">{t('En el lote {n}', { n: p.batch.number })}</span>}
                 </td>

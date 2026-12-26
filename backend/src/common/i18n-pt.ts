@@ -4,6 +4,13 @@
  * translateFrHt; sentences with embedded values come from PATTERNS in i18n-extra.ts (5th column).
  */
 export const PT: Record<string, string> = {
+  "El pago de este retiro ya está iniciado. No hagas otra transferencia: actualiza la página para ver quién lo inició.": "O pagamento deste saque já foi iniciado. Não faça outra transferência: atualize a página para ver quem o iniciou.",
+  "Aprueba el retiro antes de iniciar el pago.": "Aprove o saque antes de iniciar o pagamento.",
+  "Este retiro ya está pagado. No hagas otra transferencia.": "Este saque já está pago. Não faça outra transferência.",
+  "Pulsa «Iniciar pago» antes de hacer la transferencia: así nadie puede cancelar el retiro mientras el dinero está en camino.": "Clique em «Iniciar pagamento» antes de fazer a transferência: assim ninguém pode cancelar o saque enquanto o dinheiro está a caminho.",
+  "Confirma que revisaste el banco y que la transferencia no salió o fue devuelta.": "Confirme que você verificou o banco e que a transferência não saiu ou foi devolvida.",
+  "Esa referencia bancaria ya está registrada en otro retiro. Revisa en el banco que no sea la misma transferencia.": "Essa referência bancária já está registrada em outro saque. Verifique no banco se não é a mesma transferência.",
+  "La tienda tiene un contracargo, disputa o reembolso abierto y el pago no se puede registrar hasta que se resuelva. Si ya hiciste la transferencia, no uses «No se pagó»: el retiro sigue bloqueado y podrás registrarlo después.": "A loja tem um chargeback, disputa ou reembolso aberto e o pagamento não pode ser registrado até que seja resolvido. Se você já fez a transferência, não use «Não foi pago»: o saque continua bloqueado e você poderá registrá-lo depois.",
   "Este retiro ya está aprobado y su pago puede estar en camino, por eso no se puede cancelar desde aquí. Si necesitas detenerlo, escribe a soporte.": "Este saque já foi aprovado e o pagamento pode estar a caminho, por isso não pode ser cancelado por aqui. Se precisar interrompê-lo, fale com o suporte.",
   "Faltan los datos bancarios de tu empresa para hacer el archivo de estos retiros. Complétalos en Admin → Pagos por lote o paga los retiros uno por uno en Solicitudes de retiro.": "Faltam os dados bancários da sua empresa para gerar o arquivo destes saques. Complete-os em Admin → Pagamentos em lote ou pague os saques um por um em Solicitações de saque.",
   "Faltan las claves de MonCash en el servidor.": "Faltam as chaves do MonCash no servidor.",

@@ -257,7 +257,9 @@ export const GUIDES: Guide[] = [
         steps: [
           'La pestaña Comisiones muestra, por vendedor, ventas, comisión del marketplace, neto, saldo disponible y pendiente.',
           'En Liquidaciones aparecen los retiros solicitados. Revisa el destino (método de cobro verificado) y el monto, y pulsa "Aprobar".',
-          'Haz la transferencia desde la banca de la empresa y pulsa "Liquidar" → "Registrar transferencia" con la referencia bancaria. Si no procede, "Cancelar" el retiro.',
+          'Pulsa "Iniciar pago" antes de transferir: el retiro queda bloqueado para la tienda y para los demás administradores, y se muestran los datos del banco.',
+          'Haz la transferencia una sola vez desde la banca de la empresa y pulsa "Liquidar" con la referencia del banco. El retiro queda pagado y la tienda recibe un correo. No se puede deshacer.',
+          'Si la transferencia no salió o el banco la devolvió, revisa la cuenta de la empresa y pulsa "No se pagó": el dinero vuelve al saldo de la tienda.',
           '"Retiros programados" lista las tiendas con retiro automático y el monto de hoy; "Ejecutar ahora" crea la solicitud, que luego apruebas en la lista.',
           '"Pagos a afiliados": envía el dinero de las comisiones disponibles de cada afiliado y registra la referencia.',
           'Historial de pagos guarda todos los payouts realizados.',
@@ -272,7 +274,9 @@ export const GUIDES: Guide[] = [
         steps: [
           'Las pestañas separan los retiros por etapa: Por aprobar, Aprobados sin pagar, Pagados y Rechazados o fallidos. Busca por tienda, número de retiro o referencia.',
           '"Aprobar" confirma que la tienda puede cobrar el monto; todavía no se envía dinero.',
-          'Haz la transferencia desde la banca de la empresa y pulsa "Liquidar" con la referencia del banco. El retiro queda pagado y la tienda recibe un correo. No se puede deshacer.',
+          'Pulsa "Iniciar pago" antes de transferir: el retiro queda bloqueado para la tienda y para los demás administradores, y se muestran los datos del banco.',
+          'Haz la transferencia una sola vez desde la banca de la empresa y pulsa "Liquidar" con la referencia del banco. El retiro queda pagado y la tienda recibe un correo. No se puede deshacer.',
+          'Si la transferencia no salió o el banco la devolvió, revisa la cuenta de la empresa y pulsa "No se pagó": el dinero vuelve al saldo de la tienda.',
           'Si un retiro no procede, pulsa ✕ y escribe el motivo: el dinero vuelve al saldo de la tienda y ella recibe el motivo por correo.',
           'Los retiros que están en un pago por lote se gestionan desde Finanzas → Pagos por lote.',
         ],

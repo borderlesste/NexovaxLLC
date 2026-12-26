@@ -44,12 +44,19 @@ export class PayoutRemindersService {
     for (const p of rows) {
       const { days } = unpaidPayout(p, unpaidAlertDays, now)!;
       const what = `${p.number} · ${p.seller} · ${p.amount} ${p.currency}`;
-      const localized = {
-        es: { title: `Retiro aprobado sin pagar: ${p.number}`, body: `${what}. Lleva ${days} día(s) aprobado. Envía la transferencia y regístrala con «Liquidar».` },
-        en: { title: `Approved payout not paid yet: ${p.number}`, body: `${what}. Approved ${days} day(s) ago. Send the transfer and record it with “Settle”.` },
-        fr: { title: `Versement approuvé non payé : ${p.number}`, body: `${what}. Approuvé il y a ${days} jour(s). Envoyez le virement et enregistrez-le avec « Régler ».` },
-        ht: { title: `Peman apwouve ki poko peye: ${p.number}`, body: `${what}. Li apwouve depi ${days} jou. Voye transfè a epi anrejistre l ak «Regle».` },
-        pt: { title: `Saque aprovado sem pagamento: ${p.number}`, body: `${what}. Aprovado há ${days} dia(s). Envie a transferência e registre-a com «Liquidar».` },
+      // «Iniciar pago» was pressed: the transfer may already be out, so the notice never asks for another one.
+      const localized = p.status === 'PROCESSING' ? {
+        es: { title: `Pago iniciado sin registrar: ${p.number}`, body: `${what}. No hagas otra transferencia: revisa en el banco si salió y regístrala con «Liquidar», o usa «No se pagó».` },
+        en: { title: `Payment started but not recorded: ${p.number}`, body: `${what}. Don’t send another transfer: check with the bank whether it went out and record it with “Settle”, or use “Not paid”.` },
+        fr: { title: `Paiement commencé mais non enregistré : ${p.number}`, body: `${what}. Ne faites pas d’autre virement : vérifiez auprès de la banque s’il est parti et enregistrez-le avec « Régler », ou utilisez « Non payé ».` },
+        ht: { title: `Peman kòmanse men li pa anrejistre: ${p.number}`, body: `${what}. Pa fè yon lòt transfè: verifye nan bank lan si li pati epi anrejistre l ak «Regle», oswa sèvi ak «Li pa peye».` },
+        pt: { title: `Pagamento iniciado sem registro: ${p.number}`, body: `${what}. Não faça outra transferência: verifique no banco se ela saiu e registre-a com «Liquidar», ou use «Não foi pago».` },
+      } : {
+        es: { title: `Retiro aprobado sin pagar: ${p.number}`, body: `${what}. Lleva ${days} día(s) aprobado. Pulsa «Iniciar pago», haz la transferencia y regístrala con «Liquidar».` },
+        en: { title: `Approved payout not paid yet: ${p.number}`, body: `${what}. Approved ${days} day(s) ago. Click “Start payment”, send the transfer and record it with “Settle”.` },
+        fr: { title: `Versement approuvé non payé : ${p.number}`, body: `${what}. Approuvé il y a ${days} jour(s). Cliquez sur « Commencer le paiement », envoyez le virement et enregistrez-le avec « Régler ».` },
+        ht: { title: `Peman apwouve ki poko peye: ${p.number}`, body: `${what}. Li apwouve depi ${days} jou. Peze «Kòmanse peman an», voye transfè a epi anrejistre l ak «Regle».` },
+        pt: { title: `Saque aprovado sem pagamento: ${p.number}`, body: `${what}. Aprovado há ${days} dia(s). Clique em «Iniciar pagamento», envie a transferência e registre-a com «Liquidar».` },
       };
       for (const a of admins)
         await this.notifications.notify(a.id, {

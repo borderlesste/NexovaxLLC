@@ -16,7 +16,7 @@ import { requestLocale } from '../common/i18n-errors';
 import { OrdersService } from '../orders/orders.service';
 import { ShippingService } from '../shipping/shipping.service';
 import { OnboardingDto } from '../seller/seller.controller';
-import type { ProductSuspensionAction, SellerAdminAction } from './admin.service';
+import type { PayoutAction, ProductSuspensionAction, SellerAdminAction } from './admin.service';
 import { TAX_CLASSES, type TaxClass } from '../tax/tax-calc';
 
 export class AttributeOptionDto {
@@ -79,9 +79,11 @@ export class CategoryDto {
   @IsOptional() @IsIn(TAX_CLASSES, { message: 'Categoría fiscal inválida.' }) taxClass?: TaxClass;
 }
 export class PayoutActionDto {
-  @IsIn(['APPROVE', 'MARK_PAID', 'FAIL', 'CANCEL']) action: 'APPROVE' | 'MARK_PAID' | 'FAIL' | 'CANCEL';
+  @IsIn(['APPROVE', 'START', 'MARK_PAID', 'NOT_PAID', 'CANCEL']) action: PayoutAction;
   @IsOptional() @IsPaymentReference() reference?: string;
   @IsOptional() @IsCleanText(0, 300) reason?: string;
+  /** NOT_PAID only: the admin checked with the bank that the transfer didn't go out or came back. */
+  @IsOptional() @IsBoolean() confirmed?: boolean;
 }
 export class TransferDto {
   @IsOptional() @IsPaymentReference() reference?: string;

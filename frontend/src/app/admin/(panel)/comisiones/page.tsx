@@ -30,7 +30,7 @@ export default function CommissionsPage() {
   if (q.isLoading) return <PageLoader />;
   if (queryFailed(q)) return <QueryError q={q} className="" />;
   const d = q.data;
-  const refresh = () => { qc.invalidateQueries({ queryKey: ['admin-commissions'] }); qc.invalidateQueries({ queryKey: ['admin-attention'] }); };
+  const refresh = () => { qc.invalidateQueries({ queryKey: ['admin-attention'] }); return qc.invalidateQueries({ queryKey: ['admin-commissions'] }); };
   const sellers = d.sellers.filter((s: any) => s.name.toLowerCase().includes(search.toLowerCase()));
   const pending = d.payouts.filter((p: any) => ['APPROVAL_REQUIRED', 'REQUESTED', 'APPROVED', 'PROCESSING'].includes(p.status));
   const history = d.payouts.filter((p: any) => !pending.includes(p));
