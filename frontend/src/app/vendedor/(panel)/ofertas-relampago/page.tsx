@@ -6,12 +6,14 @@ import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { cn, fmtDateTime, money } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { useSellerStatsRows } from '@/lib/config';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { ProductImage } from '@/components/shop/product-card';
 import { FlashCountdown } from '@/components/shop/flash-countdown';
 
@@ -58,6 +60,7 @@ export default function FlashDealsPage() {
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [busy, setBusy] = useState(false);
+  const pager = usePager<any>(q.data?.items ?? [], useSellerStatsRows().flashRows);
   const rules = q.data?.rules;
   const refresh = () => qc.invalidateQueries({ queryKey: ['seller-flash-deals'] });
   const openNew = () => {
@@ -93,6 +96,7 @@ export default function FlashDealsPage() {
       });
       toast.success(t('Oferta relámpago creada.'));
       setOpen(false);
+      pager.setPage(1);
       refresh();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -122,19 +126,19 @@ export default function FlashDealsPage() {
         {q.isLoading ? <PageLoader /> : !q.data?.items?.length ? (
           <Empty icon={<Zap />} title={t('Aún no tienes ofertas relámpago')} description={t('Elige un producto, el descuento y cuándo termina.')} />
         ) : (
-          <div className="overflow-x-auto">
+          <PagedArea pager={pager} label="ofertas" className="overflow-x-auto">
             <table className="w-full text-sm" data-flash-table>
-              <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Producto')}</th><th>{t('Descuento')}</th><th>{t('Precio')}</th><th>{t('Vigencia')}</th><th>{t('Estado')}</th><th /></tr></thead>
+              <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Producto')}</th><th className="px-3">{t('Descuento')}</th><th className="px-3">{t('Precio')}</th><th className="px-3">{t('Vigencia')}</th><th className="px-3">{t('Estado')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">
-                {q.data.items.map((d: any) => (
+                {pager.rows.map((d: any) => (
                   <tr key={d.id} data-flash-row={d.state}>
                     <td className="px-5 py-3">
                       <span className="flex items-center gap-3"><ProductImage src={d.imageUrl} alt={d.title} className="size-10 rounded-md object-cover" /><span className="max-w-64 truncate font-semibold">{d.title}</span></span>
                     </td>
-                    <td className="font-semibold">-{d.discountPercent} %</td>
-                    <td className="text-xs">{d.flashPrice && <b className="text-sm">{money(d.flashPrice)}</b>} {d.regularPrice && <span className="text-muted line-through">{money(d.regularPrice)}</span>}</td>
-                    <td className="text-xs text-muted">{fmtDateTime(d.startsAt)} → {fmtDateTime(d.endsAt)}{d.state === 'LIVE' && <span className="mt-1 block"><FlashCountdown endsAt={d.endsAt} compact /></span>}</td>
-                    <td>
+                    <td className="whitespace-nowrap px-3 font-semibold">-{d.discountPercent} %</td>
+                    <td className="whitespace-nowrap px-3 text-xs">{d.flashPrice && <b className="text-sm">{money(d.flashPrice)}</b>} {d.regularPrice && <span className="text-muted line-through">{money(d.regularPrice)}</span>}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-xs text-muted">{fmtDateTime(d.startsAt)}<span className="block">→ {fmtDateTime(d.endsAt)}</span>{d.state === 'LIVE' && <span className="mt-1 block"><FlashCountdown endsAt={d.endsAt} compact /></span>}</td>
+                    <td className="px-3">
                       <Badge tone={FLASH_STATE[d.state]?.[1] ?? 'gray'}>{t(FLASH_STATE[d.state]?.[0] ?? d.state)}</Badge>
                       {d.removalReason && <span className="mt-1 block max-w-56 text-xs text-muted">{d.removalReason}</span>}
                     </td>
@@ -143,7 +147,7 @@ export default function FlashDealsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </PagedArea>
         )}
       </Card>
       {open && (

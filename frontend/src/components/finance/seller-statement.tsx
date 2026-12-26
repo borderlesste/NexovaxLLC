@@ -5,12 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Download, History, Printer } from 'lucide-react';
 import { get } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { usePublicConfig } from '@/lib/config';
+import { usePublicConfig, useSellerStatsRows } from '@/lib/config';
 import { toCsv } from '@/lib/csv';
-import { fmtDate, fmtDateTime, money } from '@/lib/utils';
+import { cn, fmtDate, fmtDateTime, money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
+import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { LogoMark } from '@/components/layout/logo';
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -63,6 +64,7 @@ function parts(r: any, cur: string) {
  * Account statement of a store: every balance movement of a period with opening and closing balances.
  * Used by the store (Vendedor → Finanzas → Estado de cuenta) and by admins (Vendedores → tienda).
  * CSV for spreadsheets; «Imprimir o guardar PDF» prints the statement only (browser PDF).
+ * The screen shows one page of movements; the CSV and the print carry them all.
  */
 export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: string; backHref: string; backLabel: string }) {
   const cfg = usePublicConfig();
@@ -71,6 +73,8 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
   const q = useQuery({ queryKey: ['seller-statement', endpoint, range.from, range.to], queryFn: () => get(`${endpoint}?from=${range.from}&to=${range.to}`) });
   const pickMonth = (ym: string) => { if (!/^\d{4}-\d{2}$/.test(ym)) return; setMonth(ym); setRange(monthRange(ym)); };
   const d = q.data;
+  const pager = usePager<any>(d?.rows ?? [], useSellerStatsRows().statementRows, `${endpoint}|${range.from}|${range.to}`);
+  const firstRow = (pager.page - 1) * pager.pageSize;
   const cur = d?.currency;
   const brand = cfg?.name || 'NEXOVAX';
 
@@ -159,15 +163,16 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
           </section>
 
           {d.rows.length ? (
-            <div className="overflow-x-auto py-4">
+            <div className="py-4">
+              <PagedArea pager={pager} label="movimientos" className="overflow-x-auto">
               <table className="w-full min-w-[640px]">
                 <thead><tr className="text-left text-xs uppercase text-muted">
                   <th className="py-1.5 font-semibold">{t('Fecha')}</th><th className="py-1.5 pl-3 font-semibold">{t('Concepto')}</th>
                   <th className="whitespace-nowrap py-1.5 pl-3 text-right font-semibold">{t('Movimiento')}</th><th className="whitespace-nowrap py-1.5 pl-3 text-right font-semibold">{t('Saldo')}</th>
                 </tr></thead>
                 <tbody>
-                  {d.rows.map((r: any) => (
-                    <tr key={r.entry} className="break-inside-avoid border-t border-line/60 align-top">
+                  {d.rows.map((r: any, i: number) => (
+                    <tr key={r.entry} className={cn('break-inside-avoid border-t border-line/60 align-top', (i < firstRow || i >= firstRow + pager.pageSize) && 'hidden print:table-row')}>
                       <td className="whitespace-nowrap py-2 text-muted">{fmtDate(r.at)}</td>
                       <td className="py-2 pl-3">
                         <p className="font-semibold">{movementLabel(r)}</p>
@@ -183,6 +188,7 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
                   ))}
                 </tbody>
               </table>
+              </PagedArea>
               {d.truncated && <p className="mt-3 text-xs text-amber-700 print:hidden">{t('Se muestran los primeros {a} movimientos. Elige un período más corto para ver el resto.', { a: d.maxRows })}</p>}
             </div>
           ) : <div className="py-6"><Empty title={t('Sin movimientos en este período')} /></div>}

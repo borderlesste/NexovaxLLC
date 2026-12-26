@@ -40,7 +40,7 @@ export function PagedArea({ pager, label, className, children }: { pager: Omit<R
     <>
       <div ref={box} className={className} style={paged && held.key === key && held.height ? { minHeight: held.height } : undefined}>{children}</div>
       {paged && (
-        <div className="@container mt-auto border-t border-line" data-pager={label}>
+        <div className="@container mt-auto border-t border-line print:hidden" data-pager={label}>
           <Pagination compact page={pager.page} pageSize={pager.pageSize} total={pager.total} onPage={go} label={label} />
         </div>
       )}
