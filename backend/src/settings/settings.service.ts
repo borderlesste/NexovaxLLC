@@ -196,12 +196,12 @@ export interface CatalogListingSettings {
   video: ProductVideoSettings;
   /** How the «También te puede interesar» / «Recomendado para ti» strips pick products. */
   recommendations: RecommendationSettings;
-  /** Rows per page of the lists in Vendedor → Estadísticas. */
+  /** Rows per page of the lists in Vendedor → Estadísticas and Vendedor → Inventario. */
   sellerStats: SellerStatsRows;
 }
-export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number }
-export const SELLER_STATS_BOUNDS = { productRows: [5, 50], listRows: [3, 50], opportunityChips: [4, 60] } as const satisfies Record<keyof SellerStatsRows, readonly [number, number]>;
-export const SELLER_STATS_DEFAULTS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12 };
+export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number; inventoryRows: number; movementRows: number }
+export const SELLER_STATS_BOUNDS = { productRows: [5, 50], listRows: [3, 50], opportunityChips: [4, 60], inventoryRows: [5, 50], movementRows: [3, 50] } as const satisfies Record<keyof SellerStatsRows, readonly [number, number]>;
+export const SELLER_STATS_DEFAULTS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12, inventoryRows: 10, movementRows: 6 };
 const SELLER_STATS_KEYS = Object.keys(SELLER_STATS_DEFAULTS) as (keyof SellerStatsRows)[];
 const sellerStatsOk = (k: keyof SellerStatsRows, n: unknown) => Number.isInteger(n) && (n as number) >= SELLER_STATS_BOUNDS[k][0] && (n as number) <= SELLER_STATS_BOUNDS[k][1];
 /** Missing or out-of-range values take the default. */
@@ -212,7 +212,7 @@ export function normalizeSellerStats(v: any): SellerStatsRows {
 export function invalidSellerStats(v: any): string | null {
   if (v == null) return null;
   if (typeof v !== 'object' || Array.isArray(v)) return 'Ajustes de estadísticas del vendedor inválidos.';
-  const names: Record<keyof SellerStatsRows, string> = { productRows: 'Filas en «Por producto»', listRows: 'Filas en las demás listas', opportunityChips: 'Búsquedas en «Oportunidades»' };
+  const names: Record<keyof SellerStatsRows, string> = { productRows: 'Filas en «Por producto»', listRows: 'Filas en las demás listas', opportunityChips: 'Búsquedas en «Oportunidades»', inventoryRows: 'Filas en «Inventario»', movementRows: 'Filas en «Movimientos recientes»' };
   for (const k of SELLER_STATS_KEYS)
     if (v[k] != null && !sellerStatsOk(k, v[k])) return `${names[k]}: debe ser un número entero entre ${SELLER_STATS_BOUNDS[k][0]} y ${SELLER_STATS_BOUNDS[k][1]}.`;
   return null;

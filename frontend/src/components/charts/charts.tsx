@@ -9,7 +9,7 @@ const PALETTE = ['#0a6cf5', '#f5901a', '#8ebbfd', '#fbd09a', '#34d399', '#f87171
 const hourLabel = (d: string) => new Date(d).toLocaleTimeString(getIntlLocale(), { hour: '2-digit', minute: '2-digit' });
 const dayLabel = (d: string) => formatDate(new Date(d + (d.length === 10 ? 'T12:00:00' : '')), { day: '2-digit', month: 'short' });
 
-export function AreaTrend({ data, xKey = 'day', yKey = 'sales', height = 260, currency = true, color = BRAND, hourly = false }: { data: any[]; xKey?: string; yKey?: string; height?: number; currency?: boolean; color?: string; hourly?: boolean }) {
+export function AreaTrend({ data, xKey = 'day', yKey = 'sales', height = 260, currency = true, color = BRAND, hourly = false, name }: { data: any[]; xKey?: string; yKey?: string; /** Pixels, or '100%' inside a box that has its own height. */ height?: number | `${number}%`; /** Name of the figure in the tooltip. */ name?: string; currency?: boolean; color?: string; hourly?: boolean }) {
   const label = hourly ? hourLabel : dayLabel;
   const rows = data.map((d) => ({ ...d, [yKey]: Number(d[yKey]) }));
   return (
@@ -23,9 +23,9 @@ export function AreaTrend({ data, xKey = 'day', yKey = 'sales', height = 260, cu
         </defs>
         <CartesianGrid stroke="#e9eef6" vertical={false} />
         <XAxis dataKey={xKey} tickFormatter={label} tickLine={false} axisLine={false} minTickGap={24} />
-        <YAxis tickFormatter={(v) => (currency ? `${currencySymbol()}${compact(v)}` : compact(v))} tickLine={false} axisLine={false} width={56} />
+        <YAxis tickFormatter={(v) => (currency ? `${currencySymbol()}${compact(v)}` : compact(v))} tickLine={false} axisLine={false} width={56} allowDecimals={currency} />
         <Tooltip formatter={(v: any) => (currency ? money(v) : num(v))} labelFormatter={label} contentStyle={{ borderRadius: 12, border: '1px solid #e3e8f0' }} />
-        <Area type="monotone" dataKey={yKey} stroke={color} strokeWidth={2.5} fill={`url(#g-${yKey})`} dot={false} activeDot={{ r: 5 }} />
+        <Area type="monotone" dataKey={yKey} name={name ?? yKey} stroke={color} strokeWidth={2.5} fill={`url(#g-${yKey})`} dot={false} activeDot={{ r: 5 }} />
       </AreaChart>
     </ResponsiveContainer>
   );

@@ -454,6 +454,8 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   "Ajustes de estadísticas del vendedor inválidos.": ["Invalid seller statistics settings.", "Paramètres de statistiques du vendeur invalides.", "Reglaj estatistik vandè a pa valab."],
   "Filas en «Por producto»": ["Rows in “By product”", "Lignes dans « Par produit »", "Liy nan «Pa pwodwi»"],
   "Filas en las demás listas": ["Rows in the other lists", "Lignes dans les autres listes", "Liy nan lòt lis yo"],
+  "Filas en «Inventario»": ["Rows in “Inventory”", "Lignes dans « Inventaire »", "Liy nan «Envantè»"],
+  "Filas en «Movimientos recientes»": ["Rows in “Recent movements”", "Lignes dans « Mouvements récents »", "Liy nan «Mouvman resan»"],
   "Búsquedas en «Oportunidades»": ["Searches in “Opportunities”", "Recherches dans « Opportunités »", "Rechèch nan «Okazyon»"],
   "Ajustes de recomendaciones inválidos.": ["Invalid recommendation settings.", "Paramètres de recommandations invalides.", "Reglaj rekòmandasyon yo pa valab."],
   "No se puede cambiar la zona horaria del cierre contable mientras haya meses cerrados. Reábrelos primero en Finanzas → Cierre contable, empezando por el último.": ["The accounting close time zone can’t be changed while there are closed months. Reopen them first in Finance → Accounting close, starting with the latest.", "Le fuseau horaire de la clôture comptable ne peut pas être modifié tant que des mois sont clôturés. Rouvrez-les d’abord dans Finances → Clôture comptable, en commençant par le dernier.", "Ou pa ka chanje zòn lè fèmti kontab la toutotan gen mwa ki fèmen. Relouvri yo dabò nan Finans → Fèmti kontab, kòmanse ak dènye a."],

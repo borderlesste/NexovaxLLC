@@ -5930,8 +5930,6 @@
 "sugerencias": "sijesyon",
 "búsquedas": "rechèch",
 "ofertas": "òf",
-"Estadísticas del vendedor": "Estatistik vandè a",
-"Cuántas filas muestra cada tarjeta de Vendedor → Estadísticas antes de pasar de página.": "Konbyen liy chak kat nan Vandè → Estatistik montre anvan ou chanje paj.",
 "Filas en «Por producto»": "Liy nan «Pa pwodwi»",
 "Filas en las demás listas": "Liy nan lòt lis yo",
 "Búsquedas en «Oportunidades»": "Rechèch nan «Okazyon»",
@@ -5941,5 +5939,11 @@
 "Ordenado por nombre, de la A a la Z": "Klase pa non, de A a Z",
 "Ordenado por nombre, de la Z a la A": "Klase pa non, de Z a A",
 "Ningún producto coincide con «{a}»": "Pa gen pwodwi ki koresponn ak «{a}»",
-"Quitar la búsqueda": "Retire rechèch la"
+"Quitar la búsqueda": "Retire rechèch la",
+"Estadísticas e inventario del vendedor": "Estatistik ak envantè vandè a",
+"Cuántas filas muestra cada tarjeta de Vendedor → Estadísticas e Inventario antes de pasar de página.": "Konbyen liy chak kat nan Vandè → Estatistik ak Envantè montre anvan ou chanje paj.",
+"Filas en «Inventario»": "Liy nan «Envantè»",
+"Filas en «Movimientos recientes»": "Liy nan «Mouvman resan»",
+"movimientos": "mouvman",
+"Almacén principal": "Depo prensipal"
 }

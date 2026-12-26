@@ -1,18 +1,21 @@
 'use client';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, ArrowDownRight, ArrowLeftRight, ArrowUpRight, Ban, Box, Download, Layers, MapPin, Search, SlidersHorizontal } from 'lucide-react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, Ban, Box, Download, Layers, MapPin, Search, SlidersHorizontal } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
-import { fmtDateTime, money, num } from '@/lib/utils';
+import { cn, money, num } from '@/lib/utils';
+import { useSellerStatsRows } from '@/lib/config';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
-import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { Dialog, Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
+import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { AreaTrend } from '@/components/charts/charts';
+import { StockMovements } from '@/components/seller/stock-movements';
 import { ProductImage } from '@/components/shop/product-card';
 import { t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
@@ -32,7 +35,8 @@ function Inventory() {
   const qc = useQueryClient();
   const [search, setSearch] = useState(sp.get('search') ?? '');
   const [stock, setStock] = useState('');
-  const q = useQuery({ queryKey: ['inventory', search, stock], queryFn: () => get(`/seller/inventory?search=${encodeURIComponent(search)}&stock=${stock}`) });
+  const q = useQuery({ queryKey: ['inventory', search, stock], queryFn: () => get(`/seller/inventory?search=${encodeURIComponent(search)}&stock=${stock}`), placeholderData: keepPreviousData });
+  const pager = usePager<any>(q.data?.items ?? [], useSellerStatsRows().inventoryRows, `${search.trim()}|${stock}`);
   const [adj, setAdj] = useState<any>(null);
   const [form, setForm] = useState({ mode: 'ADD', quantity: '', reason: 'STOCK_IN', minStock: '' });
   const [busy, setBusy] = useState(false);
@@ -51,15 +55,16 @@ function Inventory() {
       toast.success(t('Inventario actualizado.'));
       setAdj(null);
       qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['inventory-movements'] });
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
     }
   };
-  if (q.isLoading) return <PageLoader />;
+  if (q.isError && !q.data) return <ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} />;
+  if (!q.data) return <PageLoader />;
   const d = q.data;
-  const MV: Record<string, [string, any, string]> = { STOCK_IN: [t('Ingreso'), ArrowUpRight, 'text-emerald-700 bg-emerald-50'], SALE_COMMIT: [t('Salida'), ArrowDownRight, 'text-red-600 bg-red-50'], DAMAGE: [t('Daño'), ArrowDownRight, 'text-red-600 bg-red-50'], LOSS: [t('Pérdida'), ArrowDownRight, 'text-red-600 bg-red-50'], MANUAL_ADJUSTMENT: [t('Ajuste'), ArrowLeftRight, 'text-brand-700 bg-brand-50'], RETURN_RESTOCK: [t('Devolución'), ArrowUpRight, 'text-emerald-700 bg-emerald-50'], CYCLE_COUNT_CORRECTION: [t('Ajuste'), ArrowLeftRight, 'text-brand-700 bg-brand-50'], SYSTEM_CORRECTION: [t('Ajuste'), ArrowLeftRight, 'text-brand-700 bg-brand-50'], TRANSFER_IN: [t('Traslado'), ArrowUpRight, 'text-emerald-700 bg-emerald-50'], TRANSFER_OUT: [t('Traslado'), ArrowDownRight, 'text-red-600 bg-red-50'] };
   return (
     <>
       <PageHeader crumbs={[{ label: t('Mi tienda') }, { label: t('Inventario') }]} title={t('Inventario')} description={t('Gestiona el stock de tus productos y variantes, controla niveles mínimos y movimientos de inventario.')}
@@ -76,44 +81,34 @@ function Inventory() {
           <Select value={stock} onChange={(e) => setStock(e.target.value)} className="w-48"><option value="">{t('Existencia: Todos')}</option><option value="OK">{t('En stock')}</option><option value="LOW">{t('Bajo stock')}</option><option value="OUT">{t('Sin stock')}</option></Select>
         </div>
         {!d.items.length ? <Empty icon={<Box />} title={t('Sin productos en inventario')} /> : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[860px] text-sm">
-              <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Producto / Variante')}</th><th>{t('SKU')}</th><th>{t('Stock actual')}</th><th>{t('Reservado')}</th><th>{t('Stock mínimo')}</th><th>{t('Estado')}</th><th>{t('Ubicación')}</th><th className="pr-5 text-right">{t('Acciones')}</th></tr></thead>
+          <PagedArea pager={pager} label="variantes" className={cn('overflow-x-auto transition-opacity', q.isPlaceholderData && 'opacity-60')}>
+            <table className="w-full min-w-[920px] text-sm [&_:is(th,td):not(:first-child)]:px-2.5 [&_:is(th,td):last-child]:pr-5!" data-inventory-table>
+              <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Producto / Variante')}</th><th>{t('SKU')}</th><th>{t('Stock actual')}</th><th>{t('Reservado')}</th><th>{t('Stock mínimo')}</th><th>{t('Estado')}</th><th>{t('Ubicación')}</th><th className="text-right">{t('Acciones')}</th></tr></thead>
               <tbody className="divide-y divide-line">
-                {d.items.map((i: any) => (
+                {pager.rows.map((i) => (
                   <tr key={i.variantId}>
-                    <td className="px-5 py-3"><div className="flex items-center gap-3"><ProductImage src={i.imageUrl} alt={i.title} className="size-11 rounded-lg bg-surface" /><span><b className="line-clamp-1">{i.title}</b><span className="text-xs text-muted">{i.variantTitle ?? t('Única')}</span></span></div></td>
-                    <td><span className="rounded-md border border-line px-2 py-1 font-mono text-xs">{i.sku}</span></td>
+                    <td className="w-full max-w-0 py-3 pl-5 pr-2.5"><div className="flex items-center gap-3"><ProductImage src={i.imageUrl} alt={i.title} className="size-11 shrink-0 rounded-lg bg-surface" /><span className="min-w-0"><b className="line-clamp-2" title={i.title}>{i.title}</b><span className="text-xs text-muted">{i.variantTitle ?? t('Única')}</span></span></div></td>
+                    <td><span className="whitespace-nowrap rounded-md border border-line px-2 py-1 font-mono text-xs">{i.sku}</span></td>
                     <td><span className={`rounded-md px-2 py-1 text-xs font-bold ${i.state === 'OUT' ? 'bg-red-50 text-red-600' : i.state === 'LOW' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700'}`}>{num(i.onHand)}</span></td>
                     <td>{num(i.reserved)}</td>
                     <td>{num(i.minStock)}</td>
                     <td><StatusBadge status={i.state} /></td>
-                    <td className="text-muted"><span className="flex items-center gap-1"><MapPin className="size-4" /> {i.location}</span></td>
-                    <td className="pr-5 text-right"><Button size="sm" variant="secondary" onClick={() => open(i)}><SlidersHorizontal /> {t('Ajustar')}</Button></td>
+                    <td className="text-xs text-muted"><span className="flex items-center gap-1"><MapPin className="size-4 shrink-0" /> {t(i.location)}</span></td>
+                    <td className="text-right"><Button size="sm" variant="secondary" onClick={() => open(i)}><SlidersHorizontal /> {t('Ajustar')}</Button></td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </PagedArea>
         )}
       </Card>
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Card><CardHeader title={t('Tendencia de stock')} subtitle={t('Evolución del stock total de tus SKUs (30 días)')} /><div className="p-4"><AreaTrend data={d.trend} yKey="stock" currency={false} /></div></Card>
-        <Card>
-          <CardHeader title={t('Movimientos recientes')} subtitle={t('Últimos ajustes y cambios de inventario')} />
-          {d.movements.length ? (
-            <table className="w-full text-sm"><thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Movimiento')}</th><th>{t('Producto / Variante')}</th><th>{t('Cantidad')}</th><th>{t('Fecha')}</th></tr></thead>
-              <tbody className="divide-y divide-line">
-                {d.movements.map((m: any) => {
-                  const [label, Icon, cls] = MV[m.movement_type] ?? [m.movement_type, ArrowLeftRight, 'text-muted bg-surface'];
-                  return (
-                    <tr key={m.id}><td className="px-5 py-2.5"><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${cls}`}><Icon className="size-3.5" /> {label}</span></td>
-                      <td className="truncate">{m.title}{m.variant_title ? ` - ${m.variant_title}` : ''}</td><td className={`font-bold ${m.delta > 0 ? 'text-emerald-700' : 'text-red-600'}`}>{m.delta > 0 ? '+' : ''}{num(m.delta)}</td><td className="text-muted">{fmtDateTime(m.created_at)}</td></tr>
-                  );
-                })}
-              </tbody></table>
-          ) : <Empty title={t('Sin movimientos')} />}
+        <Card className="flex min-w-0 flex-col" data-stock-trend>
+          <CardHeader title={t('Tendencia de stock')} subtitle={t('Evolución del stock total de tus SKUs (30 días)')} />
+          {/* The chart takes the height of the card beside it, so no empty space is left under it. */}
+          <div className="relative min-h-72 flex-1"><div className="absolute inset-4"><AreaTrend data={d.trend} yKey="stock" name={t('Stock')} currency={false} height="100%" /></div></div>
         </Card>
+        <StockMovements latest={d.movements} />
       </div>
       <Dialog open={!!adj} onOpenChange={(o) => !o && setAdj(null)} title={t('Ajustar inventario')} description={adj ? `${adj.title} · ${adj.sku} · ${t('actual {a} (reservado {b})', { a: num(adj.onHand), b: num(adj.reserved) })}` : ''}
         footer={<><Button variant="secondary" onClick={() => setAdj(null)}>{t('Cancelar')}</Button><Button onClick={save} loading={busy}>{t('Guardar ajuste')}</Button></>}>

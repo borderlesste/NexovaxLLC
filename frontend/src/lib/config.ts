@@ -2,9 +2,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { get } from './api';
 
-export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number }
+export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number; inventoryRows: number; movementRows: number }
 /** Used until the API sends the values of Admin → Configuración → General → Catálogo. */
-export const SELLER_STATS_ROWS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12 };
+export const SELLER_STATS_ROWS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12, inventoryRows: 10, movementRows: 6 };
 
 export interface PublicConfig {
   name: string;
@@ -32,7 +32,7 @@ export interface PublicConfig {
   /** Seller photos are converted to WebP and scaled down in the browser before upload. */
   imageCompression?: { enabled: boolean; maxSide: number; quality: number };
   productVideo?: { enabled: boolean; maxSeconds: number; maxMb: number };
-  /** Rows per page of the lists in Vendedor → Estadísticas. */
+  /** Rows per page of the lists in Vendedor → Estadísticas and Vendedor → Inventario. */
   sellerStats?: SellerStatsRows;
   /** Maintenance mode: only administrators can use the site. */
   maintenance?: boolean;

@@ -481,6 +481,11 @@ export class SellerController {
     return this.seller.inventory(this.sid(user, h, 'PRODUCTS'), { search: q.search, stock: q.stock, categoryId: q.categoryId });
   }
 
+  @Get('inventory/movements')
+  inventoryMovements(@CurrentUser() user: RequestUser, @Query('page') page?: string, @Headers('x-seller-id') h?: string) {
+    return this.seller.inventoryMovements(this.sid(user, h, 'PRODUCTS'), page);
+  }
+
   @Post('inventory/adjust')
   async adjust(@CurrentUser() user: RequestUser, @Body() dto: AdjustDto, @Headers('x-seller-id') h?: string) {
     const r = await this.seller.adjustStock(user, this.sid(user, h, 'PRODUCTS'), dto);

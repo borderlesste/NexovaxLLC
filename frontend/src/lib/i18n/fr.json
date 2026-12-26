@@ -5930,8 +5930,6 @@
 "sugerencias": "suggestions",
 "búsquedas": "recherches",
 "ofertas": "offres",
-"Estadísticas del vendedor": "Statistiques du vendeur",
-"Cuántas filas muestra cada tarjeta de Vendedor → Estadísticas antes de pasar de página.": "Nombre de lignes affichées par chaque carte de Vendeur → Statistiques avant de changer de page.",
 "Filas en «Por producto»": "Lignes dans « Par produit »",
 "Filas en las demás listas": "Lignes dans les autres listes",
 "Búsquedas en «Oportunidades»": "Recherches dans « Opportunités »",
@@ -5941,5 +5939,11 @@
 "Ordenado por nombre, de la A a la Z": "Trié par nom, de A à Z",
 "Ordenado por nombre, de la Z a la A": "Trié par nom, de Z à A",
 "Ningún producto coincide con «{a}»": "Aucun produit ne correspond à « {a} »",
-"Quitar la búsqueda": "Effacer la recherche"
+"Quitar la búsqueda": "Effacer la recherche",
+"Estadísticas e inventario del vendedor": "Statistiques et inventaire du vendeur",
+"Cuántas filas muestra cada tarjeta de Vendedor → Estadísticas e Inventario antes de pasar de página.": "Nombre de lignes affichées par chaque carte de Vendeur → Statistiques et Inventaire avant de changer de page.",
+"Filas en «Inventario»": "Lignes dans « Inventaire »",
+"Filas en «Movimientos recientes»": "Lignes dans « Mouvements récents »",
+"movimientos": "mouvements",
+"Almacén principal": "Entrepôt principal"
 }

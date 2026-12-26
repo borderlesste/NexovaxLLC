@@ -876,6 +876,8 @@ export const PT: Record<string, string> = {
   "Ajustes de estadísticas del vendedor inválidos.": "Ajustes de estatísticas do vendedor inválidos.",
   "Filas en «Por producto»": "Linhas em «Por produto»",
   "Filas en las demás listas": "Linhas nas outras listas",
+  "Filas en «Inventario»": "Linhas em «Estoque»",
+  "Filas en «Movimientos recientes»": "Linhas em «Movimentações recentes»",
   "Búsquedas en «Oportunidades»": "Buscas em «Oportunidades»",
   "Ajustes de recomendaciones inválidos.": "Ajustes de recomendações inválidos.",
   "No se puede cambiar la zona horaria del cierre contable mientras haya meses cerrados. Reábrelos primero en Finanzas → Cierre contable, empezando por el último.": "Não é possível alterar o fuso horário do fechamento contábil enquanto houver meses fechados. Reabra-os primeiro em Finanças → Fechamento contábil, começando pelo último.",

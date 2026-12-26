@@ -1242,20 +1242,36 @@ export class SellerService {
     if (q.stock === 'LOW') items = items.filter((i) => i.state === 'LOW');
     if (q.stock === 'OUT') items = items.filter((i) => i.state === 'OUT');
     if (q.stock === 'OK') items = items.filter((i) => i.state === 'OK');
-    const movements = await this.db.many(
-      `select m.id, m.movement_type, m.quantity_delta_on_hand::int as delta, m.occurred_at as created_at, v.sku, p.title, v.title as variant_title
-         from public.inventory_movements m join public.inventory_items ii on ii.id = m.inventory_item_id
-         join public.product_variants v on v.id = ii.variant_id join public.products p on p.id = v.product_id
-        where m.seller_id = $1 and m.quantity_delta_on_hand <> 0 order by m.occurred_at desc limit 12`,
-      [sellerId],
-    ).catch(() => []);
+    const movements = (await this.inventoryMovements(sellerId, 1).catch(() => null))?.items ?? [];
+    // Same SKUs as the table and the summary cards, so the last day of the chart equals the stock on
+    // screen (units of archived products or removed variants used to stay in the line forever).
     const trend = await this.db.many(
-      `select d::date as day, coalesce((select sum(m.quantity_delta_on_hand) from public.inventory_movements m
+      `select d::date as day, coalesce((select sum(m.quantity_delta_on_hand)
+                from public.inventory_movements m join public.inventory_items ii on ii.id = m.inventory_item_id and ii.status = 'ACTIVE'
+                join public.product_variants v on v.id = ii.variant_id and v.status = 'ACTIVE'
+                join public.products p on p.id = v.product_id and p.status <> 'ARCHIVED'
                 where m.seller_id = $1 and m.occurred_at::date <= d::date), 0)::int as stock
          from generate_series(current_date - 29, current_date, interval '1 day') d order by d`,
       [sellerId],
     ).catch(() => []);
     return { summary, items, movements, trend };
+  }
+
+  /** Stock movements of the store, newest first. The page is clamped to the last one; rows per page come from the admin setting. */
+  async inventoryMovements(sellerId: string, page: unknown) {
+    const pageSize = (await this.settings.get('catalog.listing')).sellerStats.movementRows;
+    const total = (await this.db.one<{ n: number }>(
+      `select count(*)::int as n from public.inventory_movements m where m.seller_id = $1 and m.quantity_delta_on_hand <> 0`, [sellerId]))?.n ?? 0;
+    const current = Math.min(Math.max(Math.trunc(Number(page)) || 1, 1), Math.max(1, Math.ceil(total / pageSize)));
+    const items = await this.db.many(
+      `select m.id, m.movement_type, m.quantity_delta_on_hand::int as delta, m.occurred_at as created_at, v.sku, p.title, v.title as variant_title
+         from public.inventory_movements m join public.inventory_items ii on ii.id = m.inventory_item_id
+         join public.product_variants v on v.id = ii.variant_id join public.products p on p.id = v.product_id
+        where m.seller_id = $1 and m.quantity_delta_on_hand <> 0
+        order by m.occurred_at desc, m.id desc limit $2 offset $3`,
+      [sellerId, pageSize, (current - 1) * pageSize],
+    );
+    return { items, total, page: current, pageSize };
   }
 
   async adjustStock(user: RequestUser, sellerId: string, input: { variantId: string; mode: 'SET' | 'ADD' | 'REMOVE'; quantity: number; reason?: string; minStock?: number; requestId?: string }) {
