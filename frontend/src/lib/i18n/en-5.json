@@ -3459,5 +3459,18 @@
 "Solicitado el {a}": "Requested on {a}",
 "Sí, cancelar el retiro": "Yes, cancel the payout",
 "{a} retiros aprobados esperan la transferencia.": "{a} approved payouts are waiting for the transfer.",
-"¿Cancelar el retiro {a}?": "Cancel payout {a}?"
+"¿Cancelar el retiro {a}?": "Cancel payout {a}?",
+"Dinero para retirar": "Money to withdraw",
+"No pudimos cargar tu dinero para retirar.": "We couldn’t load your money to withdraw.",
+"Ya puedes solicitarlo": "You can request it now",
+"Te faltan {a}": "{a} to go",
+"Mínimo: {a}": "Minimum: {a}",
+"Pendiente de aprobación": "Pending approval",
+"Aprobado, pendiente de pago": "Approved, awaiting payment",
+"Transferencia en proceso": "Transfer in progress",
+"En distintas etapas": "At different stages",
+"Retiro en curso": "Payout in progress",
+"{a} retiros en curso": "{a} payouts in progress",
+"Ver retiro": "View payout",
+"Ver finanzas": "View finances"
 }

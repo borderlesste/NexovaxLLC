@@ -6120,5 +6120,18 @@
 "Solicitado el {a}": "Mande nan dat {a}",
 "Sí, cancelar el retiro": "Wi, anile peman an",
 "{a} retiros aprobados esperan la transferencia.": "{a} peman apwouve ap tann transfè a.",
-"¿Cancelar el retiro {a}?": "Anile peman {a}?"
+"¿Cancelar el retiro {a}?": "Anile peman {a}?",
+"Dinero para retirar": "Lajan pou retire",
+"No pudimos cargar tu dinero para retirar.": "Nou pa t ka chaje lajan ou gen pou retire a.",
+"Ya puedes solicitarlo": "Ou ka mande l kounye a",
+"Te faltan {a}": "Ou manke {a}",
+"Mínimo: {a}": "Minimòm: {a}",
+"Pendiente de aprobación": "Ap tann apwobasyon",
+"Aprobado, pendiente de pago": "Apwouve, ap tann peman",
+"Transferencia en proceso": "Transfè a ap fèt",
+"En distintas etapas": "Nan diferan etap",
+"Retiro en curso": "Peman ap fèt",
+"{a} retiros en curso": "{a} peman ap fèt",
+"Ver retiro": "Wè peman an",
+"Ver finanzas": "Wè finans yo"
 }

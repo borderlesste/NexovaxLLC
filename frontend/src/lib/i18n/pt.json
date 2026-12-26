@@ -6119,5 +6119,18 @@
 "Solicitado el {a}": "Solicitado em {a}",
 "Sí, cancelar el retiro": "Sim, cancelar o saque",
 "{a} retiros aprobados esperan la transferencia.": "{a} saques aprovados aguardam a transferência.",
-"¿Cancelar el retiro {a}?": "Cancelar o saque {a}?"
+"¿Cancelar el retiro {a}?": "Cancelar o saque {a}?",
+"Dinero para retirar": "Dinheiro para sacar",
+"No pudimos cargar tu dinero para retirar.": "Não foi possível carregar seu dinheiro para sacar.",
+"Ya puedes solicitarlo": "Você já pode solicitar",
+"Te faltan {a}": "Faltam {a}",
+"Mínimo: {a}": "Mínimo: {a}",
+"Pendiente de aprobación": "Aguardando aprovação",
+"Aprobado, pendiente de pago": "Aprovado, falta pagar",
+"Transferencia en proceso": "Transferência em andamento",
+"En distintas etapas": "Em etapas diferentes",
+"Retiro en curso": "Saque em andamento",
+"{a} retiros en curso": "{a} saques em andamento",
+"Ver retiro": "Ver saque",
+"Ver finanzas": "Ver finanças"
 }

@@ -2,11 +2,13 @@
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { t } from '@/lib/i18n';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Box, Building2, Clock, Coins, FileText, Landmark, Percent, ShieldCheck, ShoppingCart, SlidersHorizontal, Undo2, Wallet, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
+import { sellerWithdrawal } from '@/lib/seller-withdrawal';
 import { cn, fmtDate, fmtDateTime, money, uid } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
@@ -51,6 +53,19 @@ export default function SellerFinancePage() {
       qc.invalidateQueries({ queryKey: ['seller-finance'] });
     },
   });
+  // «Solicitar retiro» on the dashboard comes here with the request open, unless something else goes first (tax form, minimum).
+  const asked = useSearchParams().get('solicitar') === '1';
+  const ready = !!q.data && accounts.isFetched && tax.isFetched;
+  useEffect(() => {
+    if (!asked || !ready) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    const w = sellerWithdrawal(q.data);
+    if (!w.canRequest || tax.data?.canWithdraw === false) return;
+    const account = (accounts.data ?? []).find((a: any) => a.verificationStatus === 'VERIFIED' && a.status === 'ACTIVE' && (a.metadata?.currency ?? q.data.currency) === q.data.currency);
+    setF({ accountId: account?.id ?? '', amount: String(w.withdrawable) });
+    setOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when everything it needs has arrived
+  }, [asked, ready]);
   if (q.isLoading) return <PageLoader />;
   if (queryFailed(q)) return <QueryError q={q} />;
   const d = q.data;
@@ -61,10 +76,7 @@ export default function SellerFinancePage() {
   const withdrawable = cur === d.currency && reserve ? reserve.withdrawable : available;
   // Money already asked for left the available balance: shown apart so it does not look lost.
   const openPayouts: any[] = d.openPayouts ?? [];
-  const inPayout = openPayouts.reduce((a, p) => a + Number(p.amount), 0);
-  const canWithdraw = Number(reserve ? reserve.withdrawable : d.balances.available);
-  const minimum = Number(d.payoutPolicy?.minimum ?? 0);
-  const canRequest = canWithdraw > 0 && canWithdraw >= minimum;
+  const { inProgress: inPayout, withdrawable: canWithdraw, minimum, canRequest } = sellerWithdrawal(d);
   const whyNot = canRequest ? null : minimum > 0
     ? t('Ahora puedes retirar {a} y el mínimo por retiro es {b}: podrás solicitar otro cuando llegues a esa cantidad.', { a: money(canWithdraw, d.currency), b: money(minimum, d.currency) })
     : t('Ahora no tienes saldo para retirar.');
@@ -103,7 +115,7 @@ export default function SellerFinancePage() {
     <>
       <PageHeader crumbs={[{ label: t('Mi tienda') }, { label: t('Finanzas') }]} title={t('Finanzas de mi tienda')} description={breakdown ? t('Consulta tus ventas, ganancias, comisiones y retiros.') : t('Consulta tus ventas, ganancias y retiros.')}
         actions={<><Button variant="secondary" asChild><Link href="/vendedor/finanzas/datos-fiscales">{t('Datos fiscales')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/finanzas/estado-de-cuenta"><FileText /> {t('Estado de cuenta')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/finanzas/facturas">{t('Facturas de comisión')}</Link></Button><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option><option value={365}>{t('Último año')}</option></Select>
-          <Button onClick={() => { setF({ accountId: verified[0]?.id ?? '', amount: String(Number(reserve ? reserve.withdrawable : d.balances.available)) }); setOpen(true); }} disabled={!canRequest}><Landmark /> {t('Solicitar retiro')}</Button></>} />
+          <Button onClick={() => { setF({ accountId: verified[0]?.id ?? '', amount: String(canWithdraw) }); setOpen(true); }} disabled={!canRequest}><Landmark /> {t('Solicitar retiro')}</Button></>} />
       {tax.data && !tax.data.canWithdraw && (
         <Card className="mb-5 border-amber-200 bg-amber-50 p-5 text-sm" data-tax-form-required>
           <div className="flex flex-wrap items-start gap-3">

@@ -139,7 +139,7 @@ export function DashboardShell({ title, subtitle, nav, children, footer }: { tit
   );
 }
 
-export function PageHeader({ crumbs, title, description, actions }: { crumbs?: { label: string; href?: string }[]; title: string; description?: string; actions?: React.ReactNode }) {
+export function PageHeader({ crumbs, title, description, actions, actionsClassName }: { crumbs?: { label: string; href?: string }[]; title: string; description?: string; actions?: React.ReactNode; actionsClassName?: string }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
@@ -156,7 +156,7 @@ export function PageHeader({ crumbs, title, description, actions }: { crumbs?: {
         <h1 className="break-words text-2xl font-extrabold leading-tight tracking-tight sm:text-[28px]">{t(title)}</h1>
         {description && <p className="mt-1 text-sm text-muted">{t(description)}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className={cn('flex flex-wrap gap-2', actionsClassName)}>{actions}</div>}
     </div>
   );
 }

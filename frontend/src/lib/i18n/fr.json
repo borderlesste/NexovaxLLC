@@ -6120,5 +6120,18 @@
 "Solicitado el {a}": "Demandé le {a}",
 "Sí, cancelar el retiro": "Oui, annuler le versement",
 "{a} retiros aprobados esperan la transferencia.": "{a} versements approuvés attendent le virement.",
-"¿Cancelar el retiro {a}?": "Annuler le versement {a} ?"
+"¿Cancelar el retiro {a}?": "Annuler le versement {a} ?",
+"Dinero para retirar": "Argent à retirer",
+"No pudimos cargar tu dinero para retirar.": "Nous n’avons pas pu charger votre argent à retirer.",
+"Ya puedes solicitarlo": "Disponible maintenant",
+"Te faltan {a}": "Il vous manque {a}",
+"Mínimo: {a}": "Minimum : {a}",
+"Pendiente de aprobación": "En attente d’approbation",
+"Aprobado, pendiente de pago": "Approuvé, à payer",
+"Transferencia en proceso": "Virement en cours",
+"En distintas etapas": "À différentes étapes",
+"Retiro en curso": "Versement en cours",
+"{a} retiros en curso": "{a} versements en cours",
+"Ver retiro": "Voir le versement",
+"Ver finanzas": "Voir les finances"
 }

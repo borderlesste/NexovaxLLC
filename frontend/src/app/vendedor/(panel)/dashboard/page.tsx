@@ -1,19 +1,18 @@
 'use client';
-import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Box, CreditCard, Plus, ShoppingCart, Truck } from 'lucide-react';
+import { Box, CreditCard, ShoppingCart, Truck } from 'lucide-react';
 import { errorMessage, get } from '@/lib/api';
 import { money } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/input';
 import { ErrorBox, PageLoader } from '@/components/ui/misc';
 import { AreaTrend, Donut } from '@/components/charts/charts';
 import { useAuth } from '@/lib/auth';
 import { RecentActivity, StockWatch } from '@/components/seller/dashboard-lists';
 import { SellerSetupGuide } from '@/components/seller/setup-guide';
+import { WithdrawalCard } from '@/components/seller/withdrawal-card';
 import { t } from '@/lib/i18n';
 
 const MIX: Record<string, string> = { DELIVERED: 'Entregados', FULFILLED: 'Preparando', PARTIALLY_FULFILLED: 'Preparando', UNFULFILLED: 'Pendientes', SHIPPED: 'Enviados', PARTIALLY_SHIPPED: 'Enviados', PARTIALLY_DELIVERED: 'Enviados' };
@@ -32,7 +31,11 @@ export default function SellerDashboard() {
   return (
     <>
       <PageHeader crumbs={[{ label: t('Mi tienda') }, { label: t('Dashboard') }]} title={t('Dashboard')} description={t('Bienvenido a {a}. Este es el resumen de tu tienda.', { a: store.data?.displayName ?? t('tu tienda') })}
-        actions={<><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option></Select><Button asChild><Link href="/vendedor/productos/nuevo"><Plus /> {t('Agregar producto')}</Link></Button></>} />
+        actionsClassName="w-full sm:w-auto sm:items-end sm:gap-4"
+        actions={<>
+          <Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-full sm:w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option></Select>
+          <WithdrawalCard className="w-full sm:w-[366px]" />
+        </>} />
       <SellerSetupGuide />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={t('Ventas de mi tienda')} value={money(d.kpis.sales, d.currency)} icon={<CreditCard />} change={d.kpis.salesChange} hint={t('vs. período anterior')} />
@@ -41,9 +44,10 @@ export default function SellerDashboard() {
         <StatCard label={t('Pedidos por atender')} value={d.kpis.pendingOrders} icon={<Truck />} tone={d.kpis.pendingOrders ? 'amber' : 'brand'} hint={t('preparar o despachar')} />
       </div>
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card>
+        <Card className="flex flex-col">
           <CardHeader title={t('Ventas de mi tienda')} subtitle={t('Comportamiento durante el período')} />
-          <div className="p-4"><AreaTrend data={d.series} /></div>
+          {/* The chart takes the height «Mis pedidos» gives to the row. */}
+          <div className="relative min-h-72 flex-1"><div className="absolute inset-4"><AreaTrend data={d.series} height="100%" /></div></div>
         </Card>
         <Card>
           <CardHeader title={t('Mis pedidos')} subtitle={t('Resumen de pedidos de la tienda')} />
