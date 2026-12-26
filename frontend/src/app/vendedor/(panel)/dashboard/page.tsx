@@ -2,18 +2,17 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Box, Check, CreditCard, Package, Plus, ShoppingCart, TrendingUp, Truck } from 'lucide-react';
+import { Box, CreditCard, Plus, ShoppingCart, Truck } from 'lucide-react';
 import { errorMessage, get } from '@/lib/api';
-import { money, relative } from '@/lib/utils';
+import { money } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/input';
-import { StatusBadge } from '@/components/ui/badge';
-import { Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
+import { ErrorBox, PageLoader } from '@/components/ui/misc';
 import { AreaTrend, Donut } from '@/components/charts/charts';
-import { ProductImage } from '@/components/shop/product-card';
 import { useAuth } from '@/lib/auth';
+import { RecentActivity, StockWatch } from '@/components/seller/dashboard-lists';
 import { SellerSetupGuide } from '@/components/seller/setup-guide';
 import { t } from '@/lib/i18n';
 
@@ -55,34 +54,8 @@ export default function SellerDashboard() {
         </Card>
       </div>
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card>
-          <CardHeader title={t('Inventario y disponibilidad')} subtitle={t('Productos que requieren seguimiento')} action={<Link href="/vendedor/inventario" className="text-sm font-semibold text-brand-700">{t('Ver inventario →')}</Link>} />
-          {d.lowStock.length ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2">
-              {d.lowStock.map((i: any) => (
-                <div key={i.variantId} className="flex items-center gap-3 border-b border-line px-5 py-4 sm:odd:border-r">
-                  <ProductImage src={i.imageUrl} alt={i.title} className="size-14 shrink-0 rounded-xl bg-surface" />
-                  <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{i.title}</p><p className="truncate text-xs text-muted">{i.variantTitle ? `${i.variantTitle} · ` : ''}{t('Stock disponible:')}{' '}{i.available}</p></div>
-                  <StatusBadge status={i.state} label={i.state === 'OK' ? t('Disponible') : i.state === 'LOW' ? t('Stock bajo') : t('Stock agotado')} />
-                </div>
-              ))}
-            </div>
-          ) : <Empty icon={<Package />} title={t('Aún no tienes productos')} action={<Button asChild size="sm"><Link href="/vendedor/productos/nuevo">{t('Crear producto')}</Link></Button>} />}
-        </Card>
-        <Card>
-          <CardHeader title={t('Actividad reciente')} subtitle={t('Novedades de tu tienda')} />
-          {d.activity.length ? (
-            <ul className="divide-y divide-line">
-              {d.activity.map((a: any, i: number) => (
-                <li key={i} className="flex gap-3 px-5 py-4">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-600">{a.kind === 'ORDER' ? <ShoppingCart className="size-4" /> : a.title.includes('rechazado') ? <AlertTriangle className="size-4" /> : <Check className="size-4" />}</span>
-                  <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{a.title}</p><p className="truncate text-xs text-muted">{a.detail}</p></div>
-                  <span className="shrink-0 text-xs text-muted">{relative(a.at)}</span>
-                </li>
-              ))}
-            </ul>
-          ) : <Empty icon={<TrendingUp />} title={t('Sin actividad todavía')} />}
-        </Card>
+        <StockWatch items={d.lowStock} skus={d.skus} />
+        <RecentActivity latest={d.activity} />
       </div>
       <p className="mt-6 text-right text-xs text-muted">{t('Hola')}{' '}{me?.firstName ?? me?.displayName}{t(', los datos se actualizan en tiempo real.')}</p>
     </>

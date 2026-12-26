@@ -357,6 +357,11 @@ export class SellerController {
     return this.seller.dashboard(this.sid(user, h, 'STATS'), Math.min(Math.max(Number(days) || 30, 7), 365));
   }
 
+  @Get('dashboard/activity')
+  dashboardActivity(@CurrentUser() user: RequestUser, @Query('page') page?: string, @Headers('x-seller-id') h?: string) {
+    return this.seller.dashboardActivity(this.sid(user, h, 'STATS'), page);
+  }
+
   // products
   @Get('products')
   products(@CurrentUser() user: RequestUser, @Query() q: Record<string, string>, @Headers('x-seller-id') h?: string) {

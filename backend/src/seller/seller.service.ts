@@ -1336,7 +1336,7 @@ export class SellerService {
            from public.seller_orders so join public.orders o on o.id = so.order_id
            join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id ${sellerOrderRefunds('so')}
           where so.seller_id = $1 and so.currency_code = $3 and ${soldSellerOrder('so', 'o')}`;
-    const [kpi, prev, series, statusMix, lowStock, activity] = await Promise.all([
+    const [kpi, prev, series, statusMix, inventory, activity] = await Promise.all([
       this.db.one(`${SALES} and ${inWindow('o.placed_at', '$2')}`, [sellerId, days, currency]),
       this.db.one(`${SALES} and ${inPreviousWindow('o.placed_at', '$2')}`, [sellerId, days, currency]),
       this.db.many(
@@ -1353,21 +1353,8 @@ export class SellerService {
         `select so.fulfillment_status as status, count(*)::int as count from public.seller_orders so where so.seller_id = $1 and ${realOrder('so.order_id')} group by 1`,
         [sellerId],
       ),
-      this.inventory(sellerId, {}).then((r) => r.items.sort((a, b) => a.available - b.available).slice(0, 4)),
-      this.db.many(
-        `(select 'ORDER' as kind, 'Nuevo pedido #RD-' || o.public_number as title,
-                 'Compra por ' || coalesce(sofs.customer_total,0)::numeric(20,2)::text as detail, o.placed_at as at
-            from public.seller_orders so join public.orders o on o.id = so.order_id
-            left join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id
-           where so.seller_id = $1 and ${realOrder('o.id')} order by o.placed_at desc limit 5)
-         union all
-         (select 'PRODUCT', case h.to_status when 'ACTIVE' then 'Producto aprobado' when 'REJECTED' then 'Producto rechazado' else 'Producto en revisión' end,
-                 p.title, h.created_at
-            from public.product_status_history h join public.products p on p.id = h.product_id
-           where p.seller_id = $1 and h.to_status in ('ACTIVE','REJECTED','PENDING_REVIEW') order by h.created_at desc limit 5)
-         order by at desc limit 6`,
-        [sellerId],
-      ),
+      this.inventory(sellerId, {}),
+      this.dashboardActivity(sellerId, 1),
     ]);
     const products = await this.db.one(`select count(*) filter (where status='ACTIVE')::int as active from public.products where seller_id = $1`, [sellerId]);
     const pending = await this.db.one(
@@ -1388,9 +1375,37 @@ export class SellerService {
       },
       series,
       statusMix,
-      lowStock,
-      activity,
+      // Everything out of stock or below its minimum, the most urgent first; the page splits it.
+      lowStock: inventory.items.filter((i) => i.state !== 'OK').sort((a, b) => a.available - b.available)
+        .map(({ variantId, productId, title, variantTitle, available, state, imageUrl }) => ({ variantId, productId, title, variantTitle, available, state, imageUrl })),
+      skus: inventory.items.length,
+      activity: activity.items,
     };
+  }
+
+  /** «Actividad reciente»: orders and product reviews of the store, newest first. The page is clamped to the last one; rows per page come from the admin setting. */
+  async dashboardActivity(sellerId: string, page: unknown) {
+    const pageSize = (await this.settings.get('catalog.listing')).sellerStats.dashboardActivityRows;
+    const ORDERS = `from public.seller_orders so join public.orders o on o.id = so.order_id
+            left join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id
+           where so.seller_id = $1 and ${realOrder('o.id')}`;
+    const REVIEWS = `from public.product_status_history h join public.products p on p.id = h.product_id
+           where p.seller_id = $1 and h.to_status in ('ACTIVE','REJECTED','PENDING_REVIEW')`;
+    const total = (await this.db.one<{ n: number }>(`select ((select count(*) ${ORDERS}) + (select count(*) ${REVIEWS}))::int as n`, [sellerId]))?.n ?? 0;
+    const current = Math.min(Math.max(Math.trunc(Number(page)) || 1, 1), Math.max(1, Math.ceil(total / pageSize)));
+    const items = await this.db.many(
+      `select * from (
+         select so.id, 'ORDER' as kind, null::text as status, o.public_number::text as number, coalesce(sofs.customer_total,0)::numeric(20,2)::text as amount, so.currency_code as currency,
+                'Nuevo pedido #RD-' || o.public_number as title, 'Compra por ' || coalesce(sofs.customer_total,0)::numeric(20,2)::text as detail, o.placed_at as at
+           ${ORDERS}
+         union all
+         select h.id, 'PRODUCT', h.to_status, null, null, null,
+                case h.to_status when 'ACTIVE' then 'Producto aprobado' when 'REJECTED' then 'Producto rechazado' else 'Producto en revisión' end, p.title, h.created_at
+           ${REVIEWS}) a
+        order by at desc nulls last, id desc limit $2 offset $3`,
+      [sellerId, pageSize, (current - 1) * pageSize],
+    );
+    return { items, total, page: current, pageSize };
   }
 
   // ------------------------------------------------------------------ finance
