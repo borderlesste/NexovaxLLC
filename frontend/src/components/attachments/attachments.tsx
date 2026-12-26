@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { FileText, ImageIcon, Loader2, Paperclip, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, fetchBlobUrl } from '@/lib/api';
@@ -72,20 +73,22 @@ export function AttachmentList({ base, items, className }: { base: string; items
               <PrivateImage src={`${base}/${a.id}`} alt={a.name} className="size-24" />
             </button>
           ) : (
-            <button key={a.id} type="button" onClick={() => open(a)} className="flex max-w-[240px] items-center gap-2 rounded-lg bg-white px-3 py-2 text-left text-xs ring-1 ring-line hover:ring-brand-400" data-attachment="document">
+            <button key={a.id} type="button" onClick={() => open(a)} className="flex max-w-[min(240px,100%)] items-center gap-2 rounded-lg bg-white px-3 py-2 text-left text-xs ring-1 ring-line hover:ring-brand-400" data-attachment="document">
               <FileText className="size-5 shrink-0 text-red-500" />
               <span className="min-w-0"><span className="block truncate font-semibold">{a.name}</span><span className="text-muted">PDF {kb(a.size)}</span></span>
             </button>
           ),
         )}
       </div>
-      {zoom && (
+      {/* In <body>: inside the chat (a CSS container) some browsers would confine it to the message. */}
+      {zoom && createPortal(
         <div className="fixed inset-0 z-[60] grid place-items-center bg-ink/80 p-4" onClick={() => setZoom(null)} role="dialog" aria-label={zoom.name}>
           <button className="absolute right-4 top-4 rounded-full bg-white/90 p-2" aria-label={t('Cerrar')} onClick={() => setZoom(null)}><X className="size-5" /></button>
           <div onClick={(e) => e.stopPropagation()} className="max-h-[90vh] max-w-[90vw] overflow-hidden rounded-xl bg-white">
             <PrivateImage src={`${base}/${zoom.id}`} alt={zoom.name} className="max-h-[90vh] max-w-[90vw] object-contain" />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
