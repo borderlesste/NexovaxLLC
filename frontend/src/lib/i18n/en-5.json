@@ -3321,5 +3321,9 @@
 "Escribe el precio con sus centavos: para poner 80.00, teclea 8000.": "Type the price with its cents: for 80.00, key in 8000.",
 "Mostrando solo:": "Showing only:",
 "un producto": "one product",
-"Ver todo el inventario": "View all inventory"
+"Ver todo el inventario": "View all inventory",
+"Filas en «Mis enlaces»": "Rows in “My links”",
+"Listas de la cuenta del usuario": "Account lists",
+"Cuántas filas muestra Mi cuenta → Enlaces compartidos antes de pasar de página.": "How many rows My account → Shared links shows before moving to another page.",
+"enlaces": "links"
 }

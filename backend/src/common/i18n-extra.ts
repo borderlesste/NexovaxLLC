@@ -460,6 +460,7 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   "Filas en «Estado de cuenta»": ["Rows in “Account statement”", "Lignes dans « Relevé de compte »", "Liy nan «Relve kont»"],
   "Filas en «Inventario y disponibilidad»": ["Rows in “Inventory and availability”", "Lignes dans « Inventaire et disponibilité »", "Liy nan «Envantè ak disponiblite»"],
   "Filas en «Actividad reciente»": ["Rows in “Recent activity”", "Lignes dans « Activité récente »", "Liy nan «Aktivite resan»"],
+  "Filas en «Mis enlaces»": ["Rows in “My links”", "Lignes dans « Mes liens »", "Liy nan «Lyen mwen yo»"],
   "Búsquedas en «Oportunidades»": ["Searches in “Opportunities”", "Recherches dans « Opportunités »", "Rechèch nan «Okazyon»"],
   "Ajustes de recomendaciones inválidos.": ["Invalid recommendation settings.", "Paramètres de recommandations invalides.", "Reglaj rekòmandasyon yo pa valab."],
   "No se puede cambiar la zona horaria del cierre contable mientras haya meses cerrados. Reábrelos primero en Finanzas → Cierre contable, empezando por el último.": ["The accounting close time zone can’t be changed while there are closed months. Reopen them first in Finance → Accounting close, starting with the latest.", "Le fuseau horaire de la clôture comptable ne peut pas être modifié tant que des mois sont clôturés. Rouvrez-les d’abord dans Finances → Clôture comptable, en commençant par le dernier.", "Ou pa ka chanje zòn lè fèmti kontab la toutotan gen mwa ki fèmen. Relouvri yo dabò nan Finans → Fèmti kontab, kòmanse ak dènye a."],

@@ -5982,5 +5982,9 @@
 "Escribe el precio con sus centavos: para poner 80.00, teclea 8000.": "Saisissez le prix avec ses centimes : pour 80.00, tapez 8000.",
 "Mostrando solo:": "Affichage uniquement :",
 "un producto": "un produit",
-"Ver todo el inventario": "Voir tout l’inventaire"
+"Ver todo el inventario": "Voir tout l’inventaire",
+"Filas en «Mis enlaces»": "Lignes dans « Mes liens »",
+"Listas de la cuenta del usuario": "Listes du compte de l’utilisateur",
+"Cuántas filas muestra Mi cuenta → Enlaces compartidos antes de pasar de página.": "Nombre de lignes affichées par Mon compte → Liens partagés avant de changer de page.",
+"enlaces": "liens"
 }

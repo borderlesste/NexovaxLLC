@@ -21,6 +21,11 @@ function General() {
   const numOrBlank = (v: string) => (v === '' || v === '.' ? '' : v.endsWith('.') || !Number.isFinite(Number(v)) ? v : Number(v));
   const setReco = (patch: Record<string, any>) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), recommendations: { ...(s['catalog.listing']?.recommendations ?? {}), ...patch } });
   const setSellerStats = (patch: Record<string, any>) => set('catalog.listing', { ...(s['catalog.listing'] ?? {}), sellerStats: { ...(s['catalog.listing']?.sellerStats ?? {}), ...patch } });
+  const statsRowFields = (rows: [key: string, label: string, min: number, max: number][]) => rows.map(([k, label, a, b]) => (
+    <Field key={k} label={t(label)} hint={t('Por página. Entre {a} y {b}.', { a, b })}>
+      <Input inputMode="numeric" value={String(s['catalog.listing']?.sellerStats?.[k] ?? '')} onChange={(e) => setSellerStats({ [k]: numOrBlank(e.target.value.replace(/[^\d]/g, '')) })} />
+    </Field>
+  ));
   const SYS_ICON: Record<string, any> = { API: Code2, PAYMENTS: CreditCard, STORAGE: Database, MODERATION: Layers, SHIPPING: Truck, EMAIL: Send };
   const allOk = d.system.every((x: any) => x.status === 'Operativo');
   const TONE: Record<string, any> = { Operativo: 'green', 'Modo prueba': 'amber', 'Con retraso': 'amber', 'Con fallas': 'amber', Desactivado: 'gray', 'Sin configurar': 'gray', Caído: 'red' };
@@ -107,11 +112,9 @@ function General() {
               <Input inputMode="numeric" suffix="%" value={String(s['catalog.listing']?.recommendations?.seenPenalty ?? '')} onChange={(e) => setReco({ seenPenalty: numOrBlank(e.target.value.replace(/[^\d]/g, '')) })} />
             </Field>
             <div className="sm:col-span-2 border-t border-line pt-4"><b className="block text-sm">{t('Listas del panel del vendedor')}</b><span className="text-xs text-muted">{t('Cuántas filas muestra cada lista de Vendedor → Dashboard, Estadísticas, Inventario, Ofertas relámpago y Estado de cuenta antes de pasar de página.')}</span></div>
-            {([['productRows', 'Filas en «Por producto»', 5, 50], ['listRows', 'Filas en las demás listas', 3, 50], ['opportunityChips', 'Búsquedas en «Oportunidades»', 4, 60], ['inventoryRows', 'Filas en «Inventario»', 5, 50], ['movementRows', 'Filas en «Movimientos recientes»', 3, 50], ['flashRows', 'Filas en «Ofertas relámpago»', 5, 50], ['statementRows', 'Filas en «Estado de cuenta»', 5, 50], ['dashboardStockRows', 'Filas en «Inventario y disponibilidad»', 5, 50], ['dashboardActivityRows', 'Filas en «Actividad reciente»', 5, 50]] as const).map(([k, label, a, b]) => (
-              <Field key={k} label={t(label)} hint={t('Por página. Entre {a} y {b}.', { a, b })}>
-                <Input inputMode="numeric" value={String(s['catalog.listing']?.sellerStats?.[k] ?? '')} onChange={(e) => setSellerStats({ [k]: numOrBlank(e.target.value.replace(/[^\d]/g, '')) })} />
-              </Field>
-            ))}
+            {statsRowFields([['productRows', 'Filas en «Por producto»', 5, 50], ['listRows', 'Filas en las demás listas', 3, 50], ['opportunityChips', 'Búsquedas en «Oportunidades»', 4, 60], ['inventoryRows', 'Filas en «Inventario»', 5, 50], ['movementRows', 'Filas en «Movimientos recientes»', 3, 50], ['flashRows', 'Filas en «Ofertas relámpago»', 5, 50], ['statementRows', 'Filas en «Estado de cuenta»', 5, 50], ['dashboardStockRows', 'Filas en «Inventario y disponibilidad»', 5, 50], ['dashboardActivityRows', 'Filas en «Actividad reciente»', 5, 50]])}
+            <div className="sm:col-span-2 border-t border-line pt-4"><b className="block text-sm">{t('Listas de la cuenta del usuario')}</b><span className="text-xs text-muted">{t('Cuántas filas muestra Mi cuenta → Enlaces compartidos antes de pasar de página.')}</span></div>
+            {statsRowFields([['sharedLinkRows', 'Filas en «Mis enlaces»', 5, 50]])}
           </div>
         </Card>
         <ProductTranslationEditor value={s['catalog.translation']} onChange={(v) => set('catalog.translation', v)} />

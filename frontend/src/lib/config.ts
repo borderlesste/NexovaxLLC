@@ -2,9 +2,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { get } from './api';
 
-export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number; inventoryRows: number; movementRows: number; flashRows: number; statementRows: number; dashboardStockRows: number; dashboardActivityRows: number }
+export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number; inventoryRows: number; movementRows: number; flashRows: number; statementRows: number; dashboardStockRows: number; dashboardActivityRows: number; sharedLinkRows: number }
 /** Used until the API sends the values of Admin → Configuración → General → Catálogo. */
-export const SELLER_STATS_ROWS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12, inventoryRows: 10, movementRows: 6, flashRows: 10, statementRows: 10, dashboardStockRows: 10, dashboardActivityRows: 10 };
+export const SELLER_STATS_ROWS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12, inventoryRows: 10, movementRows: 6, flashRows: 10, statementRows: 10, dashboardStockRows: 10, dashboardActivityRows: 10, sharedLinkRows: 10 };
 
 export interface PublicConfig {
   name: string;
@@ -32,7 +32,7 @@ export interface PublicConfig {
   /** Seller photos are converted to WebP and scaled down in the browser before upload. */
   imageCompression?: { enabled: boolean; maxSide: number; quality: number };
   productVideo?: { enabled: boolean; maxSeconds: number; maxMb: number };
-  /** Rows per page of the lists in Vendedor → Dashboard, Estadísticas, Inventario, Ofertas relámpago and Estado de cuenta. */
+  /** Rows per page of the lists in Vendedor → Dashboard, Estadísticas, Inventario, Ofertas relámpago and Estado de cuenta, and of /cuenta/enlaces. */
   sellerStats?: SellerStatsRows;
   /** Maintenance mode: only administrators can use the site. */
   maintenance?: boolean;
