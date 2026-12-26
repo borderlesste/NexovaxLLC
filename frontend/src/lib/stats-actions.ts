@@ -10,6 +10,6 @@ export function statsActionHref(action: StatsAction, productId: string): string 
     case 'COUPON': return `/vendedor/cupones?producto=${productId}`;
     case 'PRICE': return editor(productId, 'precio');
     case 'EDIT': return editor(productId, 'publicacion');
-    case 'STOCK': return '/vendedor/inventario';
+    case 'STOCK': return `/vendedor/inventario?producto=${productId}`;
   }
 }

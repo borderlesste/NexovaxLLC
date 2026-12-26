@@ -3309,5 +3309,8 @@
 "Copiar enlace del producto": "Copy product link",
 "No se pudo copiar el enlace.": "The link could not be copied.",
 "Solo los productos publicados pueden tener una oferta relámpago.": "Only published products can have a flash deal.",
-"Escribe el precio con sus centavos: para poner 80.00, teclea 8000.": "Type the price with its cents: for 80.00, key in 8000."
+"Escribe el precio con sus centavos: para poner 80.00, teclea 8000.": "Type the price with its cents: for 80.00, key in 8000.",
+"Mostrando solo:": "Showing only:",
+"un producto": "one product",
+"Ver todo el inventario": "View all inventory"
 }

@@ -37,4 +37,8 @@ describe('buttons of the seller suggestions', () => {
     expect(statsActionHref('PRICE', ID)).toBe(`/vendedor/productos/${ID}/editar?ir=precio`);
     expect(statsActionHref('EDIT', ID)).toBe(`/vendedor/productos/${ID}/editar?ir=publicacion`);
   });
+
+  it('coupon and stock keep the product the seller was looking at', () => {
+    for (const a of ['COUPON', 'STOCK'] as const) expect(new URL(statsActionHref(a, ID), 'http://x').searchParams.get('producto')).toBe(ID);
+  });
 });

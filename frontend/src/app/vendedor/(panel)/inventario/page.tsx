@@ -1,8 +1,8 @@
 'use client';
-import { Suspense, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Ban, Box, Download, Layers, MapPin, Search, SlidersHorizontal } from 'lucide-react';
+import { AlertTriangle, Ban, Box, Download, Layers, MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { cn, money, num } from '@/lib/utils';
@@ -36,7 +36,17 @@ function Inventory() {
   const [search, setSearch] = useState(sp.get('search') ?? '');
   const [stock, setStock] = useState('');
   const q = useQuery({ queryKey: ['inventory', search, stock], queryFn: () => get(`/seller/inventory?search=${encodeURIComponent(search)}&stock=${stock}`), placeholderData: keepPreviousData });
-  const pager = usePager<any>(q.data?.items ?? [], useSellerStatsRows().inventoryRows, `${search.trim()}|${stock}`);
+  // Coming from Estadísticas → «Reponer inventario»: only the variants of that product, until the seller asks for all.
+  const [product, setProduct] = useState(sp.get('producto') ?? '');
+  const items: any[] = (q.data?.items ?? []).filter((i: any) => !product || i.productId === product);
+  const showAll = () => { setProduct(''); window.history.replaceState(null, '', window.location.pathname); };
+  const table = useRef<HTMLDivElement>(null);
+  const ready = !!q.data;
+  useEffect(() => {
+    // On a phone the summary cards fill the screen: go straight to the product.
+    if (ready && sp.get('producto') && window.matchMedia('(max-width: 639px)').matches) table.current?.scrollIntoView({ block: 'start' });
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps -- once, on arrival
+  const pager = usePager<any>(items, useSellerStatsRows().inventoryRows, `${search.trim()}|${stock}|${product}`);
   const [adj, setAdj] = useState<any>(null);
   const [form, setForm] = useState({ mode: 'ADD', quantity: '', reason: 'STOCK_IN', minStock: '' });
   const [busy, setBusy] = useState(false);
@@ -68,7 +78,7 @@ function Inventory() {
   return (
     <>
       <PageHeader crumbs={[{ label: t('Mi tienda') }, { label: t('Inventario') }]} title={t('Inventario')} description={t('Gestiona el stock de tus productos y variantes, controla niveles mínimos y movimientos de inventario.')}
-        actions={<Button variant="secondary" onClick={() => exportCsv(d.items)}><Download /> {t('Exportar')}</Button>} />
+        actions={<Button variant="secondary" onClick={() => exportCsv(items)}><Download /> {t('Exportar')}</Button>} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={t('SKUs activos')} value={num(d.summary.activeSkus)} icon={<Box />} />
         <StatCard label={t('Bajo stock')} value={num(d.summary.low)} icon={<AlertTriangle />} tone="amber" />
@@ -76,11 +86,17 @@ function Inventory() {
         <StatCard label={t('Valor del inventario')} value={money(d.summary.value)} icon={<Layers />} />
       </div>
       <Card className="mt-5">
-        <div className="flex flex-wrap gap-3 p-4">
+        <div ref={table} className="flex scroll-mt-20 flex-wrap gap-3 p-4">
           <Input icon={<Search />} placeholder={t('Buscar por producto, variante o SKU...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" />
           <Select value={stock} onChange={(e) => setStock(e.target.value)} className="w-48"><option value="">{t('Existencia: Todos')}</option><option value="OK">{t('En stock')}</option><option value="LOW">{t('Bajo stock')}</option><option value="OUT">{t('Sin stock')}</option></Select>
         </div>
-        {!d.items.length ? <Empty icon={<Box />} title={t('Sin productos en inventario')} /> : (
+        {product && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-brand-50/60 px-4 py-2.5 text-sm" data-inventory-product>
+            <p className="min-w-0 flex-1 basis-56">{t('Mostrando solo:')} <b className="text-ink">{items[0]?.title ?? t('un producto')}</b></p>
+            <Button size="sm" variant="outline" onClick={showAll}><X /> {t('Ver todo el inventario')}</Button>
+          </div>
+        )}
+        {!items.length ? <Empty icon={<Box />} title={t('Sin productos en inventario')} /> : (
           <PagedArea pager={pager} label="variantes" className={cn('overflow-x-auto transition-opacity', q.isPlaceholderData && 'opacity-60')}>
             <table className="w-full min-w-[920px] text-sm [&_:is(th,td):not(:first-child)]:px-2.5 [&_:is(th,td):last-child]:pr-5!" data-inventory-table>
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Producto / Variante')}</th><th>{t('SKU')}</th><th>{t('Stock actual')}</th><th>{t('Reservado')}</th><th>{t('Stock mínimo')}</th><th>{t('Estado')}</th><th>{t('Ubicación')}</th><th className="text-right">{t('Acciones')}</th></tr></thead>
