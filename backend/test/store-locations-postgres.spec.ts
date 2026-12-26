@@ -288,10 +288,12 @@ withPostgres('several addresses per store in PostgreSQL', () => {
   });
 
   it('migration of the distance: runs twice, keeps a place once and only with both coordinates', async () => {
-    const sql = readFileSync(resolve(__dirname, '../../supabase/migrations/20261227010000_nexovax_pickup_point_distance.sql'), 'utf8');
-    await pool.query(`create table if not exists public.countries (alpha2 varchar(2) primary key); insert into public.countries values ('US') on conflict do nothing;
-      do $$ declare r text; begin foreach r in array array['anon','authenticated','nexovax_api_runtime'] loop
-        begin execute format('create role %I', r); exception when duplicate_object or unique_violation then null; end; end loop; end $$;`);
+    // Roles belong to the whole server, which other suites share: these get names of their own.
+    const roles = ['anon', 'authenticated', 'nexovax_api_runtime'].map((r) => `${r}_sl${process.pid}`);
+    const sql = readFileSync(resolve(__dirname, '../../supabase/migrations/20261227010000_nexovax_pickup_point_distance.sql'), 'utf8')
+      .replace(/\b(anon|authenticated|nexovax_api_runtime)\b/g, (r) => `${r}_sl${process.pid}`);
+    await pool.query(`create table if not exists public.countries (alpha2 varchar(2) primary key); insert into public.countries values ('US') on conflict do nothing`);
+    for (const r of roles) await pool.query(`create role ${r}`);
     await pool.query(sql);
     await pool.query(sql);
     const realFetch = global.fetch;
@@ -308,5 +310,6 @@ withPostgres('several addresses per store in PostgreSQL', () => {
       expect((await one(`select count(*)::int as n from public.nx_geo_coordinates`)).n).toBe(2);
     } finally { global.fetch = realFetch; }
     await expect(pool.query(`insert into public.nx_geo_coordinates (kind, country_code, code, latitude) values ('CITY','US','2',1)`)).rejects.toMatchObject({ code: '23514' });
+    for (const r of roles) await pool.query(`drop owned by ${r}; drop role ${r}`);
   });
 });
