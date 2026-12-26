@@ -9,7 +9,7 @@ import type { TaxRate } from '../tax/tax.service';
 import { lineTax, normalizeTaxClass, shippingTax, TaxClass } from '../tax/tax-calc';
 import { StripeTaxAddress, StripeTaxLine, StripeTaxService } from '../tax/stripe-tax.service';
 import { allocateStock } from '../shipping/store-locations';
-import { STORE_PICKUP } from '../shipping/store-pickup';
+import { isPickupPoint, LOCATION_PICKUP_SQL, pickupPointCode, pickupPointLocation, STORE_PICKUP } from '../shipping/store-pickup';
 import { ORIGIN_COLUMNS, OriginAddress, Parcel, ShippingOption, ShippingService } from '../shipping/shipping.service';
 import { CartService } from '../cart/cart.service';
 import { AppError, badRequest, conflict, notFound } from '../common/errors';
@@ -62,6 +62,10 @@ function shippingUnavailable() {
   return conflict('SHIPPING_OPTION_UNAVAILABLE', 'Una opción de envío ya no está disponible. Revisa los métodos de envío.');
 }
 
+function pickupPointUnavailable() {
+  return conflict('PICKUP_POINT_UNAVAILABLE', 'El punto de retiro que elegiste ya no tiene todo tu pedido. Elige otro punto o un envío.');
+}
+
 function destinationUnavailable() {
   return conflict('DESTINATION_UNAVAILABLE', 'Algunos productos no se envían al país de tu dirección. Quítalos del carrito o elige otra dirección.');
 }
@@ -83,7 +87,7 @@ interface LineCalc {
 }
 
 /** Stock of a variant at each address of its store, as allocateStock reads it. */
-const STOCK_COLUMNS = `ii.variant_id, ii.seller_id, ii.location_id, ii.available_to_sell::int as available, il.ship_from_address_id, il.fulfillment_priority, sfa.country_code as origin_country,
+const STOCK_COLUMNS = `ii.variant_id, ii.seller_id, ii.location_id, ii.available_to_sell::int as available, il.ship_from_address_id, il.fulfillment_priority, sfa.country_code as origin_country, ${LOCATION_PICKUP_SQL('il')} as pickup_enabled,
   exists (select 1 from public.destination_restrictions dr where dr.mode = 'DOMESTIC'
             and ((dr.seller_id = ii.seller_id and dr.product_id is null) or dr.product_id = (select dv.product_id from public.product_variants dv where dv.id = ii.variant_id))) as domestic_only`;
 const stockAt = (row: any) => ({ variantId: row.variant_id as string, locationId: row.location_id as string, country: row.origin_country ?? null, priority: Number(row.fulfillment_priority), available: Number(row.available), row });
@@ -96,7 +100,13 @@ const stockFor = (rows: any[], sellerId: string, destination?: string | null) =>
 
 /** Where the buyer receives the goods of a store when that is not their own address: the store itself, for a store pickup. */
 const pickupPlace = (option: { code: string } | null | undefined, origins: readonly { place: StripeTaxAddress | null }[] | undefined): StripeTaxAddress | null =>
-  option?.code === STORE_PICKUP ? origins?.find((o) => o.place)?.place ?? null : null;
+  option?.code === STORE_PICKUP || isPickupPoint(option?.code) ? origins?.find((o) => o.place)?.place ?? null : null;
+/** Where the goods of a store leave from with the chosen option: the pickup point, or the addresses the system picked. */
+interface Origin { id: string | null; country: string | null; place: StripeTaxAddress | null; parcel: Parcel; options: ShippingOption[] }
+const originsFor = (opt: { origins: Origin[]; points?: ReadonlyMap<string, Origin> } | undefined, code: string | null | undefined): Origin[] => {
+  const point = code ? opt?.points?.get(code) : undefined;
+  return point ? [point] : opt?.origins ?? [];
+};
 const sameTax = (a: TaxRate, b: TaxRate) =>
   a.taxName === b.taxName && a.rate === b.rate && a.reducedRate === b.reducedRate && a.appliesToShipping === b.appliesToShipping && (a.regionCode ?? null) === (b.regionCode ?? null);
 
@@ -266,6 +276,8 @@ export class CheckoutService {
    * A store whose items leave from several warehouses is quoted once per origin: it offers only the
    * methods every origin can ship, priced as the sum of each origin's rate (what the order charges),
    * and no store pickup: the buyer would have to collect one order in several places.
+   * When buyers choose where to collect (setting shipping.pickup), the store's pickup is replaced by one option per
+   * address that has everything (see pickupPoints); `points` holds the origin of each one.
    * Pickup points («Hubs») come last and never by default: a store that ships from one address of the
    * buyer's country may use them, priced on what its products cost after `hub.couponBySeller`.
    */
@@ -284,7 +296,7 @@ export class CheckoutService {
       freeShippingPolicies(this.db, groups.flatMap((group) => group.items.map((item: any) => item.productId))),
     ]);
     type Opts = Awaited<ReturnType<ShippingService['options']>>;
-    const out = new Map<string, Opts & { parcel: Parcel; origins: { id: string | null; country: string | null; place: StripeTaxAddress | null; parcel: Parcel; options: ShippingOption[] }[] }>();
+    const out = new Map<string, Opts & { parcel: Parcel; origins: Origin[]; points?: ReadonlyMap<string, Origin> }>();
     const purchasableDims = dims.filter((d: any) =>
       groups.some((g: any) => g.sellerId === d.seller_id && g.items.some((i: any) => i.purchasable && i.variantId === d.variant_id)),
     );
@@ -344,6 +356,11 @@ export class CheckoutService {
         out.set(g.sellerId, { options, messages, liveRates: list.every((q) => q.res.liveRates), parcel: list[0].parcel, origins });
       }),
     );
+    if ((await this.settings?.get('shipping.pickup'))?.chooseLocation)
+      for (const [sellerId, points] of await this.pickupPoints(purchasableDims, address?.country_code, currency)) {
+        const o = out.get(sellerId);
+        if (o) out.set(sellerId, { ...o, points, options: [...o.options.filter((x) => x.code !== STORE_PICKUP), ...[...points.values()].flatMap((p) => p.options)] });
+      }
     if (!this.hubs || !hub) return out;
     const hubGroups = groups.flatMap((g: any) => {
       const origins = out.get(g.sellerId)?.origins ?? [];
@@ -360,6 +377,45 @@ export class CheckoutService {
     for (const [sellerId, extra] of offers) {
       const o = out.get(sellerId)!;
       if (extra.length) out.set(sellerId, { ...o, options: [...o.options, ...extra], origins: [{ ...o.origins[0], options: [...o.origins[0].options, ...extra] }] });
+    }
+    return out;
+  }
+
+  /**
+   * Addresses of each store where the buyer can collect the WHOLE order of that store: in the buyer's country, with
+   * pickup on and with stock of every line. By store, then by option code. A store without any gets an empty map.
+   */
+  private async pickupPoints(dims: any[], country: string | null | undefined, currency: string) {
+    const sellers = [...new Set<string>(dims.map((d: any) => d.seller_id))];
+    const out = new Map(sellers.map((id) => [id, new Map<string, Origin>()] as const));
+    if (!sellers.length || !country) return out;
+    const rows = await this.db.many(
+      `select il.id as location_id, il.seller_id, to_jsonb(il)->>'pickup_hours' as hours, a.id, a.line1, a.line2, a.city, a.region, a.postal_code, a.country_code
+         from public.inventory_locations il join public.seller_ship_from_addresses a on a.id = il.ship_from_address_id and a.status = 'ACTIVE'
+        where il.seller_id = any($1::uuid[]) and il.status = 'ACTIVE' and il.fulfillment_enabled and ${LOCATION_PICKUP_SQL('il')} and a.country_code = $2
+          and not exists (
+            select 1 from (select x.seller, x.variant, sum(x.qty) as qty from unnest($3::uuid[], $4::uuid[], $5::int[]) as x(seller, variant, qty) group by 1, 2) need
+             where need.seller = il.seller_id
+               and coalesce((select sum(ii.available_to_sell) from public.inventory_items ii
+                              where ii.variant_id = need.variant and ii.location_id = il.id and ii.status = 'ACTIVE'), 0) < need.qty)
+        order by il.fulfillment_priority, il.id`,
+      [sellers, country, dims.map((d: any) => d.seller_id), dims.map((d: any) => d.variant_id), dims.map((d: any) => Number(d.qty))],
+    );
+    const cityOf = (r: any) => `${r.seller_id}|${r.region ?? ''}|${String(r.city).toLowerCase()}`;
+    const inCity = new Map<string, number>();
+    for (const r of rows) {
+      const base = await this.shipping.pickupOption(r.city, currency);
+      if (!base) break;
+      const n = (inCity.get(cityOf(r)) ?? 0) + 1;
+      inCity.set(cityOf(r), n);
+      const code = pickupPointCode(r.location_id);
+      const point = { locationId: r.location_id, city: r.city, region: r.region, countryCode: r.country_code, hours: r.hours || null, number: rows.some((x: any) => x !== r && cityOf(x) === cityOf(r)) ? n : null };
+      out.get(r.seller_id)!.set(code, {
+        id: r.id, country: r.country_code,
+        place: { line1: r.line1, line2: r.line2, city: r.city, region: r.region, postal_code: r.postal_code, country_code: r.country_code },
+        parcel: ShippingService.parcelFor(dims.filter((d: any) => d.seller_id === r.seller_id)),
+        options: [{ ...base, code, point }],
+      });
     }
     return out;
   }
@@ -394,10 +450,11 @@ export class CheckoutService {
       let discount = 0n;
       let taxAmount = 0n;
       const opt = optionsBySeller.get(g.sellerId)!;
-      // A Hub is a place the buyer has to go to: never preselected.
-      const chosen = opt.options.find((o) => o.code === input.shipping?.[g.sellerId]) ?? opt.options.find((o) => !isHubOption(o.code)) ?? null;
+      // A Hub or a chosen pickup point is a place the buyer has to go to: never preselected.
+      const chosen = opt.options.find((o) => o.code === input.shipping?.[g.sellerId]) ?? opt.options.find((o) => !isHubOption(o.code) && !isPickupPoint(o.code)) ?? null;
+      const origins = originsFor(opt, chosen?.code);
       // Collected at the store: taxed where the store is, not where the buyer lives.
-      const place = pickupPlace(chosen, opt.origins);
+      const place = pickupPlace(chosen, origins);
       const tax = place ? await this.tax.forDestination(place.country_code, place.region) : buyerTax;
       applied.push(tax);
       for (const i of items) {
@@ -411,7 +468,7 @@ export class CheckoutService {
       const coupon = promo.results.find((r) => r.sellerId === g.sellerId);
       const shipping = chosen ? toMinor(chosen.amount) : 0n;
       // Taxed per physical origin, as the order does (each origin is its own shipment).
-      const perOrigin = chosen ? (opt.origins ?? []).map((o) => toMinor(o.options.find((x) => x.code === chosen.code)?.amount ?? '0')) : [];
+      const perOrigin = chosen ? origins.map((o) => toMinor(o.options.find((x) => x.code === chosen.code)?.amount ?? '0')) : [];
       for (const amt of perOrigin.length ? perOrigin : [shipping]) taxAmount += shippingTax(tax, amt).tax;
       if (viaStripe)
         (perOrigin.length ? perOrigin : [shipping]).forEach((amt, n) => stripeLines.push({ reference: `ship:${g.sellerId}:${n}`, amount: amt, shipping: true, sellerId: g.sellerId, place }));
@@ -427,7 +484,7 @@ export class CheckoutService {
         shippingOptions: opt.options.map((o) => ({
           code: o.code, provider: o.provider, carrierName: o.carrierName, serviceName: o.serviceName, description: o.description,
           amount: o.amount, estimatedDays: o.estimatedDays, attributes: o.attributes, carrierLogo: o.carrierLogo,
-          freeShipping: o.code === SELLER_FREE_SHIPPING, hub: o.hub ?? undefined,
+          freeShipping: o.code === SELLER_FREE_SHIPPING, hub: o.hub ?? undefined, point: o.point ?? undefined,
         })),
         shippingMessages: opt.messages,
         liveRates: opt.liveRates,
@@ -572,7 +629,7 @@ export class CheckoutService {
       viaHub ? { userId, chosen: input.shipping, couponBySeller: hubCoupons } : undefined);
     for (const g of preCart.groups) {
       const code = input.shipping?.[g.sellerId];
-      if (!code || !optionsBySeller.get(g.sellerId)!.options.some((o) => o.code === code)) throw shippingUnavailable();
+      if (!code || !optionsBySeller.get(g.sellerId)!.options.some((o) => o.code === code)) throw isPickupPoint(code) ? pickupPointUnavailable() : shippingUnavailable();
     }
     const freeSellerIds = preCart.groups.filter((g: any) => input.shipping[g.sellerId] === SELLER_FREE_SHIPPING).map((g: any) => g.sellerId);
 
@@ -681,7 +738,11 @@ export class CheckoutService {
       );
       for (const sellerId of new Set<string>(items.map((i: any) => i.seller_id))) {
         const lines = items.filter((i: any) => i.seller_id === sellerId).map((i: any) => ({ variantId: i.variant_id as string, qty: Number(i.quantity), line: i }));
-        for (const { line, taken, missing } of allocateStock(lines, stockFor(stock, sellerId, address.country_code), address.country_code)) {
+        // The buyer chose where to collect: everything leaves from that address or the order is not made.
+        const pointId = pickupPointLocation(input.shipping[sellerId]);
+        const from = stockFor(stock, sellerId, address.country_code).filter((s) => !pointId || (s.locationId === pointId && s.row.pickup_enabled !== false));
+        for (const { line, taken, missing } of allocateStock(lines, from, address.country_code)) {
+          if (pointId && missing > 0) throw pickupPointUnavailable();
           for (const { from: { row }, qty } of taken) {
             if (!row.ship_from_address_id)
               throw new AppError('SELLER_ORIGIN_MISSING', 'La tienda no tiene una dirección de despacho configurada.', HttpStatus.CONFLICT);
@@ -723,7 +784,7 @@ export class CheckoutService {
       // ---- the origins the order ships from must be the ones the buyer's shipping price was quoted for
       for (const sellerId of new Set(allocations.map((a) => a.item.seller_id as string))) {
         const actual = new Set(allocations.filter((a) => a.item.seller_id === sellerId).map((a) => a.shipFrom));
-        const quoted = optionsBySeller.get(sellerId)?.origins ?? [];
+        const quoted = originsFor(optionsBySeller.get(sellerId), input.shipping[sellerId]);
         if (actual.size !== quoted.length || quoted.some((o) => !o.id || !actual.has(o.id)))
           throw conflict('SHIPPING_ORIGIN_CHANGED', 'El almacén desde el que se despacha uno de tus productos cambió. Revisa el envío y el total e inténtalo de nuevo.');
       }
@@ -736,7 +797,7 @@ export class CheckoutService {
       const pickups = new Map<string, StripeTaxAddress>();
       const pickupTax = new Map<string, TaxRate>();
       for (const [sellerId, opt] of optionsBySeller) {
-        const place = pickupPlace(opt.options.find((o) => o.code === input.shipping?.[sellerId]), opt.origins);
+        const place = pickupPlace(opt.options.find((o) => o.code === input.shipping?.[sellerId]), originsFor(opt, input.shipping?.[sellerId]));
         if (!place) continue;
         pickups.set(sellerId, place);
         pickupTax.set(sellerId, await this.tax.forDestination(place.country_code, place.region, c));
@@ -774,7 +835,7 @@ export class CheckoutService {
         // rate for the chosen method, once, even when several locations share that ship-from address.
         const opt = optionsBySeller.get(sellerId)!;
         const shipFrom = groupAllocs[0].shipFrom;
-        const origin = opt.origins.find((o) => o.id === shipFrom)!;
+        const origin = originsFor(opt, input.shipping![sellerId]).find((o) => o.id === shipFrom)!;
         // Of the Hubs, only the chosen one is kept with the order.
         const originOptions = origin.options.filter((o) => !isHubOption(o.code) || o.code === input.shipping![sellerId]);
         const chosen = originOptions.find((o) => o.code === input.shipping![sellerId])!;

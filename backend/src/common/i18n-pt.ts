@@ -922,6 +922,7 @@ export const PT: Record<string, string> = {
   "Tu tienda tiene varias direcciones: indica el stock de cada una.": "Sua loja tem vários endereços: informe o estoque de cada um.",
   "Varias direcciones por tienda: configuración inválida.": "Vários endereços por loja: configuração inválida.",
   "Varias direcciones por tienda: el máximo debe ser un número entero entre 2 y 50.": "Vários endereços por loja: o máximo deve ser um número inteiro entre 2 e 50.",
+  "El punto de retiro que elegiste ya no tiene todo tu pedido. Elige otro punto o un envío.": "O ponto de retirada que você escolheu não tem mais todo o seu pedido. Escolha outro ponto ou um envio.",
 };
 
 const NOUN_PT: Record<string, string> = {

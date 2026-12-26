@@ -22,7 +22,7 @@ export interface StoreLocation {
   units: number; reserved: number; skus: number; pending: number;
 }
 export interface StoreLocations {
-  enabled: boolean; max: number; canAdd: boolean; pickupOffered: boolean;
+  enabled: boolean; max: number; canAdd: boolean; pickupOffered: boolean; buyerChooses?: boolean;
   terms: { collectDays: number; reminderDays: number; extendDays: number; maxExtensions: number };
   locations: StoreLocation[];
 }
@@ -84,6 +84,7 @@ export function LocationsCard({ d, onChanged }: { d: StoreLocations; onChanged: 
       {d.canAdd && <div className="border-t border-line p-5"><Button variant="outline" className="w-full" onClick={() => setForm('new')} data-location-add><Plus /> {t('Agregar dirección')}</Button></div>}
       <p className="border-t border-line px-5 py-4 text-xs text-muted">
         {t('Cada pedido sale de una dirección que tenga todo el stock, primero de las que están en el país del comprador. La principal tiene preferencia. Los pedidos ya comprados conservan la dirección que tenían.')}{' '}
+        {d.pickupOffered && d.buyerChooses && <>{t('Si el comprador prefiere recogerlo, sale de la dirección que él elija entre las que ofrecen retiro. Antes de pagar solo ve la ciudad y el horario.')}{' '}</>}
         {!d.enabled ? t('El marketplace no permite agregar más direcciones en este momento. Las que ya tienes siguen funcionando.') : t('Puedes tener hasta {n} direcciones.', { n: d.max })}
       </p>
       {form && <LocationDialog d={d} l={form === 'new' ? null : form} onClose={() => setForm(null)} onSaved={done} />}

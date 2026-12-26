@@ -51,7 +51,7 @@ export class SellerLocationsService {
       ),
     ]);
     const { enabled, maxPerStore } = all['shipping.locations'];
-    const { collectDays, reminderDays, extendDays, maxExtensions } = all['shipping.pickup'];
+    const { collectDays, reminderDays, extendDays, maxExtensions, chooseLocation } = all['shipping.pickup'];
     return {
       /** Stores may add addresses (Admin → Configuración → Envíos). Those they already have keep working when it is off. */
       enabled,
@@ -59,6 +59,8 @@ export class SellerLocationsService {
       canAdd: enabled && rows.length < maxPerStore,
       /** The marketplace offers store pickup (it has a rate). */
       pickupOffered: (all['shipping.rates'] ?? []).some((r) => r.code === STORE_PICKUP),
+      /** Buyers choose at which address they collect. */
+      buyerChooses: chooseLocation === true,
       terms: { collectDays, reminderDays, extendDays, maxExtensions },
       locations: rows.map((r: any) => ({
         id: r.id,

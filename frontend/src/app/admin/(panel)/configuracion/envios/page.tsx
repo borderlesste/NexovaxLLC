@@ -72,6 +72,12 @@ function Shipping() {
               <span><b className="block">{t('Las tiendas nuevas empiezan con el retiro activado')}</b><span className="text-xs text-muted">{t('Las tiendas que ya existen no cambian.')}</span></span>
               <Switch checked={pickup.newStoresEnabled} onCheckedChange={(v) => setPickup('newStoresEnabled', v)} />
             </div>
+            {typeof pickup.chooseLocation === 'boolean' && (
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-line p-4 text-sm" data-pickup-choose>
+                <span><b className="block">{t('El comprador elige el punto de retiro')}</b><span className="text-xs text-muted">{t('Ve las direcciones de la tienda que tienen todo su pedido, con la distancia aproximada, y el stock sale de la que elija. La calle se muestra después de pagar. Si lo apagas, el sistema elige la dirección.')}</span></span>
+                <Switch checked={pickup.chooseLocation} onCheckedChange={(v) => setPickup('chooseLocation', v)} />
+              </div>
+            )}
             <p className="text-xs text-muted">{t('Al terminar el plazo se avisa al comprador y a la tienda, pero nada se cancela solo: la tienda da más tiempo o cancela el pedido, y el reembolso lo emite un administrador.')}</p>
           </div>
         </Card>

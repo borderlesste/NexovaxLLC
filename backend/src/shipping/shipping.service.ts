@@ -7,7 +7,7 @@ import { AppError, conflict, notFound } from '../common/errors';
 import { fromMinor, toMinor } from '../common/money';
 import type { HubOffer } from '../hubs/hub-delivery';
 import { SELLER_FREE_SHIPPING } from './free-shipping';
-import { ADDRESS_PICKUP_SQL } from './store-pickup';
+import { ADDRESS_PICKUP_SQL, STORE_PICKUP } from './store-pickup';
 import { normalizeTrack, NormalizedTrackEvent, ShippoAddress, ShippoParcel, ShippoRate, ShippoService } from './shippo.service';
 
 export const SHIPPO = 'SHIPPO';
@@ -18,7 +18,7 @@ export const sellerFreeShippingLabelError = () =>
 
 /** One option the buyer can choose for a seller group. */
 export interface ShippingOption {
-  code: string; // SHIPPO:<servicelevel token> | FLAT:<code> | PICKUP | HUB:<hub id>
+  code: string; // SHIPPO:<servicelevel token> | FLAT:<code> | PICKUP | PICKUP:<location id> | HUB:<hub id>
   provider: 'SHIPPO' | 'MARKETPLACE';
   carrierCode: string;
   carrierName: string;
@@ -38,6 +38,18 @@ export interface ShippingOption {
   carrierAccountId?: string | null;
   /** Delivery to a pickup point («Hub»): the place, so the buyer can choose it. */
   hub?: HubOffer | null;
+  /** One address of the store the buyer can collect at. Never its street: that is shown after paying. */
+  point?: PickupPoint | null;
+}
+
+export interface PickupPoint {
+  locationId: string;
+  city: string;
+  region: string | null;
+  countryCode: string;
+  hours: string | null;
+  /** 1, 2… when the store has several in the same city; otherwise null. */
+  number: number | null;
 }
 
 /** Shippo rejects labels from carrier accounts whose registration isn't finished. */
@@ -345,6 +357,30 @@ export class ShippingService {
       .digest('hex');
   }
 
+  /** Collecting the order at the store, or null while the marketplace has no PICKUP rate. */
+  async pickupOption(city: string, currency: string): Promise<ShippingOption | null> {
+    const pickup = ((await this.settings.get('shipping.rates')) ?? []).find((r) => r.code === STORE_PICKUP);
+    if (!pickup) return null;
+    return {
+      code: STORE_PICKUP,
+      provider: 'MARKETPLACE',
+      carrierCode: STORE_PICKUP,
+      carrierName: 'Retiro en tienda',
+      serviceToken: STORE_PICKUP,
+      serviceName: pickup.name,
+      description: `${pickup.description} (${city})`,
+      amount: fromMinor(toMinor(pickup.amount)),
+      currency,
+      estimatedDays: pickup.estimated_days ?? 1,
+      providerRateId: null,
+      providerShipmentId: null,
+      providerAmount: null,
+      providerCurrency: null,
+      attributes: [],
+      carrierLogo: null,
+    };
+  }
+
   /** All options for one seller group, cheapest first (pickup last). */
   async options(origin: OriginAddress | null, dest: DestinationAddress | null, parcel: Parcel, currency: string, destinationVersion: string): Promise<{ options: ShippingOption[]; messages: string[]; liveRates: boolean }> {
     const messages: string[] = [];
@@ -426,26 +462,8 @@ export class ShippingService {
         carrierLogo: null,
       });
     }
-    const pickup = flat.find((r) => r.code === 'PICKUP');
-    if (pickup && origin && origin.pickup_enabled !== false && (!dest || dest.country_code === origin.country_code))
-      out.push({
-        code: 'PICKUP',
-        provider: 'MARKETPLACE',
-        carrierCode: 'PICKUP',
-        carrierName: 'Retiro en tienda',
-        serviceToken: 'PICKUP',
-        serviceName: pickup.name,
-        description: `${pickup.description} (${origin.city})`,
-        amount: fromMinor(toMinor(pickup.amount)),
-        currency,
-        estimatedDays: pickup.estimated_days ?? 1,
-        providerRateId: null,
-        providerShipmentId: null,
-        providerAmount: null,
-        providerCurrency: null,
-        attributes: [],
-        carrierLogo: null,
-      });
+    const pickup = origin && origin.pickup_enabled !== false && (!dest || dest.country_code === origin.country_code) ? await this.pickupOption(origin.city, currency) : null;
+    if (pickup) out.push(pickup);
     if (live.length) {
       live[0].attributes = Array.from(new Set([...live[0].attributes, 'CHEAPEST']));
       const fastest = [...live].sort((a, b) => (a.estimatedDays ?? 99) - (b.estimatedDays ?? 99))[0];

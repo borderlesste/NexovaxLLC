@@ -24,6 +24,7 @@ import { usePublicConfig } from '@/lib/config';
 import { countryName, t } from '@/lib/i18n';
 import { ChargeNotice, LocalEquivalent } from '@/components/shop/local-price';
 import { HubPicker } from '@/components/hubs/hub-picker';
+import { PickupPointPicker, usePickupDistances } from '@/components/checkout/pickup-points';
 
 function Steps({ current }: { current: number }) {
   const steps = [t('Carrito'), t('Envío'), t('Pago'), t('Confirmación')];
@@ -87,6 +88,7 @@ export default function CheckoutPage() {
     placeholderData: (prev) => prev,
   });
   const q = quote.data;
+  const near = usePickupDistances(q?.groups, addressId);
   const destBlocked = !!q?.groups?.some((g: any) => g.destinationBlocked?.length);
   // Codes the server did not accept are reported once and dropped.
   useEffect(() => {
@@ -134,8 +136,10 @@ export default function CheckoutPage() {
     && q?.addressId === addressId && typeof q.addressVersion === 'string' ? q.addressVersion : null;
   const selectedCodes = Object.values(shippingSelection);
   const shippingAvailable = !destBlocked && selectedCodes.length > 0 && selectedCodes.every(Boolean);
-  // Only pickup points («Hubs») can reach the address: the buyer has to say which one.
-  const chooseHub = !shippingAvailable && !destBlocked && !!q?.groups?.length && q.groups.every((g: any) => selectedFor(g) || g.shippingOptions.some((o: any) => o.hub));
+  // Only places to collect at (Hubs or addresses of the store) are left: the buyer has to say which one.
+  const choosePlace = !shippingAvailable && !destBlocked && !!q?.groups?.length && q.groups.every((g: any) => selectedFor(g) || g.shippingOptions.some((o: any) => o.hub || o.point));
+  const onlyHubs = choosePlace && !q.groups.some((g: any) => !selectedFor(g) && g.shippingOptions.some((o: any) => o.point));
+  const choosePlaceText = onlyHubs ? t('Elige el Hub donde retirarás tu pedido.') : t('Elige el punto donde retirarás tu pedido.');
   const canPlace = !!addressVersion && shippingAvailable;
   const resetKey = q ? JSON.stringify([addressId, q.addressVersion, shippingSelection, q.total, applied]) : '';
   const readyPlacementKey = useRef<string | null>(null);
@@ -164,11 +168,11 @@ export default function CheckoutPage() {
     return <div className="mx-auto max-w-3xl px-4 py-16"><ErrorBox message={errorMessage(checkoutError)} onRetry={refreshAddressesAndQuote} /></div>;
 
   const addressChanging = quote.isPlaceholderData && q.addressId !== addressId;
-  const pickupOnly = shippingAvailable && selectedCodes.every((code) => code === 'PICKUP');
+  const pickupOnly = shippingAvailable && selectedCodes.every((code) => code === 'PICKUP' || code?.startsWith('PICKUP:'));
   let shippingSummary = money(q.shipping, q.currency);
   if (quote.isPlaceholderData) shippingSummary = t('Cargando…');
   else if (q.needsAddress) shippingSummary = t('Agrega tu dirección');
-  else if (!checkoutError && chooseHub) shippingSummary = t('Elige un Hub');
+  else if (!checkoutError && choosePlace) shippingSummary = onlyHubs ? t('Elige un Hub') : t('Elige un punto de retiro');
   else if (checkoutError || !shippingAvailable) shippingSummary = t('No disponible');
   else if (Number(q.shipping) === 0) shippingSummary = t('Gratis');
 
@@ -178,10 +182,10 @@ export default function CheckoutPage() {
   const paypalMethod = q?.paymentMethods.find((m: any) => m.code === 'PAYPAL' && m.available);
   const moncash = method === 'MONCASH' ? q?.paymentMethods.find((m: any) => m.code === 'MONCASH' && m.available) : undefined;
 
-  const QUOTE_CHANGED = ['CHECKOUT_ADDRESS_CHANGED', 'CHECKOUT_TOTAL_CHANGED', 'SHIPPING_ORIGIN_CHANGED', 'SHIPPING_OPTION_UNAVAILABLE', 'DESTINATION_UNAVAILABLE', 'CART_CHANGED', 'HUB_FULL'];
+  const QUOTE_CHANGED = ['CHECKOUT_ADDRESS_CHANGED', 'CHECKOUT_TOTAL_CHANGED', 'SHIPPING_ORIGIN_CHANGED', 'SHIPPING_OPTION_UNAVAILABLE', 'DESTINATION_UNAVAILABLE', 'CART_CHANGED', 'HUB_FULL', 'PICKUP_POINT_UNAVAILABLE'];
   const submitCheckout = async (payment: PaymentDetails) => {
     if (!addressId) throw new Error(t('Selecciona una dirección de envío.'));
-    if (chooseHub) throw new Error(t('Elige el Hub donde retirarás tu pedido.'));
+    if (choosePlace) throw new Error(choosePlaceText);
     if (!shippingAvailable) throw new Error(t('No hay métodos de envío disponibles para esta dirección.'));
     if (!addressVersion || readyPlacementKey.current !== resetKey) throw new Error(t('Cargando…'));
     try {
@@ -306,7 +310,7 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   {!g.destinationBlocked?.length && <div className="space-y-2">
-                    {g.shippingOptions.filter((r: any) => !r.hub).map((r: any) => {
+                    {g.shippingOptions.filter((r: any) => !r.hub && !r.point).map((r: any) => {
                       const sel = selectedFor(g) === r.code;
                       const sellerFree = (r.freeShipping === true || r.code === 'NX_SELLER_FREE_SHIPPING') && Number(r.amount) === 0;
                       return (
@@ -328,6 +332,10 @@ export default function CheckoutPage() {
                         </label>
                       );
                     })}
+                    {g.shippingOptions.some((r: any) => r.point) && (
+                      <PickupPointPicker name={`shipping-${g.sellerId}`} options={g.shippingOptions.filter((r: any) => r.point)} selected={selectedFor(g)} currency={q.currency} near={near}
+                        startOpen={g.shippingOptions.every((r: any) => r.point)} onSelect={(code) => setShipping((s) => ({ ...s, [g.sellerId]: code }))} />
+                    )}
                     {g.shippingOptions.some((r: any) => r.hub) && (
                       <HubPicker name={`shipping-${g.sellerId}`} options={g.shippingOptions.filter((r: any) => r.hub)} selected={selectedFor(g)} currency={q.currency}
                         startOpen={g.shippingOptions.every((r: any) => r.hub)} onSelect={(code) => setShipping((s) => ({ ...s, [g.sellerId]: code }))} />
@@ -474,7 +482,7 @@ export default function CheckoutPage() {
           {moncash ? (
             <p className="mt-3 flex items-center justify-between rounded-xl border border-line px-4 py-3 text-sm font-semibold" data-moncash-total><span>{t('Pagarás con MonCash')}</span><span>{gourdes(moncash.charge.amount)}</span></p>
           ) : <ChargeNotice total={q.total} currency={q.currency} className="mt-3" />}
-          {chooseHub && !checkoutError && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800" data-choose-hub>{t('Elige el Hub donde retirarás tu pedido.')}</p>}
+          {choosePlace && !checkoutError && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800" data-choose-hub>{choosePlaceText}</p>}
           {checkoutError && <div className="mt-3"><ErrorBox message={errorMessage(checkoutError)} onRetry={refreshAddressesAndQuote} /></div>}
           {method === 'CARD' && stripeKey ? (
             <StripePayButton place={() => placeOnline('CARD')} onPaid={onPaid} disabled={!canPlace} resetKey={`${resetKey}|${chosenCard?.id ?? 'new'}|${saveStripe}`} savedCard={!!chosenCard} />

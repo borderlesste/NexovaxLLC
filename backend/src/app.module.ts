@@ -31,6 +31,7 @@ import { CheckoutController } from './checkout/checkout.controller';
 import { HealthController } from './health.controller';
 import { GeoController } from './geo/geo.controller';
 import { AvailabilityService } from './geo/availability';
+import { PickupDistanceService } from './geo/pickup-distance.service';
 import { OrdersService } from './orders/orders.service';
 import { OrdersController } from './orders/orders.controller';
 import { SellerLocationsService } from './seller/seller-locations.service';
@@ -169,6 +170,7 @@ import { FxController } from './fx/fx.controller';
     HubPilotService,
     SettingsService,
     AvailabilityService,
+    PickupDistanceService,
     SupabaseAdminService,
     CatalogService,
     ProductTranslationsService,

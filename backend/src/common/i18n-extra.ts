@@ -500,6 +500,7 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'Tu tienda tiene varias direcciones: indica el stock de cada una.': ['Your store has several addresses: enter the stock of each one.', 'Votre boutique a plusieurs adresses : indiquez le stock de chacune.', 'Boutik ou a gen plizyè adrès: mete estòk chak youn.'],
   'Varias direcciones por tienda: configuración inválida.': ['Several addresses per store: invalid settings.', 'Plusieurs adresses par boutique : paramètres non valides.', 'Plizyè adrès pou chak boutik: paramèt yo pa valab.'],
   'Varias direcciones por tienda: el máximo debe ser un número entero entre 2 y 50.': ['Several addresses per store: the maximum must be a whole number from 2 to 50.', 'Plusieurs adresses par boutique : le maximum doit être un nombre entier de 2 à 50.', 'Plizyè adrès pou chak boutik: maksimòm nan dwe yon nonm antye ant 2 ak 50.'],
+  'El punto de retiro que elegiste ya no tiene todo tu pedido. Elige otro punto o un envío.': ['The pickup point you chose no longer has your whole order. Choose another point or a shipping method.', 'Le point de retrait choisi n’a plus toute votre commande. Choisissez un autre point ou une livraison.', 'Pwen ranmasaj ou te chwazi a pa gen tout kòmand ou an ankò. Chwazi yon lòt pwen oswa yon livrezon.'],
 };
 
 /** Words that appear inside the sentences below. */

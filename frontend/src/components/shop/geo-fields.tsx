@@ -61,7 +61,7 @@ export function useCountryGeo(country?: string | null) {
   return useQuery<CountryGeo>({ queryKey: ['country-geo', country], queryFn: () => get(`/geo/countries/${country}`), enabled: !!country && country.length === 2, staleTime: Infinity });
 }
 
-function useDebounced<T>(v: T, ms = 250) {
+export function useDebounced<T>(v: T, ms = 250) {
   const [d, setD] = useState(v);
   useEffect(() => {
     const id = setTimeout(() => setD(v), ms);

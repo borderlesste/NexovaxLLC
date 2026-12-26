@@ -6,7 +6,7 @@ describe('store pickup', () => {
   it('settings: unknown values fall back, and the form says what is wrong', () => {
     expect(normalizeStorePickup(undefined)).toEqual(DEFAULT_STORE_PICKUP);
     expect(normalizeStorePickup({ collectDays: 1, reminderDays: 5, extendDays: 0, maxExtensions: 99, newStoresEnabled: false }))
-      .toEqual({ collectDays: 1, reminderDays: 0, extendDays: 7, maxExtensions: 2, newStoresEnabled: false });
+      .toEqual({ collectDays: 1, reminderDays: 0, extendDays: 7, maxExtensions: 2, newStoresEnabled: false, chooseLocation: false });
     expect(storePickupProblem(DEFAULT_STORE_PICKUP)).toBeNull();
     for (const bad of [null, { ...DEFAULT_STORE_PICKUP, collectDays: 0 }, { ...DEFAULT_STORE_PICKUP, reminderDays: 7 }, { ...DEFAULT_STORE_PICKUP, extendDays: 1.5 }, { ...DEFAULT_STORE_PICKUP, maxExtensions: 11 }, { ...DEFAULT_STORE_PICKUP, newStoresEnabled: 'yes' }])
       expect(storePickupProblem(bad)).toMatch(/^Retiro en tienda/);

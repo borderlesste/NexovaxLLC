@@ -15,6 +15,7 @@ import { CheckoutService } from '../src/checkout/checkout.service';
 import { DbService } from '../src/db/db.service';
 import { SellerLocationsService } from '../src/seller/seller-locations.service';
 import { SellerService } from '../src/seller/seller.service';
+import { PickupDistanceService } from '../src/geo/pickup-distance.service';
 import { restockRow, RETURN_ADDRESS_SQL } from '../src/shipping/store-locations';
 import { DisposablePostgres, startDisposablePostgres } from './support/disposable-postgres';
 
@@ -263,5 +264,49 @@ withPostgres('several addresses per store in PostgreSQL', () => {
     expect(await plan(2, 'DO')).toEqual({ 'Almacén principal': 2 });
     await pool.query(`insert into public.destination_restrictions values ($1,null,'DOMESTIC')`, [s.id]);
     expect(await plan(2, 'DO')).toEqual({ RD: 1, missing: 1 });
+  });
+
+  it('the buyer can only choose an address of their country, with pickup on and with the whole order', async () => {
+    const s = await store();
+    const b = await added(s, 'B'), off = await added(s, 'Sin retiro'), rd = await added(await store(), 'Ajena');
+    cfg = { enabled: true, maxPerStore: 9 };
+    const dr = (await places.create(s.id, address('RD', 'DO', { pickupEnabled: true }))).locations.find((l) => l.label === 'RD')!.id;
+    await pool.query(`update public.inventory_locations set pickup_enabled = (id <> $1), pickup_hours = case when id = $2 then 'Lun a vie' end where seller_id = $3`, [off, b, s.id]);
+    const all = { [s.main]: 5, [b]: 5, [off]: 5, [dr]: 5 };
+    const v1 = await variant(s.id, all), v2 = await variant(s.id, { ...all, [s.main]: 1 });
+    const checkout: any = Object.assign(Object.create(CheckoutService.prototype), { db, shipping: { pickupOption: async () => ({ code: 'PICKUP', amount: '0.00' }) } });
+    const points = async (lines: [string, number][], country: string | null) =>
+      [...(await checkout.pickupPoints(lines.map(([variant_id, qty]) => ({ seller_id: s.id, variant_id, qty })), country, 'USD')).get(s.id).keys()];
+    expect(await points([[v1, 1], [v2, 1]], 'US')).toEqual([`PICKUP:${s.main}`, `PICKUP:${b}`]);
+    expect(await points([[v1, 1], [v2, 2]], 'US')).toEqual([`PICKUP:${b}`]);
+    expect(await points([[v1, 3], [v1, 3]], 'US')).toEqual([]); // the same variant twice is added up
+    expect(await points([[v1, 1]], 'DO')).toEqual([`PICKUP:${dr}`]);
+    expect(await points([[v1, 1]], null)).toEqual([]);
+    expect(await points([[v1, 1]], 'US')).not.toContain(`PICKUP:${rd}`);
+    await pool.query(`update public.inventory_items set reserved = 5 where variant_id = $1 and location_id = $2`, [v1, b]);
+    expect(await points([[v1, 1]], 'US')).toEqual([`PICKUP:${s.main}`]);
+  });
+
+  it('migration of the distance: runs twice, keeps a place once and only with both coordinates', async () => {
+    const sql = readFileSync(resolve(__dirname, '../../supabase/migrations/20261227010000_nexovax_pickup_point_distance.sql'), 'utf8');
+    await pool.query(`create table if not exists public.countries (alpha2 varchar(2) primary key); insert into public.countries values ('US') on conflict do nothing;
+      do $$ declare r text; begin foreach r in array array['anon','authenticated','nexovax_api_runtime'] loop
+        begin execute format('create role %I', r); exception when duplicate_object or unique_violation then null; end; end loop; end $$;`);
+    await pool.query(sql);
+    await pool.query(sql);
+    const realFetch = global.fetch;
+    global.fetch = jest.fn(async (url: any) => (String(url).endsWith('/17101') ? { ok: true, status: 200, json: async () => [{ countryCode: 'US', latitude: 40.2618, longitude: -76.8831 }] } : { ok: false, status: 404 })) as any;
+    try {
+      const svc: any = new PickupDistanceService(db, { get: async () => ({ chooseLocation: true }) } as any);
+      const keys = [{ kind: 'POSTAL', country: 'US', code: '17101' }, { kind: 'CITY', country: 'US', code: '1' }];
+      for (let i = 0; i < 2; i++) expect([...(await svc.coordinates(keys))]).toEqual([['POSTAL:US:17101', { lat: 40.2618, lng: -76.8831 }]]);
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+      // An unknown place is asked for again after a while.
+      await pool.query(`update public.nx_geo_coordinates set fetched_at = now() - interval '31 days'`);
+      await svc.coordinates(keys);
+      expect(global.fetch).toHaveBeenCalledTimes(3);
+      expect((await one(`select count(*)::int as n from public.nx_geo_coordinates`)).n).toBe(2);
+    } finally { global.fetch = realFetch; }
+    await expect(pool.query(`insert into public.nx_geo_coordinates (kind, country_code, code, latitude) values ('CITY','US','2',1)`)).rejects.toMatchObject({ code: '23514' });
   });
 });

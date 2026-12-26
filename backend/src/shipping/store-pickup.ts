@@ -3,6 +3,11 @@
  * The method exists while it has a rate in Admin → Configuración → Envíos; each store turns it on or off for itself.
  */
 export const STORE_PICKUP = 'PICKUP';
+/** Shipping option of one address of the store, when the buyer chooses where to collect: PICKUP:<location id>. */
+const POINT_PREFIX = `${STORE_PICKUP}:`;
+export const pickupPointCode = (locationId: string) => `${POINT_PREFIX}${locationId}`;
+export const isPickupPoint = (code: string | null | undefined): code is string => !!code && code.startsWith(POINT_PREFIX);
+export const pickupPointLocation = (code: string | null | undefined) => (isPickupPoint(code) ? code.slice(POINT_PREFIX.length) : null);
 
 /** Admin → Configuración → Envíos → Retiro en tienda (setting shipping.pickup). */
 export interface StorePickupSettings {
@@ -16,9 +21,11 @@ export interface StorePickupSettings {
   maxExtensions: number;
   /** New stores start with pickup on. */
   newStoresEnabled: boolean;
+  /** The buyer chooses at which address of the store to collect, and sees the distance. Off: the system picks it. */
+  chooseLocation: boolean;
 }
 
-export const DEFAULT_STORE_PICKUP: StorePickupSettings = { collectDays: 7, reminderDays: 2, extendDays: 7, maxExtensions: 2, newStoresEnabled: true };
+export const DEFAULT_STORE_PICKUP: StorePickupSettings = { collectDays: 7, reminderDays: 2, extendDays: 7, maxExtensions: 2, newStoresEnabled: true, chooseLocation: false };
 export const STORE_PICKUP_LIMITS = { collectDays: [1, 60], reminderDays: [0, 30], extendDays: [1, 60], maxExtensions: [0, 10] } as const;
 
 const within = (v: unknown, [lo, hi]: readonly [number, number]) => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
@@ -30,6 +37,7 @@ export function normalizeStorePickup(v: any): StorePickupSettings {
   return {
     collectDays, reminderDays: Math.min(n('reminderDays'), collectDays - 1), extendDays: n('extendDays'), maxExtensions: n('maxExtensions'),
     newStoresEnabled: typeof v?.newStoresEnabled === 'boolean' ? v.newStoresEnabled : d.newStoresEnabled,
+    chooseLocation: v?.chooseLocation === true,
   };
 }
 
@@ -41,7 +49,7 @@ export function storePickupProblem(v: any): string | null {
   if (!within(v.reminderDays, L.reminderDays) || v.reminderDays >= v.collectDays) return 'Retiro en tienda: el recordatorio debe ser menor que el plazo para recoger (0 = sin recordatorio).';
   if (!within(v.extendDays, L.extendDays)) return 'Retiro en tienda: el tiempo extra debe ser un número entero entre 1 y 60 días.';
   if (!within(v.maxExtensions, L.maxExtensions)) return 'Retiro en tienda: las veces que la tienda puede dar más tiempo deben estar entre 0 y 10.';
-  if (typeof v.newStoresEnabled !== 'boolean') return 'Retiro en tienda: configuración inválida.';
+  if (typeof v.newStoresEnabled !== 'boolean' || (v.chooseLocation !== undefined && typeof v.chooseLocation !== 'boolean')) return 'Retiro en tienda: configuración inválida.';
   return null;
 }
 
