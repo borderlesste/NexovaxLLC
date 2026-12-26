@@ -55,13 +55,13 @@ export default function SharedLinksPage() {
           <PagedArea pager={pager} label="enlaces">
             <ul className="divide-y divide-line">
               {pager.rows.map((l: any) => (
-                <li key={l.code} className="flex flex-wrap items-center gap-4 p-4" data-share-row>
+                <li key={l.code} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 max-sm:items-start" data-share-row>
                   <Link href={`/producto/${l.product.slug}`} className="size-16 shrink-0 overflow-hidden rounded-xl border border-line bg-white">
                     <ProductImage src={l.product.imageUrl} alt={l.product.title} className="size-full" />
                   </Link>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Link href={`/producto/${l.product.slug}`} className="truncate font-semibold hover:text-brand-700">{l.product.title}</Link>
+                      <Link href={`/producto/${l.product.slug}`} className="min-w-0 font-semibold break-words hover:text-brand-700 sm:truncate">{l.product.title}</Link>
                       {l.orders > 0 ? <Badge tone="green">{t('Con venta')}</Badge> : <Badge tone="gray">{t('Sin venta')}</Badge>}
                       {!l.product.active && <Badge tone="amber">{t('No disponible')}</Badge>}
                     </div>
@@ -75,7 +75,10 @@ export default function SharedLinksPage() {
                       </p>
                     )}
                   </div>
-                  <Button size="sm" variant="secondary" onClick={() => copy(l.product.slug, l.code)} aria-label={t('Copiar enlace')}><Copy /> {t('Copiar enlace')}</Button>
+                  {/* Phones: on its own line under the text (photo 4rem + gap 1rem), so the product name keeps the width. */}
+                  <div className="max-sm:w-full max-sm:pl-20">
+                    <Button size="sm" variant="secondary" onClick={() => copy(l.product.slug, l.code)} aria-label={t('Copiar enlace')}><Copy /> {t('Copiar enlace')}</Button>
+                  </div>
                 </li>
               ))}
             </ul>
