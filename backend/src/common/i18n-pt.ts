@@ -882,6 +882,7 @@ export const PT: Record<string, string> = {
   "Filas en «Estado de cuenta»": "Linhas em «Extrato»",
   "Filas en «Inventario y disponibilidad»": "Linhas em «Estoque e disponibilidade»",
   "Filas en «Actividad reciente»": "Linhas em «Atividade recente»",
+  "Filas en «Mis enlaces»": "Linhas em «Meus links»",
   "Búsquedas en «Oportunidades»": "Buscas em «Oportunidades»",
   "Ajustes de recomendaciones inválidos.": "Ajustes de recomendações inválidos.",
   "No se puede cambiar la zona horaria del cierre contable mientras haya meses cerrados. Reábrelos primero en Finanzas → Cierre contable, empezando por el último.": "Não é possível alterar o fuso horário do fechamento contábil enquanto houver meses fechados. Reabra-os primeiro em Finanças → Fechamento contábil, começando pelo último.",
