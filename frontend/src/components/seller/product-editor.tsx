@@ -26,6 +26,7 @@ import { ProductVideoCard } from '@/components/seller/product-video-card';
 import { uploadProductVideo, useProductVideoLimits } from '@/lib/product-video';
 import { DestinationsCard, type DestinationDraft } from '@/components/seller/destinations-card';
 import { emptyFreeShipping, FreeShippingCard, freeShippingBody, freeShippingError, type FreeShippingDraft } from '@/components/seller/free-shipping-card';
+import { EDITOR_SPOT, ListingGuide, PriceGuide, useArriveAtPrice, useEditorGoal } from '@/components/seller/product-editor-guide';
 import { HubSizeCard } from '@/components/seller/hub-size-card';
 import { isColorOption, presetsFor, quickOptions, sameOption, sameWord, swatchFor } from '@/lib/variant-words';
 import { AiPending, AiReviewDialog, AiStartCard, AiSuggestCard, AiTag, type AiReview, type AiSuggestion } from '@/components/seller/product-ai-assistant';
@@ -67,6 +68,10 @@ export function ProductEditor({ productId }: { productId?: string }) {
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const product = existing.data;
+  // Arriving from Estadísticas → Sugerencias: what the seller came to do.
+  const guideFor = useEditorGoal();
+  const goal = product ? guideFor.goal : null;
+  useArriveAtPrice(loaded && goal === 'precio');
 
   // New product: photos chosen before the first save. They are shown in "Medios del producto", the AI
   // analyzes them, and they are uploaded right after the product is created (the first one is the main photo).
@@ -431,13 +436,17 @@ export function ProductEditor({ productId }: { productId?: string }) {
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
         {/* En móvil el orden es: datos y variantes, medios y envío, organización y SEO. En escritorio, organización y SEO van bajo Variantes. */}
         <div className="space-y-5 xl:col-start-1 xl:row-start-1">
+          {goal === 'publicacion' && (
+            <ListingGuide product={product} form={f} photos={media.length} maxPhotos={8} moderation={moderation} onClose={guideFor.close}
+              attributes={attrDefs.data?.length ? { filled: attrDefs.data.filter((d: AttrDef) => attrs[d.id]?.some((v) => v?.trim())).length, total: attrDefs.data.length } : null} />
+          )}
           {aiEnabled && (productId
             ? <AiSuggestCard productId={productId} hasPhotos={media.length > 0} onResult={applyAi} busy={aiBusy} setBusy={setAiBusy} />
             : <AiStartCard photos={newPhotos} onAdd={addNewPhotos} onResult={applyAi} busy={aiBusy} setBusy={setAiBusy} />)}
           <Card>
             <CardHeader icon={<Info />} title={t('Información básica')} subtitle={t('Datos principales del producto.')} />
             <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-3">
-              <Field label={<>{t('Nombre del producto')}<AiTag show={isAi('title')} /></>} required className="sm:col-span-3"><Input value={f.title} onChange={(e) => edit({ title: e.target.value })} placeholder={t('Ej. Zapatillas deportivas running')} maxLength={140} />{pendingRow('title')}</Field>
+              <Field label={<>{t('Nombre del producto')}<AiTag show={isAi('title')} /></>} required className="sm:col-span-3"><Input id={EDITOR_SPOT.title} value={f.title} onChange={(e) => edit({ title: e.target.value })} placeholder={t('Ej. Zapatillas deportivas running')} maxLength={140} />{pendingRow('title')}</Field>
               <Field label={<>{t('Categoría')}<AiTag show={isAi('category')} /></>} required>
                 <Select value={f.parentCategoryId} onChange={(e) => edit({ parentCategoryId: e.target.value, categoryId: '' })}>
                   <option value="">{t('Selecciona una categoría')}</option>{cats.data?.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -457,9 +466,9 @@ export function ProductEditor({ productId }: { productId?: string }) {
                 {pendingRow('condition')}
               </Field>
               <Field label={<>{t('Marca')}<AiTag show={isAi('brandName')} /></>}><Input rule="businessName" value={f.brandName} onChange={(e) => edit({ brandName: e.target.value })} placeholder={t('Ej. Nike, Adidas, Xiaomi')} />{pendingRow('brandName')}</Field>
-              <Field label={<>{t('Descripción corta')}<AiTag show={isAi('shortDescription')} /></>} className="sm:col-span-3"><Input value={f.shortDescription} onChange={(e) => edit({ shortDescription: e.target.value })} placeholder={t('Resumen que aparece bajo el título')} maxLength={300} />{pendingRow('shortDescription')}</Field>
+              <Field label={<>{t('Descripción corta')}<AiTag show={isAi('shortDescription')} /></>} className="sm:col-span-3"><Input id={EDITOR_SPOT.short} value={f.shortDescription} onChange={(e) => edit({ shortDescription: e.target.value })} placeholder={t('Resumen que aparece bajo el título')} maxLength={300} />{pendingRow('shortDescription')}</Field>
               <Field label={<>{t('Descripción del producto')}<AiTag show={isAi('description')} /></>} required className="sm:col-span-3">
-                <Textarea rows={6} value={f.description} onChange={(e) => edit({ description: e.target.value })} maxLength={5000} placeholder={t('Describe tu producto de forma clara y detallada. Incluye sus características, beneficios, materiales, uso recomendado, etc.')} />
+                <Textarea id={EDITOR_SPOT.description} rows={6} value={f.description} onChange={(e) => edit({ description: e.target.value })} maxLength={5000} placeholder={t('Describe tu producto de forma clara y detallada. Incluye sus características, beneficios, materiales, uso recomendado, etc.')} />
                 <p className="mt-1 text-right text-xs text-muted">{f.description.length} {t('/ 5,000 caracteres')}</p>
                 {pendingRow('description')}
               </Field>
@@ -483,7 +492,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
             : <p className="rounded-xl border border-dashed border-line px-4 py-3 text-xs text-muted">{t('Al guardar, tu producto se traduce automáticamente a los otros idiomas del marketplace. Podrás revisar y corregir cada idioma aquí.')}</p>}
 
           {attrDefs.data?.length ? (
-            <Card>
+            <Card id={EDITOR_SPOT.attributes} className="scroll-mt-20">
               <CardHeader icon={<SlidersHorizontal />} title={t('Atributos')} subtitle={t('Atributos asociados a la categoría seleccionada.')} />
               <AttributeFields defs={attrDefs.data} values={attrs} aiIds={aiFilled} onChange={(id, v) => { setAttrs((cur) => ({ ...cur, [id]: v })); dropAi(`attr:${id}`); }} />
             </Card>
@@ -547,7 +556,9 @@ export function ProductEditor({ productId }: { productId?: string }) {
                 ))}
               </div>
               {!single && <p className="rounded-lg bg-brand-50 px-3 py-2 text-xs text-brand-800"><b>{t('Combinaciones generadas:')}</b> {activeCount} {t('variantes.')}</p>}
-              <div className="overflow-x-auto rounded-xl border border-line">
+              <div id={EDITOR_SPOT.price} className="scroll-mt-20 space-y-3">
+              {goal === 'precio' && <PriceGuide product={product} onClose={guideFor.close} />}
+              <div className={cn('overflow-x-auto rounded-xl border border-line', goal === 'precio' && 'border-brand-400 ring-2 ring-brand-100 max-sm:[&_:is(th,td):nth-child(2)]:hidden max-sm:[&_table]:min-w-[480px]')} data-price-table>
                 <table className="w-full min-w-[620px] text-sm">
                   <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-3 py-2">{t('Variante')}</th><th>{t('SKU')}</th><th>{`${t('Precio')} (${currencySymbol()})`}</th><th>{t('Precio anterior')}</th><th>{t('Stock')}</th><th>{t('Activa')}</th></tr></thead>
                   <tbody className="divide-y divide-line">
@@ -572,6 +583,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
                   </tbody>
                 </table>
               </div>
+              </div>
               {variants.length > 1 && (
                 <Button variant="ghost" size="sm" onClick={() => setVariants(variants.map((v) => ({ ...v, price: variants[0].price, compareAtPrice: variants[0].compareAtPrice })))}>
                   {t('Aplicar el precio de la primera variante a todas')}
@@ -582,7 +594,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
         </div>
 
         <div className="space-y-5 xl:col-start-2 xl:row-span-2 xl:row-start-1">
-          <Card>
+          <Card id={EDITOR_SPOT.media} className="scroll-mt-20">
             <CardHeader icon={<ImageIcon />} title={t('Medios del producto')} subtitle={t('Imagen principal y galería (máx. 8).')} />
             <div className="p-5">
               <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden onChange={(e) => onFiles(e.target.files)} />

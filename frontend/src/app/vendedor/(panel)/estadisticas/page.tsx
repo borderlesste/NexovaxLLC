@@ -15,16 +15,17 @@ import { Empty, PageLoader, Pills } from '@/components/ui/misc';
 import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { useSellerStatsRows } from '@/lib/config';
 import { DEFAULT_STATS_SORT, nextStatsSort, productStatsList, type StatsSort, type StatsSortKey } from '@/lib/product-stats-list';
+import { statsActionHref, type StatsAction } from '@/lib/stats-actions';
 import { Bars } from '@/components/charts/charts';
 import { OfferCampaigns, OfferDialog } from '@/components/seller/offer-dialog';
 import { SearchInsights } from '@/components/seller/search-insights';
 
 const day = (d: string) => formatDate(new Date(String(d).slice(0, 10) + 'T12:00:00'), { day: '2-digit', month: 'short' });
-const ACTION: Record<string, (p: any) => { label: string; href: string; icon: any }> = {
-  COUPON: (p) => ({ label: 'Crear cupón', href: `/vendedor/cupones?producto=${p.id}`, icon: TicketPercent }),
-  PRICE: (p) => ({ label: 'Cambiar precio u oferta', href: `/vendedor/productos/${p.id}`, icon: Percent }),
-  EDIT: (p) => ({ label: 'Mejorar publicación', href: `/vendedor/productos/${p.id}`, icon: Package }),
-  STOCK: () => ({ label: 'Reponer inventario', href: '/vendedor/inventario', icon: Package }),
+const ACTION: Record<StatsAction, { label: string; icon: any }> = {
+  COUPON: { label: 'Crear cupón', icon: TicketPercent },
+  PRICE: { label: 'Cambiar precio u oferta', icon: Percent },
+  EDIT: { label: 'Mejorar publicación', icon: Package },
+  STOCK: { label: 'Reponer inventario', icon: Package },
 };
 
 const COLUMNS: [StatsSortKey, string][] = [
@@ -95,8 +96,8 @@ export default function SellerStatsPage() {
                   <span className="flex flex-wrap gap-2">
                     {sg.actions.map((a: string) => {
                       if (a === 'OFFER') return <Button key={a} size="sm" onClick={() => setOfferFor(p)} data-offer-open><Send /> {t('Ofrecer cupón a interesados')}</Button>;
-                      const x = ACTION[a](p);
-                      return <Button key={a} size="sm" variant="outline" asChild><Link href={x.href}><x.icon /> {t(x.label)}</Link></Button>;
+                      const x = ACTION[a as StatsAction];
+                      return <Button key={a} size="sm" variant="outline" asChild><Link href={statsActionHref(a as StatsAction, p.id)} data-tip-action={a}><x.icon /> {t(x.label)}</Link></Button>;
                     })}
                   </span>
                 </li>

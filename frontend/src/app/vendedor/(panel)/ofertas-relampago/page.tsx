@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Zap } from 'lucide-react';
 import { toast } from 'sonner';
@@ -22,24 +22,27 @@ const FLASH_STATE: Record<string, [string, 'green' | 'amber' | 'gray' | 'red' | 
 /** <input type="datetime-local"> value for a date (local time). */
 const toLocal = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-function ProductSelect({ value, onChange }: { value: any; onChange: (p: any) => void }) {
+/** `pinned`: a product chosen before opening the list (from its editor); it goes first, so it is always in sight. */
+function ProductSelect({ value, pinned, onChange }: { value: any; pinned?: any; onChange: (p: any) => void }) {
   const [search, setSearch] = useState('');
   const q = useQuery({
     queryKey: ['seller-products-flash', search],
     queryFn: () => get<any>(`/seller/products?status=ACTIVE&pageSize=50&search=${encodeURIComponent(search)}`),
   });
+  const items: any[] = q.data?.items ?? [];
+  const shown = pinned && !search.trim() ? [pinned, ...items.filter((p) => p.id !== pinned.id)] : items;
   return (
     <div className="rounded-xl border border-line" data-flash-product-select>
       <div className="border-b border-line p-2"><Input icon={<Search />} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Buscar en mis productos')} /></div>
       <div className="max-h-56 overflow-y-auto p-1">
-        {(q.data?.items ?? []).map((p: any) => (
+        {shown.map((p) => (
           <button key={p.id} type="button" onClick={() => onChange(p)} className={cn('flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface', value?.id === p.id && 'bg-brand-50 font-semibold text-brand-700')}>
             <ProductImage src={p.imageUrl} alt={p.title} className="size-10 rounded-md object-cover" />
             <span className="flex-1 truncate">{p.title}</span>
             {p.price && <span className="text-xs text-muted">{money(p.price)}</span>}
           </button>
         ))}
-        {q.data && !q.data.items?.length && <p className="p-3 text-sm text-muted">{t('No hay productos publicados que coincidan.')}</p>}
+        {q.data && !shown.length && <p className="p-3 text-sm text-muted">{t('No hay productos publicados que coincidan.')}</p>}
       </div>
     </div>
   );
@@ -50,6 +53,7 @@ export default function FlashDealsPage() {
   const q = useQuery({ queryKey: ['seller-flash-deals'], queryFn: () => get<any>('/seller/flash-deals') });
   const [open, setOpen] = useState(false);
   const [product, setProduct] = useState<any>(null);
+  const [pinned, setPinned] = useState<any>(null);
   const [discount, setDiscount] = useState('');
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
@@ -58,11 +62,28 @@ export default function FlashDealsPage() {
   const refresh = () => qc.invalidateQueries({ queryKey: ['seller-flash-deals'] });
   const openNew = () => {
     setProduct(null);
+    setPinned(null);
     setDiscount(String(Math.max(rules?.minDiscount ?? 10, 20)));
     setStartsAt('');
     setEndsAt(toLocal(new Date(Date.now() + Math.min(24, rules?.maxHours ?? 24) * 3600_000)));
     setOpen(true);
   };
+  // Coming from the product editor («Crear oferta relámpago»): the window opens with that product chosen.
+  const ready = !!q.data;
+  useEffect(() => {
+    const pid = new URLSearchParams(window.location.search).get('producto');
+    if (!ready || rules?.enabled === false || !pid || !/^[0-9a-f-]{36}$/i.test(pid)) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    openNew();
+    get<any>(`/seller/products/${pid}`).then((p) => {
+      const prices = p.variants.map((v: any) => Number(v.price)).filter((n: number) => n > 0);
+      if (p.status !== 'ACTIVE') return void toast.info(t('Solo los productos publicados pueden tener una oferta relámpago.'));
+      const chosen = { id: p.id, title: p.title, price: prices.length ? String(Math.min(...prices)) : null, imageUrl: p.media.find((m: any) => m.isPrimary)?.url ?? p.media[0]?.url ?? null };
+      setPinned(chosen);
+      setProduct(chosen);
+    }).catch((e) => toast.error(errorMessage(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the rules arrive
+  }, [ready]);
   const create = async () => {
     setBusy(true);
     try {
@@ -132,7 +153,7 @@ export default function FlashDealsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-flash-form>
             <div className="sm:col-span-2">
               <p className="mb-2 text-sm font-semibold">{t('Producto')}</p>
-              <ProductSelect value={product} onChange={setProduct} />
+              <ProductSelect value={product} pinned={pinned} onChange={setProduct} />
             </div>
             <Field label={t('Descuento')} required hint={rules ? t('Mínimo {a} %', { a: rules.minDiscount }) : undefined}>
               <Input inputMode="decimal" suffix="%" value={discount} onChange={(e) => setDiscount(e.target.value.replace(/[^\d.]/g, ''))} data-flash-discount />
