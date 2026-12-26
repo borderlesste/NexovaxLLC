@@ -53,7 +53,7 @@ export function ErrorBox({ message, onRetry }: { message: string; onRetry?: () =
 
 export const Tabs = TabsPrimitive.Root;
 export function TabsList({ className, ...p }: TabsPrimitive.TabsListProps) {
-  return <TabsPrimitive.List className={cn('flex gap-1 overflow-x-auto border-b border-line scrollbar-thin', className)} {...p} />;
+  return <TabsPrimitive.List className={cn('flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line scrollbar-thin', className)} {...p} />;
 }
 export function TabsTrigger({ className, ...p }: TabsPrimitive.TabsTriggerProps) {
   return (
@@ -71,7 +71,7 @@ export const TabsContent = TabsPrimitive.Content;
 /** Simple pill tabs driven by state (used for filters). */
 export function Segmented<T extends string>({ value, onChange, options, className }: { value: T; onChange: (v: T) => void; options: { value: T; label: React.ReactNode; count?: number }[]; className?: string }) {
   return (
-    <div className={cn('flex gap-1 overflow-x-auto border-b border-line scrollbar-thin', className)}>
+    <div className={cn('flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line scrollbar-thin', className)}>
       {options.map((o) => (
         <button
           key={o.value}

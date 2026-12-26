@@ -35,7 +35,7 @@ export function SellerProductPreorders({ productId, variants }: { productId?: st
     <Card>
       <CardHeader icon={<CalendarDays />} title={labels.title} />
       {productId ? <PreorderSettings productId={productId} variants={variants} /> : (
-        <p className="px-5 pb-5 text-sm text-muted">{labels.draft}</p>
+        <p className="p-5 text-sm text-muted">{labels.draft}</p>
       )}
     </Card>
   );
@@ -51,7 +51,7 @@ function PreorderSettings({ productId, variants }: { productId: string; variants
   const variant = variants.find((v) => v.id === pick) ?? variants.find((v) => v.stock <= 0) ?? variants[0];
   const offer = query.data?.items.find((item) => item.variantId === variant?.id);
   return (
-    <div className="space-y-3 px-5 pb-5">
+    <div className="space-y-3 p-5">
       <p className="text-sm text-muted">{labels.sellerHint}</p>
       {query.isPending && <p className="text-sm text-muted">{t('Cargando…')}</p>}
       {query.isError && <ErrorBox message={errorMessage(query.error)} onRetry={() => void query.refetch()} />}
