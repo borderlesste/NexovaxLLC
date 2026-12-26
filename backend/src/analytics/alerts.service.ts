@@ -58,19 +58,20 @@ export class AlertsService {
 
   // ------------------------------------------------------------------ store owners / followers
   /**
-   * Daily notice to each active store with variants at or below their «Stock mínimo» (Vendedor → Inventario).
+   * Daily notice to each active store with variants at or below their «Stock mínimo», counting all their addresses (Vendedor → Inventario).
    * One per store and day; the store's STORE notification preferences apply. Admin switch: features.low_stock_notices.
    */
   async lowStockNotices() {
     if (!(await this.settings.get('features.low_stock_notices'))) return 0;
     const rows = await this.db.many<{ seller_id: string; total: number; items: { title: string; variant: string | null; available: number }[] }>(
       `with low as (
-         select v.seller_id, p.title, v.title as variant, coalesce(ii.available_to_sell, 0)::int as available
-           from public.inventory_items ii
+         select v.seller_id, p.title, v.title as variant, ii.available::int as available
+           from (select variant_id, coalesce(sum(available_to_sell), 0) as available, coalesce(max(low_stock_threshold), 5) as minimum
+                   from public.inventory_items where status = 'ACTIVE' group by variant_id) ii
            join public.product_variants v on v.id = ii.variant_id and v.status = 'ACTIVE'
            join public.products p on p.id = v.product_id and p.status in ('ACTIVE', 'OUT_OF_STOCK')
            join public.sellers s on s.id = v.seller_id and s.status = 'ACTIVE' and s.owner_user_id is not null
-          where ii.status = 'ACTIVE' and coalesce(ii.available_to_sell, 0) <= coalesce(ii.low_stock_threshold, 5))
+          where ii.available <= ii.minimum)
        select l.seller_id, count(*)::int as total,
               (select json_agg(x) from (select title, variant, available from low l2 where l2.seller_id = l.seller_id order by available, title limit 5) x) as items
          from low l group by l.seller_id`,

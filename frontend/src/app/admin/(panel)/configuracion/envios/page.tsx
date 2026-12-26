@@ -1,6 +1,6 @@
 'use client';
 import { ShippoCarriers } from '@/components/admin/shippo-carriers';
-import { Globe2, Plus, Store, Trash2, Truck } from 'lucide-react';
+import { Globe2, MapPin, Plus, Store, Trash2, Truck } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ function Shipping() {
   const cur = s['marketplace.currency'];
   const rates = s['shipping.rates'] as any[];
   const pickup = s['shipping.pickup'];
+  const locations = s['shipping.locations'];
   const setPickup = (k: string, v: string | boolean) => set('shipping.pickup', { ...pickup, [k]: v });
   const setRateRow = (i: number, k: string, v: any) => set('shipping.rates', rates.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   return (
@@ -72,6 +73,21 @@ function Shipping() {
               <Switch checked={pickup.newStoresEnabled} onCheckedChange={(v) => setPickup('newStoresEnabled', v)} />
             </div>
             <p className="text-xs text-muted">{t('Al terminar el plazo se avisa al comprador y a la tienda, pero nada se cancela solo: la tienda da más tiempo o cancela el pedido, y el reembolso lo emite un administrador.')}</p>
+          </div>
+        </Card>
+      )}
+      {locations && (
+        <Card data-store-locations-settings>
+          <CardHeader icon={<MapPin />} title={t('Varias direcciones por tienda')} subtitle={t('Cada tienda puede registrar varias direcciones y repartir su stock entre ellas.')} />
+          <div className="space-y-4 p-5 text-sm">
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-line p-4">
+              <span><b className="block">{t('Las tiendas pueden agregar direcciones')}</b><span className="text-xs text-muted">{t('Si lo apagas nadie puede agregar más, pero las que ya existen siguen funcionando con su stock y sus pedidos.')}</span></span>
+              <Switch checked={locations.enabled} onCheckedChange={(v) => set('shipping.locations', { ...locations, enabled: v })} />
+            </div>
+            <Field label={t('Direcciones por tienda')} hint={t('Cuántas puede tener cada una, contando la principal (2 a 50).')} className="sm:max-w-sm">
+              <Input rule="integer" inputMode="numeric" value={String(locations.maxPerStore)} onChange={(e) => set('shipping.locations', { ...locations, maxPerStore: e.target.value.replace(/\D/g, '') })} data-locations-max />
+            </Field>
+            <p className="text-xs text-muted">{t('Cada pedido sale de una dirección con todo el stock, primero de las del país del comprador. Si el pedido de una tienda sale de dos direcciones, se cobran dos envíos y no se ofrece el retiro en tienda.')}</p>
           </div>
         </Card>
       )}

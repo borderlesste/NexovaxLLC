@@ -76,7 +76,7 @@ create function public.record_shipping_settlement_scope_event(p uuid, p_done boo
 alter table public.seller_orders add cancelled_at timestamptz;
 alter table public.orders add cancelled_at timestamptz, add currency_code varchar(3) default 'USD';
 alter table public.order_items add variant_id uuid, add seller_id uuid, add refunded_quantity int not null default 0, add version int not null default 0, add updated_at timestamptz;
-create table public.order_shipping_group_items (order_item_id uuid, order_shipping_group_id uuid);
+create table public.order_shipping_group_items (order_item_id uuid, order_shipping_group_id uuid, quantity bigint);
 alter table public.payments add id uuid default gen_random_uuid(), add customer_id uuid, add currency_code varchar(3) default 'USD', add status text default 'PAID', add provider_code text default 'STRIPE', add provider_configuration_id uuid;
 alter table public.payments add primary key (id);
 create table public.payment_charges (id uuid primary key default gen_random_uuid(), payment_id uuid, external_charge_id text, created_at timestamptz default now());

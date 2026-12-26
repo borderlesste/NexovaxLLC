@@ -11,6 +11,7 @@ import { MailService } from '../mail/mail.service';
 import { StripeService } from '../payments/stripe.service';
 import { PaypalService } from '../payments/paypal.service';
 import { ReturnPolicyService } from '../returns/return-policy.service';
+import { restockParts, restockRow } from '../shipping/store-locations';
 import { WAITING_PICKUP_SQL } from '../shipping/store-pickup';
 import { manualRefundReference, moncashRefund, moncashRefundMode } from '../payments/manual-refund';
 
@@ -436,25 +437,18 @@ export class CancellationsService {
   /** Puts every unit of the store's part back in stock, where it was shipped from. */
   async restock(c: PoolClient, sellerOrderId: string, actor: string, cancellationId: string) {
     const lines = await this.db.many(
-      // One row per order item: an item split across several shipping groups / locations must be
-      // restocked once with its quantity, not once per group (that would create phantom stock).
-      `select distinct on (oi.id) oi.variant_id, oi.seller_id, oi.quantity::int as qty, g.inventory_location_id as location
+      `select oi.id, oi.variant_id, oi.seller_id, oi.quantity::int as qty, gi.quantity::int as part, g.inventory_location_id as location
          from public.order_items oi
          left join public.order_shipping_group_items gi on gi.order_item_id = oi.id
          left join public.order_shipping_groups g on g.id = gi.order_shipping_group_id
         where oi.seller_order_id = $1
-        order by oi.id, g.created_at nulls last`,
+        order by oi.id, g.created_at nulls last, g.id`,
       [sellerOrderId],
       c,
     );
     const ref = await this.db.one(`select public_number from public.nx_order_cancellations where id = $1`, [cancellationId], c);
-    for (const l of lines) {
-      const item = await this.db.one(
-        `select id, on_hand::int as on_hand from public.inventory_items where variant_id = $1 and seller_id = $2
-          order by (location_id = $3) desc nulls last, on_hand desc, created_at limit 1 for update`,
-        [l.variant_id, l.seller_id, l.location],
-        c,
-      );
+    for (const l of restockParts(lines)) {
+      const item = await restockRow(this.db, c, l.seller_id, l.variant_id, l.location);
       if (!item) continue;
       const adj = await this.db.one(
         `insert into public.inventory_adjustments (seller_id, adjustment_type, status, reason_code, reason_text, requested_by_user_id, approved_by_user_id, requested_at, approved_at, correlation_id)

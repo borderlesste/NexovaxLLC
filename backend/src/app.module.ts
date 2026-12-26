@@ -33,6 +33,7 @@ import { GeoController } from './geo/geo.controller';
 import { AvailabilityService } from './geo/availability';
 import { OrdersService } from './orders/orders.service';
 import { OrdersController } from './orders/orders.controller';
+import { SellerLocationsService } from './seller/seller-locations.service';
 import { SellerService } from './seller/seller.service';
 import { SellerBalanceService } from './seller/seller-balance.service';
 import { TaxFormsService } from './seller/tax-forms.service';
@@ -176,6 +177,7 @@ import { FxController } from './fx/fx.controller';
     CartService,
     CheckoutService,
     OrdersService,
+    SellerLocationsService,
     SellerService,
     SellerBalanceService,
     TaxFormsService,

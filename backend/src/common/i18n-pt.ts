@@ -911,6 +911,17 @@ export const PT: Record<string, string> = {
   "Retiro en tienda: el recordatorio debe ser menor que el plazo para recoger (0 = sin recordatorio).": "Retirada na loja: o lembrete deve ser menor que o prazo para retirar (0 = sem lembrete).",
   "Retiro en tienda: el tiempo extra debe ser un número entero entre 1 y 60 días.": "Retirada na loja: o tempo extra deve ser um número inteiro entre 1 e 60 dias.",
   "Retiro en tienda: las veces que la tienda puede dar más tiempo deben estar entre 0 y 10.": "Retirada na loja: as vezes que a loja pode dar mais tempo devem estar entre 0 e 10.",
+  "Ya tienes una dirección con ese nombre. Usa otro para distinguirlas.": "Você já tem um endereço com esse nome. Use outro para diferenciá-los.",
+  "Por ahora cada tienda usa una sola dirección.": "Por enquanto cada loja usa um único endereço.",
+  "Tu tienda no puede agregar direcciones en este momento.": "Sua loja não pode adicionar endereços neste momento.",
+  "Es tu dirección principal. Elige otra como principal antes de cerrarla.": "É seu endereço principal. Escolha outro como principal antes de fechá-lo.",
+  "Hay pedidos que salen de esta dirección. Entrégalos o cancélalos antes de cerrarla.": "Há pedidos que saem deste endereço. Entregue-os ou cancele-os antes de fechá-lo.",
+  "Esta dirección tiene stock. Elige a qué dirección pasarlo.": "Este endereço tem estoque. Escolha para qual endereço passá-lo.",
+  "Elige dos direcciones distintas.": "Escolha dois endereços diferentes.",
+  "No hay tantas unidades libres en esa dirección.": "Não há tantas unidades livres nesse endereço.",
+  "Tu tienda tiene varias direcciones: indica el stock de cada una.": "Sua loja tem vários endereços: informe o estoque de cada um.",
+  "Varias direcciones por tienda: configuración inválida.": "Vários endereços por loja: configuração inválida.",
+  "Varias direcciones por tienda: el máximo debe ser un número entero entre 2 y 50.": "Vários endereços por loja: o máximo deve ser um número inteiro entre 2 e 50.",
 };
 
 const NOUN_PT: Record<string, string> = {

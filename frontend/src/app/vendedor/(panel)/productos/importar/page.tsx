@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox, Segmented } from '@/components/ui/misc';
 import { t } from '@/lib/i18n';
+import { Field, Select } from '@/components/ui/input';
+import { useStoreLocations } from '@/components/seller/locations-card';
 
 type Row = Record<string, string | number | undefined> & { row: number };
 type Item = { row: number; sku: string | null; title: string | null; action: 'CREATE' | 'UPDATE' | null; productKey: string | null; variants: number; images: number; errors: string[]; warnings: string[] };
@@ -127,6 +129,10 @@ export default function ImportProducts() {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [filter, setFilter] = useState<'all' | 'errors'>('all');
   const [submit, setSubmit] = useState(true);
+  // Stores with several addresses choose which one the stock of the file belongs to.
+  const places = useStoreLocations().data?.locations ?? [];
+  const [place, setPlace] = useState('');
+  const locationId = places.length > 1 ? place || places[0].id : undefined;
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [results, setResults] = useState<Result[] | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -171,7 +177,7 @@ export default function ImportProducts() {
     try {
       for (const rows of plan) {
         try {
-          const r = await post<{ results: Result[] }>('/seller/products/import/commit', { rows, submit });
+          const r = await post<{ results: Result[] }>('/seller/products/import/commit', { rows, submit, locationId });
           all.push(...r.results);
         } catch (e) {
           // One failed request doesn't stop the rest; its rows are reported as errors.
@@ -278,6 +284,11 @@ export default function ImportProducts() {
 
           <Card className="mt-5 flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-2">
+              {places.length > 1 && (
+                <Field label={t('Dirección del stock')} hint={t('El stock del archivo es el de esta dirección. El de las demás no cambia.')}>
+                  <Select value={locationId} onChange={(e) => setPlace(e.target.value)} className="max-w-sm" data-import-location>{places.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</Select>
+                </Field>
+              )}
               <Checkbox checked={submit} onChange={setSubmit} label={t('Publicar los productos nuevos (necesitan al menos una imagen)')} />
               <p className="text-xs text-muted">
                 {submit ? t('Los que no tengan imágenes quedarán como borradores.') : t('Todos los productos nuevos quedarán como borradores; podrás revisarlos y enviarlos desde Productos.')}

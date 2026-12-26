@@ -8,6 +8,7 @@ import { TaxService } from '../tax/tax.service';
 import type { TaxRate } from '../tax/tax.service';
 import { lineTax, normalizeTaxClass, shippingTax, TaxClass } from '../tax/tax-calc';
 import { StripeTaxAddress, StripeTaxLine, StripeTaxService } from '../tax/stripe-tax.service';
+import { allocateStock } from '../shipping/store-locations';
 import { STORE_PICKUP } from '../shipping/store-pickup';
 import { ORIGIN_COLUMNS, OriginAddress, Parcel, ShippingOption, ShippingService } from '../shipping/shipping.service';
 import { CartService } from '../cart/cart.service';
@@ -80,6 +81,18 @@ interface LineCalc {
   commissionRaw: string;
   entitlement: Minor;
 }
+
+/** Stock of a variant at each address of its store, as allocateStock reads it. */
+const STOCK_COLUMNS = `ii.variant_id, ii.seller_id, ii.location_id, ii.available_to_sell::int as available, il.ship_from_address_id, il.fulfillment_priority, sfa.country_code as origin_country,
+  exists (select 1 from public.destination_restrictions dr where dr.mode = 'DOMESTIC'
+            and ((dr.seller_id = ii.seller_id and dr.product_id is null) or dr.product_id = (select dv.product_id from public.product_variants dv where dv.id = ii.variant_id))) as domestic_only`;
+const stockAt = (row: any) => ({ variantId: row.variant_id as string, locationId: row.location_id as string, country: row.origin_country ?? null, priority: Number(row.fulfillment_priority), available: Number(row.available), row });
+/** Stock of one store for a destination: what is only sold inside its country leaves from the buyer's one when the store has an address there. */
+const stockFor = (rows: any[], sellerId: string, destination?: string | null) => {
+  const own = rows.filter((r) => r.seller_id === sellerId);
+  const home = !!destination && own.some((r) => r.origin_country === destination);
+  return own.filter((r) => !home || !r.domestic_only || r.origin_country === destination).map(stockAt);
+};
 
 /** Where the buyer receives the goods of a store when that is not their own address: the store itself, for a store pickup. */
 const pickupPlace = (option: { code: string } | null | undefined, origins: readonly { place: StripeTaxAddress | null }[] | undefined): StripeTaxAddress | null =>
@@ -216,18 +229,18 @@ export class CheckoutService {
   }
 
   /**
-   * Physical origins of each seller's cart lines: the same allocation the order will make (highest
-   * fulfillment priority first), read without locks. Returns, per seller, the lines grouped by the
-   * ship-from address of the warehouse that will dispatch them. Lines without enough stock fall back
+   * Physical origins of each seller's cart lines: the same allocation the order will make (allocateStock: the
+   * buyer's country and as few addresses as possible), read without locks. Returns, per seller, the lines grouped
+   * by the ship-from address of the warehouse that will dispatch them. Lines without enough stock fall back
    * to the store's default origin (the order then fails with INSUFFICIENT_INVENTORY anyway).
    */
-  private async originPlan(dims: any[]) {
+  private async originPlan(dims: any[], destination?: string | null) {
     const plan = new Map<string, Map<string, any[]>>(); // sellerId -> shipFromId|'' -> lines with qty
     const vids = [...new Set(dims.map((d: any) => d.variant_id))];
     const stock = vids.length
       ? await this.db.many(
-          `select ii.variant_id, ii.seller_id, ii.available_to_sell::int as available, il.ship_from_address_id
-             from public.inventory_items ii join public.inventory_locations il on il.id = ii.location_id
+          `select ${STOCK_COLUMNS} from public.inventory_items ii join public.inventory_locations il on il.id = ii.location_id
+             left join public.seller_ship_from_addresses sfa on sfa.id = il.ship_from_address_id
             where ii.variant_id = any($1::uuid[]) and ii.status = 'ACTIVE' and il.status = 'ACTIVE' and il.fulfillment_enabled
             order by ii.variant_id, il.fulfillment_priority, ii.available_to_sell desc`,
           [vids],
@@ -238,17 +251,12 @@ export class CheckoutService {
       const m = plan.get(sellerId)!;
       m.set(origin, [...(m.get(origin) ?? []), { ...line, qty }]);
     };
-    for (const d of dims) {
-      let need = Number(d.qty);
-      for (const s of stock) {
-        if (need <= 0) break;
-        if (s.variant_id !== d.variant_id || s.seller_id !== d.seller_id || !s.ship_from_address_id) continue;
-        const take = Math.min(need, s.available);
-        if (take <= 0) continue;
-        add(d.seller_id, s.ship_from_address_id, d, take);
-        need -= take;
+    for (const sellerId of new Set<string>(dims.map((d: any) => d.seller_id))) {
+      const lines = dims.filter((d: any) => d.seller_id === sellerId).map((d: any) => ({ variantId: d.variant_id as string, qty: Number(d.qty), line: d }));
+      for (const { line, taken, missing } of allocateStock(lines, stockFor(stock.filter((s: any) => s.ship_from_address_id), sellerId, destination), destination)) {
+        for (const t of taken) add(sellerId, t.from.row.ship_from_address_id, line, t.qty);
+        if (missing > 0) add(sellerId, '', line, missing);
       }
-      if (need > 0) add(d.seller_id, '', d, need);
     }
     return plan;
   }
@@ -256,7 +264,8 @@ export class CheckoutService {
   /**
    * Shipping options for every seller group of the current cart (also used to validate the order).
    * A store whose items leave from several warehouses is quoted once per origin: it offers only the
-   * methods every origin can ship, priced as the sum of each origin's rate (what the order charges).
+   * methods every origin can ship, priced as the sum of each origin's rate (what the order charges),
+   * and no store pickup: the buyer would have to collect one order in several places.
    * Pickup points («Hubs») come last and never by default: a store that ships from one address of the
    * buyer's country may use them, priced on what its products cost after `hub.couponBySeller`.
    */
@@ -279,7 +288,7 @@ export class CheckoutService {
     const purchasableDims = dims.filter((d: any) =>
       groups.some((g: any) => g.sellerId === d.seller_id && g.items.some((i: any) => i.purchasable && i.variantId === d.variant_id)),
     );
-    const plan = await this.originPlan(purchasableDims);
+    const plan = await this.originPlan(purchasableDims, address?.country_code);
     await Promise.all(
       groups.map(async (g: any) => {
         const byOrigin = plan.get(g.sellerId) ?? new Map<string, any[]>([['', []]]);
@@ -320,7 +329,7 @@ export class CheckoutService {
           out.set(g.sellerId, { ...list[0].res, parcel: list[0].parcel, origins });
           return;
         }
-        const common = list[0].res.options.filter((o) => list.every((q) => q.res.options.some((x) => x.code === o.code)));
+        const common = list[0].res.options.filter((o) => o.code !== STORE_PICKUP && list.every((q) => q.res.options.some((x) => x.code === o.code)));
         const options = common.map((o) => {
           const all = list.map((q) => q.res.options.find((x) => x.code === o.code)!);
           return {
@@ -648,7 +657,7 @@ export class CheckoutService {
         if ((await this.destinationBlocks(groups, address.country_code, c)).size) throw destinationUnavailable();
       }
 
-      // ---- inventory allocation per location (highest fulfillment priority first)
+      // ---- inventory allocation per location (same rule as the quote: allocateStock)
       type Alloc = { item: any; inventoryItemId: string; locationId: string; shipFrom: string; qty: number };
       const allocations: Alloc[] = [];
       // Lock every stock row of the cart up front, in id order: two buyers with the same products in a
@@ -659,28 +668,27 @@ export class CheckoutService {
         [[...new Set(items.map((i: any) => i.variant_id as string))]],
         c,
       );
-      for (const it of items) {
-        const stock = await this.db.many(
-          `select ii.id, ii.location_id, ii.available_to_sell::int as available, il.ship_from_address_id
-             from public.inventory_items ii join public.inventory_locations il on il.id = ii.location_id
-            where ii.variant_id = $1 and ii.seller_id = $2 and ii.status = 'ACTIVE'
-              and il.status = 'ACTIVE' and il.fulfillment_enabled
-            order by il.fulfillment_priority, ii.available_to_sell desc
-            for update of ii`,
-          [it.variant_id, it.seller_id],
-          c,
-        );
-        let need = it.quantity;
-        for (const s of stock) {
-          if (need <= 0) break;
-          const take = Math.min(need, s.available);
-          if (take <= 0) continue;
-          if (!s.ship_from_address_id)
-            throw new AppError('SELLER_ORIGIN_MISSING', 'La tienda no tiene una dirección de despacho configurada.', HttpStatus.CONFLICT);
-          allocations.push({ item: it, inventoryItemId: s.id, locationId: s.location_id, shipFrom: s.ship_from_address_id, qty: take });
-          need -= take;
+      // Read after the lock, so it sees what another buyer or the store has just changed.
+      const stock = await this.db.many(
+        `select ii.id, ${STOCK_COLUMNS}
+           from public.inventory_items ii join public.inventory_locations il on il.id = ii.location_id
+           left join public.seller_ship_from_addresses sfa on sfa.id = il.ship_from_address_id
+          where ii.variant_id = any($1::uuid[]) and ii.status = 'ACTIVE' and il.status = 'ACTIVE' and il.fulfillment_enabled
+          order by il.fulfillment_priority, ii.available_to_sell desc
+          for update of ii`,
+        [[...new Set(items.map((i: any) => i.variant_id as string))]],
+        c,
+      );
+      for (const sellerId of new Set<string>(items.map((i: any) => i.seller_id))) {
+        const lines = items.filter((i: any) => i.seller_id === sellerId).map((i: any) => ({ variantId: i.variant_id as string, qty: Number(i.quantity), line: i }));
+        for (const { line, taken, missing } of allocateStock(lines, stockFor(stock, sellerId, address.country_code), address.country_code)) {
+          for (const { from: { row }, qty } of taken) {
+            if (!row.ship_from_address_id)
+              throw new AppError('SELLER_ORIGIN_MISSING', 'La tienda no tiene una dirección de despacho configurada.', HttpStatus.CONFLICT);
+            allocations.push({ item: line, inventoryItemId: row.id, locationId: row.location_id, shipFrom: row.ship_from_address_id, qty });
+          }
+          if (missing > 0) throw conflict('INSUFFICIENT_INVENTORY', 'No hay suficiente inventario para uno de los productos de tu carrito.');
         }
-        if (need > 0) throw conflict('INSUFFICIENT_INVENTORY', 'No hay suficiente inventario para uno de los productos de tu carrito.');
       }
 
       // ---- fulfillment groups (seller + origin location)

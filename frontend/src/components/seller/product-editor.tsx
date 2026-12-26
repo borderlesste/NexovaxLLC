@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle, Check, Eye, FileText, Globe, ImageIcon, Info, Layers, Link2, Plus, Save, SlidersHorizontal, Star, Tag, Trash2, Truck, UploadCloud, Wand2, X,
 } from 'lucide-react';
+import { useStoreLocations } from '@/components/seller/locations-card';
 import { toast } from 'sonner';
 import { del, errorMessage, get, post, put, upload } from '@/lib/api';
 import { cn, money, currencySymbol } from '@/lib/utils';
@@ -32,7 +33,10 @@ import { isColorOption, presetsFor, quickOptions, sameOption, sameWord, swatchFo
 import { AiPending, AiReviewDialog, AiStartCard, AiSuggestCard, AiTag, type AiReview, type AiSuggestion } from '@/components/seller/product-ai-assistant';
 
 interface Opt { name: string; values: { label: string; swatch?: string | null }[] }
-interface Var { id?: string; key: string; optionValues: Record<string, string>; sku: string; price: string; compareAtPrice: string; stock: string; active: boolean }
+interface Var { id?: string; key: string; optionValues: Record<string, string>; sku: string; price: string; compareAtPrice: string; stock: string; /** By address, in stores with several; `stock` is then their sum. */ stocks?: Record<string, string>; active: boolean }
+interface Place { id: string; label: string; main: boolean; city: string }
+/** Before any address was edited, the stock typed for the variant is the main address's. */
+const stockAt = (v: Var, l: Place) => (v.stocks ? v.stocks[l.id] ?? '0' : l.main ? v.stock : '0');
 
 const isColor = isColorOption;
 
@@ -116,7 +120,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
     });
     setOptions(product.options.map((o: any) => ({ name: o.name, values: o.values.map((v: any) => ({ label: v.label, swatch: v.swatch })) })));
     setVariants(product.variants.map((v: any) => ({
-      id: v.id, key: keyOf(v.optionValues), optionValues: v.optionValues, sku: v.sku, price: v.price ? String(Number(v.price)) : '', compareAtPrice: v.compareAtPrice ? String(Number(v.compareAtPrice)) : '', stock: String(v.stock), active: true,
+      id: v.id, key: keyOf(v.optionValues), optionValues: v.optionValues, sku: v.sku, price: v.price ? String(Number(v.price)) : '', compareAtPrice: v.compareAtPrice ? String(Number(v.compareAtPrice)) : '', stock: String(v.stock), stocks: v.stocks ? Object.fromEntries(v.stocks.map((x: any) => [x.locationId, String(x.stock)])) : undefined, active: true,
     })));
     const v0 = product.variants[0];
     if (v0) setShip({ weightKg: v0.weightKg ? String(Number(v0.weightKg)) : '', lengthCm: v0.lengthCm ? String(Number(v0.lengthCm)) : '', widthCm: v0.widthCm ? String(Number(v0.widthCm)) : '', heightCm: v0.heightCm ? String(Number(v0.heightCm)) : '' });
@@ -152,6 +156,15 @@ export function ProductEditor({ productId }: { productId?: string }) {
   };
   const [newValue, setNewValue] = useState<Record<number, string>>({});
 
+  const newPlaces = useStoreLocations(!productId).data?.locations;
+  const places: Place[] = (productId ? product?.locations : newPlaces) ?? [];
+  const byPlace = places.length > 1;
+  const setStockAt = (i: number, l: Place, value: string) => setVariants(variants.map((x, k) => {
+    if (k !== i) return x;
+    const stocks = Object.fromEntries(places.map((p) => [p.id, p.id === l.id ? value : stockAt(x, p)]));
+    return { ...x, stocks, stock: String(Object.values(stocks).reduce((a, n) => a + Number(n || 0), 0)) };
+  }));
+
   const payload = (action: 'SAVE_DRAFT' | 'SUBMIT') => ({
     title: f.title,
     categoryId: effectiveCategory,
@@ -164,6 +177,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
     options: options.filter((o) => o.name.trim() && o.values.length),
     variants: variants.filter((v) => v.active).map((v) => ({
       id: v.id, sku: v.sku.trim() || undefined, optionValues: v.optionValues, price: Number(v.price), compareAtPrice: v.compareAtPrice ? Number(v.compareAtPrice) : null, stock: Number(v.stock || 0),
+      stocks: byPlace ? places.map((l) => ({ locationId: l.id, stock: Number(stockAt(v, l) || 0) })) : undefined,
       weightKg: ship.weightKg ? Number(ship.weightKg) : null, lengthCm: ship.lengthCm ? Number(ship.lengthCm) : null, widthCm: ship.widthCm ? Number(ship.widthCm) : null, heightCm: ship.heightCm ? Number(ship.heightCm) : null,
     })),
     attributes: Object.entries(attrs)
@@ -658,7 +672,7 @@ export function ProductEditor({ productId }: { productId?: string }) {
             <div id={EDITOR_SPOT.price} className="scroll-mt-20 space-y-3">
             {goal === 'precio' && <PriceGuide product={product} onClose={guideFor.close} />}
             <div className={cn('overflow-x-auto rounded-xl border border-line', goal === 'precio' && 'border-brand-400 ring-2 ring-brand-100 max-sm:[&_:is(th,td):nth-child(2)]:hidden max-sm:[&_table]:min-w-[480px]')} data-price-table>
-              <table className="w-full min-w-[620px] text-sm">
+              <table className={cn('w-full min-w-[620px] text-sm', byPlace && 'min-w-[780px]')}>
                 <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-3 py-2">{t('Variante')}</th><th>{t('SKU')}</th><th>{`${t('Precio')} (${currencySymbol()})`}</th><th>{t('Precio anterior')}</th><th>{t('Stock')}</th><th className="pr-3">{t('Activa')}</th></tr></thead>
                 <tbody className="divide-y divide-line">
                   {variants.map((v, i) => (
@@ -675,7 +689,17 @@ export function ProductEditor({ productId }: { productId?: string }) {
                       <td className="py-2 pr-2"><Input rule="sku" className="h-9" placeholder={t('Automática')} title={t('Déjala vacía y se genera al guardar.')} value={v.sku} onChange={(e) => setVariants(variants.map((x, k) => k === i ? { ...x, sku: e.target.value.toUpperCase() } : x))} /></td>
                       <td className="py-2 pr-2"><Input rule="money" className="h-9" value={v.price} onChange={(e) => setVariants(variants.map((x, k) => k === i ? { ...x, price: e.target.value.replace(/[^\d.]/g, '') } : x))} placeholder="0.00" /></td>
                       <td className="py-2 pr-2"><Input rule="money" className="h-9" value={v.compareAtPrice} onChange={(e) => setVariants(variants.map((x, k) => k === i ? { ...x, compareAtPrice: e.target.value.replace(/[^\d.]/g, '') } : x))} placeholder={t('Opcional')} /></td>
-                      <td className="py-2 pr-2"><Input rule="integer" className="h-9 w-24" inputMode="numeric" value={v.stock} onChange={(e) => setVariants(variants.map((x, k) => k === i ? { ...x, stock: e.target.value.replace(/\D/g, '') } : x))} /></td>
+                      <td className="py-2 pr-2">{byPlace ? (
+                        <div className="space-y-1" data-stock-by-place>
+                          {places.map((l) => (
+                            <label key={l.id} className="flex items-center justify-between gap-2 text-xs text-muted">
+                              <span className="max-w-36 truncate" title={`${l.label} · ${l.city}`}>{l.label}</span>
+                              <Input rule="integer" className="h-8 w-20" inputMode="numeric" value={stockAt(v, l)} onChange={(e) => setStockAt(i, l, e.target.value.replace(/\D/g, ''))} data-stock-place={l.id} />
+                            </label>
+                          ))}
+                          <p className="text-right text-xs font-semibold">{t('Total: {n}', { n: Number(v.stock || 0) })}</p>
+                        </div>
+                      ) : <Input rule="integer" className="h-9 w-24" inputMode="numeric" value={v.stock} onChange={(e) => setVariants(variants.map((x, k) => k === i ? { ...x, stock: e.target.value.replace(/\D/g, '') } : x))} />}</td>
                       <td className="py-2 pr-3"><input type="checkbox" checked={v.active} onChange={(e) => setVariants(variants.map((x, k) => k === i ? { ...x, active: e.target.checked } : x))} className="size-4 accent-brand-600" /></td>
                     </tr>
                   ))}

@@ -14,6 +14,7 @@ import {
 import { CurrentUser, FreshUser, RequestUser, RequireMfa, requireSeller, requireSellerOwner, SellerArea, sellerCan } from '../auth/auth';
 import { SELLER_PAYOUT_METHODS, SellerPayoutMethod, SellerService } from './seller.service';
 import { SellerBalanceService } from './seller-balance.service';
+import { SellerLocationsService } from './seller-locations.service';
 import { OrdersService } from '../orders/orders.service';
 import { CARRIERS } from '../shipping/shipping.service';
 import { AlertsService } from '../analytics/alerts.service';
@@ -75,6 +76,28 @@ export class StorePickupDto {
   @IsOptional() @IsCleanMultiline(0, 500) instructions?: string;
 }
 
+/** One address of the store with its pickup details. */
+export class StoreLocationDto extends ShipFromDto {
+  @IsCleanText(2, 60) label: string;
+  @IsBoolean() pickupEnabled: boolean;
+  @IsOptional() @IsCleanText(0, 200) pickupHours?: string;
+  @IsOptional() @IsCleanMultiline(0, 500) pickupInstructions?: string;
+}
+
+export class CloseLocationDto {
+  /** Address that receives the stock of the one being closed. */
+  @IsOptional() @IsUUID() moveTo?: string;
+}
+
+export class TransferDto {
+  @IsUUID() variantId: string;
+  @IsUUID() fromLocationId: string;
+  @IsUUID() toLocationId: string;
+  @ToNumber() @IsInt({ message: 'La cantidad debe ser un número entero.' }) @Min(1) @Max(1_000_000) quantity: number;
+  /** A retry of the same request is applied only once. */
+  @IsOptional() @IsUUID() requestId?: string;
+}
+
 export class OnboardingDto {
   /** Seller terms (current version), the marketplace commission and the content policies. */
   @IsBoolean() acceptTerms: boolean;
@@ -125,6 +148,10 @@ class OptionDto {
   @IsCleanText(1, 40) name: string;
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(40) @ValidateNested({ each: true }) @Type(() => OptionValueDto) values: OptionValueDto[];
 }
+class VariantStockDto {
+  @IsUUID() locationId: string;
+  @ToNumber() @IsInt({ message: 'El stock debe ser un número entero.' }) @Min(0, { message: 'El stock no puede ser negativo.' }) @Max(1_000_000) stock: number;
+}
 class VariantDto {
   @IsOptional() @IsUUID() id?: string;
   /** Optional: left empty, the server generates it (or keeps the variant's current one). */
@@ -133,6 +160,8 @@ class VariantDto {
   @ToNumber() @IsMoney(0.01) price: number;
   @IsOptional() @ToNumber() @IsMoney(0.01) compareAtPrice?: number | null;
   @ToNumber() @IsInt({ message: 'El stock debe ser un número entero.' }) @Min(0, { message: 'El stock no puede ser negativo.' }) @Max(1_000_000) stock: number;
+  /** Stock at each address of a store that has several; `stock` is then only their sum. */
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => VariantStockDto) stocks?: VariantStockDto[];
   @IsOptional() @ToNumber() @IsMeasure(1000, 'El peso') weightKg?: number | null;
   @IsOptional() @ToNumber() @IsMeasure(300, 'El largo') lengthCm?: number | null;
   @IsOptional() @ToNumber() @IsMeasure(300, 'El ancho') widthCm?: number | null;
@@ -192,6 +221,8 @@ export class ProductTranslationDto {
 
 export class AdjustDto {
   @IsUUID() variantId: string;
+  /** Address whose stock changes (the main one when left out). */
+  @IsOptional() @IsUUID() locationId?: string;
   @IsIn(['SET', 'ADD', 'REMOVE']) mode: 'SET' | 'ADD' | 'REMOVE';
   @ToNumber() @IsInt({ message: 'La cantidad debe ser un número entero.' }) @Min(0) @Max(1_000_000) quantity: number;
   @IsOptional() @IsCleanText(0, 40) reason?: string;
@@ -252,6 +283,7 @@ export class SellerController {
     private readonly availability: AvailabilityService,
     private readonly translations: ProductTranslationsService,
     private readonly productAi: ProductAiService,
+    private readonly storeLocations: SellerLocationsService,
     private readonly balances: SellerBalanceService,
     private readonly videos: ProductVideoService,
   ) {}
@@ -296,6 +328,36 @@ export class SellerController {
   @Put('store/pickup')
   updateStorePickup(@CurrentUser() user: RequestUser, @Body() dto: StorePickupDto, @Headers('x-seller-id') h?: string) {
     return this.seller.updateStorePickup(this.sid(user, h, 'SETTINGS'), dto);
+  }
+
+  // ---- addresses of the store. Reading them is also needed to manage stock; the street and the phone only to change them.
+  @FreshUser()
+  @Get('locations')
+  locations(@CurrentUser() user: RequestUser, @Headers('x-seller-id') h?: string) {
+    const id = this.sid(user, h);
+    const full = sellerCan(user, id, 'SETTINGS');
+    return this.storeLocations.list(full ? id : this.sid(user, h, 'PRODUCTS'), full);
+  }
+
+  @Post('locations')
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  createLocation(@CurrentUser() user: RequestUser, @Body() dto: StoreLocationDto, @Headers('x-seller-id') h?: string) {
+    return this.storeLocations.create(this.sid(user, h, 'SETTINGS'), dto);
+  }
+
+  @Put('locations/:id')
+  updateLocation(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: StoreLocationDto, @Headers('x-seller-id') h?: string) {
+    return this.storeLocations.update(this.sid(user, h, 'SETTINGS'), id, dto);
+  }
+
+  @Post('locations/:id/main')
+  mainLocation(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Headers('x-seller-id') h?: string) {
+    return this.storeLocations.makeMain(this.sid(user, h, 'SETTINGS'), id);
+  }
+
+  @Post('locations/:id/close')
+  closeLocation(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseLocationDto, @Headers('x-seller-id') h?: string) {
+    return this.storeLocations.close(user, this.sid(user, h, 'SETTINGS'), id, dto.moveTo);
   }
 
   /** Free shipping the store pays for this product (countries and optional store-subtotal minimum). */
@@ -500,12 +562,20 @@ export class SellerController {
   // inventory
   @Get('inventory')
   inventory(@CurrentUser() user: RequestUser, @Query() q: Record<string, string>, @Headers('x-seller-id') h?: string) {
-    return this.seller.inventory(this.sid(user, h, 'PRODUCTS'), { search: q.search, stock: q.stock, categoryId: q.categoryId });
+    return this.seller.inventory(this.sid(user, h, 'PRODUCTS'), { search: q.search, stock: q.stock, categoryId: q.categoryId, locationId: q.locationId });
   }
 
   @Get('inventory/movements')
   inventoryMovements(@CurrentUser() user: RequestUser, @Query('page') page?: string, @Headers('x-seller-id') h?: string) {
     return this.seller.inventoryMovements(this.sid(user, h, 'PRODUCTS'), page);
+  }
+
+  @Post('inventory/transfer')
+  async transfer(@CurrentUser() user: RequestUser, @Body() dto: TransferDto, @Headers('x-seller-id') h?: string) {
+    const r = await this.storeLocations.transfer(user, this.sid(user, h, 'PRODUCTS'), dto);
+    const v = await this.db.one<{ product_id: string }>(`select product_id from public.product_variants where id = $1`, [dto.variantId]);
+    if (v) this.alerts.touch([v.product_id]);
+    return r;
   }
 
   @Post('inventory/adjust')

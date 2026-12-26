@@ -141,9 +141,12 @@ export class ProductImportService {
   /**
    * Imports a batch of rows (whole products; the panel sends a few at a time). Rows with errors
    * are skipped; everything else is created or updated. Re-running the same file is safe: SKUs
-   * created the first time become price/stock updates.
+   * created the first time become price/stock updates. The stock of the file is the one at `locationId` (the main address
+   * when none is given): the units at the store's other addresses don't change.
    */
-  async commit(user: RequestUser, sellerId: string, rows: ImportRow[], submit: boolean): Promise<CommitResult[]> {
+  async commit(user: RequestUser, sellerId: string, rows: ImportRow[], submit: boolean, locationId?: string): Promise<CommitResult[]> {
+    // Checked before the first row: a wrong address must not leave half a file imported.
+    if (locationId) await this.db.tx((c) => this.seller.stockLocation(c, sellerId, locationId));
     const plan = await this.plan(sellerId, rows);
     const results = new Map<number, CommitResult>();
     const base = (r: ImportRow, item?: PreviewItem): CommitResult => ({
@@ -160,10 +163,10 @@ export class ProductImportService {
       const res = base(u.row, plan.items.get(u.row.row));
       try {
         const changed = await this.db.tx(async (c) => {
-          const loc = await this.db.one(`select id from public.inventory_locations where seller_id = $1 and status = 'ACTIVE' order by fulfillment_priority limit 1`, [sellerId], c);
+          const loc = u.stock != null ? await this.seller.stockLocation(c, sellerId, locationId) : null;
           const before = await this.variantState(u.existing.variantId, currency, c);
           if (u.price) await this.seller.setPrice(c, user.id, sellerId, u.existing.variantId, currency, u.price, u.compareAt);
-          if (u.stock != null) await this.seller.setStock(c, user.id, sellerId, u.existing.variantId, loc!.id, u.stock, 'STOCK_CORRECTION', 'BULK_IMPORT');
+          if (u.stock != null) await this.seller.setStock(c, user.id, sellerId, u.existing.variantId, loc!, u.stock, 'STOCK_CORRECTION', 'BULK_IMPORT');
           const after = await this.variantState(u.existing.variantId, currency, c);
           return before !== after;
         });
@@ -174,6 +177,8 @@ export class ProductImportService {
       results.set(u.row.row, res);
     }
 
+    // One figure per variant: with several addresses it is always the stock of one of them, never a total.
+    const stockLocationId = plan.creates.length ? await this.db.tx((c) => this.seller.stockLocation(c, sellerId, locationId)) : undefined;
     // New products: draft first, then images, then (optionally) review or publication.
     for (const p of plan.creates) {
       const first = p.rows[0];
@@ -188,7 +193,7 @@ export class ProductImportService {
             res.warnings.push(`Imagen ${i + 1}: ${e instanceof ImageFetchError ? e.message : 'no se pudo descargar.'}`);
           }
         }
-        const created: any = await this.seller.saveProduct(user, sellerId, { ...p.dto!, action: 'SAVE_DRAFT' });
+        const created: any = await this.seller.saveProduct(user, sellerId, { ...p.dto!, action: 'SAVE_DRAFT' }, undefined, { stockLocationId });
         res.productId = created.id;
         res.productStatus = created.status;
         if (files.length) {
@@ -200,7 +205,7 @@ export class ProductImportService {
         }
         if (submit) {
           try {
-            const sent: any = await this.seller.saveProduct(user, sellerId, { ...p.dto!, action: 'SUBMIT' }, created.id);
+            const sent: any = await this.seller.saveProduct(user, sellerId, { ...p.dto!, action: 'SUBMIT' }, created.id, { stockLocationId });
             res.productStatus = sent.status;
           } catch (e) {
             res.warnings.push(`Quedó como borrador: ${appErrorText(e).join(' ')}`);

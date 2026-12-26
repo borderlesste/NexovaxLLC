@@ -16,6 +16,7 @@ import { StripeService } from '../payments/stripe.service';
 import { PaypalService } from '../payments/paypal.service';
 import { MAX_MESSAGE_FILES, UploadedFile } from '../messaging/messaging.service';
 import { ResolvedPolicy, ReturnPolicyService, STORE_FAULT_REASONS } from './return-policy.service';
+import { restockRow, RETURN_ADDRESS_SQL } from '../shipping/store-locations';
 import { ShippingService, Parcel } from '../shipping/shipping.service';
 import { fromMinor, toMinor } from '../common/money';
 import { manualRefundReference, moncashRefund, moncashRefundMode } from '../payments/manual-refund';
@@ -325,18 +326,20 @@ export class ReturnsService {
         if (sel.restock > 0) restocks.push({ variantId: i.variant_id, sellerId: i.seller_id, qty: sel.restock });
       }
       await this.db.exec(`select public.complete_return_inspection($1,$2)`, [insp!.id, user.id], c);
-      for (const r of restocks) await this.restock(c, user.id, r.sellerId, r.variantId, r.qty, rr.public_number);
+      if (restocks.length) {
+        // Back to the address the parcel was returned to.
+        const to = await this.db.one<{ id: string }>(
+          `select il.id from public.return_requests rr join lateral (${RETURN_ADDRESS_SQL('rr')}) a on true
+             join public.inventory_locations il on il.ship_from_address_id = a.id and il.status = 'ACTIVE' where rr.id = $1 limit 1`, [id], c);
+        for (const r of restocks) await this.restock(c, user.id, r.sellerId, r.variantId, r.qty, rr.public_number, to?.id ?? null);
+      }
     });
     this.mail.fire(() => this.mail.returnEvent(id, 'INSPECTED'));
     return this.detail(user, id, scope);
   }
 
-  private async restock(c: PoolClient, actor: string, sellerId: string, variantId: string, qty: number, returnNumber: unknown) {
-    const item = await this.db.one(
-      `select id, on_hand::int as on_hand from public.inventory_items where variant_id = $1 and seller_id = $2 order by on_hand desc, created_at limit 1 for update`,
-      [variantId, sellerId],
-      c,
-    );
+  private async restock(c: PoolClient, actor: string, sellerId: string, variantId: string, qty: number, returnNumber: unknown, locationId: string | null) {
+    const item = await restockRow(this.db, c, sellerId, variantId, locationId);
     if (!item) return;
     const adj = await this.db.one(
       `insert into public.inventory_adjustments (seller_id, adjustment_type, status, reason_code, reason_text, requested_by_user_id, approved_by_user_id, requested_at, approved_at, correlation_id)
@@ -515,7 +518,7 @@ export class ReturnsService {
          join public.sellers s on s.id = rr.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          join public.users u on u.id = rr.customer_id left join public.user_profiles up on up.user_id = u.id
          left join public.nx_return_request_shipping sh on sh.return_request_id = rr.id
-         left join lateral (select a.* from public.seller_ship_from_addresses a where a.seller_id = rr.seller_id and a.archived_at is null order by a.is_default desc nulls last, a.created_at limit 1) sfa on true
+         left join lateral (${RETURN_ADDRESS_SQL('rr')}) sfa on true
         where rr.id = $1`,
       [id],
     );
@@ -697,8 +700,8 @@ export class ReturnsService {
     const [customerAddr, storeAddr, pkg, items, emails] = await Promise.all([
       this.db.one(`select * from public.shipment_address_snapshots where shipment_id = $1 and address_type = 'TO'`, [sh.id]),
       this.db.one(
-        `select a.*, a.contact_name as recipient_name from public.seller_ship_from_addresses a where a.seller_id = $1 and a.status = 'ACTIVE' order by a.is_default desc, a.created_at limit 1`,
-        [rr!.seller_id],
+        `select sfa.*, sfa.contact_name as recipient_name from public.return_requests rr join lateral (${RETURN_ADDRESS_SQL('rr')}) sfa on true where rr.id = $1`,
+        [id],
       ),
       this.db.one(`select * from public.shipment_packages where shipment_id = $1 order by package_sequence limit 1`, [sh.id]),
       this.db.many(

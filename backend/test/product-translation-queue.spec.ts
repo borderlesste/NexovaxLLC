@@ -16,7 +16,7 @@ describe('editing a live product queues its translation', () => {
         if (sql.includes('from public.products where id')) return { id: 'product', title: 'Jeans', description: 'Descripción larga', category_id: 'category', status: 'ACTIVE' };
         return { id: 'row', h: 'same' };
       }),
-      many: jest.fn(async () => []),
+      many: jest.fn(async (sql: string) => (sql.includes('from public.inventory_locations') ? [{ id: 'main', priority: 10 }] : [])),
       exec: jest.fn(async () => 1),
     };
     const settings = { currency: () => 'USD', get: async () => false };

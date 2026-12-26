@@ -40,7 +40,7 @@ withPostgres('seller inventory page in PostgreSQL', () => {
       create table public.products (id uuid primary key, seller_id uuid not null, title text not null, status text not null, category_id uuid);
       alter table public.product_variants add product_id uuid, add sku text, add title text;
       alter table public.inventory_items add available_to_sell bigint generated always as (on_hand - reserved) stored;
-      alter table public.inventory_locations add name text;
+      create table public.seller_ship_from_addresses (id uuid primary key default gen_random_uuid(), seller_id uuid, label text, is_default boolean, line1 text, line2 text, city text, region text, postal_code text, country_code text, status text, created_at timestamptz default now());
       create table public.variant_price_versions (variant_id uuid, amount numeric, status text, effective_from timestamptz);
       create table public.product_media (product_id uuid, asset_id uuid, is_primary boolean, sort_order int);`);
     await pool.query(`insert into public.inventory_locations (id, seller_id) values ($1,$2)`, [locationId, sellerId]);

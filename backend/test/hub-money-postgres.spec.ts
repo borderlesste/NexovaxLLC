@@ -476,13 +476,15 @@ withPostgres('Hub money in PostgreSQL', () => {
     const a = await newHub({ payout: false }), b = await newHub(), resting = await newHub({ status: 'SUSPENDED' });
     const seller = randomUUID(), [fits, dear] = [randomUUID(), randomUUID()];
     await pool.query(`insert into public.sellers (id, owner_user_id, slug, status) values ($1,$2,$3,'ACTIVE')`, [seller, (await newUser()).id, seller.slice(0, 8)]);
-    await pool.query(`insert into public.seller_ship_from_addresses (id, seller_id, city, country_code) values ($1,$2,'Moca','DO')`, [randomUUID(), seller]);
+    const [from, place] = [randomUUID(), randomUUID()];
+    await pool.query(`insert into public.seller_ship_from_addresses (id, seller_id, city, country_code) values ($1,$2,'Moca','DO')`, [from, seller]);
+    await pool.query(`insert into public.inventory_locations (id, seller_id, ship_from_address_id) values ($1,$2,$3)`, [place, seller, from]);
     for (const [id, price] of [[fits, 40], [dear, 100.01]] as const) {
       const v = randomUUID();
       await pool.query(`insert into public.products (id, seller_id) values ($1,$2)`, [id, seller]);
       await pool.query(`insert into public.product_variants (id, seller_id, product_id) values ($1,$2,$3)`, [v, seller, id]);
       await pool.query(`insert into public.variant_price_versions (variant_id, currency_code, amount) values ($1,'USD',$2)`, [v, price]);
-      await pool.query(`insert into public.inventory_items (seller_id, variant_id, location_id, on_hand) values ($1,$2,$3,5)`, [seller, v, randomUUID()]);
+      await pool.query(`insert into public.inventory_items (seller_id, variant_id, location_id, on_hand) values ($1,$2,$3,5)`, [seller, v, place]);
     }
     expect((await pilot.overview('DO')).stores).toEqual({ ready: 0, products: 0, missing: 1 });
     for (const id of [fits, dear]) await delivery.setProductSize(seller, id, 'S', ADMIN.id);

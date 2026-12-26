@@ -77,7 +77,10 @@ export interface VariantInput {
   optionValues?: Record<string, string>;
   price: number | string;
   compareAtPrice?: number | string | null;
+  /** Units in all the addresses of the store. With several and no `stocks`, a difference is applied to the main one. */
   stock: number;
+  /** Units at each address; the ones left out are not touched. */
+  stocks?: { locationId: string; stock: number }[];
   weightKg?: number | null;
   lengthCm?: number | null;
   widthCm?: number | null;
@@ -333,6 +336,34 @@ export class SellerService {
     );
     if (!n) throw notFound('Dirección de despacho');
     return this.store(sellerId);
+  }
+
+  /** The addresses of the store, the main one first. `id` is the stock location; stock, orders and transfers refer to it. */
+  async locations(sellerId: string): Promise<{ id: string; label: string; main: boolean; line1: string; line2: string | null; city: string; region: string | null; postalCode: string | null; countryCode: string }[]> {
+    return this.db.many(
+      `select il.id, coalesce(a.label, il.name) as label, a.is_default as main, a.line1, a.line2, a.city, a.region, a.postal_code as "postalCode", a.country_code as "countryCode"
+         from public.inventory_locations il join public.seller_ship_from_addresses a on a.id = il.ship_from_address_id and a.status = 'ACTIVE'
+        where il.seller_id = $1 and il.status = 'ACTIVE' order by a.is_default desc, il.fulfillment_priority, a.created_at, il.id`,
+      [sellerId],
+    );
+  }
+
+  /** What the stock screens show of each address: no street. */
+  private async stockLocations(sellerId: string) {
+    return (await this.locations(sellerId)).map(({ id, label, main, city, region, countryCode }) => ({ id, label, main, city, region, countryCode }));
+  }
+
+  /**
+   * Location whose stock is about to change: the one given or the main one. The shared lock keeps it open until the
+   * transaction ends (closing an address moves its stock first).
+   */
+  async stockLocation(c: PoolClient, sellerId: string, locationId?: string | null): Promise<string> {
+    const loc = await this.db.one<{ id: string }>(
+      `select id from public.inventory_locations where seller_id = $1 and status = 'ACTIVE' and ($2::uuid is null or id = $2) order by fulfillment_priority limit 1 for share`,
+      [sellerId, locationId ?? null], c);
+    if (loc) return loc.id;
+    if (locationId) throw notFound('Dirección');
+    throw conflict('INVENTORY_LOCATION_MISSING', 'Tu tienda no tiene un almacén activo.');
   }
 
   /** Store pickup: whether this store hands orders over at its address, with its hours and instructions. */
@@ -620,7 +651,7 @@ export class SellerService {
       [productId, sellerId],
     );
     if (!p) throw notFound('Producto');
-    const [options, variants, media, attributes, review, video] = await Promise.all([
+    const [options, variants, media, attributes, review, video, locations] = await Promise.all([
       this.db.many(
         `select o.id, o.name, coalesce(json_agg(json_build_object('id', v.id, 'label', v.label, 'swatch', v.swatch_value) order by v.sort_order)
                   filter (where v.id is not null), '[]') as values
@@ -640,6 +671,8 @@ export class SellerService {
                    and vpv.status = 'ACTIVE' order by vpv.effective_from desc limit 1) as compare_at,
                 coalesce((select sum(on_hand) from public.inventory_items ii where ii.variant_id = v.id and ii.status = 'ACTIVE'),0)::int as stock,
                 coalesce((select sum(reserved) from public.inventory_items ii where ii.variant_id = v.id and ii.status = 'ACTIVE'),0)::int as reserved,
+                (select json_agg(json_build_object('locationId', ii.location_id, 'stock', ii.on_hand, 'reserved', ii.reserved))
+                   from public.inventory_items ii where ii.variant_id = v.id and ii.status = 'ACTIVE') as stocks,
                 coalesce((select json_object_agg(o.name, ov.label) from public.variant_option_assignments a
                            join public.product_options o on o.id = a.option_id join public.product_option_values ov on ov.id = a.option_value_id
                           where a.variant_id = v.id), '{}') as option_values
@@ -654,6 +687,7 @@ export class SellerService {
       ),
       this.db.one(`select status, decision_reason, reviewed_at from public.product_moderation_reviews where product_id = $1 order by created_at desc limit 1`, [productId]),
       this.db.one(`select * from public.nx_product_videos where product_id = $1`, [productId]),
+      this.stockLocations(sellerId),
     ]);
     return {
       id: p.id,
@@ -671,17 +705,19 @@ export class SellerService {
       seo: { slug: p.slug, metaTitle: p.meta_title, metaDescription: p.meta_description },
       options: options.map((o: any) => ({ id: o.id, name: o.name, values: o.values })),
       variants: variants.map((v: any) => ({
-        id: v.id, sku: v.sku, status: v.status, price: v.price, compareAtPrice: v.compare_at, stock: v.stock, reserved: v.reserved,
+        id: v.id, sku: v.sku, status: v.status, price: v.price, compareAtPrice: v.compare_at, stock: v.stock, reserved: v.reserved, stocks: v.stocks ?? [],
         weightKg: v.weight, lengthCm: v.length, widthCm: v.width, heightCm: v.height, optionValues: v.option_values,
       })),
       media: media.map((m: any) => ({ id: m.id, url: mediaUrl(m.asset_id), isPrimary: m.is_primary, sortOrder: m.sort_order, variantId: m.variant_id ?? null })),
       attributes,
+      locations,
       video: toProductVideo(video),
       lastReview: review,
     };
   }
 
-  async saveProduct(user: RequestUser, sellerId: string, input: ProductInput, productId?: string) {
+  /** `stockLocationId`: address the stock of the variants belongs to, for callers that give one figure per variant (Excel). */
+  async saveProduct(user: RequestUser, sellerId: string, input: ProductInput, productId?: string, opts: { stockLocationId?: string } = {}) {
     this.validateProduct(input, { autoSku: true });
     const currency = await this.settings.currency();
     const moderation = await this.settings.get('features.mandatory_moderation');
@@ -762,12 +798,14 @@ export class SellerService {
       }
 
       // ---- variants
-      const location = await this.db.one(
-        `select id from public.inventory_locations where seller_id = $1 and status = 'ACTIVE' order by fulfillment_priority limit 1`,
+      // The first one is the main address. Shared lock: none can be closed while this save writes its stock.
+      const locations = (await this.db.many<{ id: string; priority: number }>(
+        `select id, fulfillment_priority as priority from public.inventory_locations where seller_id = $1 and status = 'ACTIVE' order by id for share`,
         [sellerId],
         c,
-      );
-      if (!location) throw conflict('NO_INVENTORY_LOCATION', 'Configura tu almacén antes de crear productos.');
+      )).sort((a, b) => a.priority - b.priority).map((l) => l.id);
+      if (!locations.length) throw conflict('NO_INVENTORY_LOCATION', 'Configura tu almacén antes de crear productos.');
+      if (opts.stockLocationId && !locations.includes(opts.stockLocationId)) throw notFound('Dirección');
       const keptVariantIds: string[] = [];
       // Only one live default per product (uq_product_variants_default): clear it first so the
       // first variant of this save can take it, even when variants were added, removed or reordered.
@@ -857,7 +895,7 @@ export class SellerService {
           );
         }
         await this.setPrice(c, user.id, sellerId, variant.id, currency, v.price, v.compareAtPrice ?? null);
-        await this.setStock(c, user.id, sellerId, variant.id, location.id, v.stock, 'STOCK_CORRECTION', 'PRODUCT_EDITOR');
+        await this.saveStock(c, user.id, sellerId, variant.id, locations, v, opts.stockLocationId);
       }
       // archive removed variants
       const removed = await this.db.many(
@@ -1189,8 +1227,32 @@ export class SellerService {
    * Serialises stock changes of one variant at one location until the transaction ends (re-entrant
    * within it). Needed because the stock row may not exist yet, so FOR UPDATE alone can't cover it.
    */
-  private async lockStock(c: PoolClient, variantId: string, locationId: string) {
+  async lockStock(c: PoolClient, variantId: string, locationId: string) {
     await this.db.one(`select pg_advisory_xact_lock(hashtext('nexovax:stock:' || $1::text || ':' || $2::text)) as locked`, [variantId, locationId], c);
+  }
+
+  /** Stock of one variant as the product editor (or the Excel import) sends it. `locations`: the open ones, the main first. */
+  private async saveStock(c: PoolClient, actor: string, sellerId: string, variantId: string, locations: string[], v: VariantInput, at?: string) {
+    const set = (locationId: string, target: number) => this.setStock(c, actor, sellerId, variantId, locationId, target, 'STOCK_CORRECTION', 'PRODUCT_EDITOR');
+    if (at || (locations.length === 1 && !v.stocks?.length)) return set(at ?? locations[0], v.stock);
+    // Same order as `locations` in every save, so two of them can't wait for each other.
+    const held = new Map<string, number>();
+    for (const id of [...locations].sort()) await this.lockStock(c, variantId, id);
+    for (const r of await this.db.many<{ location_id: string; on_hand: number }>(
+      `select location_id, on_hand::int as on_hand from public.inventory_items where variant_id = $1 and status = 'ACTIVE' order by id for update`, [variantId], c)) held.set(r.location_id, r.on_hand);
+    if (v.stocks?.length) {
+      for (const s of v.stocks) {
+        if (!locations.includes(s.locationId)) throw notFound('Dirección');
+        // No empty row at an address that never had this variant, except the main one.
+        if (s.stock > 0 || held.has(s.locationId) || s.locationId === locations[0]) await set(s.locationId, s.stock);
+      }
+      return;
+    }
+    // Only the total was sent (an older screen): the difference goes to the main address, never the whole total again.
+    const diff = v.stock - [...held.values()].reduce((a, n) => a + n, 0);
+    const main = (held.get(locations[0]) ?? 0) + diff;
+    if (main < 0) throw conflict('STOCK_BY_LOCATION_REQUIRED', 'Tu tienda tiene varias direcciones: indica el stock de cada una.');
+    await set(locations[0], main);
   }
 
   /** Sets on-hand stock to `target` through an audited, applied inventory adjustment. */
@@ -1230,9 +1292,12 @@ export class SellerService {
   }
 
   // ------------------------------------------------------------------ inventory
-  async inventory(sellerId: string, q: { search?: string; stock?: string; categoryId?: string }) {
-    const params: unknown[] = [sellerId];
-    const where = [`v.seller_id = $1`, `v.status = 'ACTIVE'`, `p.status <> 'ARCHIVED'`];
+  /** One row per variant with the units of all its addresses (`places`), or only those of `locationId`. */
+  async inventory(sellerId: string, q: { search?: string; stock?: string; categoryId?: string; locationId?: string }) {
+    const locations = await this.stockLocations(sellerId);
+    const only = locations.find((l) => l.id === q.locationId)?.id ?? null;
+    const params: unknown[] = [sellerId, only];
+    const where = [`v.seller_id = $1`, `v.status = 'ACTIVE'`, `p.status <> 'ARCHIVED'`, `($2::uuid is null or st.places is not null)`];
     if (q.search?.trim()) {
       params.push(`%${q.search.trim()}%`);
       where.push(`(p.title ilike $${params.length} or v.sku ilike $${params.length} or coalesce(v.title,'') ilike $${params.length})`);
@@ -1243,21 +1308,21 @@ export class SellerService {
     }
     const rows = await this.db.many(
       `select v.id as variant_id, v.sku, v.title as variant_title, p.id as product_id, p.title, p.status as product_status,
-              ii.id as item_id, coalesce(ii.on_hand,0)::int as on_hand, coalesce(ii.reserved,0)::int as reserved,
-              coalesce(ii.available_to_sell,0)::int as available, coalesce(ii.low_stock_threshold,5)::int as min_stock,
-              il.name as location, il.id as location_id,
+              coalesce(st.on_hand,0)::int as on_hand, coalesce(st.reserved,0)::int as reserved,
+              coalesce(st.available,0)::int as available, coalesce(st.min_stock,5)::int as min_stock, st.places,
               (select vpv.amount::text from public.variant_price_versions vpv where vpv.variant_id = v.id and vpv.status = 'ACTIVE' order by vpv.effective_from desc limit 1) as price,
               (select pm.asset_id from public.product_media pm where pm.product_id = p.id order by pm.is_primary desc, pm.sort_order limit 1) as image_id
          from public.product_variants v join public.products p on p.id = v.product_id
-         left join public.inventory_items ii on ii.variant_id = v.id and ii.status = 'ACTIVE'
-         left join public.inventory_locations il on il.id = ii.location_id
+         left join lateral (select sum(ii.on_hand) as on_hand, sum(ii.reserved) as reserved, sum(ii.available_to_sell) as available, max(ii.low_stock_threshold) as min_stock,
+                                   json_agg(json_build_object('locationId', ii.location_id, 'onHand', ii.on_hand, 'reserved', ii.reserved, 'available', ii.available_to_sell)) as places
+                              from public.inventory_items ii where ii.variant_id = v.id and ii.status = 'ACTIVE' and ($2::uuid is null or ii.location_id = $2)) st on true
         where ${where.join(' and ')}
         order by p.title, v.sku`,
       params,
     );
+    const main = locations[0];
     let items = rows.map((r: any) => ({
       variantId: r.variant_id,
-      itemId: r.item_id,
       sku: r.sku,
       title: r.title,
       variantTitle: r.variant_title,
@@ -1267,8 +1332,10 @@ export class SellerService {
       reserved: r.reserved,
       available: r.available,
       minStock: r.min_stock,
-      location: r.location ?? 'Almacén principal',
-      locationId: r.location_id,
+      // Same order as `locations`; an address without this variant is left out.
+      places: locations.flatMap((l) => (r.places ?? []).filter((x: any) => x.locationId === l.id)) as { locationId: string; onHand: number; reserved: number; available: number }[],
+      location: (only ? locations.find((l) => l.id === only) : main)?.label ?? 'Almacén principal',
+      locationId: only ?? main?.id ?? null,
       price: r.price,
       value: r.price ? fromMinor(toMinor(r.price) * BigInt(r.on_hand)) : '0.00',
       state: r.available <= 0 ? 'OUT' : r.available <= r.min_stock ? 'LOW' : 'OK',
@@ -1296,7 +1363,7 @@ export class SellerService {
          from generate_series(current_date - 29, current_date, interval '1 day') d order by d`,
       [sellerId],
     ).catch(() => []);
-    return { summary, items, movements, trend };
+    return { summary, items, movements, trend, locations, locationId: only };
   }
 
   /** Stock movements of the store, newest first. The page is clamped to the last one; rows per page come from the admin setting. */
@@ -1306,8 +1373,9 @@ export class SellerService {
       `select count(*)::int as n from public.inventory_movements m where m.seller_id = $1 and m.quantity_delta_on_hand <> 0`, [sellerId]))?.n ?? 0;
     const current = Math.min(Math.max(Math.trunc(Number(page)) || 1, 1), Math.max(1, Math.ceil(total / pageSize)));
     const items = await this.db.many(
-      `select m.id, m.movement_type, m.quantity_delta_on_hand::int as delta, m.occurred_at as created_at, v.sku, p.title, v.title as variant_title
-         from public.inventory_movements m join public.inventory_items ii on ii.id = m.inventory_item_id
+      `select m.id, case when m.reason_code = 'TRANSFER' then 'TRANSFER' else m.movement_type end as movement_type, m.quantity_delta_on_hand::int as delta, m.occurred_at as created_at, v.sku, p.title, v.title as variant_title,
+              il.name as location
+         from public.inventory_movements m join public.inventory_items ii on ii.id = m.inventory_item_id left join public.inventory_locations il on il.id = ii.location_id
          join public.product_variants v on v.id = ii.variant_id join public.products p on p.id = v.product_id
         where m.seller_id = $1 and m.quantity_delta_on_hand <> 0
         order by m.occurred_at desc, m.id desc limit $2 offset $3`,
@@ -1316,13 +1384,13 @@ export class SellerService {
     return { items, total, page: current, pageSize };
   }
 
-  async adjustStock(user: RequestUser, sellerId: string, input: { variantId: string; mode: 'SET' | 'ADD' | 'REMOVE'; quantity: number; reason?: string; minStock?: number; requestId?: string }) {
+  /** At one address (the main one when none is given). `minStock` is the low-stock mark of the variant, whatever the address. */
+  async adjustStock(user: RequestUser, sellerId: string, input: { variantId: string; locationId?: string; mode: 'SET' | 'ADD' | 'REMOVE'; quantity: number; reason?: string; minStock?: number; requestId?: string }) {
     let replayed = false;
     await this.db.tx(async (c) => {
       const v = await this.db.one(`select id from public.product_variants where id = $1 and seller_id = $2`, [input.variantId, sellerId], c);
       if (!v) throw notFound('Variante');
-      const loc = await this.db.one(`select id from public.inventory_locations where seller_id = $1 and status = 'ACTIVE' order by fulfillment_priority limit 1`, [sellerId], c);
-      if (!loc) throw conflict('INVENTORY_LOCATION_MISSING', 'Tu tienda no tiene un almacén activo.');
+      const loc = { id: await this.stockLocation(c, sellerId, input.locationId) };
       // ADD/REMOVE are relative: read the stock only once nobody else can change it, or two
       // simultaneous "+1" both read 10 and both write 11. The advisory lock also covers the first
       // adjustment of a variant (no stock row yet to lock); setStock takes the same lock again.
@@ -1339,7 +1407,7 @@ export class SellerService {
       const type = input.mode === 'ADD' ? 'STOCK_IN' : input.mode === 'REMOVE' ? (input.reason === 'DAMAGE' ? 'DAMAGE' : input.reason === 'LOSS' ? 'LOSS' : 'STOCK_CORRECTION') : 'STOCK_CORRECTION';
       await this.setStock(c, user.id, sellerId, v.id, loc.id, target, type, input.reason && /^[A-Z_]+$/.test(input.reason) ? input.reason : 'MANUAL_ADJUSTMENT', undefined, input.requestId);
       if (input.minStock != null)
-        await this.db.exec(`update public.inventory_items set low_stock_threshold = $3 where variant_id = $1 and location_id = $2`, [v.id, loc.id, input.minStock], c);
+        await this.db.exec(`update public.inventory_items set low_stock_threshold = $2 where variant_id = $1`, [v.id, input.minStock], c);
     });
     return replayed ? { ok: true, replayed: true } : { ok: true };
   }

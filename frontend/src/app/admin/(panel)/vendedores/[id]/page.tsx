@@ -83,7 +83,11 @@ export default function SellerAdminPage({ params }: { params: Promise<{ id: stri
             <div className="sm:col-span-2"><dt className="text-muted">{t('Insignias públicas')}</dt><dd className="mt-1"><SellerTrustBadges trust={store.trust} />
               {!store.identityVerifiedAt && <p className="mt-1 text-xs text-muted">{t('«Identidad verificada» se concede al aprobar una solicitud con documentos en')}{' '}<Link href="/admin/identidad" className="font-semibold text-brand-700">{t('Verificación de identidad')}</Link>.</p>}
               {store.identityVerifiedAt && <p className="mt-1 text-xs text-muted">{t('Identidad verificada el {d} con {m}.', { d: fmtDate(store.identityVerifiedAt), m: store.identityVerificationMethod === 'GOVERNMENT_ID' ? t('un documento de identidad oficial') : t('un registro oficial de empresas') })}</p>}</dd></div>
-            <div><dt className="text-muted">{t('Despacho')}</dt><dd className="font-semibold">{store.shipFrom ? `${store.shipFrom.line1} · ${cityLine(store.shipFrom)}` : '—'}</dd></div>
+            {(q.data.locations?.length ?? 0) > 1 ? (
+              <div className="sm:col-span-2" data-seller-locations><dt className="text-muted">{t('Direcciones de la tienda')}</dt><dd><ul className="mt-1 space-y-1">
+                {q.data.locations.map((l: any) => <li key={l.id}><b>{l.label}</b>{l.main && <> <Badge tone="violet">{t('Principal')}</Badge></>}<span className="block text-xs text-muted">{l.line1} · {cityLine(l)}</span></li>)}
+              </ul></dd></div>
+            ) : <div><dt className="text-muted">{t('Despacho')}</dt><dd className="font-semibold">{store.shipFrom ? `${store.shipFrom.line1} · ${cityLine(store.shipFrom)}` : '—'}</dd></div>}
             {store.shortDescription && <div className="sm:col-span-2"><dt className="text-muted">{t('Descripción')}</dt><dd>{store.shortDescription}</dd></div>}
           </dl>
         </Card>

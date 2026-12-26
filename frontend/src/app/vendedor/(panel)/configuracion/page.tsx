@@ -21,6 +21,7 @@ import { t } from '@/lib/i18n';
 import { SellerTrustList } from '@/components/shop/seller-trust';
 import { IdentityVerificationCard } from '@/components/seller/identity-card';
 import { StorePickupCard } from '@/components/seller/store-pickup-card';
+import { LocationsCard, useStoreLocations, usesLocations } from '@/components/seller/locations-card';
 import { DestinationsCard } from '@/components/seller/destinations-card';
 
 function ShipFromCard({ store, onSaved }: { store: any; onSaved: () => void }) {
@@ -144,6 +145,8 @@ export default function StoreSettingsPage() {
   const qc = useQueryClient();
   const { seller } = useAuth();
   const q = useQuery({ queryKey: ['seller-store'], queryFn: () => get('/seller/store') });
+  const locations = useStoreLocations();
+  const several = usesLocations(locations.data);
   const [f, setF] = useState({ displayName: '', shortDescription: '', description: '', supportEmail: '', supportPhone: '' });
   const [busy, setBusy] = useState(false);
   const logoRef = useRef<HTMLInputElement>(null);
@@ -253,12 +256,13 @@ export default function StoreSettingsPage() {
             {s.shipFrom && <p className="mt-4 flex gap-2 rounded-lg bg-surface p-3"><MapPin className="size-4 shrink-0 text-brand-600" /> <span><b>{t('Almacén principal:')}</b> {s.shipFrom.line1} · {cityLine(s.shipFrom)}</span></p>}
           </Card>
           <IdentityVerificationCard canEdit={!!seller?.isOwner} />
-          <StorePickupCard />
+          {!locations.isPending && !several && <StorePickupCard />}
           <DestinationsCard shipFromCountry={s.shipFrom?.countryCode ?? null} />
         </div>
         <div className="space-y-5 xl:col-start-1 xl:row-start-2 xl:self-start">
           <LegalCard store={s} canEdit={!!seller?.isOwner} onSaved={(r) => qc.setQueryData(['seller-store'], r)} />
-          <ShipFromCard store={s} onSaved={() => { qc.invalidateQueries({ queryKey: ['seller-store'] }); qc.invalidateQueries({ queryKey: ['seller-store-pickup'] }); }} />
+          {several ? <LocationsCard d={locations.data!} onChanged={() => qc.invalidateQueries({ queryKey: ['seller-store'] })} />
+            : !locations.isPending && <ShipFromCard store={s} onSaved={() => { qc.invalidateQueries({ queryKey: ['seller-store'] }); qc.invalidateQueries({ queryKey: ['seller-store-pickup'] }); }} />}
         </div>
       </div>
     </>

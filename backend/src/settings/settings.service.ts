@@ -1,3 +1,4 @@
+import { DEFAULT_STORE_LOCATIONS, normalizeStoreLocations, StoreLocationsSettings } from '../shipping/store-locations';
 import { DEFAULT_STORE_PICKUP, normalizeStorePickup, StorePickupSettings } from '../shipping/store-pickup';
 import { DEFAULT_SECURITY_CONTROLS, normalizeSecurityControls, SecurityControls } from '../common/security-controls';
 import { DEFAULT_RECRUITMENT_KIT, normalizeRecruitmentKit, RecruitmentKit } from '../admin/recruitment-kit';
@@ -302,6 +303,8 @@ export interface PlatformSettings {
   'shipping.shippo_enabled': boolean;
   /** Store pickup: days to collect, reminder and extra time (Admin → Configuración → Envíos). */
   'shipping.pickup': StorePickupSettings;
+  /** Several addresses per store, each with its own stock (Admin → Configuración → Envíos). */
+  'shipping.locations': StoreLocationsSettings;
   'payments.bank_transfer': BankTransferSettings;
   /** MonCash at checkout and MonCash / NatCash as payout methods (Admin → Configuración → Pagos). */
   'payments.moncash': MoncashSettings;
@@ -377,6 +380,7 @@ const DEFAULTS: PlatformSettings = {
   'shipping.rates': [],
   'shipping.shippo_enabled': true,
   'shipping.pickup': DEFAULT_STORE_PICKUP,
+  'shipping.locations': DEFAULT_STORE_LOCATIONS,
   'payments.bank_transfer': { enabled: false, bank_name: '', account_holder: '', account_number: '', instructions: '' },
   'payments.moncash': DEFAULT_MONCASH,
   'features.featured_products': true,
@@ -499,6 +503,7 @@ export class SettingsService {
     out['finance.payout_batches'] = normalizePayoutBatches(out['finance.payout_batches']);
     out['finance.affiliate_payouts'] = normalizeAffiliatePayouts(out['finance.affiliate_payouts']);
     out['shipping.pickup'] = normalizeStorePickup(out['shipping.pickup']);
+    out['shipping.locations'] = normalizeStoreLocations(out['shipping.locations']);
     out['payments.moncash'] = normalizeMoncash(out['payments.moncash']);
     out['hubs.program'] = normalizeHubProgram(out['hubs.program']);
     out['hubs.money'] = normalizeHubMoney(out['hubs.money']);

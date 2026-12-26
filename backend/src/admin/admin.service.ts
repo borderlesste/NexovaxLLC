@@ -26,6 +26,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
 import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX, CATALOG_IMAGE_FITS, CATALOG_IMAGE_PX_MIN, CATALOG_IMAGE_PX_MAX, normalizeRecommendations, normalizeSellerStats, invalidRecommendations, invalidSellerStats, normalizeProductVideo, invalidProductVideo } from '../settings/settings.service';
+import { normalizeStoreLocations, storeLocationsProblem } from '../shipping/store-locations';
 import { normalizeStorePickup, storePickupProblem } from '../shipping/store-pickup';
 import { normalizeReceiptTaxId, RECEIPT_TAX_ID_ELIGIBLE_TYPES } from '../orders/receipt-tax-id';
 import { SupabaseAdminService } from '../storage/supabase-admin.service';
@@ -134,7 +135,8 @@ export class AdminService {
       this.db.one(
         `select (select count(*) from public.products where status = 'PENDING_REVIEW')::int as products_pending,
                 (select count(*) from public.sellers where status = 'PENDING_VERIFICATION')::int as sellers_pending,
-                (select count(*) from public.inventory_items where status = 'ACTIVE' and available_to_sell <= coalesce(low_stock_threshold, 5))::int as low_stock,
+                (select count(*) from (select 1 from public.inventory_items where status = 'ACTIVE' group by variant_id
+                          having coalesce(sum(available_to_sell), 0) <= coalesce(max(low_stock_threshold), 5)) low)::int as low_stock,
                 (select count(*) from public.support_tickets where status in ('OPEN','IN_PROGRESS'))::int as open_tickets,
                 (select count(*) from public.payouts where status = 'APPROVAL_REQUIRED')::int as payouts_pending,
                 (select count(*) from public.payments p where p.status = 'REQUIRES_ACTION' and p.provider_code = 'RD_SANDBOX' and exists (select 1 from public.payment_provider_intents bi where bi.payment_id = p.id and bi.sanitized_metadata->>'method' = 'BANK_TRANSFER')${paymentsLive() ? " and p.environment = 'LIVE'" : ''})::int as transfers_pending,
@@ -383,7 +385,7 @@ export class AdminService {
   async sellerDetail(user: RequestUser, sellerId: string) {
     const admin = user.roles.includes('ADMIN') || user.roles.includes('SUPER_ADMIN');
     const store = await this.sellers.store(sellerId);
-    const [owner, stats, accounts, commission] = await Promise.all([
+    const [owner, stats, accounts, commission, locations] = await Promise.all([
       this.db.one(
         `select u.id, u.email::text as email, coalesce(up.display_name, u.email::text) as name, up.phone, u.created_at
            from public.sellers s join public.users u on u.id = s.owner_user_id left join public.user_profiles up on up.user_id = u.id where s.id = $1`,
@@ -392,12 +394,13 @@ export class AdminService {
       admin ? this.sellers.finance(sellerId, 365) : null,
       admin ? this.sellers.payoutAccounts(sellerId) : null,
       admin ? this.sellerCommission(sellerId) : null,
+      this.sellers.locations(sellerId),
     ]);
     const history = await this.db.many(
       `select h.from_status, h.to_status, h.reason, h.created_at from public.seller_status_history h where h.seller_id = $1 order by h.created_at desc limit 20`,
       [sellerId],
     );
-    return { store, owner, finance: stats, payoutAccounts: accounts, commission, history };
+    return { store, locations, owner, finance: stats, payoutAccounts: accounts, commission, history };
   }
 
   /** Internal review of an active store's declared tax details (receipts, KYB). It gives no public badge. */
@@ -1351,7 +1354,7 @@ export class AdminService {
     if (loc != null && !['es', 'en', 'fr', 'ht', 'pt'].includes(loc)) throw badRequest('LOCALE_INVALID', 'Idioma no soportado.');
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
-      'shipping.rates', 'shipping.shippo_enabled', 'shipping.pickup', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown',
+      'shipping.rates', 'shipping.shippo_enabled', 'shipping.pickup', 'shipping.locations', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown',
       'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.affiliate_payouts', 'hubs.program', 'hubs.delivery', 'hubs.money', 'payments.moncash']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown'] as const)
@@ -1624,6 +1627,11 @@ export class AdminService {
       const problem = storePickupProblem(s['shipping.pickup']);
       if (problem) throw badRequest('STORE_PICKUP_SETTING_INVALID', problem);
       s['shipping.pickup'] = normalizeStorePickup(s['shipping.pickup']);
+    }
+    if (s['shipping.locations'] != null) {
+      const problem = storeLocationsProblem(s['shipping.locations']);
+      if (problem) throw badRequest('STORE_LOCATIONS_SETTING_INVALID', problem);
+      s['shipping.locations'] = normalizeStoreLocations(s['shipping.locations']);
     }
     const bt = s['payments.bank_transfer'];
     if (bt != null) {

@@ -109,6 +109,8 @@ export class HubPilotService {
           where exists (
             select 1 from public.product_variants v join public.variant_price_versions c on c.variant_id = v.id and c.status = 'ACTIVE' and c.currency_code = $2 and c.amount <= $3
               join public.inventory_items i on i.variant_id = v.id and i.status = 'ACTIVE' and i.available_to_sell > 0
+              join public.inventory_locations il on il.id = i.location_id and il.status = 'ACTIVE' and il.fulfillment_enabled
+              join public.seller_ship_from_addresses sf on sf.id = il.ship_from_address_id and sf.country_code = $1
              where v.product_id = p.id and v.status = 'ACTIVE')
        )
        select (select count(distinct seller_id)::int from fits) as ready, (select count(*)::int from fits) as products,

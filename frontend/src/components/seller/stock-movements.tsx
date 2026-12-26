@@ -11,7 +11,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Empty, ErrorBox, Spinner } from '@/components/ui/misc';
 import { PagedArea } from '@/components/ui/paged-list';
 
-interface Movement { id: string; movement_type: string; delta: number; created_at: string; sku: string; title: string; variant_title?: string | null }
+interface Movement { id: string; movement_type: string; delta: number; created_at: string; sku: string; title: string; variant_title?: string | null; location?: string | null }
 interface MovementsPage { items: Movement[]; total: number; page: number; pageSize: number }
 
 const IN = 'text-emerald-700 bg-emerald-50', OUT = 'text-red-600 bg-red-50', FIX = 'text-brand-700 bg-brand-50';
@@ -22,6 +22,7 @@ const KINDS: Record<string, [string, typeof ArrowUpRight, string]> = {
   SALE_COMMIT: ['Salida', ArrowDownRight, OUT],
   DAMAGE: ['Daño', ArrowDownRight, OUT],
   LOSS: ['Pérdida', ArrowDownRight, OUT],
+  TRANSFER: ['Traslado', ArrowLeftRight, FIX],
   TRANSFER_OUT: ['Traslado', ArrowDownRight, OUT],
   MANUAL_ADJUSTMENT: ['Ajuste', ArrowLeftRight, FIX],
   CYCLE_COUNT_CORRECTION: ['Ajuste', ArrowLeftRight, FIX],
@@ -30,9 +31,10 @@ const KINDS: Record<string, [string, typeof ArrowUpRight, string]> = {
 
 /**
  * «Movimientos recientes»: every stock movement of the store, one page at a time from the API.
+ * `byPlace`: the store has several addresses, so each movement says where.
  * `latest` (the last few, sent with the inventory) covers an API that does not have the paged list yet.
  */
-export function StockMovements({ latest }: { latest: Movement[] }) {
+export function StockMovements({ latest, byPlace }: { latest: Movement[]; byPlace?: boolean }) {
   const [page, setPage] = useState(1);
   const rows = useSellerStatsRows().movementRows;
   const q = useQuery({ queryKey: ['inventory-movements', page], queryFn: () => get<MovementsPage>(`/seller/inventory/movements?page=${page}`), placeholderData: keepPreviousData });
@@ -59,7 +61,7 @@ export function StockMovements({ latest }: { latest: Movement[] }) {
                     {/* w-full + max-w-0: the name takes the space the other columns leave and is cut there, never wider than the card. */}
                     <td className="w-full max-w-0 px-3 py-2.5">
                       <span className="block truncate font-medium" title={m.title}>{m.title}</span>
-                      <span className="block truncate text-xs text-muted"><span className="@md:hidden">{fmtDate(m.created_at)} · </span>{m.variant_title ?? t('Única')}</span>
+                      <span className="block truncate text-xs text-muted"><span className="@md:hidden">{fmtDate(m.created_at)} · </span>{m.variant_title ?? t('Única')}{byPlace && m.location ? ` · ${t(m.location)}` : ''}</span>
                     </td>
                     <td className={cn('whitespace-nowrap pr-5 text-right font-bold @md:pr-3', m.delta > 0 ? 'text-emerald-700' : 'text-red-600')}>{m.delta > 0 ? '+' : ''}{num(m.delta)}</td>
                     <td className="hidden whitespace-nowrap pr-5 @md:table-cell">{fmtDate(m.created_at)}<span className="block text-xs text-muted">{fmtTime(m.created_at)}</span></td>

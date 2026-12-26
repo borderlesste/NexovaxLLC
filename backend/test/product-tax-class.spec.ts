@@ -26,7 +26,7 @@ function store(row: { status: string; tax_class?: TaxClass | null; tax_class_pen
       if (sql.includes('from public.products where') || sql.includes('from public.products p')) return { ...product, seller_status: 'ACTIVE' };
       return { id: 'variant' };
     }),
-    many: jest.fn(async () => []),
+    many: jest.fn(async (sql: string) => (sql.includes('from public.inventory_locations') ? [{ id: 'main', priority: 10 }] : [])),
     exec: jest.fn(async (sql: string, args: any[]) => {
       if (sql.includes('update public.products set title')) [product.tax_class, , , product.tax_class_pending] = args.slice(7);
       if (sql.includes('set tax_class_pending = false')) product.tax_class_pending = false;

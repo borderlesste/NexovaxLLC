@@ -162,7 +162,7 @@ export class AvailabilityService {
     const geo = s['geo.delivery'] ?? { ipDetection: true, showSelector: true, countries: [] };
     const days = Math.min(Math.max(Number(geo.laneHistoryDays ?? 90) || 90, 1), 365);
     const liveRates = this.shippo.enabled && !!s['shipping.shippo_enabled'];
-    // Variants: their own origin (the highest-priority active fulfillment location that stocks them).
+    // Variants: their own origin (the location that stocks them in the buyer's country, or the highest-priority one: see locationOrder).
     const vrows = vids.length
       ? await this.db.many<{ id: string; product_id: string; origin: string | null; pickup: boolean | null }>(
           `select v.id, v.product_id, o.country_code as origin, o.pickup
@@ -171,9 +171,9 @@ export class AvailabilityService {
                      join public.inventory_locations il on il.id = ii.location_id
                      join public.seller_ship_from_addresses a on a.id = il.ship_from_address_id and a.status = 'ACTIVE'
                     where ii.variant_id = v.id and ii.status = 'ACTIVE' and il.status = 'ACTIVE' and il.fulfillment_enabled
-                    order by (ii.available_to_sell > 0) desc, il.fulfillment_priority, ii.available_to_sell desc limit 1) o on true
+                    order by (ii.available_to_sell > 0) desc, (a.country_code = $2) desc nulls last, il.fulfillment_priority, ii.available_to_sell desc limit 1) o on true
             where v.id = any($1::uuid[])`,
-          [vids], client,
+          [vids, country], client,
         )
       : [];
     const allIds = [...new Set([...ids, ...vrows.map((v) => v.product_id)])];
@@ -191,7 +191,12 @@ export class AvailabilityService {
                           and q.created_at > now() - make_interval(days => $4))) as lane
          from public.products p
          left join lateral (select a.country_code, ${ADDRESS_PICKUP_SQL('a')} as pickup from public.seller_ship_from_addresses a
-                             where a.seller_id = p.seller_id and a.status = 'ACTIVE' order by a.is_default desc, a.created_at limit 1) o on true
+                             where a.seller_id = p.seller_id and a.status = 'ACTIVE'
+                             -- One address: that one. Several: where the product has stock, the buyer's country first.
+                             order by exists (select 1 from public.inventory_items ii join public.inventory_locations il on il.id = ii.location_id and il.status = 'ACTIVE' and il.fulfillment_enabled
+                                                join public.product_variants pv on pv.id = ii.variant_id and pv.status = 'ACTIVE'
+                                               where il.ship_from_address_id = a.id and pv.product_id = p.id and ii.status = 'ACTIVE' and ii.available_to_sell > 0) desc,
+                                      (a.country_code = $2) desc nulls last, a.is_default desc, a.created_at limit 1) o on true
          left join public.destination_restrictions sr on sr.seller_id = p.seller_id and sr.product_id is null
          left join public.destination_restrictions pr on pr.product_id = p.id
          left join public.nx_product_free_shipping fs on fs.product_id = p.id and fs.enabled
