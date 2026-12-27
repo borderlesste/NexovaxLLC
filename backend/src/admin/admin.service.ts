@@ -1,3 +1,4 @@
+import { invalidCapacity, normalizeCapacity } from '../capacity/capacity-settings';
 import { invalidSearchAnalytics, normalizeSearchAnalytics } from '../common/search-analytics-settings';
 import { invalidProductTranslation, normalizeProductTranslation } from '../catalog/product-translation-settings';
 import { invalidProductAi, normalizeProductAi } from '../catalog/product-ai-settings';
@@ -1393,7 +1394,7 @@ export class AdminService {
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'shipping.pickup', 'shipping.locations', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.affiliate_payouts', 'hubs.program', 'hubs.delivery', 'hubs.money', 'payments.moncash']);
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'platform.capacity', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.affiliate_payouts', 'hubs.program', 'hubs.delivery', 'hubs.money', 'payments.moncash']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1549,6 +1550,17 @@ export class AdminService {
       const bad = invalidSearchAnalytics(sa);
       if (bad) throw badRequest('SEARCH_ANALYTICS_INVALID', bad);
       s['search.analytics'] = normalizeSearchAnalytics({ ...(await this.settings.get('search.analytics')), ...(sa as any) });
+    }
+    const cap = s['platform.capacity'];
+    if (cap != null) {
+      const cur = await this.settings.get('platform.capacity');
+      const o = cap as any;
+      const bad = invalidCapacity(o);
+      if (bad) throw badRequest('CAPACITY_INVALID', bad);
+      const merged = { ...cur, ...o, limits: { ...cur.limits, ...o.limits }, next: { ...cur.next, ...o.next }, growth: { ...cur.growth, ...o.growth } };
+      const badTogether = invalidCapacity(merged);
+      if (badTogether) throw badRequest('CAPACITY_INVALID', badTogether);
+      s['platform.capacity'] = normalizeCapacity(merged);
     }
     const rt = s['receipts.seller_tax_id'];
     if (rt != null) {

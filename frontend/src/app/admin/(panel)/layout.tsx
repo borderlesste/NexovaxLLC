@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, BadgeCheck, Check, Coins, Layers, LayoutGrid, Lock, Package, RotateCcw, Settings, Shield, ShoppingCart, Users, UserCog, DollarSign, X, Scale, FileText, Search, Megaphone, Wallet, Landmark, CircleCheckBig, FileStack, Smartphone, Warehouse } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Check, Coins, Layers, LayoutGrid, Lock, Package, RotateCcw, Settings, Shield, ShoppingCart, Users, UserCog, DollarSign, X, Scale, FileText, Search, Megaphone, Wallet, Landmark, CircleCheckBig, FileStack, Smartphone, Warehouse, Gauge } from 'lucide-react';
 import { hubsOverviewQuery } from '@/components/hubs/hub-admin-section';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { PageLoader, Empty } from '@/components/ui/misc';
@@ -17,7 +17,7 @@ import { ROLE_SCOPE, SECTIONS, roleList, sectionFor } from '@/lib/permissions';
 const ICONS: Record<string, any> = {
   '/admin/dashboard': LayoutGrid, '/admin/productos': Package, '/admin/pedidos': ShoppingCart, '/admin/categorias': Layers,
   '/admin/identidad': BadgeCheck, '/admin/vendedores': Users, '/admin/hubs': Warehouse, '/admin/moderacion': Shield, '/admin/reportes': AlertTriangle, '/admin/devoluciones': RotateCcw,
-  '/admin/finanzas': DollarSign, '/admin/incidencias-pago': Scale, '/admin/pagos-moncash': Smartphone, '/admin/comisiones': Coins, '/admin/solicitudes': Wallet, '/admin/pagados': CircleCheckBig, '/admin/referencias-bancarias': Landmark, '/admin/pagos-lote': FileStack, '/admin/usuarios': UserCog, '/admin/busquedas': Search, '/admin/captacion': Megaphone, '/admin/configuracion': Settings, '/admin/politicas': FileText,
+  '/admin/finanzas': DollarSign, '/admin/incidencias-pago': Scale, '/admin/pagos-moncash': Smartphone, '/admin/comisiones': Coins, '/admin/solicitudes': Wallet, '/admin/pagados': CircleCheckBig, '/admin/referencias-bancarias': Landmark, '/admin/pagos-lote': FileStack, '/admin/usuarios': UserCog, '/admin/busquedas': Search, '/admin/captacion': Megaphone, '/admin/capacidad': Gauge, '/admin/configuracion': Settings, '/admin/politicas': FileText,
 };
 
 /** Shown while the API asks for the second factor: says why and opens the code / set-up dialog. */
@@ -84,6 +84,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   const incidents = useQuery({ queryKey: ['payment-incidents-count'], queryFn: () => get<{ open: number }>('/admin/payment-incidents/count'), enabled: isAdmin, refetchInterval: 60_000 });
   const chatReports = useQuery({ queryKey: ['chat-reports-count'], queryFn: () => get<{ open: number }>('/admin/chat-reports/count'), enabled: isStaff && can('moderation'), refetchInterval: 60_000 });
   const returns = useQuery({ queryKey: ['admin-returns-count'], queryFn: () => get('/admin/returns?status=REFUND_PENDING'), enabled: isAdmin, refetchInterval: 60_000 });
+  const capacity = useQuery({ queryKey: ['admin-capacity-attention'], queryFn: () => get<{ count: number }>('/admin/capacity/attention'), enabled: isAdmin, refetchInterval: 120_000 });
   // MonCash has its section only once the server has its keys.
   const moncash = useMoncashStatus(isAdmin);
   const a = dash.data?.attention;
@@ -107,6 +108,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     '/admin/comisiones': (a?.payout_accounts_pending ?? 0) + (a?.affiliates_payable ?? 0) || null,
     '/admin/solicitudes': (a?.payouts_pending ?? 0) + (a?.payouts_unpaid ?? 0) || null,
     '/admin/usuarios': deletions.data?.length || null,
+    '/admin/capacidad': capacity.data?.count || null,
   };
   const nav = SECTIONS.filter((x) => can(x.perm) && (x.href !== '/admin/pagos-moncash' || !!moncash.data?.configured || !!moncash.data?.toReturn)).map((x) => ({
     href: x.href, label: t(x.label), icon: ICONS[x.href], badge: badges[x.href] ?? null,

@@ -1810,6 +1810,19 @@ export class MailService {
     });
   }
 
+  /** Admin: a part of the platform stopped working or the server restarted by itself (Admin → Capacidad). */
+  async capacityAdmin(userId: string, n: Record<Locale, { title: string; body: string }>, dedupeKey: string) {
+    const u = await this.userContact(userId);
+    if (!u) return;
+    const t = tr(u.locale);
+    const { title, body } = n[u.locale] ?? n.es;
+    await this.send({
+      template: 'PLATFORM_CAPACITY_ADMIN', dedupeKey, to: u.email, userId, entityType: 'PLATFORM', entityId: null,
+      message: layout({ locale: u.locale, subject: title, preheader: body, title, body: p(esc(body)),
+        cta: { label: t('Ver Capacidad', 'Open Capacity', 'Voir Capacité', 'Wè Kapasite', 'Ver Capacidade'), url: `${webUrl()}/admin/capacidad` }, text: body }),
+    });
+  }
+
   async orderCancellationEvent(cancellationId: string, event: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'REFUNDED') {
     const c = await this.db.one(
       `select c.id, c.public_number, c.customer_id, c.seller_id, c.order_id, c.requested_by_role, c.reason_code, c.decision_note, c.note,

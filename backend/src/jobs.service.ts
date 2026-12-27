@@ -29,6 +29,7 @@ import { TaxFormsService } from './seller/tax-forms.service';
 import { LiveReadinessService } from './admin/live-readiness.service';
 import { ProductVideoService } from './seller/product-video.service';
 import { PayoutRemindersService } from './admin/payout-reminders.service';
+import { CapacityService } from './capacity/capacity.service';
 
 /**
  * Scheduled maintenance (in-process worker for the MVP):
@@ -71,6 +72,7 @@ export class JobsService {
     private readonly hubMoney: HubMoneyService,
     private readonly payments: PaymentsService,
     private readonly payoutReminders: PayoutRemindersService,
+    private readonly capacity: CapacityService,
   ) {}
 
   /** MonCash sends no signed notice of a payment: the API asks about the ones that are waiting. */
@@ -175,14 +177,22 @@ export class JobsService {
       renewal.unref();
       const summary = await job(owned);
       if (summary) this.logger.log(summary);
+      await this.capacity?.jobDone(name);
     } catch (e: any) {
       this.logger.warn(`${name}: ${e?.message ?? e}`);
+      await this.capacity?.jobDone(name, e ?? 'error');
     } finally {
       clearInterval(renewal);
       await renewing;
       if (token && !owned.lost) await this.db.releaseClaim(key, token);
       this.running.delete(name);
     }
+  }
+
+  /** Admin → Capacidad: measures the database, e-mails and services, records changes of state and warns the administrators. */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  checkCapacity() {
+    return this.run('checkCapacity', 10, () => this.capacity.check());
   }
 
   /**

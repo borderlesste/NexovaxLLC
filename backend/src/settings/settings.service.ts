@@ -2,6 +2,7 @@ import { DEFAULT_STORE_LOCATIONS, normalizeStoreLocations, StoreLocationsSetting
 import { DEFAULT_STORE_PICKUP, normalizeStorePickup, StorePickupSettings } from '../shipping/store-pickup';
 import { DEFAULT_SECURITY_CONTROLS, normalizeSecurityControls, SecurityControls } from '../common/security-controls';
 import { DEFAULT_RECRUITMENT_KIT, normalizeRecruitmentKit, RecruitmentKit } from '../admin/recruitment-kit';
+import { CapacitySettings, DEFAULT_CAPACITY, normalizeCapacity } from '../capacity/capacity-settings';
 import { DEFAULT_SEARCH_ANALYTICS, normalizeSearchAnalytics, SearchAnalyticsSettings } from '../common/search-analytics-settings';
 import { Locale, setMailRuntime } from '../mail/mail.templates';
 import { DEFAULT_MONCASH, MoncashSettings, normalizeMoncash } from '../payments/moncash-settings';
@@ -352,6 +353,8 @@ export interface PlatformSettings {
   'security.controls': SecurityControls;
   /** Search analytics for the admin (Admin → Búsquedas): on/off, retention, ignored words, report sizes. */
   'search.analytics': SearchAnalyticsSettings;
+  /** Thresholds, alerts and plan limits of Admin → Capacidad. */
+  'platform.capacity': CapacitySettings;
   /** Seller recruitment kit (Admin → Captación): channels and links, message templates, report rules. */
   'recruitment.kit': RecruitmentKit;
   /** Store balances: automatic debt recovery and manual adjustments (Admin → Configuración → Comisiones). */
@@ -439,6 +442,7 @@ const DEFAULTS: PlatformSettings = {
   'receipts.seller_tax_id': DEFAULT_RECEIPT_TAX_ID,
   'security.controls': DEFAULT_SECURITY_CONTROLS,
   'search.analytics': DEFAULT_SEARCH_ANALYTICS,
+  'platform.capacity': DEFAULT_CAPACITY,
   'recruitment.kit': DEFAULT_RECRUITMENT_KIT,
   'finance.seller_balance': DEFAULT_SELLER_BALANCE,
   'finance.tax_forms': DEFAULT_TAX_FORMS,
@@ -494,6 +498,7 @@ export class SettingsService {
     out['receipts.seller_tax_id'] = normalizeReceiptTaxId(out['receipts.seller_tax_id']);
     out['security.controls'] = normalizeSecurityControls(out['security.controls']);
     out['search.analytics'] = normalizeSearchAnalytics(out['search.analytics']);
+    out['platform.capacity'] = normalizeCapacity(out['platform.capacity']);
     out['recruitment.kit'] = normalizeRecruitmentKit(out['recruitment.kit']);
     out['finance.seller_balance'] = normalizeSellerBalance(out['finance.seller_balance']);
     out['finance.tax_forms'] = normalizeTaxForms(out['finance.tax_forms']);

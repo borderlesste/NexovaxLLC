@@ -46,6 +46,8 @@ const RULES = {
   searchStats: [],
   /** Admin → Captación: seller recruitment links, message templates and the recruited-stores report. */
   recruitment: [],
+  /** Admin → Capacidad: health of the platform and limits of each plan. Administrators only. */
+  capacity: [],
 } satisfies Record<string, Role[]>;
 
 export type Permission = keyof typeof RULES;
@@ -94,6 +96,7 @@ export const SECTIONS: { href: string; label: string; perm: Permission; pages?: 
   { href: '/admin/usuarios', label: 'Usuarios', perm: 'users' },
   { href: '/admin/busquedas', label: 'Búsquedas', perm: 'searchStats' },
   { href: '/admin/captacion', label: 'Captación de vendedores', perm: 'recruitment' },
+  { href: '/admin/capacidad', label: 'Capacidad', perm: 'capacity' },
   {
     href: '/admin/configuracion', label: 'Configuración', perm: 'settings', pages: [
       { href: '/admin/configuracion/general', label: 'General' },

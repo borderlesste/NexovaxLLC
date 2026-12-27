@@ -33,7 +33,7 @@ const TEMPLATE_CATEGORY: [RegExp, NotificationCategory][] = [
   [/^MESSAGE_/, 'MESSAGES'],
 ];
 /** Security mail that never becomes a bell notice (links must stay in the inbox only). */
-const NO_IN_APP = new Set(['EMAIL_VERIFICATION', 'PASSWORD_RECOVERY', 'PAYMENT_INCIDENT_ADMIN']);
+const NO_IN_APP = new Set(['EMAIL_VERIFICATION', 'PASSWORD_RECOVERY', 'PAYMENT_INCIDENT_ADMIN', 'PLATFORM_CAPACITY_ADMIN']);
 
 const LOCALES = ['es', 'en', 'fr', 'ht', 'pt'] as const;
 type Lang = (typeof LOCALES)[number];
