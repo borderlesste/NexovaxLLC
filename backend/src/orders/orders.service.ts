@@ -15,6 +15,7 @@ import { fromMinor, toMinor } from '../common/money';
 import { decrypt } from '../common/crypto';
 import { SettingsService } from '../settings/settings.service';
 import { receiptTaxIdAllowed } from './receipt-tax-id';
+import { carrierEventText, isPackageMoving } from '../common/carrier-events';
 import { carrierTrackingUrl, isKnownCarrier, safeExternalUrl, trackingLink } from '../common/tracking-links';
 import { ShippingSettlementService } from '../shipping/shipping-settlement.service';
 import { CANCELLABLE_SQL, CancellationsService } from './cancellations.service';
@@ -58,6 +59,13 @@ const pickupEventDetail = (detail: string | null) =>
     : /^El vendedor despachó el paquete con /.test(detail) ? PICKUP_READY_DETAIL
       : detail === 'El comprador confirmó que recibió el paquete.' ? PICKUP_BUYER_CONFIRMED_DETAIL
         : detail;
+
+/** When the order started to be prepared: the first store that did it, by its last preparation (it can be undone). */
+const preparedAt = (history: { code: string; detail?: string | null; at: string }[]): string | null => {
+  const last = new Map<string, string>(); // history comes newest first
+  for (const h of history) if (h.code === 'PREPARED' && !last.has(h.detail ?? '')) last.set(h.detail ?? '', h.at);
+  return [...last.values()].sort((a, b) => +new Date(a) - +new Date(b))[0] ?? null;
+};
 
 /** Through a pickup point («Hub»): the buyer collects it there. */
 const HUB_LABELS: Record<string, string> = { IN_TRANSIT: 'En camino al Hub', OUT_FOR_DELIVERY: 'Listo para retirar', DELIVERED: 'Retirado en el Hub', EXCEPTION: 'Incidencia con el paquete', RETURNED: 'Devuelto a la tienda' };
@@ -334,7 +342,7 @@ export class OrdersService {
                 lb.provider_label_url as label_url, lb.actual_cost_amount::text as label_cost, lb.currency_code as label_currency,
                 lb.provider_messages->>'commercial_invoice_url' as invoice_url, (lb.provider_messages->>'test')::boolean as label_test,
                 coalesce((select json_agg(json_build_object('status', te.normalized_status, 'at', te.event_at, 'detail', te.status_detail,
-                                                            'city', te.location_city) order by te.event_at)
+                                                            'city', te.location_city, 'substatus', te.provider_substatus) order by te.event_at)
                             from public.tracking_events te where te.tracking_id = st.id), '[]') as events
            from public.shipments sh left join public.shipment_trackings st on st.shipment_id = sh.id
            left join public.shipment_address_snapshots fa on fa.shipment_id = sh.id and fa.address_type = 'FROM'
@@ -368,7 +376,7 @@ export class OrdersService {
     const viaHub = sellerOrders.some((so: any) => so.service_token === HUB_SERVICE);
     const hubPackages = viaHub && this.hubDelivery ? await this.hubDelivery.forOrder(o.id, scope.kind) : new Map();
     const hubOnly = viaHub && (shipments.length > 0 ? shipments.every((s: any) => s.actual_carrier_code === HUB_CARRIER) : sellerOrders.every((so: any) => so.service_token === HUB_SERVICE));
-    const timeline = this.buildTimeline(o, shipments, pickupOnly, hubOnly);
+    const timeline = this.buildTimeline(o, shipments, preparedAt(history), pickupOnly, hubOnly);
     // A seller only sees its own part of a multi-store order: its seller-order totals,
     // never the whole basket, and no payment instrument details.
     const sum = (k: string) => fromMinor(sellerOrders.reduce((acc: bigint, so: any) => acc + BigInt(toMinor(so[k] ?? 0)), 0n));
@@ -487,7 +495,7 @@ export class OrdersService {
                 ? { ...e, label: PICKUP_LABELS[e.status] ?? TRACKING_LABELS[e.status] ?? e.status, detail: pickupEventDetail(e.detail) }
                 : s.actual_carrier_code === HUB_CARRIER
                 ? { ...e, label: HUB_LABELS[e.status] ?? TRACKING_LABELS[e.status] ?? e.status }
-                : { ...e, label: TRACKING_LABELS[e.status] ?? e.status }),
+                : { ...e, label: TRACKING_LABELS[e.status] ?? e.status, ...carrierEventText(e) }),
           })),
       })),
       timeline,
@@ -598,22 +606,26 @@ export class OrdersService {
     };
   }
 
-  private buildTimeline(o: any, shipments: any[], pickupOnly = false, hubOnly = false) {
-    const steps = [
+  private buildTimeline(o: any, shipments: any[], prepared: string | null, pickupOnly = false, hubOnly = false) {
+    const isPrepared = ['FULFILLED', 'PARTIALLY_FULFILLED', 'PARTIALLY_SHIPPED', 'SHIPPED', 'PARTIALLY_DELIVERED', 'DELIVERED'].includes(o.fulfillment_status);
+    // A step can be reached without a known date (`at` null): it is marked, but shows no date.
+    const steps: { code: string; label: string; at: any; reached?: boolean }[] = [
       { code: 'CONFIRMED', label: 'Pedido confirmado', at: o.paid_at },
-      { code: 'PREPARING', label: 'Preparando', at: null as any },
+      { code: 'PREPARING', label: 'Preparando', at: isPrepared ? prepared : null, reached: isPrepared },
       { code: 'SHIPPED', label: 'Enviado', at: shipments.find((s) => s.shipped_at)?.shipped_at ?? null },
       { code: 'OUT_FOR_DELIVERY', label: 'En ruta', at: null as any },
       { code: 'DELIVERED', label: 'Entregado', at: shipments.length && shipments.every((s) => s.delivered_at) ? shipments[shipments.length - 1].delivered_at : null },
     ];
-    const fs = o.fulfillment_status;
-    if (['FULFILLED', 'PARTIALLY_FULFILLED', 'PARTIALLY_SHIPPED', 'SHIPPED', 'PARTIALLY_DELIVERED', 'DELIVERED'].includes(fs)) steps[1].at = steps[1].at ?? o.updated_at;
-    const out = shipments.flatMap((s) => s.events ?? []).find((e: any) => e.status === 'OUT_FOR_DELIVERY');
-    if (out) steps[3].at = out.at;
+    // «En ruta» starts when the carrier has the package, not when its label is bought. A package collected at the
+    // store or at a Hub does not travel to the buyer: there this step only means that it can be collected.
+    const moving = shipments
+      .flatMap((s) => (s.events ?? []).filter((e: any) => (['PICKUP', HUB_CARRIER].includes(s.actual_carrier_code) ? e.status === 'OUT_FOR_DELIVERY' : isPackageMoving(e))))
+      .sort((a: any, b: any) => +new Date(a.at) - +new Date(b.at))[0];
+    if (moving) steps[3].at = moving.at;
     if (steps[4].at && !steps[3].at) steps[3].at = steps[4].at;
     let current = 0;
-    steps.forEach((s, i) => s.at && (current = i));
-    const all = steps.map((s, i) => ({ ...s, done: !!s.at || i < current }));
+    steps.forEach((s, i) => (s.at || s.reached) && (current = i));
+    const all = steps.map(({ reached, ...s }, i) => ({ ...s, done: !!s.at || !!reached || i < current }));
     if (hubOnly) {
       const labels: Record<string, string> = { SHIPPED: 'En camino al Hub', OUT_FOR_DELIVERY: 'Listo para retirar', DELIVERED: 'Retirado' };
       return { steps: all.map((s) => ({ ...s, label: labels[s.code] ?? s.label })), current: steps[current].code };

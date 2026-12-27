@@ -52,7 +52,7 @@ const MAP: Record<string, [string, Tone]> = {
   RETURNED: ['Devuelto', 'red'],
   FAILURE: ['Entrega fallida', 'red'],
   UNKNOWN: ['En actualización', 'gray'],
-  OUT_FOR_DELIVERY: ['En ruta', 'blue'],
+  OUT_FOR_DELIVERY: ['Salió a entrega', 'blue'],
   EXCEPTION: ['Incidencia', 'red'],
   // inventory
   OK: ['En stock', 'green'],

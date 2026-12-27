@@ -891,6 +891,7 @@ export const PT: Record<string, string> = {
   "Filas en «Estado de cuenta»": "Linhas em «Extrato»",
   "Filas en «Inventario y disponibilidad»": "Linhas em «Estoque e disponibilidade»",
   "Filas en «Actividad reciente»": "Linhas em «Atividade recente»",
+  "Eventos en «Historial de eventos»": "Eventos em «Histórico de eventos»",
   "Filas en «Mis enlaces»": "Linhas em «Meus links»",
   "Búsquedas en «Oportunidades»": "Buscas em «Oportunidades»",
   "Ajustes de recomendaciones inválidos.": "Ajustes de recomendações inválidos.",

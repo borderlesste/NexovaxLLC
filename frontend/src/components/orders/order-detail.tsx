@@ -11,6 +11,7 @@ import { countryName, t } from '@/lib/i18n';
 import { cityLine } from '@/components/shop/geo-fields';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
+import { useSellerStatsRows } from '@/lib/config';
 import { paymentLabel } from '@/lib/moncash';
 import { cn, fmtDate, fmtDateTime, money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -34,6 +35,8 @@ const pickupPlace = (o: any) => [o?.line1, o?.line2, cityLine(o ?? {})].filter(B
 const pickupTracking = (s: any) => (s.trackingStatus === 'DELIVERED' ? t('Retirado') : s.trackingStatus === 'RETURNED' ? t('No se retiró') : ['IN_TRANSIT', 'OUT_FOR_DELIVERY'].includes(s.trackingStatus) ? t('Listo para retirar') : undefined);
 /** State of a parcel that goes through a Hub: nobody drives it to the buyer. */
 const hubTracking = (s: string) => ({ IN_TRANSIT: t('En camino al Hub'), OUT_FOR_DELIVERY: t('Listo para retirar'), DELIVERED: t('Retirado en el Hub'), EXCEPTION: t('Incidencia con el paquete'), RETURNED: t('Devuelto a la tienda') })[s];
+/** «Sentence · place · date»: a sentence followed by something else loses its final period. */
+const joinDetail = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).map((p, i, all) => (i < all.length - 1 ? p!.replace(/\.$/, '') : p)).join(' · ');
 /** A store part with an open or approved cancellation must not be prepared or shipped. */
 const blocked = (so: any) => !!so.cancellation && ['REQUESTED', 'APPROVED', 'REFUNDED'].includes(so.cancellation.status);
 
@@ -52,7 +55,8 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
   const events = allShipments
     .flatMap((s: any) => s.events.map((e: any) => ({ ...e, seller: s.seller.name })))
     .sort((a: any, b: any) => +new Date(b.at) - +new Date(a.at));
-  const lastEvent = events[0];
+  // A notice of the carrier is not a movement of the package.
+  const lastEvent = events.find((e: any) => !e.notice) ?? events[0];
   const pickupOrders = order.sellerOrders.filter(isStorePickup);
   const allPickup = pickupOrders.length > 0 && pickupOrders.length === order.sellerOrders.length;
   const hubOrders = order.sellerOrders.filter(isHubOrder);
@@ -259,32 +263,8 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
         ))}
 
         {/* events */}
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <div className="card p-5">
-            <p className="flex items-center gap-2 text-lg font-bold"><Clock className="size-5 text-brand-600" /> {t('Historial de eventos')}</p>
-            {(() => {
-              // Order history from the API plus the carrier events of every shipment, newest first.
-              const rows = [
-                ...(order.history ?? []).map((h: any) => ({ ...h, detail: h.amount ? money(h.amount, h.currency) : h.detail ? t(h.detail) : null })),
-                ...events.map((e: any) => ({ code: e.status, label: e.label, detail: [e.detail ? t(e.detail) : null, e.city, order.sellerOrders.length > 1 ? e.seller : null].filter(Boolean).join(' · '), at: e.at, tone: ['EXCEPTION', 'FAILURE', 'RETURNED'].includes(e.status) ? 'warn' : e.status === 'DELIVERED' ? 'ok' : 'info' })),
-              ].sort((x: any, y: any) => +new Date(y.at) - +new Date(x.at));
-              if (!rows.length) return <p className="mt-4 text-sm text-muted">{t('Todavía no hay eventos.')}</p>;
-              return (
-                <ol className="relative mt-4 space-y-4 border-l-2 border-line pl-5" data-order-history>
-                  {rows.map((e: any, i: number) => (
-                    <li key={`${e.code}-${i}`} className="relative text-sm">
-                      <span className={cn('absolute -left-[27px] top-0.5 grid size-5 place-items-center rounded-full text-white', e.tone === 'warn' ? 'bg-amber-500' : e.tone === 'ok' ? 'bg-emerald-500' : 'bg-brand-600', i === 0 && 'ring-4 ring-brand-100')}>
-                        {e.tone === 'warn' ? <AlertCircle className="size-3" /> : <Check className="size-3" />}
-                      </span>
-                      <p className="font-bold">{t(e.label)}</p>
-                      {e.detail && <p className="text-muted">{e.detail}</p>}
-                      <p className="text-xs text-muted">{fmtDateTime(e.at)}</p>
-                    </li>
-                  ))}
-                </ol>
-              );
-            })()}
-          </div>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+          <OrderHistory order={order} events={events} />
           {!allPickup && <RouteCard order={order} to={hubOrders[0] === order.sellerOrders[0] && hubOrders[0]?.hub ? hubOrders[0].hub.hub : order.shippingAddress} lastEvent={lastEvent} />}
         </div>
       </div>
@@ -446,6 +426,41 @@ function ShipDialog({ so, onClose, onDone }: { so: any; onClose: () => void; onD
   );
 }
 
+/** Order history from the API plus the carrier events of every shipment, newest first; the older ones open with «Ver todo». */
+function OrderHistory({ order, events }: { order: any; events: any[] }) {
+  const [all, setAll] = useState(false);
+  const limit = useSellerStatsRows().orderEventRows;
+  const rows = [
+    ...(order.history ?? []).map((h: any) => ({ ...h, detail: h.amount ? money(h.amount, h.currency) : h.detail ? t(h.detail) : null })),
+    ...events.map((e: any) => ({ code: e.status, label: e.label, detail: joinDetail(e.detail ? t(e.detail) : null, e.city, order.sellerOrders.length > 1 ? e.seller : null), at: e.at, tone: ['EXCEPTION', 'FAILURE', 'RETURNED'].includes(e.status) ? 'warn' : e.status === 'DELIVERED' ? 'ok' : 'info' })),
+  ].sort((x: any, y: any) => +new Date(y.at) - +new Date(x.at));
+  return (
+    <div className="card p-5">
+      <p className="flex items-center gap-2 text-lg font-bold"><Clock className="size-5 text-brand-600" /> {t('Historial de eventos')}</p>
+      {!rows.length && <p className="mt-4 text-sm text-muted">{t('Todavía no hay eventos.')}</p>}
+      {rows.length > 0 && (
+        <ol id="order-history" className="relative mt-4 space-y-4 border-l-2 border-line pl-5" data-order-history>
+          {(all ? rows : rows.slice(0, limit)).map((e: any, i: number) => (
+            <li key={`${e.code}-${i}`} className="relative text-sm">
+              <span className={cn('absolute -left-[27px] top-0.5 grid size-5 place-items-center rounded-full text-white', e.tone === 'warn' ? 'bg-amber-500' : e.tone === 'ok' ? 'bg-emerald-500' : 'bg-brand-600', i === 0 && 'ring-4 ring-brand-100')}>
+                {e.tone === 'warn' ? <AlertCircle className="size-3" /> : <Check className="size-3" />}
+              </span>
+              <p className="font-bold">{t(e.label)}</p>
+              {e.detail && <p className="text-muted">{e.detail}</p>}
+              <p className="text-xs text-muted">{fmtDateTime(e.at)}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+      {rows.length > limit && (
+        <Button size="sm" variant="outline" className="mt-4 w-full" aria-expanded={all} aria-controls="order-history" onClick={() => setAll(!all)} data-history-toggle>
+          {all ? t('Ver menos') : `${t('Ver todo')} (${rows.length})`}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** Real shipment route: origin → destination with the latest carrier event (replaces a decorative map). */
 function RouteCard({ order, to, lastEvent }: { order: any; to: any; lastEvent: any }) {
   const so = order.sellerOrders[0];
@@ -459,7 +474,7 @@ function RouteCard({ order, to, lastEvent }: { order: any; to: any; lastEvent: a
   const prepared = order.sellerOrders.some((x: any) => ['FULFILLED', 'PARTIALLY_FULFILLED'].includes(x.fulfillmentStatus));
   // What the package is doing now, from the carrier when there is a shipment, otherwise from the order.
   const state = lastEvent
-    ? { title: t(lastEvent.label), detail: [lastEvent.detail ? t(lastEvent.detail) : null, lastEvent.city, fmtDateTime(lastEvent.at)].filter(Boolean).join(' · ') }
+    ? { title: t(lastEvent.label), detail: joinDetail(lastEvent.detail ? t(lastEvent.detail) : null, lastEvent.city, fmtDateTime(lastEvent.at)) }
     : cancelled
       ? { title: t('Pedido cancelado'), detail: t('Este pedido no se enviará.') }
       : !order.paidAt

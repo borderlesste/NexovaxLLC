@@ -9,6 +9,7 @@ import type { HubOffer } from '../hubs/hub-delivery';
 import { SELLER_FREE_SHIPPING } from './free-shipping';
 import { ADDRESS_PICKUP_SQL, STORE_PICKUP } from './store-pickup';
 import { normalizeTrack, NormalizedTrackEvent, ShippoAddress, ShippoParcel, ShippoRate, ShippoService } from './shippo.service';
+import { isDataNotice } from '../common/carrier-events';
 
 export const SHIPPO = 'SHIPPO';
 export const MARKETPLACE = 'MARKETPLACE';
@@ -700,7 +701,8 @@ export class ShippingService {
         return false;
       };
       for (const e of sorted) {
-        const status = e.status === 'LABEL_CREATED' ? 'PRE_TRANSIT' : e.substatus === 'out_for_delivery' && e.status === 'IN_TRANSIT' ? 'OUT_FOR_DELIVERY' : e.status;
+        // USPS repeats its «info sent» notice as TRANSIT: the package did not move.
+        const status = e.status === 'LABEL_CREATED' || (e.status === 'IN_TRANSIT' && isDataNotice(e.substatus)) ? 'PRE_TRANSIT' : e.substatus === 'out_for_delivery' && e.status === 'IN_TRANSIT' ? 'OUT_FOR_DELIVERY' : e.status;
         if (status === 'DELIVERED' && (!shipment.shipped_at || shipment.status === 'DELIVERED' || shipment.current_status === 'DELIVERED' || delivered)) continue;
         if (status === 'DELIVERED' && unboundDelivery(e)) {
           this.logger.warn(`Ignored carrier delivery for tracking ${t.id}: it does not match this order (time or destination).`);
