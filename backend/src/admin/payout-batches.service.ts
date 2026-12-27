@@ -16,18 +16,27 @@ import {
 export const PAYOUT_FILE_GENERATOR = 'payout-files/2026-12-14';
 const sha256 = (v: string) => createHash('sha256').update(v, 'utf8').digest('hex');
 
-type ItemRow = PayoutFileRow & { accountId: string | null; accountStatus: string | null; verification: string | null; payoutStatus: string };
+type ItemRow = PayoutFileRow & { accountId: string | null; accountStatus: string | null; verification: string | null; payoutStatus: string; disputed: boolean };
 type LiveExport = { id: string; revision: number; status: 'ACTIVE' | 'SUBMITTED' };
 
 type Candidate = {
   id: string; number: string; amount: string; currency: string; method: string; requestedAt: Date; status: string;
   sellerId: string; seller: string; accountId: string | null; accountLabel: string | null; accountLast4: string | null;
-  accountStatus: string | null; verification: string | null; accountCountry?: string | null;
+  accountStatus: string | null; verification: string | null; accountCountry?: string | null; disputed?: boolean;
 };
-export type SkipReason = 'NO_ACCOUNT' | 'ACCOUNT_NOT_ACTIVE' | 'ACCOUNT_NOT_VERIFIED' | 'PENDING_APPROVAL' | 'NO_FILE_FORMAT' | 'FILE_SETUP_MISSING';
+export type SkipReason = 'NO_ACCOUNT' | 'ACCOUNT_NOT_ACTIVE' | 'ACCOUNT_NOT_VERIFIED' | 'PENDING_APPROVAL' | 'NO_FILE_FORMAT' | 'FILE_SETUP_MISSING' | 'STORE_DISPUTE';
 type Skipped = Candidate & { reason: SkipReason; format?: string; missing?: string[] };
 
 const PENDING = ['REQUESTED', 'APPROVAL_REQUIRED'];
+
+/**
+ * The store of payout `p` has an open chargeback, dispute or external refund: the same rule as the database's payout
+ * guard, which refuses to approve, send or mark paid any payout of that store until it is resolved. Asking first
+ * keeps one store from stopping a whole batch.
+ */
+const DISPUTED = `(exists (select 1 from public.nx_payment_incidents pi join public.seller_orders po on po.order_id = pi.order_id where po.seller_id = p.seller_id and pi.status = 'OPEN')
+               or exists (select 1 from public.seller_orders po where po.seller_id = p.seller_id and po.dispute_status in ('OPEN','ACTION_REQUIRED','UNDER_REVIEW')))`;
+const names = (rows: { number: string; seller: string }[]) => rows.map((r) => `${r.number} (${r.seller})`).join(', ');
 
 /**
  * Batch payouts (Admin → Finanzas → Pagos por lote).
@@ -93,7 +102,8 @@ export class PayoutBatchesService {
               coalesce(a.method_code, 'UNKNOWN') as method, p.requested_at as "requestedAt", p.status,
               p.seller_id as "sellerId", coalesce(ssp.display_name, s.slug) as seller,
               a.id as "accountId", a.display_label as "accountLabel", a.display_last4 as "accountLast4",
-              a.status as "accountStatus", a.verification_status as verification, a.country_code as "accountCountry"
+              a.status as "accountStatus", a.verification_status as verification, a.country_code as "accountCountry",
+              ${DISPUTED} as disputed
          from public.payouts p join public.sellers s on s.id = p.seller_id
          left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          left join public.seller_payout_accounts a on a.id = p.seller_payout_account_id
@@ -108,7 +118,8 @@ export class PayoutBatchesService {
     const eligible: Candidate[] = [];
     const skipped: Skipped[] = [];
     for (const r of rows) {
-      const reason: SkipReason | null = !r.accountId ? 'NO_ACCOUNT'
+      const reason: SkipReason | null = r.disputed ? 'STORE_DISPUTE'
+        : !r.accountId ? 'NO_ACCOUNT'
         : r.accountStatus !== 'ACTIVE' ? 'ACCOUNT_NOT_ACTIVE'
         : s.requireVerifiedAccount && !['VERIFIED', 'NOT_REQUIRED'].includes(r.verification ?? '') ? 'ACCOUNT_NOT_VERIFIED'
         : PENDING.includes(r.status) && !s.approvePendingOnBuild ? 'PENDING_APPROVAL'
@@ -213,7 +224,8 @@ export class PayoutBatchesService {
     const items = await this.db.many(
       `select i.payout_id as "payoutId", 'PO-' || p.public_number as number, i.amount::text as amount, i.status, i.failure_reason as "failureReason",
               p.status as "payoutStatus", p.seller_id as "sellerId", coalesce(ssp.display_name, s.slug) as seller,
-              a.display_label as "accountLabel", a.display_last4 as "accountLast4", a.country_code as "accountCountry", a.method_code as "accountMethod"
+              a.display_label as "accountLabel", a.display_last4 as "accountLast4", a.country_code as "accountCountry", a.method_code as "accountMethod",
+              i.status = 'INCLUDED' and ${DISPUTED} as disputed
          from public.nx_payout_batch_items i join public.payouts p on p.id = i.payout_id
          join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          left join public.seller_payout_accounts a on a.id = p.seller_payout_account_id
@@ -262,11 +274,12 @@ export class PayoutBatchesService {
   private async itemRows(id: string, c?: PoolClient): Promise<ItemRow[]> {
     const rows = await this.db.many<{
       id: string; number: string; seller: string; amount: string; method_code: string; country_code: string | null; ct: Buffer | null; external: string | null; metadata: any;
-      account_id: string | null; account_status: string | null; verification: string | null; payout_status: string;
+      account_id: string | null; account_status: string | null; verification: string | null; payout_status: string; disputed: boolean;
     }>(
       `select p.id, 'PO-' || p.public_number as number, coalesce(ssp.display_name, s.slug) as seller, i.amount::text as amount,
               a.method_code, a.country_code, a.destination_details_ciphertext as ct, a.external_destination_id as external, a.metadata,
-              a.id as account_id, a.status as account_status, a.verification_status as verification, p.status as payout_status
+              a.id as account_id, a.status as account_status, a.verification_status as verification, p.status as payout_status,
+              ${DISPUTED} as disputed
          from public.nx_payout_batch_items i join public.payouts p on p.id = i.payout_id
          join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          join public.seller_payout_accounts a on a.id = p.seller_payout_account_id
@@ -287,7 +300,7 @@ export class PayoutBatchesService {
       if (details && !details.holder_name && r.metadata?.holder_name) details.holder_name = r.metadata.holder_name;
       return {
         payoutId: r.id, number: r.number, seller: r.seller, amount: r.amount, method: r.method_code, country: r.country_code, details, external: r.external,
-        accountId: r.account_id, accountStatus: r.account_status, verification: r.verification, payoutStatus: r.payout_status,
+        accountId: r.account_id, accountStatus: r.account_status, verification: r.verification, payoutStatus: r.payout_status, disputed: r.disputed,
       };
     });
   }
@@ -301,6 +314,7 @@ export class PayoutBatchesService {
     const ok: ItemRow[] = [];
     for (const r of rows) {
       const reason = r.payoutStatus !== 'APPROVED' ? 'PAYOUT_NOT_APPROVED'
+        : r.disputed ? 'STORE_DISPUTE'
         : r.accountStatus !== 'ACTIVE' ? 'ACCOUNT_NOT_ACTIVE'
         : s.requireVerifiedAccount && !['VERIFIED', 'NOT_REQUIRED'].includes(r.verification ?? '') ? 'ACCOUNT_NOT_VERIFIED'
         : null;
@@ -591,14 +605,18 @@ export class PayoutBatchesService {
       const wanted = input.fileIds?.length ? input.fileIds : pending.map((f) => f.id);
       for (const f of wanted) if (!pending.some((p) => p.id === f)) throw conflict('FILE_NOT_PENDING', 'Uno de los archivos ya se marcó como enviado o se anuló.');
       if (!wanted.length) throw conflict('FILE_NOT_PENDING', 'Elige un archivo pendiente de subir al banco.');
-      const items = await this.db.many<{ payout_id: string; number: string; file_id: string; item_status: string | null }>(
-        `select e.payout_id, 'PO-' || p.public_number as number, e.file_id, i.status as item_status
+      const items = await this.db.many<{ payout_id: string; number: string; seller: string; file_id: string; item_status: string | null; disputed: boolean }>(
+        `select e.payout_id, 'PO-' || p.public_number as number, e.file_id, i.status as item_status, coalesce(ssp.display_name, s.slug) as seller, ${DISPUTED} as disputed
            from public.nx_payout_batch_export_items e join public.payouts p on p.id = e.payout_id
+           join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
            left join public.nx_payout_batch_items i on i.batch_id = e.batch_id and i.payout_id = e.payout_id and i.active
           where e.export_id = $1 and e.file_id = any($2::uuid[]) order by p.requested_at for update of p`,
         [live.id, wanted],
         c,
       );
+      const disputed = items.filter((i) => i.disputed);
+      if (disputed.length)
+        throw conflict('BATCH_STORE_DISPUTE', `Hay una disputa, contracargo o reembolso abierto en la tienda de estos retiros: ${names(disputed)}. Si ya subiste el archivo al banco, no lo anules: márcalo como enviado cuando se resuelva.`);
       const corr = randomUUID();
       for (const i of items) {
         if (i.item_status !== 'INCLUDED') throw conflict('PAYOUT_NOT_IN_BATCH', `El retiro ${i.number} ya no está en este lote.`);
@@ -627,6 +645,8 @@ export class PayoutBatchesService {
   /**
    * The bank confirmed the batch: every payout is marked paid except the ones listed as failed, whose money
    * goes back to the store's available balance (they are closed; the store can request the money again).
+   * A store with an open dispute doesn't stop the rest: its payout stays in the batch, locked, and the batch stays
+   * SENT until it can be recorded too.
    */
   async settle(admin: RequestUser, id: string, input: { bankReference?: string; failed?: { payoutId: string; reason: string }[]; failedConfirmed?: boolean }) {
     await this.requireReady();
@@ -636,19 +656,27 @@ export class PayoutBatchesService {
     if (failed.size && input.failedConfirmed !== true) throw badRequest('NOT_PAID_CONFIRMATION_REQUIRED', 'Confirma que revisaste el banco y que la transferencia no salió o fue devuelta.');
     const done: { payoutId: string; paid: boolean; reason?: string }[] = [];
     let number = '';
+    let blocked: { number: string; seller: string }[] = [];
     await this.db.tx(async (c) => {
       const b = await this.lockBatch(id, c);
       number = b.number;
       if (b.status !== 'SENT') throw conflict('BATCH_NOT_SENT', 'Marca primero el lote como enviado al banco.');
-      const items = await this.db.many<{ payout_id: string; amount: string }>(
-        `select i.payout_id, p.requested_amount::text as amount from public.nx_payout_batch_items i join public.payouts p on p.id = i.payout_id
+      const items = await this.db.many<{ payout_id: string; amount: string; number: string; seller: string; disputed: boolean }>(
+        `select i.payout_id, p.requested_amount::text as amount, 'PO-' || p.public_number as number, coalesce(ssp.display_name, s.slug) as seller, ${DISPUTED} as disputed
+           from public.nx_payout_batch_items i join public.payouts p on p.id = i.payout_id
+           join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
           where i.batch_id = $1 and i.status = 'INCLUDED' order by p.requested_at for update of p`,
         [id],
         c,
       );
       for (const k of failed.keys()) if (!items.some((i) => i.payout_id === k)) throw badRequest('PAYOUT_NOT_IN_BATCH', 'Uno de los retiros marcados como fallidos no está en este lote.');
+      // A rejected payout can always be recorded: its money goes back and the store can't withdraw it while disputed.
+      blocked = items.filter((i) => i.disputed && !failed.has(i.payout_id));
+      if (items.length && blocked.length === items.length)
+        throw conflict('BATCH_STORE_DISPUTE', `Hay una disputa, contracargo o reembolso abierto en la tienda de estos retiros: ${names(blocked)}. Podrás registrar su resultado cuando se resuelva.`);
       const corr = randomUUID();
       for (const i of items) {
+        if (i.disputed && !failed.has(i.payout_id)) continue;
         const attempt = await this.db.one<{ id: string }>(`select id from public.payout_attempts where payout_id = $1 order by created_at desc limit 1`, [i.payout_id], c);
         if (!attempt) throw conflict('NO_ATTEMPT', 'El retiro no está en procesamiento.');
         const reason = failed.get(i.payout_id);
@@ -665,14 +693,16 @@ export class PayoutBatchesService {
         }
       }
       await this.db.exec(
-        `update public.nx_payout_batches set status = 'COMPLETED', completed_at = now(), completed_by = $2, bank_reference = coalesce($3, bank_reference) where id = $1`,
-        [id, admin.id, input.bankReference?.trim() || null],
+        blocked.length
+          ? `update public.nx_payout_batches set bank_reference = coalesce($2, bank_reference) where id = $1`
+          : `update public.nx_payout_batches set status = 'COMPLETED', completed_at = now(), bank_reference = coalesce($2, bank_reference), completed_by = $3 where id = $1`,
+        blocked.length ? [id, input.bankReference?.trim() || null] : [id, input.bankReference?.trim() || null, admin.id],
         c,
       );
     });
     for (const d of done)
       this.mail.fire(() => this.mail.payoutUpdated(d.payoutId, d.paid ? 'MARK_PAID' : 'FAIL', d.paid ? `${number}${input.bankReference?.trim() ? ` · ${input.bankReference.trim()}` : ''}` : d.reason));
-    await this.audit(admin.id, 'PAYOUT.BATCH.COMPLETED', id, { paid: done.filter((d) => d.paid).length, failed: done.filter((d) => !d.paid).length });
+    await this.audit(admin.id, blocked.length ? 'PAYOUT.BATCH.PARTIALLY_SETTLED' : 'PAYOUT.BATCH.COMPLETED', id, { paid: done.filter((d) => d.paid).length, failed: done.filter((d) => !d.paid).length, ...(blocked.length ? { blocked: blocked.map((b) => b.number) } : {}) });
     return this.get(id);
   }
 

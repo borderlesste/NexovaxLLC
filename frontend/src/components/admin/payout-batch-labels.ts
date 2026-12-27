@@ -19,6 +19,7 @@ export const SKIP_REASON: Record<string, string> = {
   PENDING_APPROVAL: 'Falta aprobarlo',
   FILE_SETUP_MISSING: 'Faltan los datos bancarios de tu empresa',
   NO_FILE_FORMAT: 'No hay formato de archivo para esta cuenta',
+  STORE_DISPUTE: 'La tienda tiene una disputa abierta',
 };
 export const METHOD: Record<string, string> = { BANK_ACCOUNT: 'Cuenta bancaria', PAYPAL: 'PayPal', MONCASH: 'MonCash', NATCASH: 'NatCash' };
 export const methodLabel = (m: string) => (METHOD[m] ? t(METHOD[m]) : m);
@@ -53,6 +54,7 @@ export const EXCLUDED_REASON: Record<string, string> = {
   NACHA_COUNTRY_NOT_US: 'NACHA solo paga cuentas de EE. UU.',
   TEXT_FORMULA: 'Un dato empieza por = + - @ y una hoja de cálculo lo leería como fórmula: corrígelo',
   PAYOUT_NOT_APPROVED: 'El retiro ya no está aprobado',
+  STORE_DISPUTE: 'La tienda tiene una disputa abierta',
   ACCOUNT_NOT_ACTIVE: 'Método de cobro inactivo',
   ACCOUNT_NOT_VERIFIED: 'Método de cobro sin verificar',
 };

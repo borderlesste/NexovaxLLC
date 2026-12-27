@@ -6157,5 +6157,11 @@
 "Mientras no inicies el pago, todavía puedes rechazarlo.": "Enquanto você não iniciar o pagamento, ainda pode recusá-lo.",
 "Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.": "Bloqueia o saque e mostra os dados do banco para fazer a transferência. Para pagar vários juntos, use Pagamentos em lote.",
 "Si una transferencia rechazada sí salió, la tienda cobraría dos veces. Revisa el movimiento en el banco antes de confirmar.": "Se uma transferência recusada saiu, a loja receberia duas vezes. Verifique a movimentação no banco antes de confirmar.",
-"Revisé la cuenta de la empresa: las transferencias rechazadas no salieron o el banco devolvió el dinero.": "Verifiquei a conta da empresa: as transferências recusadas não saíram ou o banco devolveu o dinheiro."
+"Revisé la cuenta de la empresa: las transferencias rechazadas no salieron o el banco devolvió el dinero.": "Verifiquei a conta da empresa: as transferências recusadas não saíram ou o banco devolveu o dinheiro.",
+"La tienda tiene una disputa abierta": "A loja tem uma disputa aberta",
+"Bloqueado: la tienda tiene una disputa abierta": "Bloqueado: a loja tem uma disputa aberta",
+"Resultado registrado. Retiros aún bloqueados por una disputa: {n}. El lote sigue abierto hasta registrarlos.": "Resultado registrado. Saques ainda bloqueados por uma disputa: {n}. O lote continua aberto até registrá-los.",
+"Estos retiros quedan bloqueados y no se marcan como pagados, porque su tienda tiene una disputa, contracargo o reembolso abierto:": "Estes saques ficam bloqueados e não são marcados como pagos, porque a loja tem uma disputa, chargeback ou reembolso aberto:",
+"Los demás se registran ahora. No hagas otra transferencia a esas tiendas: cuando la disputa se resuelva, vuelve a este lote y registra su resultado.": "Os demais são registrados agora. Não faça outra transferência para essas lojas: quando a disputa for resolvida, volte a este lote e registre o resultado delas.",
+"Ver las disputas": "Ver as disputas"
 }

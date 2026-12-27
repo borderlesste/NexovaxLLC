@@ -323,7 +323,7 @@ export type ExcludedCode =
   | 'IBAN_INVALID' | 'IBAN_REQUIRED' | 'IBAN_COUNTRY_MISMATCH' | 'BIC_MISSING' | 'BIC_INVALID' | 'BIC_COUNTRY_MISMATCH' | 'DESTINATION_MISSING'
   | 'DESTINATION_INVALID' | 'HOLDER_NOT_LATIN' | 'NACHA_COUNTRY_NOT_US' | 'TEXT_FORMULA'
   // Checked by the service when the files are issued (state may have changed since the batch was built).
-  | 'PAYOUT_NOT_APPROVED' | 'ACCOUNT_NOT_ACTIVE' | 'ACCOUNT_NOT_VERIFIED';
+  | 'PAYOUT_NOT_APPROVED' | 'ACCOUNT_NOT_ACTIVE' | 'ACCOUNT_NOT_VERIFIED' | 'STORE_DISPUTE';
 
 export type Excluded = { payoutId: string; number: string; seller: string; amount: string; country: string | null; format: CountryFormat; reason: ExcludedCode };
 export type FileGroupError = { format: FileFormat; country: string | null; code: 'NACHA_SETUP_INCOMPLETE' | 'PAIN001_SETUP_INCOMPLETE'; missing: string[]; payouts: number };

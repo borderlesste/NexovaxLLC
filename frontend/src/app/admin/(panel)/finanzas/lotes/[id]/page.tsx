@@ -71,6 +71,9 @@ export default function AdminPayoutBatchPage() {
   const included = (b?.items ?? []).filter((i: any) => i.status === 'INCLUDED');
   const failedList = Object.entries(failed).map(([payoutId, r]) => ({ payoutId, reason: r.trim() }));
   const failedOk = failedList.every((f) => f.reason.length >= 3) && (!failedList.length || failedChecked);
+  // Stores with an open dispute wait inside the batch: they are not marked paid until it is resolved.
+  const waiting = included.filter((i: any) => i.disputed && !(i.payoutId in failed));
+  const paidCount = included.length - failedList.length - waiting.length;
   const [label, tone] = (b ? BATCH_STATUS[b.status] : undefined) ?? [b?.status ?? '', 'gray' as const];
   return (
     <>
@@ -151,7 +154,8 @@ export default function AdminPayoutBatchPage() {
                       <td><Link className="font-semibold hover:underline" href={`/admin/vendedores/${i.sellerId}`}>{i.seller}</Link></td>
                       <td className="text-muted">{i.accountLabel}{i.accountLast4 ? ` **** ${i.accountLast4}` : ''}{i.accountCountry ? ` · ${i.accountCountry}` : ''}</td>
                       <td><Badge tone={it}>{t(il)}</Badge>{i.failureReason && <span className="block text-xs text-red-600">{i.failureReason}</span>}
-                        {i.status === 'INCLUDED' && reasonOf(i.payoutId) && <span className="block text-xs text-red-600">{t('Fuera del archivo')}: {t(EXCLUDED_REASON[reasonOf(i.payoutId).reason] ?? reasonOf(i.payoutId).reason)}</span>}</td>
+                        {i.status === 'INCLUDED' && reasonOf(i.payoutId) && <span className="block text-xs text-red-600">{t('Fuera del archivo')}: {t(EXCLUDED_REASON[reasonOf(i.payoutId).reason] ?? reasonOf(i.payoutId).reason)}</span>}
+                        {b.status === 'SENT' && i.disputed && <span className="block text-xs text-amber-700">{t('Bloqueado: la tienda tiene una disputa abierta')}</span>}</td>
                       <td className="text-right tabular-nums">{money(i.amount, b.currency)}</td>
                       <td className="pr-5 text-right">{b.status === 'OPEN' && !ex && i.status === 'INCLUDED' && (
                         <Button size="sm" variant="ghost" loading={busy === i.payoutId} aria-label={t('Quitar del lote')}
@@ -190,10 +194,18 @@ export default function AdminPayoutBatchPage() {
       </Dialog>
       <Dialog open={dialog === 'settle'} onOpenChange={(o) => !o && setDialog(null)} size="lg" title={t('Registrar el resultado del banco')}
         description={t('Marca solo los retiros que el banco rechazó, con el motivo: su dinero vuelve al saldo de la tienda. Los demás quedan pagados y cada tienda recibe un aviso.')}
-        footer={<><Button variant="secondary" onClick={() => setDialog(null)}>{t('Cancelar')}</Button><Button loading={busy === 'settle'} disabled={!failedOk}
-          onClick={() => run('settle', () => post(`/admin/payout-batches/${id}/settle`, { ...(reference.trim() ? { bankReference: reference.trim() } : {}), failed: failedList, ...(failedList.length ? { failedConfirmed: true } : {}) }), t('Resultado registrado.'))}>
-          {t('Confirmar: {p} pagados, {f} rechazados', { p: included.length - failedList.length, f: failedList.length })}</Button></>}>
+        footer={<><Button variant="secondary" onClick={() => setDialog(null)}>{t('Cancelar')}</Button><Button loading={busy === 'settle'} disabled={!failedOk || paidCount + failedList.length === 0}
+          onClick={() => run('settle', () => post(`/admin/payout-batches/${id}/settle`, { ...(reference.trim() ? { bankReference: reference.trim() } : {}), failed: failedList, ...(failedList.length ? { failedConfirmed: true } : {}) }), waiting.length ? t('Resultado registrado. Retiros aún bloqueados por una disputa: {n}. El lote sigue abierto hasta registrarlos.', { n: waiting.length }) : t('Resultado registrado.'))}>
+          {t('Confirmar: {p} pagados, {f} rechazados', { p: paidCount, f: failedList.length })}</Button></>}>
         <div className="grid gap-3">
+          {waiting.length > 0 && (
+            <div className="grid gap-1 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+              <p className="font-semibold">{t('Estos retiros quedan bloqueados y no se marcan como pagados, porque su tienda tiene una disputa, contracargo o reembolso abierto:')}</p>
+              <ul className="list-disc pl-5">{waiting.map((i: any) => <li key={i.payoutId}>{i.number} · {i.seller} · {money(i.amount, b?.currency)}</li>)}</ul>
+              <p>{t('Los demás se registran ahora. No hagas otra transferencia a esas tiendas: cuando la disputa se resuelva, vuelve a este lote y registra su resultado.')}{' '}
+                <Link href="/admin/incidencias-pago" className="font-semibold underline">{t('Ver las disputas')}</Link></p>
+            </div>
+          )}
           <Field label={t('Referencia bancaria')}><Input rule="reference" value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
           <ul className="grid gap-2">{included.map((i: any) => (
             <li key={i.payoutId} className="rounded-xl border border-line p-3 text-sm">

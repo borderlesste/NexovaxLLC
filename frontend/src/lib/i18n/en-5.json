@@ -3497,5 +3497,11 @@
 "Mientras no inicies el pago, todavía puedes rechazarlo.": "Until you start the payment, you can still reject it.",
 "Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.": "It locks the payout and shows the bank details to make the transfer. To pay several together, use Batch payouts.",
 "Si una transferencia rechazada sí salió, la tienda cobraría dos veces. Revisa el movimiento en el banco antes de confirmar.": "If a rejected transfer did go out, the store would be paid twice. Check the bank activity before you confirm.",
-"Revisé la cuenta de la empresa: las transferencias rechazadas no salieron o el banco devolvió el dinero.": "I checked the company’s account: the rejected transfers didn’t go out or the bank returned the money."
+"Revisé la cuenta de la empresa: las transferencias rechazadas no salieron o el banco devolvió el dinero.": "I checked the company’s account: the rejected transfers didn’t go out or the bank returned the money.",
+"La tienda tiene una disputa abierta": "The store has an open dispute",
+"Bloqueado: la tienda tiene una disputa abierta": "Locked: the store has an open dispute",
+"Resultado registrado. Retiros aún bloqueados por una disputa: {n}. El lote sigue abierto hasta registrarlos.": "Result recorded. Payouts still locked by a dispute: {n}. The batch stays open until they are recorded.",
+"Estos retiros quedan bloqueados y no se marcan como pagados, porque su tienda tiene una disputa, contracargo o reembolso abierto:": "These payouts stay locked and are not marked as paid, because their store has an open dispute, chargeback or refund:",
+"Los demás se registran ahora. No hagas otra transferencia a esas tiendas: cuando la disputa se resuelva, vuelve a este lote y registra su resultado.": "The others are recorded now. Don’t make another transfer to those stores: once the dispute is resolved, come back to this batch and record their result.",
+"Ver las disputas": "View the disputes"
 }

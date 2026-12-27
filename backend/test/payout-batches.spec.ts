@@ -1,3 +1,4 @@
+import { localizeMessage } from '../src/common/i18n-errors';
 import 'reflect-metadata';
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() }));
 
@@ -136,6 +137,45 @@ describe('PayoutBatchesService', () => {
     expect(back.map((c) => [c.params[0], c.params[2]])).toEqual([['p2', 'Cuenta cerrada']]);
     expect(calls.findIndex((c) => c.sql.includes('cancel_payout'))).toBeGreaterThan(calls.findIndex((c) => c.sql.includes('fail_payout_processing')));
     expect(mail.fire).toHaveBeenCalledTimes(2);
+  });
+
+  const mixed = () => [
+    { payout_id: 'p1', amount: '10.00', number: 'PO-1', seller: 'Uno', disputed: false },
+    { payout_id: 'p2', amount: '20.00', number: 'PO-2', seller: 'Dos', disputed: true },
+  ];
+  const did = (calls: any[], fn: string) => calls.filter((c) => c.sql.includes(fn)).map((c) => c.params[0]);
+
+  it('a store with an open dispute stays locked in the batch and does not stop the others', async () => {
+    const { svc, calls, mail } = setup({ batchStatus: 'SENT', items: mixed() });
+    await svc.settle(ADMIN, 'b1', { bankReference: 'BR-1' });
+    expect(did(calls, 'confirm_payout_paid')).toEqual(['p1']);
+    expect([...did(calls, 'fail_payout_processing'), ...did(calls, 'cancel_payout')]).toEqual([]);
+    expect(calls.some((c) => c.sql.includes("status = 'COMPLETED'"))).toBe(false);
+    expect(mail.fire).toHaveBeenCalledTimes(1);
+    // Once resolved, recording again pays only the one that was waiting and closes the batch.
+    const later = setup({ batchStatus: 'SENT', items: [{ ...mixed()[1], disputed: false }] });
+    await later.svc.settle(ADMIN, 'b1', {});
+    expect(did(later.calls, 'confirm_payout_paid')).toEqual(['p2']);
+    expect(later.calls.some((c) => c.sql.includes("status = 'COMPLETED'"))).toBe(true);
+  });
+
+  it('names the store when nothing can be recorded, and lets the bank rejection of a disputed one through', async () => {
+    const only = setup({ batchStatus: 'SENT', items: [mixed()[1]] });
+    const e: any = await only.svc.settle(ADMIN, 'b1', {}).catch((x) => x);
+    expect(e.code).toBe('BATCH_STORE_DISPUTE');
+    expect(e.message).toContain('PO-2 (Dos)');
+    for (const l of ['en', 'fr', 'ht', 'pt'] as const) expect(localizeMessage(e.message, l)).not.toBe(e.message);
+    const { svc, calls } = setup({ batchStatus: 'SENT', items: mixed() });
+    await svc.settle(ADMIN, 'b1', { failed: [{ payoutId: 'p2', reason: 'Cuenta cerrada' }], failedConfirmed: true });
+    expect(did(calls, 'cancel_payout')).toEqual(['p2']);
+    expect(calls.some((c) => c.sql.includes("status = 'COMPLETED'"))).toBe(true);
+  });
+
+  it('leaves stores with an open dispute out of new batches', async () => {
+    const { svc } = setup({ rows: [po(1), po(2, '5.00', { disputed: true })] });
+    const p = await svc.preview();
+    expect(p.batches[0].count).toBe(1);
+    expect(p.skipped.map((s) => s.reason)).toEqual(['STORE_DISPUTE']);
   });
 
   it('gives no money back without checking the bank, and never pays a rejected payout with a blank reason', async () => {

@@ -6158,5 +6158,11 @@
 "Mientras no inicies el pago, todavía puedes rechazarlo.": "Tant que vous n’avez pas commencé le paiement, vous pouvez encore le refuser.",
 "Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.": "Verrouille le versement et affiche les coordonnées bancaires pour faire le virement. Pour en payer plusieurs ensemble, utilisez Versements groupés.",
 "Si una transferencia rechazada sí salió, la tienda cobraría dos veces. Revisa el movimiento en el banco antes de confirmar.": "Si un virement refusé est bien parti, la boutique serait payée deux fois. Vérifiez l’opération à la banque avant de confirmer.",
-"Revisé la cuenta de la empresa: las transferencias rechazadas no salieron o el banco devolvió el dinero.": "J’ai vérifié le compte de l’entreprise : les virements refusés ne sont pas partis ou la banque a rendu l’argent."
+"Revisé la cuenta de la empresa: las transferencias rechazadas no salieron o el banco devolvió el dinero.": "J’ai vérifié le compte de l’entreprise : les virements refusés ne sont pas partis ou la banque a rendu l’argent.",
+"La tienda tiene una disputa abierta": "La boutique a un litige en cours",
+"Bloqueado: la tienda tiene una disputa abierta": "Verrouillé : la boutique a un litige en cours",
+"Resultado registrado. Retiros aún bloqueados por una disputa: {n}. El lote sigue abierto hasta registrarlos.": "Résultat enregistré. Versements encore verrouillés par un litige : {n}. Le lot reste ouvert jusqu’à leur enregistrement.",
+"Estos retiros quedan bloqueados y no se marcan como pagados, porque su tienda tiene una disputa, contracargo o reembolso abierto:": "Ces versements restent verrouillés et ne sont pas marqués comme payés, car leur boutique a un litige, une rétrofacturation ou un remboursement en cours :",
+"Los demás se registran ahora. No hagas otra transferencia a esas tiendas: cuando la disputa se resuelva, vuelve a este lote y registra su resultado.": "Les autres sont enregistrés maintenant. Ne faites pas d’autre virement à ces boutiques : une fois le litige résolu, revenez à ce lot et enregistrez leur résultat.",
+"Ver las disputas": "Voir les litiges"
 }
