@@ -6373,5 +6373,10 @@
   "Ningún método de cobro coincide con la búsqueda": "Okenn metòd peman pa koresponn ak rechèch la",
   "No hay métodos de cobro por verificar": "Pa gen metòd peman pou verifye",
   "No hay métodos de cobro": "Pa gen metòd peman",
-  "{a} métodos de cobro por verificar.": "{a} metòd peman pou verifye."
+  "{a} métodos de cobro por verificar.": "{a} metòd peman pou verifye.",
+  "Agregar otro método de cobro": "Ajoute yon lòt metòd peman",
+  "Podrás usarlo cuando nuestro equipo lo verifique.": "W ap ka sèvi ak li lè ekip nou an verifye l.",
+  "Tu método de cobro está en verificación": "Y ap verifye metòd peman ou a",
+  "Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.": "N ap fè w konnen lè li pare, epi w ap ka mande peman an. Lajan ou rete nan balans ou.",
+  "en verificación, todavía no puedes usarlo": "y ap verifye l, ou poko ka sèvi ak li"
 }

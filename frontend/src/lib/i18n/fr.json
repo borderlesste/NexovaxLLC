@@ -6373,5 +6373,10 @@
   "Ningún método de cobro coincide con la búsqueda": "Aucun moyen de versement ne correspond à la recherche",
   "No hay métodos de cobro por verificar": "Aucun moyen de versement à vérifier",
   "No hay métodos de cobro": "Aucun moyen de versement",
-  "{a} métodos de cobro por verificar.": "{a} moyens de versement à vérifier."
+  "{a} métodos de cobro por verificar.": "{a} moyens de versement à vérifier.",
+  "Agregar otro método de cobro": "Ajouter un autre moyen de versement",
+  "Podrás usarlo cuando nuestro equipo lo verifique.": "Vous pourrez l’utiliser une fois que notre équipe l’aura vérifié.",
+  "Tu método de cobro está en verificación": "Votre moyen de versement est en cours de vérification",
+  "Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.": "Nous vous préviendrons dès qu’il sera prêt et vous pourrez alors demander le versement. Votre argent reste sur votre solde.",
+  "en verificación, todavía no puedes usarlo": "en cours de vérification, pas encore utilisable"
 }

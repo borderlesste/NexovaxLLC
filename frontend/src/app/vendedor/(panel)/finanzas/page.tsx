@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Box, Building2, Clock, Coins, FileText, Landmark, Percent, ShieldCheck, ShoppingCart, SlidersHorizontal, Undo2, Wallet, X } from 'lucide-react';
+import { AlertTriangle, Box, Building2, ChevronRight, Clock, Coins, FileText, Landmark, Percent, Plus, ShieldCheck, ShoppingCart, SlidersHorizontal, Undo2, Wallet, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { sellerWithdrawal } from '@/lib/seller-withdrawal';
@@ -81,6 +81,8 @@ export default function SellerFinancePage() {
     ? t('Ahora puedes retirar {a} y el mínimo por retiro es {b}: podrás solicitar otro cuando llegues a esa cantidad.', { a: money(canWithdraw, d.currency), b: money(minimum, d.currency) })
     : t('Ahora no tienes saldo para retirar.');
   const verified = (accounts.data ?? []).filter((a: any) => a.verificationStatus === 'VERIFIED' && a.status === 'ACTIVE' && (a.metadata?.currency ?? cur) === cur);
+  // Just added, not usable yet: shown so it does not look lost.
+  const reviewing = (accounts.data ?? []).filter((a: any) => a.verificationStatus === 'PENDING' && (a.metadata?.currency ?? cur) === cur);
   const request = async () => {
     setBusy(true);
     try {
@@ -260,13 +262,35 @@ export default function SellerFinancePage() {
         {verified.length ? (
           <div className="grid gap-4">
             <Field label={t('Cuenta de destino')} required><Select value={f.accountId} onChange={(e) => setF({ ...f, accountId: e.target.value })}>{verified.map((a: any) => <option key={a.id} value={a.id}>{a.label} ****{a.last4} · {a.metadata?.currency}</option>)}</Select></Field>
+            <ReviewingMethods list={reviewing} />
+            <Link href="/vendedor/metodos-cobro" className="-mt-1 flex items-center gap-3 rounded-xl border border-dashed border-brand-400 bg-brand-50/50 p-3 transition hover:bg-brand-50" data-add-method>
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-brand-600 ring-1 ring-brand-200"><Plus className="size-4" /></span>
+              <span className="min-w-0 flex-1"><b className="block text-sm text-brand-700">{t('Agregar otro método de cobro')}</b><span className="block text-xs text-muted">{t('Podrás usarlo cuando nuestro equipo lo verifique.')}</span></span>
+              <ChevronRight className="size-4 shrink-0 text-brand-600" />
+            </Link>
             <Field label={`${t('Monto')} (${cur})`} required><Input rule="money" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/[^\d.]/g, '') })} /></Field>
             {d.payoutPolicy && <p className="text-xs text-muted">{t('Monto mínimo:')}{' '}{money(d.payoutPolicy.minimum, d.currency)}{t('. El equipo de finanzas aprobará y ejecutará la transferencia.')}</p>}
+          </div>
+        ) : reviewing.length ? (
+          <div className="grid gap-4">
+            <div className="-my-8"><Empty icon={<Clock />} title={t('Tu método de cobro está en verificación')} description={t('Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.')} /></div>
+            <ReviewingMethods list={reviewing} />
+            <Button variant="secondary" asChild><Link href="/vendedor/metodos-cobro"><Plus /> {t('Agregar otro método de cobro')}</Link></Button>
           </div>
         ) : (
           <Empty icon={<Landmark />} title={t('Necesitas un método de cobro verificado')} description={t('Registra tu cuenta bancaria; el equipo del marketplace la verificará.')} action={<Button asChild><Link href="/vendedor/metodos-cobro">{t('Agregar método de cobro')}</Link></Button>} />
         )}
       </Dialog>
     </>
+  );
+}
+
+/** Payout methods waiting for the marketplace team to verify them. */
+function ReviewingMethods({ list }: { list: any[] }) {
+  if (!list.length) return null;
+  return (
+    <ul className="-mt-1 grid gap-2">{list.map((a) => (
+      <li key={a.id} className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800"><Clock className="size-4 shrink-0" /><span className="min-w-0 flex-1"><b>{a.label}{a.last4 ? ` ****${a.last4}` : ''}</b> · {t('en verificación, todavía no puedes usarlo')}</span></li>
+    ))}</ul>
   );
 }

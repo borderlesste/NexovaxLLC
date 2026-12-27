@@ -6372,5 +6372,10 @@
   "Ningún método de cobro coincide con la búsqueda": "Nenhum método de recebimento corresponde à busca",
   "No hay métodos de cobro por verificar": "Não há métodos de recebimento para verificar",
   "No hay métodos de cobro": "Não há métodos de recebimento",
-  "{a} métodos de cobro por verificar.": "{a} métodos de recebimento para verificar."
+  "{a} métodos de cobro por verificar.": "{a} métodos de recebimento para verificar.",
+  "Agregar otro método de cobro": "Adicionar outro método de recebimento",
+  "Podrás usarlo cuando nuestro equipo lo verifique.": "Você poderá usá-lo quando nossa equipe o verificar.",
+  "Tu método de cobro está en verificación": "Seu método de recebimento está em verificação",
+  "Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.": "Avisaremos quando estiver pronto e então você poderá solicitar o saque. Seu dinheiro continua no seu saldo.",
+  "en verificación, todavía no puedes usarlo": "em verificação, você ainda não pode usá-lo"
 }

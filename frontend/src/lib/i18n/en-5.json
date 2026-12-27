@@ -3712,5 +3712,10 @@
   "Ningún método de cobro coincide con la búsqueda": "No payout method matches your search",
   "No hay métodos de cobro por verificar": "No payout methods to verify",
   "No hay métodos de cobro": "No payout methods",
-  "{a} métodos de cobro por verificar.": "{a} payout methods to verify."
+  "{a} métodos de cobro por verificar.": "{a} payout methods to verify.",
+  "Agregar otro método de cobro": "Add another payout method",
+  "Podrás usarlo cuando nuestro equipo lo verifique.": "You can use it once our team verifies it.",
+  "Tu método de cobro está en verificación": "Your payout method is being verified",
+  "Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.": "We’ll let you know when it’s ready, and then you can request the withdrawal. Your money stays in your balance.",
+  "en verificación, todavía no puedes usarlo": "being verified, you can’t use it yet"
 }
