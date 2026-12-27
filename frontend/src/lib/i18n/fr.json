@@ -6395,5 +6395,10 @@
   "solicitudes": "demandes",
   "referencias": "références",
   "cambios": "modifications",
-  "afiliados": "affiliés"
+  "afiliados": "affiliés",
+  "Coincide en parte": "Correspond en partie",
+  "Formulario {f}": "Formulaire {f}",
+  "Formulario W-9 o W-8": "Formulaire W-9 ou W-8",
+  "sin revisar": "non vérifié",
+  "El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.": "Le titulaire « {a} » ne correspond à aucun nom fourni par la boutique. Vérifiez-le seulement si vous avez confirmé que le compte lui appartient."
 }

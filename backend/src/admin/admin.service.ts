@@ -16,6 +16,7 @@ import { HubsService } from '../hubs/hubs.service';
 import { invalidTaxForms, normalizeTaxForms } from '../seller/tax-forms-settings';
 import { invalidCommissionInvoices, normalizeCommissionInvoices } from './commission-invoice-settings';
 import { invalidPayoutBatches, normalizePayoutBatches } from './payout-batch-settings';
+import { checkHolder, type NameCheck, type StoreNames } from './payout-name-check';
 import { PayoutBatchesService } from './payout-batches.service';
 import { unpaidPayout } from './payout-reminders.service';
 import { invalidPeriodClose, normalizePeriodClose } from './period-close-settings';
@@ -411,7 +412,8 @@ export class AdminService {
       `select h.from_status, h.to_status, h.reason, h.created_at from public.seller_status_history h where h.seller_id = $1 order by h.created_at desc limit 20`,
       [sellerId],
     );
-    return { store, locations, owner, finance: stats, payoutAccounts: accounts, commission, history };
+    const names = accounts?.length ? await this.holderChecks(accounts.map((a: any) => ({ sellerId, holder: a.metadata?.holder_name }))) : null;
+    return { store, locations, owner, finance: stats, payoutAccounts: accounts?.map((a: any, i: number) => ({ ...a, names: names?.[i] ?? null })) ?? null, commission, history };
   }
 
   /** Internal review of an active store's declared tax details (receipts, KYB). It gives no public badge. */
@@ -543,6 +545,27 @@ export class AdminService {
     return { sellerId: r.sellerId, ownerEmail: input.ownerEmail, temporaryPassword: tempPassword ?? null };
   }
 
+  /** For each payout method, whether its holder is the owner, the legal name or the tax form of its store. Null when that can't be read. */
+  private async holderChecks(methods: { sellerId: string; holder?: string | null }[]): Promise<(NameCheck[] | null)[]> {
+    const stores = await this.db
+      .many<StoreNames & { seller_id: string }>(
+        `select s.id as seller_id, up.first_name, up.last_name, up.display_name, slp.legal_name,
+                f.form_type, f.status as form_status, f.name as form_name, f.business_name as form_business_name
+           from public.sellers s
+           left join public.user_profiles up on up.user_id = s.owner_user_id
+           left join public.seller_legal_profiles slp on slp.seller_id = s.id
+           left join lateral (select x.form_type, x.status, x.name, x.business_name from public.nx_seller_tax_forms x
+                               where x.seller_id = s.id and x.status in ('SUBMITTED','APPROVED') order by x.created_at desc limit 1) f on true
+          where s.id = any($1::uuid[])`,
+        [[...new Set(methods.map((m) => m.sellerId))]],
+      )
+      .catch((e: any) => (this.payoutLog.warn(`payout holder names: ${e?.message ?? e}`), []));
+    return methods.map((m) => {
+      const s = stores.find((x) => x.seller_id === m.sellerId);
+      return s ? checkHolder(m.holder, s) : null;
+    });
+  }
+
   /** Admin → Métodos de cobro: the payout methods of every store, with how many are waiting. No account numbers here. */
   async payoutAccountsQueue(q: { status?: string; q?: string; page?: string }) {
     const status: PayoutAccountStage = q.status && Object.hasOwn(PAYOUT_ACCOUNT_STAGES, q.status) ? (q.status as PayoutAccountStage) : 'pending';
@@ -586,6 +609,7 @@ export class AdminService {
         )
         .catch((e: any) => (this.payoutLog.warn(`payout account decisions: ${e?.message ?? e}`), [])))
         decisions.set(d.entity_id, d);
+    const names = rows.length ? await this.holderChecks(rows as any[]) : [];
     const n = (s: string) => counts.find((c) => c.status === s)?.n ?? 0;
     return {
       status,
@@ -593,9 +617,9 @@ export class AdminService {
       page,
       pageSize,
       total,
-      items: rows.map((r: any) => {
+      items: rows.map((r: any, i: number) => {
         const d = decisions.get(r.id);
-        return { ...r, reviewedAt: d?.occurred_at ?? r.verifiedAt ?? null, reviewer: d?.reviewer ?? null, reason: r.verificationStatus === 'FAILED' ? d?.reason ?? null : null };
+        return { ...r, names: names[i] ?? null, reviewedAt: d?.occurred_at ?? r.verifiedAt ?? null, reviewer: d?.reviewer ?? null, reason: r.verificationStatus === 'FAILED' ? d?.reason ?? null : null };
       }),
     };
   }

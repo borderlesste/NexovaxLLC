@@ -3734,5 +3734,10 @@
   "solicitudes": "requests",
   "referencias": "references",
   "cambios": "changes",
-  "afiliados": "affiliates"
+  "afiliados": "affiliates",
+  "Coincide en parte": "Partly matches",
+  "Formulario {f}": "{f} form",
+  "Formulario W-9 o W-8": "W-9 or W-8 form",
+  "sin revisar": "not reviewed",
+  "El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.": "The holder “{a}” does not match any name the store gave. Verify it only if you have checked that the account is theirs."
 }
