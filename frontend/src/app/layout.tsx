@@ -40,7 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="font-sans">
         {/* UI strings of the current language only (Spanish is the source and needs none), before hydration. */}
         {locale !== 'es' && <Script src={dictScriptPath(locale)} strategy="beforeInteractive" />}
-        <Providers locale={locale} currency={cfg?.currency ?? 'USD'}>{children}</Providers>
+        <Providers locale={locale} currency={cfg?.currency ?? 'USD'} dictSrc={locale === 'es' ? undefined : dictScriptPath(locale)}>{children}</Providers>
         <Analytics />
         <SpeedInsights />
       </body>

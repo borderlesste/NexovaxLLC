@@ -9,6 +9,7 @@ import { t } from '@/lib/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { PayoutProfileForm } from '@/components/account/payout-profile-form';
 import { affiliateUrl } from '@/lib/affiliates';
 
@@ -19,6 +20,7 @@ const STATUS: Record<string, [string, 'amber' | 'green' | 'blue' | 'gray']> = {
 export default function AffiliatePage() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['my-affiliates'], queryFn: () => get<any>('/me/affiliates') });
+  if (queryFailed(q)) return <QueryError q={q} />;
   if (q.isLoading || !q.data) return <PageLoader />;
   const d = q.data;
   const copy = (v: string) => navigator.clipboard.writeText(v).then(() => toast.success(t('Enlace copiado.')));

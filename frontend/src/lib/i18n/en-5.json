@@ -3503,5 +3503,8 @@
 "Resultado registrado. Retiros aún bloqueados por una disputa: {n}. El lote sigue abierto hasta registrarlos.": "Result recorded. Payouts still locked by a dispute: {n}. The batch stays open until they are recorded.",
 "Estos retiros quedan bloqueados y no se marcan como pagados, porque su tienda tiene una disputa, contracargo o reembolso abierto:": "These payouts stay locked and are not marked as paid, because their store has an open dispute, chargeback or refund:",
 "Los demás se registran ahora. No hagas otra transferencia a esas tiendas: cuando la disputa se resuelva, vuelve a este lote y registra su resultado.": "The others are recorded now. Don’t make another transfer to those stores: once the dispute is resolved, come back to this batch and record their result.",
-"Ver las disputas": "View the disputes"
+"Ver las disputas": "View the disputes",
+"No pudimos cargar esta página": "We couldn’t load this page",
+"Suele ser algo temporal. Inténtalo de nuevo en unos segundos.": "This is usually temporary. Please try again in a few seconds.",
+"No pudimos cargar los productos que pagan comisión. Suele ser algo temporal.": "We couldn’t load the products that pay a commission. This is usually temporary."
 }

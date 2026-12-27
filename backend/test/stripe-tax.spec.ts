@@ -124,7 +124,7 @@ describe('Stripe Tax', () => {
 
     it('use the place of the store line by line when other products are shipped, and create it once', async () => {
       const { svc, created, raw } = setup();
-      await svc.calculate('USD', buyer, mixed);
+      expect((await svc.calculate('USD', buyer, mixed)).placesRefused).toBe(false);
       await svc.calculate('USD', buyer, mixed);
       expect(raw).toHaveBeenCalledTimes(1);
       expect((raw.mock.calls as any)[0].slice(0, 3)).toEqual(['POST', '/v1/tax/locations', { type: 'performance', address: expect.objectContaining({ state: 'PA', postal_code: '17101' }) }]);
@@ -135,7 +135,9 @@ describe('Stripe Tax', () => {
 
     it.each(['location', 'calculation'] as const)('never block the purchase when Stripe refuses the %s', async (what) => {
       const { svc, created } = setup(what);
-      expect((await svc.calculate('USD', buyer, mixed)).id).toBe('taxcalc_4');
+      const r = await svc.calculate('USD', buyer, mixed, { cache: true });
+      expect([r.id, r.placesRefused]).toEqual(['taxcalc_4', true]); // told to the order, which keeps the address really used
+      expect((await svc.calculate('USD', buyer, mixed, { cache: true })).placesRefused).toBe(true);
       expect(created).toHaveLength(1);
       expect(created[0]).toHaveLength(1);
       expect(created[0][0].line_items.some((l: any) => l.performance_location)).toBe(false);

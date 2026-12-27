@@ -11,6 +11,7 @@ import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { PageLoader, Switch } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { ProductPicker } from '@/components/seller/product-picker';
 
 export default function SellerAffiliatesPage() {
@@ -21,6 +22,7 @@ export default function SellerAffiliatesPage() {
   useEffect(() => {
     if (q.data) setF({ enabled: q.data.enabled, ratePercent: String(q.data.ratePercent), windowDays: String(q.data.windowDays), productIds: q.data.productIds });
   }, [q.data]);
+  if (queryFailed(q)) return <QueryError q={q} />;
   if (q.isLoading || !q.data) return <PageLoader />;
   const s = q.data.stats;
   const save = async () => {

@@ -7,6 +7,7 @@ import { isAdminRole, ROLE_SCOPE } from '@/lib/permissions';
 import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Empty, Segmented } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { useQuery } from '@tanstack/react-query';
 import { get } from '@/lib/api';
 
@@ -44,6 +45,7 @@ export default function GuidePage() {
     );
   }
   const guide = q.data?.find((g) => g.role === role);
+  if (queryFailed(q)) return <QueryError q={q} />;
   if (!guide) return null;
   const scope = role !== 'ADMIN' ? ROLE_SCOPE[role] : undefined;
   const label = (r: GuideRole) => (r === 'ADMIN' ? 'Administrador' : r === 'SUPPORT' ? 'Soporte' : 'Moderador');

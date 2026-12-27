@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Empty, PageLoader, Pills } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { useSellerStatsRows } from '@/lib/config';
 import { DEFAULT_STATS_SORT, nextStatsSort, productStatsList, type StatsSort, type StatsSortKey } from '@/lib/product-stats-list';
@@ -63,6 +64,7 @@ export default function SellerStatsPage() {
   const listed = useMemo(() => productStatsList(all, search, sort), [all, search, sort]);
   const tips = usePager(all.flatMap((p) => p.suggestions.map((sg: any) => ({ p, sg }))), size.listRows, days);
   const products = usePager(listed, size.productRows, `${days}|${sort.key}|${sort.desc}|${search.trim()}`);
+  if (queryFailed(q)) return <QueryError q={q} />;
   if (q.isLoading || !q.data) return <PageLoader />;
   const d = q.data;
   const s = d.summary;

@@ -12,6 +12,7 @@ import { t } from '@/lib/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, PageLoader, Segmented } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { ProductImage } from '@/components/shop/product-card';
 
@@ -25,6 +26,7 @@ export default function SharedLinksPage() {
     [q.data, filter],
   );
   const pager = usePager<any>(links, useSellerStatsRows().sharedLinkRows, filter);
+  if (queryFailed(q)) return <QueryError q={q} />;
   if (q.isLoading || !q.data) return <PageLoader />;
   const d = q.data;
   const copy = (slug: string, code: string) =>

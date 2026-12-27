@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { intlLocale } from '@/lib/i18n/core';
 import { getServerLocale, getT } from '@/lib/i18n/server';
 import { pageMetadata } from '@/lib/seo';
-import { serverGet } from '@/lib/server-api';
+import { serverFind, serverGet } from '@/lib/server-api';
 import { CookiesSection } from './cookies-section';
 
 export type PublicPolicyCode = 'TERMS_OF_SERVICE' | 'PRIVACY_POLICY' | 'SELLER_TERMS' | 'RETURN_POLICY' | 'SHIPPING_POLICY' | 'ABOUT_US' | 'BUYER_PROTECTION';
@@ -25,15 +25,18 @@ export const POLICY_PAGES: Record<PublicPolicyCode, { path: string; label: strin
   BUYER_PROTECTION: { path: '/proteccion-al-comprador', label: 'Protección al comprador' },
 };
 
-/** The current published version, in the visitor's language (Spanish when missing). */
+/**
+ * The current published version, in the visitor's language (Spanish when missing). Throws when the API fails:
+ * a policy page must never answer «no encontrada» for that.
+ */
 async function load(code: PublicPolicyCode) {
-  const all = await serverGet<Policy[]>('/policies', 300);
+  const all = await serverFind<Policy[]>('/policies', 300);
   return all?.find((p) => p.code === code) ?? null;
 }
 
 export async function policyMetadata(code: PublicPolicyCode) {
   const t = await getT();
-  const p = await load(code);
+  const p = await load(code).catch(() => null);
   return pageMetadata({ title: p?.title || t(POLICY_PAGES[code].label), description: p?.text?.slice(0, 300), path: POLICY_PAGES[code].path });
 }
 

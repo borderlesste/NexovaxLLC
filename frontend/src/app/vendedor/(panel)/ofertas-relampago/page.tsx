@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { ProductImage } from '@/components/shop/product-card';
 import { FlashCountdown } from '@/components/shop/flash-countdown';
@@ -123,7 +124,7 @@ export default function FlashDealsPage() {
         </p>
       )}
       <Card>
-        {q.isLoading ? <PageLoader /> : !q.data?.items?.length ? (
+        {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.items?.length ? (
           <Empty icon={<Zap />} title={t('Aún no tienes ofertas relámpago')} description={t('Elige un producto, el descuento y cuándo termina.')} />
         ) : (
           <PagedArea pager={pager} label="ofertas" className="overflow-x-auto">

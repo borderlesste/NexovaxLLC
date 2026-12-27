@@ -1033,8 +1033,11 @@ export class CheckoutService {
     const pickupTax = new Map<string, TaxRate>();
     for (const [sellerId, place] of pickups) pickupTax.set(sellerId, await this.tax.forDestination(place.country_code, place.region, c));
     const taxOf = (sellerId: string) => pickupTax.get(sellerId) ?? taxInfo;
+    // Stripe may refuse the store's address in a mixed cart: those lines were taxed at the buyer's, and the order says so.
+    let placesRefused = false;
     const evidenceFor = (sellerId: string) => {
       const place = pickups.get(sellerId);
+      if (place && placesRefused) return { ...evidenceOf(taxInfo, destinationCountry), place: 'BUYER_ADDRESS', refusedPlace: 'STORE_PICKUP' };
       return place ? { ...evidenceOf(taxOf(sellerId), place.country_code), place: 'STORE_PICKUP' } : evidenceOf(taxInfo, destinationCountry);
     };
     const dec = await this.db.one(`select decimal_places from public.currencies where code = $1`, [currency], c);
@@ -1071,6 +1074,7 @@ export class CheckoutService {
         ...shippingLines.map((x) => ({ reference: `ship:${x.groupId}`, amount: x.amount, shipping: true, place: pickups.get(x.sellerId) ?? null })),
       ]);
       stripeCalculationId = r.id;
+      placesRefused = r.placesRefused;
       const eff = (t: Minor, b: Minor) => (b > 0n ? (Number((t * 1_000_000n) / b) / 1_000_000).toFixed(6).replace(/0+$/, '').replace(/\.$/, '') : '0');
       for (const l of lines) {
         l.tax = r.byRef.get(l.key) ?? 0n;
@@ -1202,9 +1206,12 @@ export class CheckoutService {
     const hasShippingTax = shippingLines.some((x) => x.tax > 0n);
     // Stores taxed at different places have no single rate: each line keeps its own.
     const sellers = [...bySeller.keys()];
-    const uniform = sellers.every((x) => sameTax(taxOf(x), taxOf(sellers[0])));
+    const uniform = placesRefused || sellers.every((x) => sameTax(taxOf(x), taxOf(sellers[0])));
+    // The order as a whole is «at the store» only when every store is collected at; each line says its own place.
+    const orderEvidence = !placesRefused && sellers.length && sellers.every((x) => pickups.has(x)) ? evidenceFor(sellers[0]) : evidenceOf(taxInfo, destinationCountry);
     const globalTax = {
-      ...(uniform && sellers.length ? evidenceFor(sellers[0]) : { ...evidenceOf(taxInfo, destinationCountry), rate: null, mixed: true }),
+      ...(uniform ? orderEvidence : { ...evidenceOf(taxInfo, destinationCountry), rate: null, mixed: true }),
+      ...(placesRefused ? { refusedPlace: 'STORE_PICKUP' } : {}),
       ...(stripeCalculationId ? { provider: 'STRIPE_TAX', stripeCalculationId } : {}),
       ...(hasShippingTax
         ? {

@@ -6164,5 +6164,8 @@
 "Resultado registrado. Retiros aún bloqueados por una disputa: {n}. El lote sigue abierto hasta registrarlos.": "Résultat enregistré. Versements encore verrouillés par un litige : {n}. Le lot reste ouvert jusqu’à leur enregistrement.",
 "Estos retiros quedan bloqueados y no se marcan como pagados, porque su tienda tiene una disputa, contracargo o reembolso abierto:": "Ces versements restent verrouillés et ne sont pas marqués comme payés, car leur boutique a un litige, une rétrofacturation ou un remboursement en cours :",
 "Los demás se registran ahora. No hagas otra transferencia a esas tiendas: cuando la disputa se resuelva, vuelve a este lote y registra su resultado.": "Les autres sont enregistrés maintenant. Ne faites pas d’autre virement à ces boutiques : une fois le litige résolu, revenez à ce lot et enregistrez leur résultat.",
-"Ver las disputas": "Voir les litiges"
+"Ver las disputas": "Voir les litiges",
+"No pudimos cargar esta página": "Nous n’avons pas pu charger cette page",
+"Suele ser algo temporal. Inténtalo de nuevo en unos segundos.": "C’est généralement temporaire. Réessayez dans quelques secondes.",
+"No pudimos cargar los productos que pagan comisión. Suele ser algo temporal.": "Nous n’avons pas pu charger les produits qui versent une commission. C’est généralement temporaire."
 }

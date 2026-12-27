@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Empty, Pagination, Segmented, Skeleton } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { ProductImage } from '@/components/shop/product-card';
 import { t } from '@/lib/i18n';
 
@@ -50,7 +51,7 @@ function Products() {
           { value: 'DRAFT', label: t('Borradores') }, { value: 'REJECTED', label: t('Rechazados') }, { value: 'PAUSED', label: t('Pausados') },
         ]} />
         <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar por nombre o SKU...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" /></div>
-        {q.isLoading ? <div className="space-y-2 p-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div> : !q.data?.items.length ? (
+        {q.isLoading ? <div className="space-y-2 p-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.items.length ? (
           <Empty icon={<Box />} title={t('No hay productos')} description={t('Crea tu primer producto para empezar a vender.')} action={<div className="flex flex-wrap justify-center gap-2"><Button asChild><Link href="/vendedor/productos/nuevo">{t('Crear producto')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/productos/importar"><Upload /> {t('Importar desde Excel')}</Link></Button></div>} />
         ) : (
           <div className="overflow-x-auto">

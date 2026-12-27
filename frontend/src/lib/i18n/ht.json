@@ -6164,5 +6164,8 @@
 "Resultado registrado. Retiros aún bloqueados por una disputa: {n}. El lote sigue abierto hasta registrarlos.": "Rezilta a anrejistre. Retrè ki toujou bloke pa yon diskisyon: {n}. Gwoup la rete louvri jiskaske yo anrejistre.",
 "Estos retiros quedan bloqueados y no se marcan como pagados, porque su tienda tiene una disputa, contracargo o reembolso abierto:": "Retrè sa yo rete bloke epi yo pa make kòm peye, paske boutik yo gen yon diskisyon, yon chajbak oswa yon ranbousman ki louvri:",
 "Los demás se registran ahora. No hagas otra transferencia a esas tiendas: cuando la disputa se resuelva, vuelve a este lote y registra su resultado.": "Lòt yo ap anrejistre kounye a. Pa fè yon lòt transfè bay boutik sa yo: lè diskisyon an rezoud, tounen nan gwoup sa a epi anrejistre rezilta yo.",
-"Ver las disputas": "Wè diskisyon yo"
+"Ver las disputas": "Wè diskisyon yo",
+"No pudimos cargar esta página": "Nou pa t ka chaje paj sa a",
+"Suele ser algo temporal. Inténtalo de nuevo en unos segundos.": "Anjeneral sa pa dire. Eseye ankò nan kèk segond.",
+"No pudimos cargar los productos que pagan comisión. Suele ser algo temporal.": "Nou pa t ka chaje pwodwi ki peye komisyon yo. Anjeneral sa pa dire."
 }

@@ -7,6 +7,7 @@ import { del, errorMessage, get } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { cityLine } from '@/components/shop/geo-fields';
 import { AddressDialog, type Address } from '@/components/shop/address-form';
 import { t } from '@/lib/i18n';
@@ -32,7 +33,7 @@ export default function AddressesPage() {
         <div><h1 className="text-3xl font-extrabold">{t('Direcciones')}</h1><p className="text-muted">{t('Administra dónde recibes tus pedidos.')}</p></div>
         <Button onClick={() => setDlg({ open: true, address: null })}><Plus /> {t('Agregar dirección')}</Button>
       </div>
-      {!q.data?.length ? (
+      {queryFailed(q) ? <div className="card mt-6"><QueryError q={q} /></div> : !q.data?.length ? (
         <div className="card mt-6"><Empty icon={<MapPin />} title={t('No tienes direcciones guardadas')} action={<Button onClick={() => setDlg({ open: true, address: null })}>{t('Agregar dirección')}</Button>} /></div>
       ) : (
         <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">

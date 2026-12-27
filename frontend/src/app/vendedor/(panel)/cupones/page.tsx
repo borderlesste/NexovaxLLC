@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Input, Select } from '@/components/ui/input';
 import { Dialog, Empty, PageLoader, Switch } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { ProductPicker } from '@/components/seller/product-picker';
 
 const STATE: Record<string, [string, 'green' | 'amber' | 'gray' | 'red' | 'blue']> = {
@@ -68,7 +69,7 @@ export default function CouponsPage() {
         description={t('Crea códigos de descuento para tus productos. El descuento lo financia tu tienda: se descuenta de lo que recibes por esa venta.')}
         actions={<Button onClick={() => setDlg({ f: { ...EMPTY } })} data-coupon-new><Plus /> {t('Nuevo cupón')}</Button>} />
       <Card>
-        {q.isLoading ? <PageLoader /> : !q.data?.length ? (
+        {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.length ? (
           <Empty icon={<TicketPercent />} title={t('Aún no tienes cupones')} description={t('Comparte un código con tus clientes para darles un descuento en tu tienda.')} />
         ) : (
           <div className="overflow-x-auto">

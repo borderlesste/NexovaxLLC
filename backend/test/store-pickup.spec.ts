@@ -52,10 +52,15 @@ describe('store pickup', () => {
     });
 
     /** What the order keeps as evidence (placeOrder → calculate). */
-    const evidence = async (pickups: Map<string, any>) => {
+    const evidence = async (pickups: Map<string, any>, stripe?: { placesRefused: boolean }) => {
       const rows: { sql: string; args: any[] }[] = [];
       const db = { one: async (sql: string) => (sql.includes('max(revision)') ? { r: 1 } : { id: 'run', decimal_places: 2 }), many: async () => [], exec: async (sql: string, args: any[]) => { rows.push({ sql, args }); return 1; } };
       const svc = new CheckoutService(db as any, {} as any, {} as any, {} as any, { forDestination } as any, {} as any, {} as any, {} as any, {} as any, {} as any, {} as any) as any;
+      if (stripe) {
+        const byRef = new Map([['i-s1', stripe.placesRefused ? 663n : 600n], ['i-s2', 663n]]);
+        svc.stripeTax = { calculate: async () => ({ id: 'taxcalc', byRef, total: 0n, placesRefused: stripe.placesRefused }) };
+        svc.tax = { forDestination: async () => ({ ...taxOf(null), taxName: 'Sales tax', regionCode: null, calculationProvider: 'STRIPE_TAX' }) };
+      }
       svc.commissionRule = async () => null;
       const items = ['s1', 's2'].map((s) => ({ id: `i-${s}`, seller_id: s, product_id: 'p', variant_id: 'v', category_id: 'c', quantity: 1, unit_price: '100.00', tax_class: 'STANDARD' }));
       await svc.calculate({}, 'session', 'USD', items, new Map(), 'corr', 'US', [], undefined, [], { country_code: 'US', region: 'NJ' }, pickups);
@@ -73,6 +78,22 @@ describe('store pickup', () => {
       expect(one.item.map((t: any) => [t.region, t.amount, t.place])).toEqual([['PA', '6.00', 'STORE_PICKUP'], ['NJ', '6.63', undefined]]);
       expect(one.seller.map((t: any) => t.region)).toEqual(['PA', 'NJ']);
       expect(one.order).toMatchObject({ rate: null, mixed: true, region: 'NJ' });
+    });
+
+    it('with Stripe Tax, the store is kept only on the lines taxed there', async () => {
+      const e = await evidence(new Map([['s1', place]]), { placesRefused: false });
+      expect(e.item.map((t: any) => [t.amount, t.place])).toEqual([['6.00', 'STORE_PICKUP'], ['6.63', undefined]]);
+      expect(e.seller.map((t: any) => t.place)).toEqual(['STORE_PICKUP', undefined]);
+      expect(e.order).toMatchObject({ provider: 'STRIPE_TAX', stripeCalculationId: 'taxcalc' });
+      expect(e.order).not.toHaveProperty('place'); // part of the order was shipped
+    });
+
+    it("when Stripe refuses the store's address, the order says the buyer's was used", async () => {
+      const e = await evidence(new Map([['s1', place]]), { placesRefused: true });
+      expect(e.item.map((t: any) => [t.amount, t.place, t.refusedPlace])).toEqual([['6.63', 'BUYER_ADDRESS', 'STORE_PICKUP'], ['6.63', undefined, undefined]]);
+      expect(e.seller.map((t: any) => t.place)).toEqual(['BUYER_ADDRESS', undefined]);
+      expect(e.order).toMatchObject({ stripeCalculationId: 'taxcalc', refusedPlace: 'STORE_PICKUP' });
+      expect(JSON.stringify([e.item, e.seller, e.order.place ?? null])).not.toContain('"place":"STORE_PICKUP"');
     });
   });
 });

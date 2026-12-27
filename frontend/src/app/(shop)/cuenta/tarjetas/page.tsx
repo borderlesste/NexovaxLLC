@@ -11,6 +11,7 @@ import { getStripeLocale, t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 
 interface SavedCard { id: string; brand: string | null; last4: string | null; expMonth: number | null; expYear: number | null; isDefault: boolean; expired: boolean }
 
@@ -53,7 +54,7 @@ export default function SavedCardsPage() {
         <div><h1 className="text-3xl font-extrabold">{t('Mis tarjetas')}</h1><p className="text-muted">{t('Tarjetas guardadas para pagar más rápido.')}</p></div>
         {q.data?.enabled && stripePromise && <Button onClick={() => setAdding(true)}><Plus /> {t('Agregar tarjeta')}</Button>}
       </div>
-      {!q.data?.enabled ? (
+      {queryFailed(q) ? <div className="card mt-6"><QueryError q={q} /></div> : !q.data?.enabled ? (
         <div className="card mt-6"><Empty icon={<CreditCard />} title={t('Pagos con tarjeta no disponibles')} description={t('El procesador de pagos no está configurado.')} /></div>
       ) : !cards.length ? (
         <div className="card mt-6"><Empty icon={<CreditCard />} title={t('No tienes tarjetas guardadas')} description={t('Agrega una aquí o marca «Guardar esta tarjeta» al pagar.')} action={stripePromise && <Button onClick={() => setAdding(true)}><Plus /> {t('Agregar tarjeta')}</Button>} /></div>

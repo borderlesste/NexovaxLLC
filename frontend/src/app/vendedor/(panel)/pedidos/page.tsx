@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, StatCard } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PageLoader, Segmented } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { OrdersTable } from '@/components/orders/orders-table';
 import { t } from '@/lib/i18n';
 
@@ -35,7 +36,7 @@ function Orders() {
           { value: 'CANCEL_REQUESTED', label: t('Cancelación solicitada'), count: c?.cancel_requested }, { value: 'CANCELLED', label: t('Cancelados'), count: c?.cancelled },
         ]} />
         <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar pedido o cliente...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" /></div>
-        {q.isLoading ? <PageLoader /> : q.data && <OrdersTable data={q.data} base="/vendedor/pedidos" onPage={setPage} />}
+        {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : q.data && <OrdersTable data={q.data} base="/vendedor/pedidos" onPage={setPage} />}
       </Card>
     </>
   );

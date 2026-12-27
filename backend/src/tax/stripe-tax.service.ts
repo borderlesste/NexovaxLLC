@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import * as Sentry from '@sentry/nestjs';
 import { DbService } from '../db/db.service';
 import { AppError } from '../common/errors';
 import { fromMinor, Minor, toMinor } from '../common/money';
@@ -25,6 +26,14 @@ export interface StripeTaxAddress {
   region?: string | null;
   postal_code?: string | null;
   country_code: string;
+}
+
+export interface StripeTaxResult {
+  id: string | null;
+  byRef: Map<string, Minor>;
+  total: Minor;
+  /** Stripe refused the store's address of a mixed cart, so the pickup lines were taxed at the buyer's. */
+  placesRefused: boolean;
 }
 
 /** Stripe tax codes: general tangible goods, nontaxable, clothing and footwear, shipping. */
@@ -68,7 +77,7 @@ export function stateCode(country: string, region?: string | null) {
 @Injectable()
 export class StripeTaxService {
   private readonly logger = new Logger(StripeTaxService.name);
-  private cache = new Map<string, { at: number; value: { id: string | null; byRef: Map<string, Minor>; total: Minor } }>();
+  private cache = new Map<string, { at: number; value: StripeTaxResult }>();
 
   constructor(
     private readonly db: DbService,
@@ -132,7 +141,8 @@ export class StripeTaxService {
 
   /**
    * Carts with some stores to collect at and others that ship: each pickup line is taxed at its store. Null when there
-   * is none, or when Stripe refuses the places: the buyer's address decides then, as for any shipped order.
+   * is none, 'REFUSED' when Stripe doesn't take the places: the buyer's address decides then, as for any shipped order,
+   * and the caller is told so that the order keeps the address that was really used.
    * Shipping has one amount and one place per calculation, always the buyer's; a pickup is normally free.
    */
   private async calculateByPlace(params: any, lines: StripeTaxLine[]) {
@@ -145,11 +155,12 @@ export class StripeTaxService {
     } catch (e: any) {
       if (e?.code === 'customer_tax_location_invalid') throw e;
       this.logger.warn(`Stripe Tax by store address failed, the buyer's address is used: ${e?.message}`);
-      return null;
+      Sentry.captureMessage('Stripe Tax: store address refused, buyer address used', { level: 'warning', fingerprint: ['stripe-tax-place-refused'] });
+      return 'REFUSED' as const;
     }
   }
 
-  async calculate(currency: string, address: StripeTaxAddress, lines: StripeTaxLine[], opts: { cache?: boolean } = {}) {
+  async calculate(currency: string, address: StripeTaxAddress, lines: StripeTaxLine[], opts: { cache?: boolean } = {}): Promise<StripeTaxResult> {
     if (!this.stripe.enabled) throw new AppError('TAX_UNAVAILABLE', 'No pudimos calcular los impuestos. Inténtalo de nuevo en unos minutos.', HttpStatus.SERVICE_UNAVAILABLE);
     // Everything is received at the same place (one store pickup): that place is the address.
     const charged = lines.filter((l) => l.amount > 0n);
@@ -171,7 +182,7 @@ export class StripeTaxService {
         tax_code: TAX_CODE[l.taxClass ?? 'STANDARD'],
         tax_behavior: 'exclusive' as const,
       }));
-    if (!items.length) return { id: null as string | null, byRef: new Map<string, Minor>(), total: 0n };
+    if (!items.length) return { id: null, byRef: new Map(), total: 0n, placesRefused: false };
     const params = {
       currency: currency.toLowerCase(),
       customer_details: {
@@ -188,7 +199,9 @@ export class StripeTaxService {
     const hit = opts.cache ? this.cache.get(key) : undefined;
     if (hit && Date.now() - hit.at < 10 * 60_000) return hit.value;
     try {
-      const calc = (await this.calculateByPlace(params, lines)) ?? (await this.stripe.api.tax.calculations.create(params));
+      const byPlace = await this.calculateByPlace(params, lines);
+      const placesRefused = byPlace === 'REFUSED';
+      const calc = byPlace && byPlace !== 'REFUSED' ? byPlace : await this.stripe.api.tax.calculations.create(params);
       const byRef = new Map<string, Minor>();
       let total = 0n;
       for await (const li of this.stripe.api.tax.calculations.listLineItems(calc.id!, { limit: 100 })) {
@@ -204,7 +217,7 @@ export class StripeTaxService {
         byRef.set(l.reference, (byRef.get(l.reference) ?? 0n) + t);
       });
       total += shipTax;
-      const value = { id: calc.id as string | null, byRef, total };
+      const value: StripeTaxResult = { id: calc.id, byRef, total, placesRefused };
       if (opts.cache) {
         if (this.cache.size > 500) this.cache.clear();
         this.cache.set(key, { at: Date.now(), value });

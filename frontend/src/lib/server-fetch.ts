@@ -30,6 +30,16 @@ function apiAgent(): { agent: http.Agent; idleMs: number } {
   return { agent, idleMs };
 }
 
+/** The API answered, but not with 200: `status` tells «it does not exist» (404) from «it failed». */
+export class ApiStatusError extends Error {
+  constructor(
+    public status: number,
+    path: string,
+  ) {
+    super(`API ${status} on GET ${path}`);
+  }
+}
+
 /** GET + JSON over node:http(s), so we control which connection a call uses (fetch keeps its own pool). */
 function getJson<T>(path: string, headers: Record<string, string>, timeoutMs: number): Promise<T> {
   const { agent: a, idleMs } = apiAgent();
@@ -41,7 +51,7 @@ function getJson<T>(path: string, headers: Record<string, string>, timeoutMs: nu
       (res) => {
         if (res.statusCode !== 200) {
           res.resume();
-          reject(new Error(`API ${res.statusCode} on GET ${path}`));
+          reject(new ApiStatusError(res.statusCode ?? 0, path));
           return;
         }
         const chunks: Buffer[] = [];

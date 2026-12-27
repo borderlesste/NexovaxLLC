@@ -19,8 +19,11 @@ const find = (cats: Cat[], slug: string): Cat | null => {
 export async function generateMetadata({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const { slug } = await params;
   const page = Math.trunc(Number((await searchParams).page)) || 1;
-  const c = find((await serverGet<Cat[]>('/categories', 300)) ?? [], slug);
+  const cats = await serverGet<Cat[]>('/categories', 300);
   const t = await getT();
+  // The categories could not be read: never mark a real category as «no index» for that.
+  if (!cats) return pageMetadata({ title: t('Catálogo'), path: `/catalogo/categorias/${encodeURIComponent(slug)}` });
+  const c = find(cats, slug);
   if (!c) return pageMetadata({ title: t('Catálogo'), path: '/catalogo', noindex: true });
   return pageMetadata({
     title: page > 1 ? `${c.name} · ${t('Página {n}', { n: page })}` : c.name,

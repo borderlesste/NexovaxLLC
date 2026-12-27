@@ -28,6 +28,21 @@ function dict(): Dict | undefined {
   return (window as unknown as { __NX_I18N?: Dict }).__NX_I18N;
 }
 
+/** In the browser, without the strings of a language that needs them (see `loadDictionary`). */
+export const dictionaryMissing = (locale: Locale) => locale !== 'es' && typeof window !== 'undefined' && !(window as unknown as { __NX_I18N?: Dict }).__NX_I18N;
+
+/**
+ * Loads the strings by hand. When the server fails to build a page, Next answers with an empty document and
+ * the browser draws everything, so the script of the root layout never ran. Resolves on failure too (Spanish).
+ */
+export const loadDictionary = (src: string) =>
+  new Promise<void>((done) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = s.onerror = () => done();
+    document.head.appendChild(s);
+  });
+
 export const getLocale = () => current;
 export const getCurrency = () => currency;
 export const getIntlLocale = () => intlLocale(current);

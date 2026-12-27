@@ -7,6 +7,7 @@ import { del, errorMessage, get } from '@/lib/api';
 import { fmtDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { ProductCard } from '@/components/shop/product-card';
 import { t } from '@/lib/i18n';
 
@@ -43,7 +44,7 @@ export default function FavoritesPage() {
           </ul>
         </div>
       )}
-      {!q.data?.length ? (
+      {queryFailed(q) ? <div className="card mt-6"><QueryError q={q} /></div> : !q.data?.length ? (
         <div className="card mt-6"><Empty icon={<Heart />} title={t('Aún no tienes favoritos')} description={t('Toca el corazón en cualquier producto para guardarlo aquí.')} action={<Button asChild><Link href="/catalogo">{t('Explorar productos')}</Link></Button>} /></div>
       ) : (
         <div className="mt-6 grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-4">{q.data.map((p: any) => <ProductCard key={p.id} p={p} isFavorite showAddToCart />)}</div>

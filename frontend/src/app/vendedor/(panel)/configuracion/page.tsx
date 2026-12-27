@@ -15,6 +15,7 @@ import { ENTITY_TYPES, entityLabel, fiscalPayload, taxIdHint } from '@/lib/entit
 import { useAuth } from '@/lib/auth';
 import { StatusBadge } from '@/components/ui/badge';
 import { PageLoader, Switch } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { HeroProductPicker } from '@/components/shop/hero-product-picker';
 import { cityLine, CountrySelect, GeoFields, PhoneInput } from '@/components/shop/geo-fields';
 import { t } from '@/lib/i18n';
@@ -155,6 +156,7 @@ export default function StoreSettingsPage() {
     if (q.data) setF({ displayName: q.data.displayName ?? '', shortDescription: q.data.shortDescription ?? '', description: q.data.description ?? '', supportEmail: q.data.supportEmail ?? '', supportPhone: q.data.supportPhone ?? '' });
   }, [q.data]);
   if (q.isLoading) return <PageLoader />;
+  if (queryFailed(q)) return <QueryError q={q} />;
   const s = q.data;
   const save = async () => {
     setBusy(true);

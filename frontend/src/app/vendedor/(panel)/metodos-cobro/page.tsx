@@ -11,7 +11,8 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Field, Input, Select } from '@/components/ui/input';
-import { Checkbox, Empty } from '@/components/ui/misc';
+import { Checkbox, Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { CountrySelect } from '@/components/shop/geo-fields';
 import { usePublicConfig } from '@/lib/config';
 import { HAITI_WALLETS, useHaitiWallets } from '@/lib/moncash';
@@ -159,7 +160,7 @@ export default function PayoutMethodsPage() {
                   </div>
                 ))}
               </div>
-            ) : <Empty icon={<Landmark />} title={t('Aún no tienes métodos de cobro')} />}
+            ) : queryFailed(accounts) ? <QueryError q={accounts} /> : accounts.isLoading ? <PageLoader /> : <Empty icon={<Landmark />} title={t('Aún no tienes métodos de cobro')} />}
           </Card>
         </div>
         <div className="space-y-5">
@@ -179,7 +180,7 @@ export default function PayoutMethodsPage() {
                   <li key={p.id} className="flex items-center justify-between px-5 py-3"><span><span className="text-muted">{fmtDate(p.paidAt)}</span> · {p.accountLabel} (**** {p.accountLast4})</span><b className="text-emerald-700">+ {money(p.amount, p.currency)}</b></li>
                 ))}
               </ul>
-            ) : <Empty title={t('Aún no hay cobros enviados')} />}
+            ) : queryFailed(payouts) ? <QueryError q={payouts} /> : payouts.isLoading ? <PageLoader /> : <Empty title={t('Aún no hay cobros enviados')} />}
           </Card>
           <Card className="p-5 text-sm">
             <p className="text-lg font-bold">{t('Tiempos y entidades compatibles')}</p>

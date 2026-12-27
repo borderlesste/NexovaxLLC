@@ -11,6 +11,7 @@ import { fmtDateTime } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Textarea } from '@/components/ui/input';
 import { t } from '@/lib/i18n';
 
@@ -45,7 +46,7 @@ export default function MyReportsPage() {
         <Button asChild><Link href="/ayuda/reportar"><AlertCircle /> {t('Nuevo reporte')}</Link></Button>
       </div>
       <div className="card mt-6">
-        {!q.data?.length ? <Empty icon={<AlertCircle />} title={t('No has enviado reportes')} /> : (
+        {queryFailed(q) ? <QueryError q={q} /> : !q.data?.length ? <Empty icon={<AlertCircle />} title={t('No has enviado reportes')} /> : (
           <ul className="divide-y divide-line">
             {q.data.map((r: any) => (
               <li key={r.id}>
@@ -60,6 +61,7 @@ export default function MyReportsPage() {
       </div>
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)} title={d.data?.subject ?? t('Reporte')} description={d.data ? `${d.data.trackingCode} · ${d.data.statusLabel}` : ''} size="lg">
         <div className="space-y-3">
+          {!!open && queryFailed(d) && <QueryError q={d} className="" />}
           {d.data?.messages.map((m: any) => (
             <div key={m.id} className={`rounded-xl p-3 text-sm ${m.staff ? 'bg-brand-50' : 'bg-surface'}`}>
               <p className="text-xs font-bold">{m.staff ? t('Equipo NEXOVAX') : t('Tú')} · {fmtDateTime(m.at)}</p>

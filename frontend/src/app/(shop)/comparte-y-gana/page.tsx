@@ -1,5 +1,6 @@
 import { Handshake, Info, Link2, Search, Share2, Wallet } from 'lucide-react';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
+import { ServerErrorBox } from '@/components/ui/server-error';
 import { ProductGrid, type ProductCardData } from '@/components/shop/product-card';
 import { getServerLocale, getT } from '@/lib/i18n/server';
 import { pageMetadata } from '@/lib/seo';
@@ -81,6 +82,8 @@ export default async function ShareAndEarnPage() {
             <p className="mt-1 text-sm text-muted">{t('Mayor comisión primero. Abre uno y pulsa «Obtener mi enlace».')}</p>
             <div className="mt-4"><ProductGrid items={items} cols="lg:grid-cols-4" /></div>
           </>
+        ) : !list ? (
+          <div className="mt-3"><ServerErrorBox message="No pudimos cargar los productos que pagan comisión. Suele ser algo temporal." /></div>
         ) : (
           <p className="mt-2 rounded-xl bg-surface p-5 text-sm text-muted" data-share-earn-empty>
             {t('Por ahora ninguna tienda tiene el programa de afiliados activo. Vuelve pronto: en cuanto una tienda lo active, sus productos aparecerán aquí.')}
