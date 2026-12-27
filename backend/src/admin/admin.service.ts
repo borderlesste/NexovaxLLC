@@ -544,27 +544,34 @@ export class AdminService {
   }
 
   /** Admin → Métodos de cobro: the payout methods of every store, with how many are waiting. No account numbers here. */
-  async payoutAccountsQueue(q: { status?: string; q?: string }) {
+  async payoutAccountsQueue(q: { status?: string; q?: string; page?: string }) {
     const status: PayoutAccountStage = q.status && Object.hasOwn(PAYOUT_ACCOUNT_STAGES, q.status) ? (q.status as PayoutAccountStage) : 'pending';
     const search = q.q?.trim() ? `%${q.q.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
-    const [counts, rows] = await Promise.all([
+    const from = `from public.seller_payout_accounts pa join public.sellers s on s.id = pa.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+          where pa.status <> 'DISABLED' and ($1::text is null or pa.verification_status = $1)
+            and ($2::text is null or coalesce(ssp.display_name, s.slug) ilike $2 or pa.metadata->>'holder_name' ilike $2 or pa.display_label ilike $2)`;
+    const filter = [PAYOUT_ACCOUNT_STAGES[status], search];
+    const [pageSize, counts, [found]] = await Promise.all([
+      this.settings.get('catalog.listing').then((l) => l.sellerStats.payoutMethodRows),
       this.db.many<{ status: string; n: number }>(
         `select verification_status as status, count(*)::int as n from public.seller_payout_accounts where status <> 'DISABLED' group by 1`,
       ),
-      // The one waiting longest goes first; the ones already reviewed, newest first.
-      this.db.many(
-        `select pa.id, pa.seller_id as "sellerId", coalesce(ssp.display_name, s.slug) as seller, pa.method_code as "methodCode", pa.display_label as label,
-                pa.display_last4 as last4, pa.country_code as "countryCode", pa.verification_status as "verificationStatus", pa.metadata->>'holder_name' as holder,
-                pa.metadata->>'currency' as currency, pa.created_at as "createdAt", pa.verified_at as "verifiedAt"
-           from public.seller_payout_accounts pa join public.sellers s on s.id = pa.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
-          where pa.status <> 'DISABLED' and ($1::text is null or pa.verification_status = $1)
-            and ($2::text is null or coalesce(ssp.display_name, s.slug) ilike $2 or pa.metadata->>'holder_name' ilike $2 or pa.display_label ilike $2)
-          order by case when pa.verification_status = 'PENDING' then 0 else 1 end,
-                   case when pa.verification_status = 'PENDING' then pa.created_at end, pa.created_at desc
-          limit 300`,
-        [PAYOUT_ACCOUNT_STAGES[status], search],
-      ),
+      this.db.many<{ total: number }>(`select count(*)::int as total ${from}`, filter),
     ]);
+    const total = found?.total ?? 0;
+    // Reviewing the last method of the last page leaves that page empty: the previous one is served instead.
+    const page = Math.min(clampPage(q.page), Math.max(1, Math.ceil(total / pageSize)));
+    // The one waiting longest goes first; the ones already reviewed, newest first.
+    const rows = await this.db.many(
+      `select pa.id, pa.seller_id as "sellerId", coalesce(ssp.display_name, s.slug) as seller, pa.method_code as "methodCode", pa.display_label as label,
+              pa.display_last4 as last4, pa.country_code as "countryCode", pa.verification_status as "verificationStatus", pa.metadata->>'holder_name' as holder,
+              pa.metadata->>'currency' as currency, pa.created_at as "createdAt", pa.verified_at as "verifiedAt"
+         ${from}
+        order by case when pa.verification_status = 'PENDING' then 0 else 1 end,
+                 case when pa.verification_status = 'PENDING' then pa.created_at end, pa.created_at desc, pa.id
+        limit $3 offset $4`,
+      [...filter, pageSize, (page - 1) * pageSize],
+    );
     // Who decided and why comes from the audit trail; the list works without it.
     const reviewed = rows.filter((r: any) => r.verificationStatus !== 'PENDING').map((r: any) => r.id);
     const decisions = new Map<string, any>();
@@ -583,6 +590,9 @@ export class AdminService {
     return {
       status,
       counts: { pending: n('PENDING'), verified: n('VERIFIED'), rejected: n('FAILED') },
+      page,
+      pageSize,
+      total,
       items: rows.map((r: any) => {
         const d = decisions.get(r.id);
         return { ...r, reviewedAt: d?.occurred_at ?? r.verifiedAt ?? null, reviewer: d?.reviewer ?? null, reason: r.verificationStatus === 'FAILED' ? d?.reason ?? null : null };

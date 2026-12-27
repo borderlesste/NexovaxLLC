@@ -6378,5 +6378,9 @@
   "Podrás usarlo cuando nuestro equipo lo verifique.": "Vous pourrez l’utiliser une fois que notre équipe l’aura vérifié.",
   "Tu método de cobro está en verificación": "Votre moyen de versement est en cours de vérification",
   "Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.": "Nous vous préviendrons dès qu’il sera prêt et vous pourrez alors demander le versement. Votre argent reste sur votre solde.",
-  "en verificación, todavía no puedes usarlo": "en cours de vérification, pas encore utilisable"
+  "en verificación, todavía no puedes usarlo": "en cours de vérification, pas encore utilisable",
+  "Listas del panel del administrador": "Listes du panneau d’administration",
+  "Cuántas filas muestra Admin → Métodos de cobro antes de pasar de página.": "Nombre de lignes affichées par Admin → Moyens de versement avant de changer de page.",
+  "Filas en «Métodos de cobro»": "Lignes dans « Moyens de versement »",
+  "métodos de cobro": "moyens de versement"
 }

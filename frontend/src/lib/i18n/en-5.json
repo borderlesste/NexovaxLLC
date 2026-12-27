@@ -3717,5 +3717,9 @@
   "Podrás usarlo cuando nuestro equipo lo verifique.": "You can use it once our team verifies it.",
   "Tu método de cobro está en verificación": "Your payout method is being verified",
   "Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.": "We’ll let you know when it’s ready, and then you can request the withdrawal. Your money stays in your balance.",
-  "en verificación, todavía no puedes usarlo": "being verified, you can’t use it yet"
+  "en verificación, todavía no puedes usarlo": "being verified, you can’t use it yet",
+  "Listas del panel del administrador": "Admin panel lists",
+  "Cuántas filas muestra Admin → Métodos de cobro antes de pasar de página.": "How many rows Admin → Payout methods shows before moving to another page.",
+  "Filas en «Métodos de cobro»": "Rows in “Payout methods”",
+  "métodos de cobro": "payout methods"
 }

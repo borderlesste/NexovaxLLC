@@ -6377,5 +6377,9 @@
   "Podrás usarlo cuando nuestro equipo lo verifique.": "Você poderá usá-lo quando nossa equipe o verificar.",
   "Tu método de cobro está en verificación": "Seu método de recebimento está em verificação",
   "Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.": "Avisaremos quando estiver pronto e então você poderá solicitar o saque. Seu dinheiro continua no seu saldo.",
-  "en verificación, todavía no puedes usarlo": "em verificação, você ainda não pode usá-lo"
+  "en verificación, todavía no puedes usarlo": "em verificação, você ainda não pode usá-lo",
+  "Listas del panel del administrador": "Listas do painel do administrador",
+  "Cuántas filas muestra Admin → Métodos de cobro antes de pasar de página.": "Quantas linhas Admin → Métodos de recebimento mostra antes de mudar de página.",
+  "Filas en «Métodos de cobro»": "Linhas em «Métodos de recebimento»",
+  "métodos de cobro": "métodos de recebimento"
 }

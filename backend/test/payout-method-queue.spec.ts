@@ -68,24 +68,25 @@ describe('notice to the administrators', () => {
 });
 
 describe('queue of payout methods', () => {
-  const setup = (rows: any[], audit: () => any[] = () => []) => {
+  const setup = (rows: any[], audit: () => any[] = () => [], total = rows.length) => {
     const calls: { sql: string; params: any[] }[] = [];
     const db = {
       many: jest.fn(async (sql: string, params: any[] = []) => {
         calls.push({ sql, params });
         if (sql.includes('audit_events')) return audit();
+        if (sql.includes('as total')) return [{ total }];
         return sql.includes('group by 1') ? [{ status: 'PENDING', n: 2 }, { status: 'FAILED', n: 1 }] : rows;
       }),
     };
-    const svc: AdminService = Object.assign(Object.create(AdminService.prototype), { db, payoutLog: { log() {}, warn() {} } });
-    return { svc, calls };
+    const svc: AdminService = Object.assign(Object.create(AdminService.prototype), { db, settings: { get: async () => ({ sellerStats: { payoutMethodRows: 10 } }) }, payoutLog: { log() {}, warn() {} } });
+    return { svc, calls, list: () => calls.find((c) => c.sql.includes('limit $3'))!.params };
   };
 
   it('opens with the pending ones and counts each status', async () => {
-    const { svc, calls } = setup([{ id: 'p1', verificationStatus: 'PENDING', verifiedAt: null }]);
+    const { svc, calls, list } = setup([{ id: 'p1', verificationStatus: 'PENDING', verifiedAt: null }]);
     const r = await svc.payoutAccountsQueue({});
     expect(r).toMatchObject({ status: 'pending', counts: { pending: 2, verified: 0, rejected: 1 }, items: [{ id: 'p1', reviewedAt: null, reason: null }] });
-    expect(calls[1].params).toEqual(['PENDING', null]);
+    expect(list()).toEqual(['PENDING', null, 10, 0]);
     expect(calls.some((c) => c.sql.includes('audit_events'))).toBe(false);
   });
 
@@ -104,9 +105,21 @@ describe('queue of payout methods', () => {
   });
 
   it('takes the search literally and ignores an unknown tab', async () => {
-    const { svc, calls } = setup([]);
+    const { svc, list } = setup([]);
     expect((await svc.payoutAccountsQueue({ status: 'constructor', q: ' 50%_a ' })).status).toBe('pending');
-    expect(calls[1].params).toEqual(['PENDING', '%50\\%\\_a%']);
+    expect(list()).toEqual(['PENDING', '%50\\%\\_a%', 10, 0]);
+  });
+
+  it('serves one page, and the last one when the page asked for no longer exists', async () => {
+    const page = async (asked: string | undefined, total: number) => {
+      const { svc, list } = setup([], undefined, total);
+      const { page, pageSize, total: n } = await svc.payoutAccountsQueue({ page: asked });
+      return [page, pageSize, n, ...list().slice(2)];
+    };
+    expect(await page('2', 23)).toEqual([2, 10, 23, 10, 10]);
+    expect(await page('3', 20)).toEqual([2, 10, 20, 10, 10]);
+    expect(await page('x', 23)).toEqual([1, 10, 23, 10, 0]);
+    expect(await page('4', 0)).toEqual([1, 10, 0, 10, 0]);
   });
 
   it('is for administrators only', () => {

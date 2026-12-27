@@ -342,8 +342,8 @@ export class AdminController {
   /** Admin → Métodos de cobro: payout methods of every store (pending, verified, rejected, all) with the count of each. */
   @Roles('ADMIN')
   @Get('payout-accounts')
-  payoutAccountsQueue(@Query('status') status?: string, @Query('q') q?: string) {
-    return this.admin.payoutAccountsQueue({ status, q: q?.slice(0, 80) });
+  payoutAccountsQueue(@Query('status') status?: string, @Query('q') q?: string, @Query('page') page?: string) {
+    return this.admin.payoutAccountsQueue({ status, q: q?.slice(0, 80), page });
   }
 
   @Roles('ADMIN')
