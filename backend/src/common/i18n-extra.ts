@@ -14,6 +14,7 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   "Días que se guarda el historial": ["Days the history is kept", "Jours de conservation de l’historique", "Jou yo kenbe istorik la"],
   "Día del resumen semanal": ["Day of the weekly summary", "Jour du résumé hebdomadaire", "Jou rezime chak semèn nan"],
   "Hora del resumen semanal": ["Time of the weekly summary", "Heure du résumé hebdomadaire", "Lè rezime chak semèn nan"],
+  "Minutos sin respuesta para contar un corte": ["Minutes without an answer to count an outage", "Minutes sans réponse pour compter une coupure", "Minit san repons pou konte yon koupi"],
   "Correos por el mismo aviso en un día": ["E-mails about the same alert in one day", "E-mails pour la même alerte en un jour", "Imèl pou menm avètisman an nan yon jou"],
   "Memoria del servidor": ["Server memory", "Mémoire du serveur", "Memwa sèvè a"],
   "Procesador": ["Processor", "Processeur", "Pwosesè"],

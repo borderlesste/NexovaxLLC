@@ -224,9 +224,8 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
     expect(mails()).toEqual(['Fallando: Pagos']);
   });
 
-  it('something that comes and goes stops being e-mailed after a few times; the bell goes on', async () => {
+  it('something that comes and goes: failures and recoveries together never pass the limit of e-mails; the bell goes on', async () => {
     s.confirmations = 1;
-    s.repeatEmails = 2;
     const c = create();
     for (let i = 0; i < 4; i++) {
       stripeUp = false;
@@ -235,9 +234,42 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
       await c.check();
     }
     expect(bells()).toHaveLength(8);
-    expect(mails()).toEqual(['Fallando: Pagos', 'Ya funciona: Pagos', 'Fallando: Pagos', 'Ya funciona: Pagos']);
-    expect(mailed.map((x) => !!x.note)).toEqual([false, false, true, false]);
-    expect(mailed[2].note).toContain('2 veces en 24 horas');
+    expect(mails()).toEqual(['Fallando: Pagos', 'Ya funciona: Pagos', 'Fallando: Pagos']); // repeatEmails = 3
+    expect(mailed.map((x) => !!x.note)).toEqual([false, false, true]);
+    expect(mailed[2].note).toContain('último correo sobre esto');
+  });
+
+  it('only the e-mails that are switched on count for that limit', async () => {
+    Object.assign(s, { confirmations: 1, repeatEmails: 2, emailRecovered: false });
+    const c = create();
+    for (let i = 0; i < 3; i++) {
+      stripeUp = false;
+      await c.check();
+      stripeUp = true;
+      await c.check();
+    }
+    expect(mails()).toEqual(['Fallando: Pagos', 'Fallando: Pagos']);
+    expect(mailed.map((x) => !!x.note)).toEqual([false, true]);
+  });
+
+  it('the day after the e-mails ran out: it works again, and the e-mail says that an increase is still needed', async () => {
+    const run = async () => {
+      const c = create();
+      await q(`insert into public.nx_capacity_samples (metric, used, max_value, sampled_at) values ('EMAILS_DAY', 100, 100, now() - interval '3 hours')`);
+      await q(`insert into public.nx_capacity_states (subject, state, since) values ('EMAILS_DAY', 'FAILING', now() - interval '3 hours')`);
+      await c.check();
+      expect(await c.check()).toBe('Capacity: EMAILS_DAY FAILING > INCREASE');
+      return c;
+    };
+    const c = await run();
+    expect(mailed).toEqual([expect.objectContaining({ title: 'Ya funciona: Correos por día', body: 'El fallo terminó. Duró 3 h. Pero llegó al 100 % de su límite y puede volver a pasar.', todo: expect.stringContaining('en Resend. Cuesta US$') })]);
+    expect((await c.report()).resources.find((x) => x.code === 'EMAILS_DAY')!.state).toBe('INCREASE'); // the page says the same
+    // Without the e-mail of the recoveries, the one of the increase goes out.
+    await owner.query('truncate public.nx_capacity_samples, public.nx_capacity_states, public.nx_capacity_events');
+    mailed.length = 0;
+    s.emailRecovered = false;
+    await run();
+    expect(mails()).toEqual(['Necesita aumento: Correos por día']);
   });
 
   it('warns once a day, and at once, before the e-mails of the day run out', async () => {
@@ -264,10 +296,8 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
       ('STATE', 'WEB', 'OK', 'FAILING', now() - interval '9 days'), ('STATE', 'WEB', 'FAILING', 'OK', now() - interval '9 days'),
       ('STATE', 'PAYMENTS', 'OK', 'FAILING', now() - interval '50 hours'), ('STATE', 'PAYMENTS', 'FAILING', 'OK', now() - interval '49 hours')`);
     await q(`insert into public.nx_capacity_events (kind, subject, detail, occurred_at) values ('START', 'MEMORY', '{"reason": "RESTART", "percent": 97}', now() - interval '30 hours'), ('START', 'MEMORY', '{"reason": "DEPLOY"}', now() - interval '20 hours')`);
-    // Measurements every 5 minutes with a gap of 40 minutes, and another of 60 while measuring was switched off.
-    await q(`insert into public.nx_capacity_samples (metric, instance, used, max_value, sampled_at)
-      select 'MEMORY', 'machine-a', 380, 512, now() - make_interval(mins => m) from generate_series(0, 600, 5) m where not (m > 100 and m < 140) and not (m > 300 and m < 360)`);
-    await q(`insert into public.system_setting_values values ('platform.capacity', '{"enabled": false}', now() - interval '355 minutes', now() - interval '305 minutes'), ('platform.capacity', '{"enabled": true}', now() - interval '305 minutes', null)`);
+    // The server gave no sign of life for 40 minutes, 10 hours ago, and for 20 more than a week ago.
+    await q(`insert into public.nx_capacity_events (kind, subject, detail, occurred_at) values ('START', 'MEMORY', '{"reason": "OUTAGE", "minutes": 40}', now() - interval '10 hours'), ('START', 'MEMORY', '{"reason": "OUTAGE", "minutes": 20}', now() - interval '8 days')`);
     const c = create();
     await c.check();
     await c.check();
@@ -284,8 +314,76 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
     expect(mailed).toEqual([]);
     // The page's history shows the same outage among the other events, by date.
     const events: any[] = (await c.report()).events;
-    expect(events.filter((e) => e.kind === 'OUTAGE')).toEqual([expect.objectContaining({ minutes: 40, percent: null })]);
+    expect(events.filter((e) => e.kind === 'OUTAGE').map((e) => [e.minutes, e.percent])).toEqual([[40, null], [20, null]]);
     expect(events.map((e) => +new Date(e.at))).toEqual(events.map((e) => +new Date(e.at)).sort((a, b) => b - a));
+  });
+
+  describe('outages', () => {
+    const outages = () => q(`select (detail ->> 'minutes')::int as minutes from public.nx_capacity_events where detail ->> 'reason' = 'OUTAGE' order by id`);
+    const silent = (minutes: number) => q(`update public.nx_capacity_states set updated_at = now() - make_interval(secs => $1) where subject = 'ALIVE'`, [minutes * 60]);
+    const MIN = 60_000;
+
+    it('a short one is recorded once, whoever comes back first', async () => {
+      const t0 = Date.now();
+      const c = create();
+      await c.tick(t0);
+      expect(await outages()).toEqual([]);
+      await silent(5);
+      await Promise.all([c.tick(t0 + 5 * MIN), create('machine-b').tick(t0 + 5 * MIN), create('machine-c').tick(t0 + 5 * MIN)]);
+      expect(await outages()).toEqual([{ minutes: 5 }]);
+      expect((await c.report()).events[0]).toMatchObject({ kind: 'OUTAGE', minutes: 5 });
+      expect((await c.report()).counts).toMatchObject({ failing: 0, increase: 0 }); // the row of the sign of life is not a resource
+      // The start that follows is still a crash of the same machine, not a new one.
+      await q(`insert into public.nx_capacity_events (kind, subject, detail, occurred_at) values ('START', 'MEMORY', '{"reason": "DEPLOY", "instance": "machine-a", "version": "v1"}', now() - interval '2 hours')`);
+      await create().recordStart();
+      expect(bells()).toEqual(['El servidor se reinició solo']);
+    });
+
+    it('a new version is not an outage: its server starts before the other one stops', async () => {
+      const t0 = Date.now();
+      const old = create('machine-a');
+      await old.tick(t0);
+      await silent(1);
+      await old.tick(t0 + MIN);
+      const next = create('machine-b'); // both run for a while
+      await next.tick(t0 + MIN + 15_000);
+      await silent(1); // the old one is gone
+      await next.tick(t0 + 2 * MIN + 15_000);
+      await silent(2.5); // even with a slow change
+      await create('machine-c').tick(t0 + 5 * MIN);
+      expect(await outages()).toEqual([]);
+    });
+
+    it('from the minutes of the settings on; with the measuring switched off it does not count', async () => {
+      const t0 = Date.now();
+      const c = create();
+      s.outageMinutes = 10;
+      await c.tick(t0);
+      await silent(9);
+      await c.tick(t0 + 9 * MIN);
+      expect(await outages()).toEqual([]);
+      await silent(60);
+      await q(`insert into public.system_setting_values values ('platform.capacity', '{"enabled": false}', now() - interval '61 minutes', now() - interval '1 minute'), ('platform.capacity', '{"enabled": true}', now() - interval '1 minute', null)`);
+      await c.tick(t0 + 69 * MIN);
+      expect(await outages()).toEqual([]);
+      await owner.query('truncate public.system_setting_values');
+      await silent(11);
+      await c.tick(t0 + 80 * MIN);
+      expect(await outages()).toEqual([{ minutes: 11 }]);
+    });
+
+    it('a sign of life that could not be written is tried again on the next tick', async () => {
+      const c = create();
+      const t0 = Date.now();
+      await c.tick(t0);
+      await silent(4);
+      const real = (c as any).db;
+      (c as any).db = { ...real, exec: async () => { throw new Error('no connection'); } };
+      await c.tick(t0 + MIN);
+      (c as any).db = real;
+      await c.tick(t0 + MIN + 15_000);
+      expect(await outages()).toEqual([{ minutes: 4 }]);
+    });
   });
 
   it('the weekly summary also goes out when all is well, waits without e-mails left and can be switched off', async () => {

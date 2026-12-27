@@ -13,6 +13,7 @@ export const PT: Record<string, string> = {
   "Días que se guarda el historial": "Dias que o histórico é guardado",
   "Día del resumen semanal": "Dia do resumo semanal",
   "Hora del resumen semanal": "Hora do resumo semanal",
+  "Minutos sin respuesta para contar un corte": "Minutos sem resposta para contar uma interrupção",
   "Correos por el mismo aviso en un día": "E-mails pelo mesmo aviso em um dia",
   "Memoria del servidor": "Memória do servidor",
   "Procesador": "Processador",

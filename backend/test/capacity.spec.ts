@@ -3,7 +3,7 @@ jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() 
 jest.mock('@sentry/nestjs', () => ({ captureMessage: jest.fn() }));
 
 import { CAPACITY_RULES, DEFAULT_CAPACITY, invalidCapacity, normalizeCapacity } from '../src/capacity/capacity-settings';
-import { duration, failingNotice, increaseNotice, lastMailNote, quotaNotice, recoveredNotice, restartNotice, WeeklyData, weeklySummary } from '../src/capacity/capacity-notices';
+import { duration, failingNotice, increaseNotice, LAST_MAIL_NOTE, quotaNotice, recoveredNotice, restartNotice, WeeklyData, weeklySummary } from '../src/capacity/capacity-notices';
 import { nextState, RESOURCES, resourceState, SERVICES, startReason, StoredState, weeklyDue } from '../src/capacity/capacity-state';
 import { MailService } from '../src/mail/mail.service';
 import { ServerMeter } from '../src/capacity/server-meter';
@@ -106,7 +106,7 @@ describe('settings', () => {
     const v = normalizeCapacity({ watchPercent: 60, peakDays: 'x', limits: { emailsPerDay: 0, serverMemoryMb: 0 }, emailAlerts: false });
     expect(v).toMatchObject({ watchPercent: 60, increasePercent: 85, peakDays: 7, emailAlerts: false, limits: { emailsPerDay: 0, serverMemoryMb: 512, databaseGb: 8 } });
     // Settings saved before these e-mails existed: they start switched on, on Mondays at 9.
-    expect(v).toMatchObject({ emailIncrease: true, emailRecovered: true, emailWeekly: true, weeklyDay: 1, weeklyHour: 9, repeatEmails: 3 });
+    expect(v).toMatchObject({ emailIncrease: true, emailRecovered: true, emailWeekly: true, weeklyDay: 1, weeklyHour: 9, repeatEmails: 3, outageMinutes: 3 });
     expect(normalizeCapacity({ emailWeekly: false, weeklyDay: 8, weeklyHour: 0 })).toMatchObject({ emailWeekly: false, weeklyDay: 1, weeklyHour: 0 });
     expect(normalizeCapacity({ watchPercent: 90, increasePercent: 80 })).toMatchObject({ watchPercent: 70, increasePercent: 85 });
   });
@@ -128,9 +128,10 @@ describe('settings', () => {
 });
 
 describe('notices', () => {
+  const plan = { next: DEFAULT_CAPACITY.next, serverMb: 512 };
   it('exist in the five languages for everything that is watched', () => {
     for (const subject of [...RESOURCES, ...SERVICES])
-      for (const n of [failingNotice(subject), increaseNotice(subject, 88, 512, DEFAULT_CAPACITY), recoveredNotice(subject, 35), quotaNotice(86, 100, DEFAULT_CAPACITY)])
+      for (const n of [failingNotice(subject), increaseNotice(subject, 88, plan), increaseNotice(subject, 88, { ...plan, serverMb: null }), ...(['OK', 'WATCH', 'INCREASE'] as const).map((to) => recoveredNotice(subject, 35, to, 96, plan)), quotaNotice(86, 100, plan)])
         for (const l of ['es', 'en', 'fr', 'ht', 'pt'] as const) {
           expect(n[l].title).toBeTruthy();
           expect(n[l].body).toBeTruthy();
@@ -141,12 +142,32 @@ describe('notices', () => {
   });
 
   it('an increase says what to do and what it costs, with the plans of the settings', () => {
-    const bigger = increaseNotice('MEMORY', 91, 512, { next: { ...DEFAULT_CAPACITY.next, serverMemoryMb: 1536, serverMonthlyUsd: 14.5 } });
+    const bigger = increaseNotice('MEMORY', 91, { serverMb: 512, next: { ...DEFAULT_CAPACITY.next, serverMemoryMb: 1536, serverMonthlyUsd: 14.5 } });
     expect(bigger.en).toEqual({ title: 'Needs an upgrade: Server memory', body: 'It reached 91% of its limit.', todo: 'Move the server from 512 MB to 1.5 GB in Render. It costs $14.50 a month.' });
     expect(bigger.pt.todo).toContain('1,5 GB');
     // Already on a server of that size or bigger: the price in the settings is no longer the one of the next.
-    expect(increaseNotice('MEMORY', 91, 2048, DEFAULT_CAPACITY).es.todo).toBe('Pasar al siguiente tamaño del servidor en Render.');
-    expect(increaseNotice('EMAILS_MONTH', 91, 3000, DEFAULT_CAPACITY).en.todo).toBe('Move to the plan with 50,000 e-mails a month in Resend. It costs $20.00 a month.');
+    expect(increaseNotice('MEMORY', 91, { ...plan, serverMb: 2048 }).es.todo).toBe('Pasar al siguiente tamaño del servidor en Render. Mira allí el precio antes de cambiar.');
+    expect(increaseNotice('EMAILS_MONTH', 91, plan).en.todo).toBe('Move to the plan with 50,000 e-mails a month in Resend. It costs $20.00 a month.');
+    expect(increaseNotice('CPU', 91, plan).en.todo).toBe('Move to a server with more processor in Render. The next one, with 2 GB of memory, costs $25.00 a month.');
+  });
+
+  it('every increase says the price or where to see it', () => {
+    for (const serverMb of [512, 2048, null])
+      for (const subject of RESOURCES) {
+        const n = increaseNotice(subject, 91, { ...plan, serverMb });
+        expect([subject, serverMb, n.es.todo]).toEqual([subject, serverMb, expect.stringMatching(/US\$|precio/)]);
+        expect([subject, serverMb, n.pt.todo]).toEqual([subject, serverMb, expect.stringMatching(/US\$|preço/)]);
+      }
+  });
+
+  it('a recovery says that there is nothing to do only when it is so', () => {
+    expect(recoveredNotice('PAYMENTS', 35, 'OK', null, plan).es).toEqual({ title: 'Ya funciona: Pagos', body: 'El fallo terminó. Duró 35 min. No tienes que hacer nada.' });
+    expect(recoveredNotice('EMAILS_DAY', 35, 'WATCH', 72, plan).es.body).toContain('No tienes que hacer nada.'); // as the page: nothing to do for now
+    expect(recoveredNotice('PAYMENTS', 35, 'WATCH', null, plan).es).toEqual({ title: 'Ya funciona: Pagos', body: 'El fallo terminó. Duró 35 min. Todavía tiene algún problema: míralo en Capacidad.' });
+    const still = recoveredNotice('EMAILS_DAY', 180, 'INCREASE', 100, plan);
+    expect(still.es.body).toBe('El fallo terminó. Duró 3 h. Pero llegó al 100 % de su límite y puede volver a pasar.');
+    expect(still.es.todo).toMatch(/^Pasar al plan de 50,?000 correos al mes en Resend\. Cuesta US\$/);
+    expect(still.en.body).toContain('reached 100% of its limit');
   });
 
   it('durations are short and readable', () => {
@@ -168,10 +189,10 @@ describe('weekly summary', () => {
   });
 
   const data: WeeklyData = {
-    from: new Date('2026-12-21T14:00:00Z'), to: new Date('2026-12-28T14:00:00Z'), timeZone: 'America/New_York', increasePercent: 85, next: DEFAULT_CAPACITY.next,
+    from: new Date('2026-12-21T14:00:00Z'), to: new Date('2026-12-28T14:00:00Z'), timeZone: 'America/New_York', increasePercent: 85, next: DEFAULT_CAPACITY.next, serverMb: 512,
     attention: [
-      { subject: 'SHIPPING', service: true, state: 'FAILING', percent: null, limit: null }, { subject: 'MEMORY', service: false, state: 'INCREASE', percent: 91.4, limit: 512 },
-      { subject: 'EMAILS_DAY', service: false, state: 'WATCH', percent: 76, limit: 100 }, { subject: 'JOBS', service: true, state: 'WATCH', percent: null, limit: null },
+      { subject: 'SHIPPING', service: true, state: 'FAILING', percent: null }, { subject: 'MEMORY', service: false, state: 'INCREASE', percent: 91.4 },
+      { subject: 'EMAILS_DAY', service: false, state: 'WATCH', percent: 76 }, { subject: 'JOBS', service: true, state: 'WATCH', percent: null },
     ],
     failures: Array.from({ length: 12 }, (_, i) => ({ subject: 'SHIPPING' as const, at: new Date(Date.UTC(2026, 11, 27, 20 - i)), minutes: i ? 35 : null })),
     restarts: [{ at: new Date('2026-12-24T05:32:00Z'), percent: 98 }, { at: new Date('2026-12-23T05:32:00Z'), percent: null }],
@@ -179,7 +200,7 @@ describe('weekly summary', () => {
   };
   it('puts everything in one e-mail, the most urgent first', () => {
     const w = weeklySummary(data, 'es');
-    expect(w.title).toBe('Resumen semanal: 2 por resolver, 2 por vigilar, 15 fallos o cortes');
+    expect(w.title).toBe('Resumen semanal: 2 por resolver, 2 por vigilar, 14 fallos o cortes'); // the restart of the 24th is the end of its outage
     expect(w.intro).toBe('Del 21 de diciembre al 28 de diciembre.');
     expect(w.sections.map((x) => x.heading)).toEqual(['Hay que hacer algo', 'Para vigilar', 'Fallos de la semana', 'El servidor se reinició solo', 'Cortes']);
     expect(w.sections[0]).toMatchObject({ rows: [['Envíos y guías', 'Fallando'], ['Memoria del servidor', 'Necesita aumento · 91 %']], notes: [expect.stringContaining('de 512 MB a 2 GB')] });
@@ -191,7 +212,7 @@ describe('weekly summary', () => {
   });
 
   it('is complete in the five languages', () => {
-    const words = (['es', 'en', 'fr', 'ht', 'pt'] as const).map((l) => JSON.stringify([weeklySummary(data, l), weeklySummary({ ...data, attention: [], failures: [], restarts: [], outages: [] }, l), lastMailNote(3)]));
+    const words = (['es', 'en', 'fr', 'ht', 'pt'] as const).map((l) => JSON.stringify([weeklySummary(data, l), weeklySummary({ ...data, attention: [], failures: [], restarts: [], outages: [] }, l), LAST_MAIL_NOTE]));
     for (const x of words) expect(x).not.toMatch(/undefined|null|NaN|\.\./);
     expect(new Set(words).size).toBe(5);
   });
@@ -199,11 +220,11 @@ describe('weekly summary', () => {
   it('the e-mails carry the price, the note and every section, escaped', async () => {
     const sent: any[] = [];
     const mail: any = Object.assign(Object.create(MailService.prototype), { userContact: async () => ({ email: 'a@example.com', name: 'A', locale: 'es' }), send: async (x: any) => void sent.push(x) });
-    await mail.capacityAdmin('u', increaseNotice('MEMORY', 91, 512, DEFAULT_CAPACITY), 'k', lastMailNote(3));
+    await mail.capacityAdmin('u', increaseNotice('MEMORY', 91, { next: DEFAULT_CAPACITY.next, serverMb: 512 }), 'k', LAST_MAIL_NOTE);
     await mail.capacityWeekly('u', (l: any) => ({ ...weeklySummary(data, l), intro: '<b>' }), 'k2');
     expect(sent[0]).toMatchObject({ template: 'PLATFORM_CAPACITY_ADMIN', dedupeKey: 'k', message: { subject: 'Necesita aumento: Memoria del servidor' } });
     expect(sent[0].message.html).toContain('<strong>Qué hacer:</strong> Pasar el servidor');
-    expect(sent[0].message.text).toMatch(/Qué hacer: Pasar .*\n\nYa pasó 3 veces/);
+    expect(sent[0].message.text).toMatch(/Qué hacer: Pasar .*\n\nPor ahora este es el último correo/);
     expect(sent[1].message.html).toContain('&lt;b&gt;');
     expect(sent[1].message.html).not.toContain('<b>');
     for (const h of ['Hay que hacer algo', 'Para vigilar', 'Cortes', 'Hasta 22 min', '/admin/capacidad']) {

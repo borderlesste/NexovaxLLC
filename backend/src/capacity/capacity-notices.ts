@@ -1,6 +1,6 @@
 import { intlLocale, mailDate, money, type Locale } from '../mail/mail.templates';
 import type { CapacitySettings } from './capacity-settings';
-import type { CapacityState, Subject } from './capacity-state';
+import { RESOURCES, type CapacityState, type Subject } from './capacity-state';
 
 /** `todo`: what to do and what it costs, when there is something to do. */
 export type Notice = { title: string; body: string; todo?: string };
@@ -44,23 +44,36 @@ export function duration(minutes: number, l: Locale): string {
   return `${Math.round(m / 1440)} ${pick(['días', 'days', 'jours', 'jou', 'dias'], l)}`;
 }
 
-type Plan = Pick<CapacitySettings, 'next'>;
+/** `serverMb`: memory of the server of now, to know whether the next one in the settings is really bigger. */
+type Plan = Pick<CapacitySettings, 'next'> & { serverMb: number | null };
 
-/** What to do about a resource that is close to its limit, with the price of the next plan (the same advice as the page). */
-function advice(subject: Subject, limit: number | null, { next }: Plan): Five {
+/** Added where the settings do not hold the price. */
+const SEE_PRICE: Five = ['Mira allí el precio antes de cambiar.', 'Check the price there before changing.', 'Vérifiez-y le prix avant de changer.', 'Gade pri a la anvan ou chanje.', 'Veja o preço lá antes de mudar.'];
+const seePrice = (t: Five) => t.map((x, i) => `${x} ${SEE_PRICE[i]}`) as Five;
+
+/** What to do about a resource that is close to its limit, with the price of the next plan or where to see it (the same advice as the page). */
+function advice(subject: Subject, { next, serverMb }: Plan): Five {
+  const bigger = serverMb !== null && next.serverMemoryMb > serverMb;
   switch (subject) {
     case 'MEMORY':
-      if (limit === null || next.serverMemoryMb <= limit)
-        return ['Pasar al siguiente tamaño del servidor en Render.', 'Move to the next server size in Render.', 'Passer à la taille de serveur supérieure dans Render.', 'Pase nan pwochen gwosè sèvè a nan Render.', 'Passar para o próximo tamanho de servidor no Render.'];
+      if (!bigger)
+        return seePrice(['Pasar al siguiente tamaño del servidor en Render.', 'Move to the next server size in Render.', 'Passer à la taille de serveur supérieure dans Render.', 'Pase nan pwochen gwosè sèvè a nan Render.', 'Passar para o próximo tamanho de servidor no Render.']);
       return each((l) => {
-        const [a, b, c] = [size(limit, l), size(next.serverMemoryMb, l), money(next.serverMonthlyUsd, 'USD', l)];
+        const [a, b, c] = [size(serverMb, l), size(next.serverMemoryMb, l), money(next.serverMonthlyUsd, 'USD', l)];
         return pick([`Pasar el servidor de ${a} a ${b} en Render. Cuesta ${c} al mes.`, `Move the server from ${a} to ${b} in Render. It costs ${c} a month.`, `Passer le serveur de ${a} à ${b} dans Render. Coût : ${c} par mois.`,
           `Fè sèvè a pase de ${a} a ${b} nan Render. Li koute ${c} pa mwa.`, `Passar o servidor de ${a} para ${b} no Render. Custa ${c} por mês.`], l);
       });
-    case 'CPU':
-      return ['Pasar a un servidor con más procesador en Render.', 'Move to a server with more processor in Render.', 'Passer à un serveur avec plus de processeur dans Render.', 'Pase nan yon sèvè ki gen plis pwosesè nan Render.', 'Passar para um servidor com mais processador no Render.'];
+    case 'CPU': {
+      const todo: Five = ['Pasar a un servidor con más procesador en Render.', 'Move to a server with more processor in Render.', 'Passer à un serveur avec plus de processeur dans Render.', 'Pase nan yon sèvè ki gen plis pwosesè nan Render.', 'Passar para um servidor com mais processador no Render.'];
+      if (!bigger) return seePrice(todo);
+      return each((l) => {
+        const [b, c] = [size(next.serverMemoryMb, l), money(next.serverMonthlyUsd, 'USD', l)];
+        return `${pick(todo, l)} ${pick([`El siguiente, con ${b} de memoria, cuesta ${c} al mes.`, `The next one, with ${b} of memory, costs ${c} a month.`, `Le suivant, avec ${b} de mémoire, coûte ${c} par mois.`,
+          `Pwochen an, ak ${b} memwa, koute ${c} pa mwa.`, `O próximo, com ${b} de memória, custa ${c} por mês.`], l)}`;
+      });
+    }
     case 'DB_CONNECTIONS':
-      return ['Pasar a un plan de Supabase con más conexiones.', 'Move to a Supabase plan with more connections.', 'Passer à un forfait Supabase avec plus de connexions.', 'Pase nan yon plan Supabase ki gen plis koneksyon.', 'Passar para um plano do Supabase com mais conexões.'];
+      return seePrice(['Pasar a un plan de Supabase con más conexiones.', 'Move to a Supabase plan with more connections.', 'Passer à un forfait Supabase avec plus de connexions.', 'Pase nan yon plan Supabase ki gen plis koneksyon.', 'Passar para um plano do Supabase com mais conexões.']);
     case 'EMAILS_DAY':
     case 'EMAILS_MONTH':
       return each((l) => {
@@ -69,8 +82,8 @@ function advice(subject: Subject, limit: number | null, { next }: Plan): Five {
           `Pase nan plan ${a} imèl pa mwa nan Resend. Li koute ${c} pa mwa.`, `Passar para o plano de ${a} e-mails por mês no Resend. Custa ${c} por mês.`], l);
       });
     default:
-      return ['Revisar el plan en Supabase: lo que pase de lo incluido se cobra aparte.', 'Check the plan in Supabase: anything over what is included is charged separately.', 'Vérifier le forfait dans Supabase : ce qui dépasse l’inclus est facturé à part.', 'Gade plan an nan Supabase: sa ki depase sa ki ladan l yo peye apa.',
-        'Verificar o plano no Supabase: o que passar do incluído é cobrado à parte.'];
+      return ['Revisar el plan y el precio en Supabase: lo que pase de lo incluido se cobra aparte.', 'Check the plan and the price in Supabase: anything over what is included is charged separately.', 'Vérifier le forfait et le prix dans Supabase : ce qui dépasse l’inclus est facturé à part.', 'Gade plan an ak pri a nan Supabase: sa ki depase sa ki ladan l yo peye apa.',
+        'Verificar o plano e o preço no Supabase: o que passar do incluído é cobrado à parte.'];
   }
 }
 
@@ -84,12 +97,12 @@ export function failingNotice(subject: Subject): LocalizedNotice {
   );
 }
 
-export function increaseNotice(subject: Subject, percent: number, limit: number | null, s: Plan): LocalizedNotice {
+export function increaseNotice(subject: Subject, percent: number, s: Plan): LocalizedNotice {
   const n = NAMES[subject];
   return build(
     [`Necesita aumento: ${n[0]}`, `Needs an upgrade: ${n[1]}`, `À augmenter : ${n[2]}`, `Bezwen ogmante: ${n[3]}`, `Precisa de aumento: ${n[4]}`],
     [`Llegó al ${percent} % de su límite.`, `It reached ${percent}% of its limit.`, `${percent} % de la limite atteints.`, `Li rive nan ${percent} % limit li.`, `Chegou a ${percent} % do limite.`],
-    advice(subject, limit, s),
+    advice(subject, s),
   );
 }
 
@@ -102,27 +115,38 @@ export function quotaNotice(sent: number, limit: number, s: Plan): LocalizedNoti
       `${sent} des ${limit} e-mails autorisés par le forfait sont partis aujourd’hui. Si la limite est atteinte, les nouveaux e-mails (commandes, alertes) ne partiront que demain.`,
       `Jodi a ${sent} imèl soti sou ${limit} plan an pèmèt. Si limit la rive, nouvo imèl yo (kòmand, avètisman) p ap soti anvan demen.`,
       `Hoje saíram ${sent} dos ${limit} e-mails que o plano permite. Se o limite for atingido, os novos e-mails (pedidos, avisos) só saem amanhã.`],
-    advice('EMAILS_DAY', limit, s),
+    advice('EMAILS_DAY', s),
   );
 }
 
-export function recoveredNotice(subject: Subject, minutes: number): LocalizedNotice {
+/** `to`: how it is now that it no longer fails. It can still need an increase or work badly, and then the e-mail says so. */
+export function recoveredNotice(subject: Subject, minutes: number, to: CapacityState, percent: number | null, s: Plan): LocalizedNotice {
   const n = NAMES[subject];
-  const d = each((l) => duration(minutes, l));
+  const now: Five = to === 'INCREASE'
+    ? each((l) => {
+        const p = l === 'en' ? `${percent}%` : `${percent} %`;
+        return pick([`Pero llegó al ${p} de su límite y puede volver a pasar.`, `But it reached ${p} of its limit and it can happen again.`, `Mais ${p} de la limite ont été atteints et cela peut se reproduire.`, `Men li te rive nan ${p} limit li epi sa ka rive ankò.`, `Mas chegou a ${p} do limite e pode acontecer de novo.`], l);
+      })
+    : to === 'WATCH' && !(RESOURCES as readonly string[]).includes(subject)
+      ? ['Todavía tiene algún problema: míralo en Capacidad.', 'It still has some problem: see it in Capacity.', 'Il reste un problème : voyez-le dans Capacité.', 'Li toujou gen yon pwoblèm: gade l nan Kapasite.', 'Ainda há algum problema: veja em Capacidade.']
+      : ['No tienes que hacer nada.', 'You don’t have to do anything.', 'Vous n’avez rien à faire.', 'Ou pa bezwen fè anyen.', 'Você não precisa fazer nada.'];
   return build(
     [`Ya funciona: ${n[0]}`, `Working again: ${n[1]}`, `De nouveau en service : ${n[2]}`, `Li mache ankò: ${n[3]}`, `Voltou a funcionar: ${n[4]}`],
-    [`El fallo terminó. Duró ${d[0]}. No tienes que hacer nada.`, `The failure is over. It lasted ${d[1]}. You don’t have to do anything.`, `La panne est terminée. Elle a duré ${d[2]}. Vous n’avez rien à faire.`, `Pàn nan fini. Li dire ${d[3]}. Ou pa bezwen fè anyen.`,
-      `A falha terminou. Durou ${d[4]}. Você não precisa fazer nada.`],
+    each((l) => {
+      const d = duration(minutes, l);
+      return `${pick([`El fallo terminó. Duró ${d}.`, `The failure is over. It lasted ${d}.`, `La panne est terminée. Elle a duré ${d}.`, `Pàn nan fini. Li dire ${d}.`, `A falha terminou. Durou ${d}.`], l)} ${pick(now, l)}`;
+    }),
+    to === 'INCREASE' ? advice(subject, s) : undefined,
   );
 }
 
 /** Added to the last e-mail of the day about something that comes and goes: the bell goes on, the e-mails stop. */
-export const lastMailNote = (times: number): Five => [
-  `Ya pasó ${times} veces en 24 horas: para no gastar los correos del día, los próximos avisos de esto no salen por correo. Los verás en Capacidad.`,
-  `It has happened ${times} times in 24 hours: to save the day’s e-mails, the next alerts about this will not be e-mailed. You will see them in Capacity.`,
-  `C’est arrivé ${times} fois en 24 heures : pour économiser les e-mails du jour, les prochaines alertes à ce sujet ne seront pas envoyées par e-mail. Vous les verrez dans Capacité.`,
-  `Sa rive ${times} fwa nan 24 èdtan: pou pa gaspiye imèl jounen an, pwochen avètisman sou sa p ap soti pa imèl. W ap wè yo nan Kapasite.`,
-  `Aconteceu ${times} vezes em 24 horas: para não gastar os e-mails do dia, os próximos avisos disso não saem por e-mail. Você os verá em Capacidade.`,
+export const LAST_MAIL_NOTE: Five = [
+  'Por ahora este es el último correo sobre esto, para no gastar los correos del día. Lo que pase después, también si se arregla, lo verás en Capacidad.',
+  'For now this is the last e-mail about this, to save the day’s e-mails. Whatever happens next, also if it is fixed, you will see in Capacity.',
+  'Pour l’instant, c’est le dernier e-mail à ce sujet, pour économiser les e-mails du jour. La suite, y compris le retour à la normale, sera visible dans Capacité.',
+  'Pou kounye a se dènye imèl sou sa, pou pa gaspiye imèl jounen an. Sa k ap pase apre, menm si li ranje, w ap wè l nan Kapasite.',
+  'Por enquanto este é o último e-mail sobre isso, para não gastar os e-mails do dia. O que acontecer depois, também se for resolvido, você verá em Capacidade.',
 ];
 
 export function restartNotice(memoryPercent: number | null): LocalizedNotice {
@@ -138,14 +162,13 @@ export function restartNotice(memoryPercent: number | null): LocalizedNotice {
 
 // ---- weekly summary ------------------------------------------------------------------------------------------------
 
-export interface WeeklyData {
+export interface WeeklyData extends Plan {
   from: Date;
   to: Date;
   timeZone: string;
   increasePercent: number;
-  next: CapacitySettings['next'];
   /** What is failing, needs an increase or is to be watched when the summary is written. */
-  attention: { subject: Subject; service: boolean; state: CapacityState; percent: number | null; limit: number | null }[];
+  attention: { subject: Subject; service: boolean; state: CapacityState; percent: number | null }[];
   /** minutes null: it is still failing. */
   failures: { subject: Subject; at: Date; minutes: number | null }[];
   restarts: { at: Date; percent: number | null }[];
@@ -177,7 +200,7 @@ export function weeklySummary(d: WeeklyData, l: Locale): WeeklySummary {
   const failing = t('Fallando', 'Failing', 'En panne', 'Pa mache', 'Falhando');
   add(t('Hay que hacer algo', 'Something to do', 'À faire', 'Gen yon bagay pou fè', 'É preciso fazer algo'), act,
     (x) => [name(x.subject), x.state === 'FAILING' ? failing : [t('Necesita aumento', 'Needs an upgrade', 'À augmenter', 'Bezwen ogmante', 'Precisa de aumento'), percent(x.percent)].filter(Boolean).join(' · ')],
-    [...new Set(act.filter((x) => x.state === 'INCREASE').map((x) => pick(advice(x.subject, x.limit, d), l)))]);
+    [...new Set(act.filter((x) => x.state === 'INCREASE').map((x) => pick(advice(x.subject, d), l)))]);
   add(t('Para vigilar', 'To watch', 'À surveiller', 'Pou siveye', 'Para observar'), watch,
     (x) => [name(x.subject), x.service ? t('Con problemas', 'With problems', 'Dégradé', 'Gen pwoblèm', 'Com problemas') : percent(x.percent)],
     watch.some((x) => !x.service) ? [t(`Nada que hacer por ahora. Te avisaremos si algo llega al ${d.increasePercent} % de su límite.`, `Nothing to do for now. We will let you know if anything reaches ${d.increasePercent}% of its limit.`, `Rien à faire pour l’instant. Nous vous préviendrons si quelque chose atteint ${d.increasePercent} % de sa limite.`,
@@ -191,7 +214,9 @@ export function weeklySummary(d: WeeklyData, l: Locale): WeeklySummary {
     [t('En esos ratos el servidor o la base de datos no respondieron: la tienda pudo no abrir.', 'During those times the server or the database did not answer: the store may not have opened.', 'Pendant ces moments, le serveur ou la base de données ne répondait pas : la boutique a pu être inaccessible.',
       'Pandan moman sa yo sèvè a oswa baz done a pa t reponn: boutik la ka pa t louvri.', 'Nesses momentos o servidor ou o banco de dados não respondeu: a loja pode não ter aberto.')]);
 
-  const incidents = d.failures.length + d.restarts.length + d.outages.length;
+  // A crash that left the store closed for a while is one incident: its outage. The start is noted a little after the outage ends.
+  const alone = d.restarts.filter((r) => !d.outages.some((o) => r.at >= o.at && r.at.getTime() <= o.at.getTime() + (o.minutes + 2) * 60_000));
+  const incidents = d.failures.length + alone.length + d.outages.length;
   const parts = [
     act.length ? t(`${act.length} por resolver`, `${act.length} to fix`, `${act.length} à résoudre`, `${act.length} pou rezoud`, `${act.length} para resolver`) : '',
     watch.length ? t(`${watch.length} por vigilar`, `${watch.length} to watch`, `${watch.length} à surveiller`, `${watch.length} pou siveye`, `${watch.length} para observar`) : '',

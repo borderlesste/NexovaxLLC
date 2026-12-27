@@ -10,7 +10,7 @@ import { HealthService, ServiceState, SLOW_MS, timed } from '../health.service';
 import { config } from '../config';
 import { CapacitySettings } from './capacity-settings';
 import { DEFAULT_PERIOD_CLOSE } from '../admin/period-close-settings';
-import { failingNotice, increaseNotice, lastMailNote, LocalizedNotice, quotaNotice, recoveredNotice, restartNotice, WeeklyData, weeklySummary } from './capacity-notices';
+import { failingNotice, increaseNotice, LAST_MAIL_NOTE, LocalizedNotice, quotaNotice, recoveredNotice, restartNotice, WeeklyData, weeklySummary } from './capacity-notices';
 import { CapacityState, JUDGED_BY_PEAK, nextState, percentOf, ResourceCode, RESOURCES, resourceState, ServiceCode, startReason, StoredState, Subject, weeklyDue } from './capacity-state';
 import { ServerMeter } from './server-meter';
 
@@ -28,11 +28,9 @@ const GB = 1024 * MB;
 const SLOW_WEB_MS = 8000;
 /** A failed run of a task is retried on its next turn: only repeated failures count. */
 const JOB_FAILURES = 2;
-/** Memory is saved every 5 minutes: with nothing saved for this long, the server or the database was not answering. */
-const OUTAGE_MINUTES = 15;
+/** A sign of life once a minute (every fourth tick, which can come a little early). */
+const BEAT_MS = 55_000;
 const WEEK_DAYS = 7;
-/** Days of outages shown with the latest events. */
-const HISTORY_DAYS = 30;
 
 /** Which switch decides whether each kind of alert is e-mailed. */
 const MAIL_SWITCH = { failure: 'emailAlerts', recovered: 'emailRecovered', increase: 'emailIncrease' } as const;
@@ -41,7 +39,7 @@ type ServiceCheck = { code: ServiceCode; state: CapacityState; reason?: string; 
 type Database = { databaseBytes: number; connections: number; maxConnections: number; fileBytes: number; files: number };
 type Measurement = { at: number; database: Database | null; emails: { day: number; month: number } | null; services: ServiceCheck[] };
 type Resource = { code: ResourceCode; used: number | null; limit: number | null };
-type Seen = { subject: Subject; state: CapacityState; percent: number | null; limit: number | null };
+type Seen = { subject: Subject; state: CapacityState; percent: number | null };
 
 /**
  * Admin → Capacidad: what fails, what is healthy and what needs more resources.
@@ -66,6 +64,8 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
   private installed = false;
   private hourlyAt = 0;
   private failedWrites = 0;
+  private beatAt = 0;
+  private beating = false;
   private readonly cleanJobs = new Map<string, number>();
   /** Already done by this process: the e-mails themselves go out once, whoever sends them. */
   private quotaDay = '';
@@ -115,6 +115,7 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     this.ticks = [...this.ticks.slice(-4), { at: now, seconds: c.seconds }];
     this.window.peakMb = Math.max(this.window.peakMb, m.usedMb);
     if (!s.enabled) return;
+    await this.beat(s, now);
     const limit = m.limitMb ?? s.limits.serverMemoryMb;
     const due = now - this.window.at >= SAMPLE_MS;
     // Close to the limit the server can be stopped at any moment: the new peak is written at once, not with the next sample.
@@ -140,6 +141,33 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     }
   }
 
+  /**
+   * Sign of life: one row that every running API touches once a minute. Whoever finds it old records an outage: until
+   * then no server was running, or none reached the database. A new version leaves no gap, because its server starts
+   * before the previous one stops. Times with the measuring switched off do not count.
+   */
+  private async beat(s: CapacitySettings, now: number) {
+    if (now - this.beatAt < BEAT_MS || !(await this.ready())) return;
+    this.beatAt = now;
+    try {
+      if (!this.beating) await this.db.exec(`insert into public.nx_capacity_states (subject, state) values ('ALIVE', 'OK') on conflict (subject) do nothing`);
+      this.beating = true;
+      await this.db.exec(
+        `with p as (select updated_at from public.nx_capacity_states where subject = 'ALIVE' for update),
+              u as (update public.nx_capacity_states x set updated_at = clock_timestamp() from p where x.subject = 'ALIVE' returning p.updated_at as a, x.updated_at as b)
+         insert into public.nx_capacity_events (occurred_at, kind, subject, detail)
+         select a, 'START', 'MEMORY', jsonb_build_object('reason', 'OUTAGE', 'minutes', round(extract(epoch from b - a) / 60)::int) from u
+          where b - a >= make_interval(mins => $1::int)
+            and not exists (select 1 from public.system_setting_values v where v.setting_key = 'platform.capacity' and v.value ->> 'enabled' = 'false'
+                               and v.activated_at < u.b and coalesce(v.superseded_at, 'infinity') > u.a)`,
+        [s.outageMinutes],
+      );
+    } catch (e: any) {
+      this.beatAt = 0; // again on the next tick
+      this.logger.warn(`capacity sign of life: ${e?.message ?? e}`);
+    }
+  }
+
   private save(metric: ResourceCode, used: number, max: number | null, instance = this.instance) {
     return this.db.exec(`insert into public.nx_capacity_samples (metric, instance, used, max_value) values ($1, $2, $3, $4) on conflict do nothing`, [metric, instance, used, max && max > 0 ? max : null]);
   }
@@ -160,7 +188,7 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     const version = process.env.RENDER_GIT_COMMIT?.slice(0, 40) || null;
     const prev = await this.db.one<{ instance: string | null; version: string | null }>(
       `select detail ->> 'instance' as instance, detail ->> 'version' as version from public.nx_capacity_events
-        where kind = 'START' order by (detail ->> 'instance' = $1) desc nulls last, id desc limit 1`,
+        where kind = 'START' and detail ->> 'reason' <> 'OUTAGE' order by (detail ->> 'instance' = $1) desc nulls last, id desc limit 1`,
       [this.instance],
     );
     const reason = startReason(prev, { instance: this.instance, version });
@@ -320,6 +348,11 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     ];
   }
 
+  /** What the advice needs to say what the next plan costs. */
+  private plan(s: CapacitySettings) {
+    return { next: s.next, serverMb: this.meter.memory().limitMb ?? s.limits.serverMemoryMb };
+  }
+
   private async peaks(days: number): Promise<Map<string, { used: number; at: string }>> {
     const rows = await this.db.many<{ metric: string; used: number; at: Date }>(
       `select distinct on (metric) metric, used, sampled_at as at from public.nx_capacity_samples
@@ -353,9 +386,8 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
         subject: r.code,
         state: resourceState(r.code, r.used, r.limit, peaks.get(r.code)?.used ?? null, s),
         percent: r.used === null ? null : percentOf(Math.max(r.used, peaks.get(r.code)?.used ?? 0), r.limit),
-        limit: r.limit,
       })),
-      ...m.services.map((x) => ({ subject: x.code, state: x.state, percent: null, limit: null })),
+      ...m.services.map((x) => ({ subject: x.code, state: x.state, percent: null })),
     ];
     const quota = await this.quota(s, m, now);
     const stored = await this.states();
@@ -385,21 +417,23 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** `lasted`: minutes it was in the state it leaves. `quota`: the day's e-mails have just been warned about. */
-  private async changed(s: CapacitySettings, { subject, percent, limit }: Seen, from: CapacityState, to: CapacityState, lasted: number, quota: boolean) {
+  private async changed(s: CapacitySettings, { subject, percent }: Seen, from: CapacityState, to: CapacityState, lasted: number, quota: boolean) {
     const p = percent === null ? null : Math.round(percent);
     const e = await this.db.one<{ id: string }>(
       `insert into public.nx_capacity_events (kind, subject, from_state, to_state, detail) values ('STATE', $1, $2, $3, $4::jsonb) returning id::text as id`,
       [subject, from, to, JSON.stringify(p === null ? {} : { percent: p })],
     );
     if (to === 'FAILING') Sentry.captureMessage(`Capacity: ${subject} is failing`, { level: 'error', fingerprint: ['capacity', subject] });
-    const kind = to === 'FAILING' ? 'failure' : from === 'FAILING' ? 'recovered' : to === 'INCREASE' ? 'increase' : null;
+    // It no longer fails but still needs an increase: the e-mail of the recovery says both; without that one, the one of the increase goes out.
+    const kind = to === 'FAILING' ? 'failure' : from === 'FAILING' && !(to === 'INCREASE' && s.emailIncrease && !s.emailRecovered) ? 'recovered' : to === 'INCREASE' ? 'increase' : null;
     if (!kind || (kind === 'increase' && subject === 'EMAILS_DAY' && quota)) return;
-    // Coming back counts as part of the failure it ends: whoever got the e-mail of the failure gets the one of its end.
+    // A failure and its end are the same matter: the e-mails of both count together, the ones that are switched on.
     const times = await this.db.one<{ n: number }>(
-      `select count(*)::int as n from public.nx_capacity_events where kind = 'STATE' and subject = $1 and to_state = $2 and occurred_at > now() - interval '24 hours'`,
-      [subject, kind === 'increase' ? 'INCREASE' : 'FAILING'],
+      `select count(*)::int as n from public.nx_capacity_events where kind = 'STATE' and subject = $1 and occurred_at > now() - interval '24 hours'
+          and ((to_state = 'INCREASE' and $2::boolean) or (to_state = 'FAILING' and $3::boolean) or (from_state = 'FAILING' and $4::boolean))`,
+      [subject, kind === 'increase', kind !== 'increase' && s.emailAlerts, kind !== 'increase' && s.emailRecovered],
     );
-    const notice = kind === 'failure' ? failingNotice(subject) : kind === 'recovered' ? recoveredNotice(subject, lasted) : increaseNotice(subject, p ?? s.increasePercent, limit, s);
+    const notice = kind === 'failure' ? failingNotice(subject) : kind === 'recovered' ? recoveredNotice(subject, lasted, to, p, this.plan(s)) : increaseNotice(subject, p ?? s.increasePercent, this.plan(s));
     await this.alert(s, notice, `${subject}:${to}:${e!.id}`, kind, Number(times?.n ?? 1));
   }
 
@@ -410,7 +444,7 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     if (percent === null || percent < s.increasePercent) return false;
     const day = new Date(now).toISOString().slice(0, 10); // the plan counts days in UTC
     if (percent < 100 && this.quotaDay !== day) {
-      await this.alert(s, quotaNotice(m.emails!.day, limit, s), `quota:${day}`, 'increase');
+      await this.alert(s, quotaNotice(m.emails!.day, limit, this.plan(s)), `quota:${day}`, 'increase');
       this.quotaDay = day;
     }
     return true;
@@ -423,12 +457,12 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     );
   }
 
-  /** Bell and e-mail, by their switches, to every administrator in their language. From `repeatEmails` times a day on, only the bell. */
+  /** Bell and e-mail, by their switches, to every administrator in their language. After `repeatEmails` e-mails in a day, only the bell. */
   private async alert(s: CapacitySettings, n: LocalizedNotice, key: string, kind: keyof typeof MAIL_SWITCH, times = 1) {
     const byMail = s[MAIL_SWITCH[kind]] && times <= s.repeatEmails;
     if (!s.bellAlerts && !byMail) return;
     const localized = Object.fromEntries(Object.entries(n).map(([l, x]) => [l, { title: x.title, body: x.todo ? `${x.body} ${x.todo}` : x.body }])) as Record<keyof LocalizedNotice, { title: string; body: string }>;
-    const note = kind === 'failure' && times > 1 && times === s.repeatEmails ? lastMailNote(times) : undefined;
+    const note = kind !== 'increase' && times === s.repeatEmails ? LAST_MAIL_NOTE : undefined;
     for (const a of await this.admins()) {
       if (s.bellAlerts)
         await this.notifications.notify(a.id, {
@@ -463,7 +497,7 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
       this.outages(WEEK_DAYS),
     ]);
     const data: WeeklyData = {
-      from: new Date(now - WEEK_DAYS * 24 * HOUR_MS), to: new Date(now), timeZone, increasePercent: s.increasePercent, next: s.next,
+      from: new Date(now - WEEK_DAYS * 24 * HOUR_MS), to: new Date(now), timeZone, increasePercent: s.increasePercent, ...this.plan(s),
       attention: seen.map((x) => ({ ...x, state: states.get(x.subject)?.state ?? x.state, service: !(RESOURCES as readonly string[]).includes(x.subject) }))
         .filter((x) => ['FAILING', 'INCREASE', 'WATCH'].includes(x.state)),
       failures: failures.map((f) => {
@@ -479,20 +513,13 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     this.weekDate = date;
   }
 
-  /**
-   * Times without a single measurement of any server: it was stopped, or the database did not answer. An outage lasted
-   * as much as the gap at most (up to 5 minutes less at each end). Times with the measuring switched off do not count.
-   */
+  /** Recorded by `beat`. By their end: one that was still open when a summary went out belongs to the next. */
   private async outages(days: number): Promise<{ at: Date; minutes: number }[]> {
     const rows = await this.db.many<{ at: Date; minutes: number }>(
-      `with s as (select sampled_at as at from public.nx_capacity_samples where metric = 'MEMORY' and sampled_at > now() - make_interval(days => $1::int + 1) union all select now()),
-            g as (select lag(at) over (order by at) as a, at as b from s)
-       select a as at, round(extract(epoch from b - a) / 60)::int as minutes from g
-        where b - a > make_interval(mins => $2::int) and b > now() - make_interval(days => $1::int)
-          and not exists (select 1 from public.system_setting_values v where v.setting_key = 'platform.capacity' and v.value ->> 'enabled' = 'false'
-                             and v.activated_at < g.b and coalesce(v.superseded_at, 'infinity') > g.a)
-        order by a desc limit 50`,
-      [days, OUTAGE_MINUTES],
+      `select occurred_at as at, (detail ->> 'minutes')::int as minutes from public.nx_capacity_events
+        where kind = 'START' and detail ->> 'reason' = 'OUTAGE' and occurred_at + make_interval(mins => (detail ->> 'minutes')::int) > now() - make_interval(days => $1::int)
+        order by occurred_at desc`,
+      [days],
     );
     return rows.map((r) => ({ at: new Date(r.at), minutes: Number(r.minutes) }));
   }
@@ -536,16 +563,11 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** Latest changes, starts of the server and outages, the newest first. */
-  private async events() {
-    const [events, outages] = await Promise.all([this.recorded(), this.outages(HISTORY_DAYS)]);
-    return [...events, ...outages.map((o) => ({ id: `outage-${o.at.getTime()}`, at: o.at, kind: 'OUTAGE', subject: 'MEMORY', from: null, to: null, reason: null, percent: null, minutes: o.minutes }))]
-      .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 30);
-  }
-
-  private recorded() {
-    return this.db.many<{ id: string; at: Date; kind: string; subject: string; from: string | null; to: string | null; reason: string | null; percent: number | null }>(
-      `select id::text as id, occurred_at as at, kind, subject, from_state as "from", to_state as "to", detail ->> 'reason' as reason, (detail ->> 'percent')::int as percent
-         from public.nx_capacity_events order by id desc limit 30`,
+  private events() {
+    return this.db.many<{ id: string; at: Date; kind: string; subject: string; from: string | null; to: string | null; reason: string | null; percent: number | null; minutes: number | null }>(
+      `select id::text as id, occurred_at as at, case when detail ->> 'reason' = 'OUTAGE' then 'OUTAGE' else kind end as kind, subject, from_state as "from", to_state as "to",
+              detail ->> 'reason' as reason, (detail ->> 'percent')::int as percent, (detail ->> 'minutes')::int as minutes
+         from public.nx_capacity_events order by occurred_at desc, id desc limit 30`,
     );
   }
 

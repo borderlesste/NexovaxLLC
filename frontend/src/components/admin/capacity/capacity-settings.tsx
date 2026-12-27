@@ -101,7 +101,7 @@ export function CapacityAlerts() {
             <p className="text-xs text-muted">{t('A todos los administradores.')}</p>
           </div>
           <Toggle f={f} path="emailAlerts" title={t('Cuando algo falla')} hint={t('También si el servidor se reinicia solo.')} />
-          <Toggle f={f} path="emailIncrease" title={t('Cuando algo necesita aumento')} hint={t('Con qué hacer y cuánto cuesta. También si quedan pocos correos del día.')} />
+          <Toggle f={f} path="emailIncrease" title={t('Cuando algo necesita aumento')} hint={t('Con qué hacer y cuánto cuesta, o dónde ver el precio. También si quedan pocos correos del día.')} />
           <Toggle f={f} path="emailRecovered" title={t('Cuando lo que fallaba vuelve a funcionar')} />
           <Toggle f={f} path="emailWeekly" title={t('Resumen semanal')} hint={t('Un solo correo con lo que hay que vigilar, los fallos, los reinicios y los cortes.')} />
           {f.has('weeklyDay') && f.v.emailWeekly === true && <WeeklyWhen f={f} />}
@@ -113,7 +113,7 @@ export function CapacityAlerts() {
 }
 
 const LIMITS = ['limits.databaseGb', 'limits.storageGb', 'limits.emailsPerDay', 'limits.emailsPerMonth', 'next.serverMemoryMb', 'next.serverMonthlyUsd', 'next.emailsPerMonth', 'next.emailsMonthlyUsd',
-  'peakDays', 'confirmations', 'historyDays', 'repeatEmails', 'growth.secondServerCpuPercent', 'growth.cacheDatabasePercent', 'limits.serverMemoryMb', 'limits.serverCpu', 'enabled'];
+  'peakDays', 'confirmations', 'historyDays', 'repeatEmails', 'outageMinutes', 'growth.secondServerCpuPercent', 'growth.cacheDatabasePercent', 'limits.serverMemoryMb', 'limits.serverCpu', 'enabled'];
 
 /** What each plan includes and costs: changes when a plan does, so it stays folded. */
 export function CapacityPlans() {
@@ -150,7 +150,8 @@ export function CapacityPlans() {
               <Field label="Días que se miran hacia atrás"><Num f={f} path="peakDays" /></Field>
               <Field label="Comprobaciones seguidas antes de avisar"><Num f={f} path="confirmations" /></Field>
               <Field label="Días que se guarda el historial"><Num f={f} path="historyDays" /></Field>
-              {f.has('repeatEmails') && <Field label="Correos por el mismo aviso en un día" hint="Después, solo la campana."><Num f={f} path="repeatEmails" /></Field>}
+              {f.has('repeatEmails') && <Field label="Correos por el mismo aviso en un día" hint="Cuenta también los de «Ya funciona». Después, solo la campana."><Num f={f} path="repeatEmails" /></Field>}
+              {f.has('outageMinutes') && <Field label="Minutos sin respuesta para contar un corte" hint="Publicar una versión nueva no cuenta."><Num f={f} path="outageMinutes" /></Field>}
               <div className="self-center"><Toggle f={f} path="enabled" title={t('Medir y avisar')} hint={t('Apagado, no se guarda nada nuevo.')} /></div>
             </>)}
             {group(t('Plan de crecimiento'), t('Desde qué uso conviene dar cada paso.'), <>

@@ -9,7 +9,9 @@
  * - `emailAlerts` (failures and restarts), `emailIncrease` (needs an increase, and the day's e-mails running out),
  *   `emailRecovered` and `emailWeekly`: which e-mails the administrators get.
  * - `weeklyDay` (1 = Monday … 7 = Sunday) and `weeklyHour`: when the weekly summary goes out, in the panel's time zone.
- * - `repeatEmails`: e-mails about the same thing in 24 hours; from there on only the bell warns.
+ * - `repeatEmails`: e-mails about the same thing in 24 hours, failures and recoveries together; from there on only the bell warns.
+ * - `outageMinutes`: with no sign of life from any server for this long, it is an outage. A server leaves one every
+ *   minute, and in a new version the new server starts before the old one stops.
  * - `limits`: what the current plans include (0 = no limit). The server's own limits are read from the server;
  *   serverMemoryMb and serverCpu are used only when it does not say them.
  * - `next`: size and price of the next plan, shown in the advice.
@@ -30,6 +32,7 @@ export interface CapacitySettings {
   weeklyDay: number;
   weeklyHour: number;
   repeatEmails: number;
+  outageMinutes: number;
   limits: { serverMemoryMb: number; serverCpu: number; databaseGb: number; storageGb: number; emailsPerDay: number; emailsPerMonth: number };
   next: { serverMemoryMb: number; serverMonthlyUsd: number; emailsPerMonth: number; emailsMonthlyUsd: number };
   growth: { secondServerCpuPercent: number; cacheDatabasePercent: number };
@@ -50,6 +53,7 @@ export const DEFAULT_CAPACITY: CapacitySettings = {
   weeklyDay: 1,
   weeklyHour: 9,
   repeatEmails: 3,
+  outageMinutes: 3,
   limits: { serverMemoryMb: 512, serverCpu: 0.5, databaseGb: 8, storageGb: 100, emailsPerDay: 100, emailsPerMonth: 3000 },
   next: { serverMemoryMb: 2048, serverMonthlyUsd: 25, emailsPerMonth: 50_000, emailsMonthlyUsd: 20 },
   growth: { secondServerCpuPercent: 60, cacheDatabasePercent: 60 },
@@ -67,6 +71,7 @@ export const CAPACITY_RULES: Record<string, Rule> = {
   weeklyDay: { label: 'Día del resumen semanal', min: 1, max: 7 },
   weeklyHour: { label: 'Hora del resumen semanal', min: 0, max: 23 },
   repeatEmails: { label: 'Correos por el mismo aviso en un día', min: 1, max: 50 },
+  outageMinutes: { label: 'Minutos sin respuesta para contar un corte', min: 2, max: 60 },
   'limits.serverMemoryMb': { label: 'Memoria del servidor', min: 128, max: 1_048_576 },
   'limits.serverCpu': { label: 'Procesador', min: 0.1, max: 256, decimals: true },
   'limits.databaseGb': { label: 'Espacio de la base de datos', min: 0, max: 100_000, decimals: true },

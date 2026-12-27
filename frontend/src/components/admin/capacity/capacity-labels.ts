@@ -83,22 +83,24 @@ export function resourceAdvice(r: Resource, c: CapacityReport): Advice {
   const watching = r.state === 'WATCH' ? t('Nada por ahora. Te avisaremos si llega al {n} %.', { n: c.thresholds.increasePercent }) : null;
   const p = pct(r.peak?.percent ?? r.percent);
   const d = r.peak ? fmtDateTime(r.peak.at) : '';
+  const serverMb = c.resources.find((x) => x.code === 'MEMORY')?.limit ?? null;
+  const bigger = serverMb !== null && c.next.serverMemoryMb > serverMb;
+  const seePrice = (todo: string) => `${todo} ${t('Mira allí el precio antes de cambiar.')}`;
   switch (r.code) {
     case 'MEMORY': {
       const restarts = !c.restarts ? '' : ` ${c.restarts === 1 ? t('El servidor se reinició solo una vez en los últimos {n} días.', { n: c.thresholds.peakDays }) : t('El servidor se reinició solo {a} veces en los últimos {n} días.', { a: c.restarts, n: c.thresholds.peakDays })}`;
-      const bigger = r.limit !== null && c.next.serverMemoryMb > r.limit;
       return {
         text: `${t('Llegó al {p} el {d}. Ahora está al {a}.', { p, d, a: pct(r.percent) })}${restarts}`,
-        todo: watching ?? (bigger ? t('Pasar el servidor de {a} a {b}. Cuesta {c} al mes.', { a: size(r.limit!), b: size(c.next.serverMemoryMb), c: usd(c.next.serverMonthlyUsd) }) : t('Pasar al siguiente tamaño del servidor en Render.')),
+        todo: watching ?? (bigger ? t('Pasar el servidor de {a} a {b}. Cuesta {c} al mes.', { a: size(r.limit!), b: size(c.next.serverMemoryMb), c: usd(c.next.serverMonthlyUsd) }) : seePrice(t('Pasar al siguiente tamaño del servidor en Render.'))),
         link,
       };
     }
     case 'CPU':
-      return { text: `${t('Llegó al {p} el {d}. Ahora está al {a}.', { p, d, a: pct(r.percent) })} ${t('Con el procesador lleno la tienda va más lenta.')}`, todo: watching ?? t('Pasar a un servidor con más procesador en Render.'), link };
+      return { text: `${t('Llegó al {p} el {d}. Ahora está al {a}.', { p, d, a: pct(r.percent) })} ${t('Con el procesador lleno la tienda va más lenta.')}`, todo: watching ?? (bigger ? `${t('Pasar a un servidor con más procesador en Render.')} ${t('El siguiente, con {b} de memoria, cuesta {c} al mes.', { b: size(c.next.serverMemoryMb), c: usd(c.next.serverMonthlyUsd) })}` : seePrice(t('Pasar a un servidor con más procesador en Render.'))), link };
     case 'DB_CONNECTIONS':
       return r.state === 'FAILING'
         ? { text: t('No quedan conexiones libres: la tienda puede dar errores.'), todo: t('Reiniciar el servidor en Render para liberarlas y, si se repite, pasar a un plan de Supabase con más conexiones.'), link }
-        : { text: t('Llegó al {p} el {d}. Ahora está al {a}.', { p, d, a: pct(r.percent) }), todo: watching ?? t('Pasar a un plan de Supabase con más conexiones.'), link };
+        : { text: t('Llegó al {p} el {d}. Ahora está al {a}.', { p, d, a: pct(r.percent) }), todo: watching ?? seePrice(t('Pasar a un plan de Supabase con más conexiones.')), link };
     case 'EMAILS_DAY':
     case 'EMAILS_MONTH': {
       const day = r.code === 'EMAILS_DAY';
@@ -107,7 +109,7 @@ export function resourceAdvice(r: Resource, c: CapacityReport): Advice {
       return { text: day ? t('El {d} se envió el {p} de los correos permitidos en un día.', { d: fmtDate(r.peak?.at ?? c.checkedAt), p }) : t('Este mes se envió el {p} de los correos permitidos.', { p }), todo: watching ?? upgrade, link };
     }
     default:
-      return { text: t('Se usa el {p} de lo que incluye el plan: {a}.', { p, a: usage(r) }), todo: watching ?? t('Revisar el plan en Supabase: lo que pase de lo incluido se cobra aparte.'), link };
+      return { text: t('Se usa el {p} de lo que incluye el plan: {a}.', { p, a: usage(r) }), todo: watching ?? t('Revisar el plan y el precio en Supabase: lo que pase de lo incluido se cobra aparte.'), link };
   }
 }
 
