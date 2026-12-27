@@ -6156,5 +6156,7 @@
 "Este pago se inició el {b}.": "Ce paiement a été commencé le {b}.",
 "Después pulsa «Iniciar pago» para ver los datos del banco y hacer la transferencia, o inclúyelo en un pago por lote.": "Ensuite, cliquez sur «Commencer le paiement» pour voir les coordonnées bancaires et faire le virement, ou incluez-le dans un versement groupé.",
 "Mientras no inicies el pago, todavía puedes rechazarlo.": "Tant que vous n’avez pas commencé le paiement, vous pouvez encore le refuser.",
-"Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.": "Verrouille le versement et affiche les coordonnées bancaires pour faire le virement. Pour en payer plusieurs ensemble, utilisez Versements groupés."
+"Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.": "Verrouille le versement et affiche les coordonnées bancaires pour faire le virement. Pour en payer plusieurs ensemble, utilisez Versements groupés.",
+"Si una transferencia rechazada sí salió, la tienda cobraría dos veces. Revisa el movimiento en el banco antes de confirmar.": "Si un virement refusé est bien parti, la boutique serait payée deux fois. Vérifiez l’opération à la banque avant de confirmer.",
+"Revisé la cuenta de la empresa: las transferencias rechazadas no salieron o el banco devolvió el dinero.": "J’ai vérifié le compte de l’entreprise : les virements refusés ne sont pas partis ou la banque a rendu l’argent."
 }

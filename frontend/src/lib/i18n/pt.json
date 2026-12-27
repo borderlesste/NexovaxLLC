@@ -6155,5 +6155,7 @@
 "Este pago se inició el {b}.": "Este pagamento foi iniciado em {b}.",
 "Después pulsa «Iniciar pago» para ver los datos del banco y hacer la transferencia, o inclúyelo en un pago por lote.": "Depois clique em «Iniciar pagamento» para ver os dados do banco e fazer a transferência, ou inclua-o em um pagamento em lote.",
 "Mientras no inicies el pago, todavía puedes rechazarlo.": "Enquanto você não iniciar o pagamento, ainda pode recusá-lo.",
-"Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.": "Bloqueia o saque e mostra os dados do banco para fazer a transferência. Para pagar vários juntos, use Pagamentos em lote."
+"Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.": "Bloqueia o saque e mostra os dados do banco para fazer a transferência. Para pagar vários juntos, use Pagamentos em lote.",
+"Si una transferencia rechazada sí salió, la tienda cobraría dos veces. Revisa el movimiento en el banco antes de confirmar.": "Se uma transferência recusada saiu, a loja receberia duas vezes. Verifique a movimentação no banco antes de confirmar.",
+"Revisé la cuenta de la empresa: las transferencias rechazadas no salieron o el banco devolvió el dinero.": "Verifiquei a conta da empresa: as transferências recusadas não saíram ou o banco devolveu o dinheiro."
 }

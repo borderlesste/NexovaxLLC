@@ -3495,5 +3495,7 @@
 "Este pago se inició el {b}.": "This payment was started on {b}.",
 "Después pulsa «Iniciar pago» para ver los datos del banco y hacer la transferencia, o inclúyelo en un pago por lote.": "Then click «Start payment» to see the bank details and make the transfer, or include it in a batch payout.",
 "Mientras no inicies el pago, todavía puedes rechazarlo.": "Until you start the payment, you can still reject it.",
-"Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.": "It locks the payout and shows the bank details to make the transfer. To pay several together, use Batch payouts."
+"Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.": "It locks the payout and shows the bank details to make the transfer. To pay several together, use Batch payouts.",
+"Si una transferencia rechazada sí salió, la tienda cobraría dos veces. Revisa el movimiento en el banco antes de confirmar.": "If a rejected transfer did go out, the store would be paid twice. Check the bank activity before you confirm.",
+"Revisé la cuenta de la empresa: las transferencias rechazadas no salieron o el banco devolvió el dinero.": "I checked the company’s account: the rejected transfers didn’t go out or the bank returned the money."
 }

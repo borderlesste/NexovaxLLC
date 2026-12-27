@@ -6156,5 +6156,7 @@
 "Este pago se inició el {b}.": "Peman sa a te kòmanse {b}.",
 "Después pulsa «Iniciar pago» para ver los datos del banco y hacer la transferencia, o inclúyelo en un pago por lote.": "Apre sa, peze «Kòmanse peman an» pou wè enfòmasyon bank yo epi fè transfè a, oswa mete l nan yon peman an gwoup.",
 "Mientras no inicies el pago, todavía puedes rechazarlo.": "Toutotan ou poko kòmanse peman an, ou ka toujou rejte l.",
-"Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.": "Li bloke retrè a epi li montre enfòmasyon bank yo pou fè transfè a. Pou peye plizyè ansanm, sèvi ak Peman an gwoup."
+"Bloquea el retiro y muestra los datos del banco para hacer la transferencia. Para pagar varios juntos, usa Pagos por lote.": "Li bloke retrè a epi li montre enfòmasyon bank yo pou fè transfè a. Pou peye plizyè ansanm, sèvi ak Peman an gwoup.",
+"Si una transferencia rechazada sí salió, la tienda cobraría dos veces. Revisa el movimiento en el banco antes de confirmar.": "Si yon transfè ki rejte te pati tout bon, boutik la t ap touche de fwa. Verifye mouvman an nan bank lan anvan ou konfime.",
+"Revisé la cuenta de la empresa: las transferencias rechazadas no salieron o el banco devolvió el dinero.": "Mwen verifye kont konpayi a: transfè ki rejte yo pa pati oswa bank lan remèt lajan an."
 }

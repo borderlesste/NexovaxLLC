@@ -626,11 +626,14 @@ export class PayoutBatchesService {
 
   /**
    * The bank confirmed the batch: every payout is marked paid except the ones listed as failed, whose money
-   * goes back to the store's available balance.
+   * goes back to the store's available balance (they are closed; the store can request the money again).
    */
-  async settle(admin: RequestUser, id: string, input: { bankReference?: string; failed?: { payoutId: string; reason: string }[] }) {
+  async settle(admin: RequestUser, id: string, input: { bankReference?: string; failed?: { payoutId: string; reason: string }[]; failedConfirmed?: boolean }) {
     await this.requireReady();
     const failed = new Map((input.failed ?? []).map((f) => [f.payoutId, f.reason.trim()]));
+    // A rejected payout becomes payable again, so a blank reason must never fall through to «paid» nor go unchecked.
+    if ([...failed.values()].some((r) => !r)) throw badRequest('REASON_REQUIRED', 'Escribe el motivo.');
+    if (failed.size && input.failedConfirmed !== true) throw badRequest('NOT_PAID_CONFIRMATION_REQUIRED', 'Confirma que revisaste el banco y que la transferencia no salió o fue devuelta.');
     const done: { payoutId: string; paid: boolean; reason?: string }[] = [];
     let number = '';
     await this.db.tx(async (c) => {
@@ -651,6 +654,8 @@ export class PayoutBatchesService {
         const reason = failed.get(i.payout_id);
         if (reason) {
           await this.db.exec(`select public.fail_payout_processing($1,$2,'BATCH_REJECTED',$3,now())`, [i.payout_id, attempt.id, reason], c);
+          // A failed payout keeps its money set aside: cancelling it is what returns the money to the store.
+          await this.db.exec(`select public.cancel_payout($1,$2,$3,$4,now())`, [i.payout_id, admin.id, reason, corr], c);
           await this.db.exec(`update public.nx_payout_batch_items set status = 'FAILED', active = false, failure_reason = $3, updated_at = now() where batch_id = $1 and payout_id = $2`, [id, i.payout_id, reason], c);
           done.push({ payoutId: i.payout_id, paid: false, reason });
         } else {

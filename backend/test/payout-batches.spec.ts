@@ -128,15 +128,30 @@ describe('PayoutBatchesService', () => {
 
   it('settles: paid except the failed ones, and tells each store', async () => {
     const { svc, calls, mail } = setup({ batchStatus: 'SENT', items: [{ payout_id: 'p1', amount: '10.00' }, { payout_id: 'p2', amount: '20.00' }] });
-    await svc.settle(ADMIN, 'b1', { failed: [{ payoutId: 'p2', reason: 'Cuenta cerrada' }] });
+    await svc.settle(ADMIN, 'b1', { failed: [{ payoutId: 'p2', reason: 'Cuenta cerrada' }], failedConfirmed: true });
     expect(calls.filter((c) => c.sql.includes('confirm_payout_paid')).map((c) => c.params[0])).toEqual(['p1']);
     expect(calls.filter((c) => c.sql.includes('fail_payout_processing')).map((c) => c.params[0])).toEqual(['p2']);
+    // Only the rejected one gives its money back, after being marked as failed.
+    const back = calls.filter((c) => c.sql.includes('cancel_payout'));
+    expect(back.map((c) => [c.params[0], c.params[2]])).toEqual([['p2', 'Cuenta cerrada']]);
+    expect(calls.findIndex((c) => c.sql.includes('cancel_payout'))).toBeGreaterThan(calls.findIndex((c) => c.sql.includes('fail_payout_processing')));
     expect(mail.fire).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives no money back without checking the bank, and never pays a rejected payout with a blank reason', async () => {
+    for (const [input, code] of [
+      [{ failed: [{ payoutId: 'p1', reason: 'Cuenta cerrada' }] }, 'NOT_PAID_CONFIRMATION_REQUIRED'],
+      [{ failed: [{ payoutId: 'p1', reason: '  ' }], failedConfirmed: true }, 'REASON_REQUIRED'],
+    ] as const) {
+      const { svc, calls } = setup({ batchStatus: 'SENT', items: [{ payout_id: 'p1', amount: '10.00' }] });
+      await expect(svc.settle(ADMIN, 'b1', input as any)).rejects.toMatchObject({ code });
+      expect(calls.some((c) => /confirm_payout_paid|fail_payout_processing|cancel_payout/.test(c.sql))).toBe(false);
+    }
   });
 
   it('only settles a sent batch and only payouts of that batch', async () => {
     await expect(setup({ batchStatus: 'OPEN' }).svc.settle(ADMIN, 'b1', {})).rejects.toMatchObject({ code: 'BATCH_NOT_SENT' });
-    await expect(setup({ batchStatus: 'SENT', items: [{ payout_id: 'p1', amount: '1.00' }] }).svc.settle(ADMIN, 'b1', { failed: [{ payoutId: 'p9', reason: 'x' }] })).rejects.toMatchObject({ code: 'PAYOUT_NOT_IN_BATCH' });
+    await expect(setup({ batchStatus: 'SENT', items: [{ payout_id: 'p1', amount: '1.00' }] }).svc.settle(ADMIN, 'b1', { failed: [{ payoutId: 'p9', reason: 'x' }], failedConfirmed: true })).rejects.toMatchObject({ code: 'PAYOUT_NOT_IN_BATCH' });
   });
 });
 

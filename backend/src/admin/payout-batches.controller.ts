@@ -33,6 +33,8 @@ class FailedPayoutDto {
 class SettleBatchDto {
   @IsOptional() @IsCleanText(1, 120) bankReference?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(500) @ValidateNested({ each: true }) @Type(() => FailedPayoutDto) failed?: FailedPayoutDto[];
+  /** Required with rejected payouts: the admin checked with the bank that those transfers didn't go out or came back. */
+  @IsOptional() @IsBoolean() failedConfirmed?: boolean;
 }
 
 /** Batch payouts to the stores (Admin → Finanzas → Pagos por lote). */
