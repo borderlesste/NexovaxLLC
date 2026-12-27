@@ -11,8 +11,8 @@ import { clampPage, clampPageSize } from '../common/paging';
 import { soldOrder } from '../common/sales-sql';
 import { productHasPreorderSql } from '../preorders/preorders.sql';
 import { AFFILIATE_RATE_SQL, FLASH_ENDS_SQL, mapProductCard, mediaUrl, MOST_VIEWED_SQL, PRODUCT_CARD_JOINS, PRODUCT_CARD_SELECT } from './catalog.sql';
-import type { HomeSection, HomeSectionKey } from './home-layout';
-import { HERO_MAX_PRODUCTS, inChosenOrder, normalizeStoreHero } from './hero';
+import type { HomeRotation, HomeSection, HomeSectionKey } from './home-layout';
+import { HERO_MAX_PRODUCTS, inChosenOrder, LandingHero, normalizeStoreHero } from './hero';
 import { publicSellerIdentity, SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
 
 export interface ProductQuery {
@@ -40,7 +40,7 @@ export interface ProductQuery {
   flash?: boolean;
   /** Only products whose store's affiliate program pays a commission on them («Comparte y gana»). */
   affiliate?: boolean;
-  sort?: 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'rating' | 'best_selling' | 'featured' | 'flash_ending' | 'most_viewed' | 'commission';
+  sort?: 'relevance' | 'newest' | 'price_asc' | 'price_desc' | 'rating' | 'best_selling' | 'featured' | 'flash_ending' | 'most_viewed' | 'commission' | 'random';
   page?: number;
   pageSize?: number;
   /** Attribute filters: attribute code -> accepted values (option codes, free text or true/false). */
@@ -103,6 +103,10 @@ const HOME_QUERY_CONCURRENCY = 3;
 /** How long the home page is cached; shorter when a section had to fall back to old data. */
 const HOME_TTL_MS = 30_000;
 const HOME_DEGRADED_TTL_MS = 5_000;
+/** Rotating sections carry this many times the products they show; the web draws from them on every visit. */
+const ROTATION_POOL_FACTOR = 3;
+/** Product sections that change between visits, besides the category and price rows (rankings and countdowns keep their order). */
+const ROTATING: ReadonlySet<HomeSectionKey> = new Set(['new_arrivals', 'featured', 'deals']);
 
 /** Runs at most `max` of the given jobs at a time; the rest wait their turn. */
 function limiter(max: number) {
@@ -197,6 +201,8 @@ export class CatalogService {
         most_viewed: `${MOST_VIEWED_SQL('p')} desc, coalesce(sold.qty,0) desc, p.published_at desc nulls last`,
         // Highest commission first (so the first card carries the best rate), then best sellers.
         commission: `${AFFILIATE_RATE_SQL('p')}::numeric desc nulls last, coalesce(sold.qty,0) desc, p.published_at desc nulls last`,
+        // Any product as likely as any other (home page rotation).
+        random: 'random()',
       }[query.sort ?? 'relevance'] ?? 'p.published_at desc';
 
     // No ?pageSize → the admin's catalog page size (Admin → Configuración → General → Catálogo).
@@ -613,18 +619,33 @@ export class CatalogService {
   }
 
   /**
-   * Products of the landing hero: exactly the ones the admin listed (those still for sale, in the admin's order).
-   * With none listed, or none of them still for sale, the most viewed products with a photo.
+   * Products of the landing hero (only ones with a photo can show in the strip).
+   * - CHOSEN: exactly the ones the admin listed (those still for sale, in the admin's order).
+   * - AUTO, or none of the listed ones still for sale: the newest first, then others drawn at random; `pool` holds
+   *   more than the strip shows, for the web to change them on every visit. Without rotation, just the newest.
    */
-  async landingHeroItems(productIds: string[], run: <T>(f: () => Promise<T>) => Promise<T> = (f) => f()) {
-    if (productIds.length) {
+  async landingHeroItems(
+    hero: Pick<LandingHero, 'productMode' | 'productIds'>,
+    rotation: HomeRotation,
+    run: <T>(f: () => Promise<T>) => Promise<T> = (f) => f(),
+  ): Promise<{ items: any[]; pool?: any[] }> {
+    const { productIds } = hero;
+    if (hero.productMode === 'CHOSEN' && productIds.length) {
       const chosen = await run(() => this.listProducts({ ids: productIds, pageSize: HERO_MAX_PRODUCTS }))
         .then((r) => inChosenOrder(productIds, r.items), () => []);
-      if (chosen.length) return chosen;
+      if (chosen.length) return { items: chosen };
     }
-    // Extra rows: products without a photo can't show in the strip and are skipped.
-    return run(() => this.listProducts({ sort: 'most_viewed', pageSize: HERO_MAX_PRODUCTS * 2 }))
-      .then((r) => r.items.filter((p: { imageUrl?: string | null }) => p.imageUrl).slice(0, HERO_MAX_PRODUCTS), () => []);
+    const withPhoto = (q: ProductQuery) =>
+      run(() => this.listProducts({ ...q, inStock: true })).then((r) => r.items.filter((p) => p.imageUrl), () => []);
+    // Extra rows, for the ones without a photo.
+    const newest = await withPhoto({ sort: 'newest', pageSize: HERO_MAX_PRODUCTS * 2 });
+    if (!rotation.enabled) return { items: newest.slice(0, HERO_MAX_PRODUCTS) };
+    const head = newest.slice(0, rotation.newest);
+    const ids = new Set(head.map((p) => p.id));
+    const others = (await withPhoto({ sort: 'random', pageSize: HERO_MAX_PRODUCTS * ROTATION_POOL_FACTOR })).filter((p) => !ids.has(p.id));
+    // The random draw failed or came back short: the next newest fill the strip.
+    const pool = [...new Map([...head, ...others, ...newest].map((p) => [p.id, p])).values()].slice(0, HERO_MAX_PRODUCTS * ROTATION_POOL_FACTOR);
+    return { items: pool.slice(0, HERO_MAX_PRODUCTS), pool };
   }
 
   private async buildHome(onDegraded: () => void = () => {}) {
@@ -639,17 +660,24 @@ export class CatalogService {
     const on = layout.sections.filter((s) => s.enabled);
     // Sections that may skip products shown above them: fetch more, so they still fill up.
     const extra = (limit: number) => (layout.avoidRepeats ? Math.min(60, limit * 2) : limit);
+    // Rotating sections fetch a larger group of products, drawn at random from everything that fits the section, and
+    // send it whole (`pool`): the page is cached, so what changes on every visit is picked by the web.
+    const rotate = layout.rotation.enabled;
+    const wide = (limit: number) => (rotate ? Math.min(60, limit * ROTATION_POOL_FACTOR) : extra(limit));
+    const mixed = (limit: number): ProductQuery =>
+      rotate ? { sort: 'random', inStock: true, pageSize: wide(limit) } : { sort: 'relevance', pageSize: limit };
     const list = (q: ProductQuery) => run(() => this.listProducts(q)).then((r) => r.items);
     const fetchers: Partial<Record<HomeSectionKey, (s: HomeSection) => Promise<unknown>>> = {
       flash_deals: (s) => list({ flash: true, sort: 'flash_ending', pageSize: extra(s.limit) }),
       best_sellers: (s) => list({ soldDays: s.days || 30, sort: 'relevance', pageSize: extra(s.limit) }),
       featured: async (s) => {
         if (!featuredOn) return [];
-        const curated = await list({ featured: true, sort: 'featured', pageSize: extra(s.limit) });
-        return curated.length ? curated : popular.items;
+        const curated = await list({ featured: true, sort: 'featured', pageSize: wide(s.limit) });
+        if (curated.length) return curated;
+        return rotate ? list(mixed(s.limit)) : popular.items;
       },
-      new_arrivals: (s) => list({ sort: 'newest', publishedDays: s.days || undefined, pageSize: extra(s.limit) }),
-      deals: (s) => list({ onSale: true, sort: 'relevance', pageSize: extra(s.limit) }),
+      new_arrivals: (s) => list({ sort: 'newest', publishedDays: s.days || undefined, pageSize: wide(s.limit) }),
+      deals: (s) => list({ onSale: true, ...(rotate ? mixed(s.limit) : { sort: 'relevance', pageSize: extra(s.limit) }) }),
       preorders: (s) => list({ preorder: true, sort: 'newest', pageSize: extra(s.limit) }),
       category_rows: async (s) => {
         const pool = categories.filter((c) => c.productCount > 0);
@@ -662,14 +690,14 @@ export class CatalogService {
         const rows = await Promise.all(
           picked.slice(0, s.rows ?? 4).map(async (c: any) => ({
             category: { id: c.id, slug: c.slug, name: c.name },
-            items: await list({ category: c.slug, sort: 'relevance', pageSize: s.limit }),
+            items: await list({ category: c.slug, ...mixed(s.limit) }),
           })),
         );
         return rows.filter((r) => r.items.length);
       },
       price_ranges: async (s) => {
         const ranges = await Promise.all(
-          (s.thresholds ?? []).map(async (max) => ({ max, items: await list({ maxPrice: max, sort: 'relevance', pageSize: s.limit }) })),
+          (s.thresholds ?? []).map(async (max) => ({ max, items: await list({ maxPrice: max, ...mixed(s.limit) }) })),
         );
         return ranges.filter((r) => r.items.length);
       },
@@ -682,7 +710,7 @@ export class CatalogService {
       on.map((s) => {
         const fetch = fetchers[s.key];
         if (!fetch) return Promise.resolve(null);
-        const id = `${layout.avoidRepeats}|${featuredOn}|${JSON.stringify(s)}`;
+        const id = `${layout.avoidRepeats}|${rotate}|${featuredOn}|${JSON.stringify(s)}`;
         return fetch(s).then(
           (v) => (lastGood.set(id, v), v),
           (e) => {
@@ -705,8 +733,10 @@ export class CatalogService {
     const sections = on.map((s, i) => {
       const data: any = loaded[i];
       const base = { key: s.key, title: s.title, titleEn: s.titleEn, titleFr: s.titleFr, titleHt: s.titleHt, titlePt: s.titlePt, limit: s.limit };
-      if (s.key === 'category_rows') return { ...base, rows: data };
-      if (s.key === 'price_ranges') return { ...base, ranges: data };
+      // `items`: what a web build without rotation shows. `pool`: what this one draws from on each visit.
+      const pooled = (rows: any[]) => (rotate ? rows.map((r) => ({ ...r, items: r.items.slice(0, s.limit), pool: r.items })) : rows);
+      if (s.key === 'category_rows') return { ...base, rows: pooled(data) };
+      if (s.key === 'price_ranges') return { ...base, ranges: pooled(data) };
       if (s.key === 'top_stores') return { ...base, stores: data };
       if (!Array.isArray(data)) return base; // rendered by the web (categories, recommended, recently viewed, banners)
       let items = data as any[];
@@ -719,13 +749,17 @@ export class CatalogService {
       return {
         ...base,
         items,
+        // Every product section sends its pool: what the ones above draw decides what the ones below may skip.
+        ...(rotate ? { pool: data, rotates: ROTATING.has(s.key) } : {}),
         ...(s.key === 'best_sellers' ? { days: s.days || 30 } : {}),
       };
     });
     const pick = (k: HomeSectionKey) => (sections.find((x) => x.key === k) as any)?.items ?? [];
-    const { productIds, ...heroText } = layout.hero;
+    const { productIds, productMode, ...heroText } = layout.hero;
+    const heroProducts = layout.hero.enabled ? await this.landingHeroItems({ productIds, productMode }, layout.rotation, run) : { items: [] };
     return {
-      hero: { ...heroText, items: layout.hero.enabled ? await this.landingHeroItems(productIds, run) : [] },
+      hero: { ...heroText, ...heroProducts },
+      rotation: { ...layout.rotation, avoidRepeats: layout.avoidRepeats },
       categories: categories.map((c) => ({ id: c.id, name: c.name, slug: c.slug, productCount: c.productCount })),
       sections,
       // Kept for the hero preview and for older web builds.

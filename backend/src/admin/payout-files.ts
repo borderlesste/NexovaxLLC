@@ -323,7 +323,7 @@ export type ExcludedCode =
   | 'IBAN_INVALID' | 'IBAN_REQUIRED' | 'IBAN_COUNTRY_MISMATCH' | 'BIC_MISSING' | 'BIC_INVALID' | 'BIC_COUNTRY_MISMATCH' | 'DESTINATION_MISSING'
   | 'DESTINATION_INVALID' | 'HOLDER_NOT_LATIN' | 'NACHA_COUNTRY_NOT_US' | 'TEXT_FORMULA'
   // Checked by the service when the files are issued (state may have changed since the batch was built).
-  | 'PAYOUT_NOT_APPROVED' | 'ACCOUNT_NOT_ACTIVE' | 'ACCOUNT_NOT_VERIFIED';
+  | 'PAYOUT_NOT_APPROVED' | 'ACCOUNT_NOT_ACTIVE' | 'ACCOUNT_NOT_VERIFIED' | 'STORE_DISPUTE';
 
 export type Excluded = { payoutId: string; number: string; seller: string; amount: string; country: string | null; format: CountryFormat; reason: ExcludedCode };
 export type FileGroupError = { format: FileFormat; country: string | null; code: 'NACHA_SETUP_INCOMPLETE' | 'PAIN001_SETUP_INCOMPLETE'; missing: string[]; payouts: number };
@@ -376,6 +376,17 @@ export function missingSetup(format: FileFormat, s: PayoutFileSettings, currency
     }
   }
   return out;
+}
+
+/**
+ * What stops any file from being made for this payout, whatever its bank details say: no format for its country or
+ * method, or our own company data missing. Null when a file can be made. A batch with it could never be downloaded.
+ */
+export function fileBlocker(row: Pick<PayoutFileRow, 'method' | 'country'>, currency: string, s: PayoutFileSettings): { reason: 'NO_FILE_FORMAT' | 'FILE_SETUP_MISSING'; format: CountryFormat; missing: string[] } | null {
+  const format = formatFor(row, s);
+  if (format === 'NONE') return { reason: 'NO_FILE_FORMAT', format, missing: [] };
+  const missing = missingSetup(format, s, currency);
+  return missing.length ? { reason: 'FILE_SETUP_MISSING', format, missing } : null;
 }
 
 const FORMULA = /^[=+\-@\t\r]/;

@@ -12,7 +12,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
-import { BATCH_STATUS, methodLabel, SKIP_REASON } from '@/components/admin/payout-batch-labels';
+import { BATCH_STATUS, methodLabel, SETUP_FIELD, SKIP_REASON } from '@/components/admin/payout-batch-labels';
 
 /**
  * Admin → Finanzas → Pagos por lote: how the payouts ready to pay would be cut (count and amount limits from
@@ -49,7 +49,7 @@ export default function AdminPayoutBatchesPage() {
       ) : (
         <div className="grid gap-5">
           <Card>
-            <CardHeader icon={<Layers />} title={t('Listos para pagar')} subtitle={`${limits} ${t('Los límites se cambian en Configuración → Comisiones.')}`}
+            <CardHeader icon={<Layers />} title={t('Listos para pagar')} subtitle={`${limits} ${t('Los límites se cambian en Pagos por lote.')}`}
               action={<Button size="sm" onClick={build} loading={busy} disabled={!p.settings.enabled || !p.batches.length}><Plus /> {t('Crear {n} lotes', { n: p.batches.length })}</Button>} />
             {!p.settings.enabled && <p className="px-5 pb-3 text-sm text-amber-700">{t('Los pagos por lote están desactivados en Configuración.')}</p>}
             {p.batches.length ? (
@@ -68,8 +68,14 @@ export default function AdminPayoutBatchesPage() {
               <div className="border-t border-line px-5 py-4">
                 <p className="mb-2 text-xs font-semibold text-muted">{t('Quedan fuera ({n})', { n: p.skipped.length })}</p>
                 <ul className="grid gap-1 text-sm">{p.skipped.map((s: any) => (
-                  <li key={s.id} className="flex flex-wrap justify-between gap-2"><span>{s.number} · {s.seller.name} · {money(s.amount, s.currency)}</span><span className="text-amber-700">{t(SKIP_REASON[s.reason] ?? s.reason)}</span></li>
+                  <li key={s.id} className="flex flex-wrap justify-between gap-2"><span>{s.number} · {s.seller.name} · {money(s.amount, s.currency)}</span><span className="text-amber-700">{t(SKIP_REASON[s.reason] ?? s.reason)}</span>
+                    {s.missing?.length > 0 && <span className="w-full text-xs text-muted">{t('Falta: {a}', { a: s.missing.map((k: string) => t(SETUP_FIELD[k] ?? k)).join(', ') })}</span>}</li>
                 ))}</ul>
+                {p.skipped.some((s: any) => s.reason === 'FILE_SETUP_MISSING' || s.reason === 'NO_FILE_FORMAT') && (
+                  <p className="mt-3 text-sm text-muted">{t('Sin esos datos no se puede hacer el archivo del banco.')}{' '}
+                    <Link href="/admin/pagos-lote" className="font-semibold text-brand-700 hover:underline">{t('Completar los datos')}</Link>{' · '}
+                    <Link href="/admin/solicitudes?stage=all" className="font-semibold text-brand-700 hover:underline">{t('Pagarlos uno por uno')}</Link></p>
+                )}
               </div>
             )}
           </Card>

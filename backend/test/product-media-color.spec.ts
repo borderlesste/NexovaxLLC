@@ -18,6 +18,7 @@ function fixture() {
       return { id: 'variant' };
     }),
     many: jest.fn(async (sql: string) => {
+      if (sql.includes('from public.inventory_locations')) return [{ id: 'main', priority: 10, label: 'Almacén principal', main: true }];
       if (sql.includes('not (id = any($2::uuid[]))')) return [{ id: 'red-39' }];
       return [];
     }),

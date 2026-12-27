@@ -11,8 +11,10 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, Checkbox, Dialog, Empty, Pagination, Spinner } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { t } from '@/lib/i18n';
 import { AccountDeletions } from '@/components/admin/account-deletions';
+import { ReasonDialog } from '@/components/admin/reason-dialog';
 import { useAuth } from '@/lib/auth';
 
 const ROLES: [string, string][] = [['CUSTOMER', 'Comprador'], ['SELLER', 'Vendedor'], ['SUPPORT', 'Soporte'], ['MODERATOR', 'Moderador'], ['ADMIN', 'Administrador'], ['SUPER_ADMIN', 'Super admin']];
@@ -44,6 +46,8 @@ export default function UsersPage() {
   const [role, setRole] = useState('');
   const [page, setPage] = useState(1);
   const [edit, setEdit] = useState<any>(null);
+  // Role or status change waiting for confirmation (its dialog replaces the account's while it is open).
+  const [ask, setAsk] = useState<{ role: string; grant: boolean } | { status: 'ACTIVE' | 'SUSPENDED' } | null>(null);
   const [busy, setBusy] = useState(false);
   const { me } = useAuth();
   const iAmSuper = !!me?.roles.includes('SUPER_ADMIN');
@@ -53,23 +57,26 @@ export default function UsersPage() {
   const statusLocked = busy || !edit || edit.id === me?.id || (!iAmSuper && editIsAdmin) || !['ACTIVE', 'SUSPENDED'].includes(edit.status);
   const q = useQuery({ queryKey: ['admin-users', search, role, page], queryFn: () => get(`/admin/users?search=${encodeURIComponent(search)}&role=${role}&page=${page}`) });
   const toggle = async (r: string, grant: boolean) => {
-    if (roleLocked(r)) return;
+    if (roleLocked(r)) return false;
     setBusy(true);
     try {
       await post(`/admin/users/${edit.id}/roles`, { role: r, grant });
       setEdit({ ...edit, roles: grant ? [...edit.roles, r] : edit.roles.filter((x: string) => x !== r) });
       qc.invalidateQueries({ queryKey: ['admin-users'] });
-    } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
+      toast.success(t('Roles actualizados.'));
+      return true;
+    } catch (e) { toast.error(errorMessage(e)); return false; } finally { setBusy(false); }
   };
-  const setStatus = async (status: string) => {
-    if (statusLocked) return;
+  const setStatus = async (status: 'ACTIVE' | 'SUSPENDED', reason: string) => {
+    if (statusLocked) return false;
     setBusy(true);
     try {
-      await post(`/admin/users/${edit.id}/status`, { status });
+      await post(`/admin/users/${edit.id}/status`, { status, reason: reason || undefined });
       setEdit({ ...edit, status });
       qc.invalidateQueries({ queryKey: ['admin-users'] });
       toast.success(status === 'SUSPENDED' ? t('Cuenta suspendida: se cerró su acceso y no podrá iniciar sesión.') : t('Cuenta reactivada.'));
-    } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(false); }
+      return true;
+    } catch (e) { toast.error(errorMessage(e)); return false; } finally { setBusy(false); }
   };
   return (
     <>
@@ -80,7 +87,7 @@ export default function UsersPage() {
           <Input icon={<Search />} placeholder={t('Buscar por nombre o correo...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" />
           <Select value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }} className="w-48"><option value="">{t('Rol: Todos')}</option>{ROLES.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</Select>
         </div>
-        {q.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : !q.data?.items.length ? <Empty title={t('Sin usuarios')} /> : (
+        {q.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.items.length ? <Empty title={t('Sin usuarios')} /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Usuario')}</th><th>{t('Roles')}</th><th>{t('Pedidos')}</th><th>{t('Registro')}</th><th>{t('Último acceso')}</th><th>{t('Estado')}</th><th /></tr></thead>
@@ -95,19 +102,33 @@ export default function UsersPage() {
           </div>
         )}
       </Card>
-      {edit && (
+      {edit && !ask && (
         <Dialog open onOpenChange={(o) => !o && setEdit(null)} title={edit.name} description={edit.email}>
           <p className="mb-2 flex items-center gap-2 font-bold"><Shield className="size-4 text-brand-600" /> {t('Roles y permisos')}</p>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{ROLES.map(([v, l]) => (
             <div key={v} className={roleLocked(v) && !busy ? 'opacity-60' : undefined} title={roleLocked(v) && !busy ? t('Solo un super administrador puede cambiar este rol.') : undefined}>
-              <Checkbox checked={edit.roles.includes(v)} disabled={roleLocked(v)} onChange={(g) => toggle(v, g)} label={t(l)} />
+              <Checkbox checked={edit.roles.includes(v)} disabled={roleLocked(v)} onChange={(g) => setAsk({ role: v, grant: g })} label={t(l)} />
               <p className="ml-6 text-xs text-muted">{t(ROLE_HINTS[v])}</p>
             </div>
           ))}</div>
           <div className="mt-5 flex items-center justify-between gap-3 border-t border-line pt-4"><span className="text-sm">{t('Estado de la cuenta:')}{' '}<AccountStatus status={edit.status} /></span>
-            {edit.status === 'SUSPENDED' ? <Button size="sm" disabled={statusLocked} onClick={() => setStatus('ACTIVE')}>{t('Reactivar')}</Button> : <Button size="sm" variant="danger" disabled={statusLocked} onClick={() => setStatus('SUSPENDED')}>{t('Suspender cuenta')}</Button>}</div>
+            {edit.status === 'SUSPENDED' ? <Button size="sm" disabled={statusLocked} onClick={() => setAsk({ status: 'ACTIVE' })}>{t('Reactivar')}</Button> : <Button size="sm" variant="danger" disabled={statusLocked} onClick={() => setAsk({ status: 'SUSPENDED' })}>{t('Suspender cuenta')}</Button>}</div>
           <p className="mt-2 text-xs text-muted">{t('Suspender cierra sus sesiones, impide iniciar sesión y bloquea compras, ventas y el panel. Su tienda, si tiene una, se suspende aparte en Vendedores.')}</p>
         </Dialog>
+      )}
+      {edit && ask && 'role' in ask && (
+        <ReasonDialog reason="none" danger={!ask.grant || ask.role === 'ADMIN' || ask.role === 'SUPER_ADMIN'} description={`${edit.name} · ${edit.email}`}
+          title={t(ask.grant ? '¿Dar el rol {r}?' : '¿Quitar el rol {r}?', { r: t(ROLES.find(([v]) => v === ask.role)?.[1] ?? ask.role) })} confirmLabel={t('Confirmar')}
+          onClose={() => setAsk(null)} onConfirm={() => toggle(ask.role, ask.grant)}>
+          <p className="text-sm text-muted">{t(ROLE_HINTS[ask.role])}</p>
+        </ReasonDialog>
+      )}
+      {edit && ask && 'status' in ask && (
+        <ReasonDialog reason={ask.status === 'SUSPENDED' ? 'required' : 'optional'} danger={ask.status === 'SUSPENDED'} description={`${edit.name} · ${edit.email}`}
+          title={ask.status === 'SUSPENDED' ? t('Suspender cuenta') : t('Reactivar cuenta')} confirmLabel={ask.status === 'SUSPENDED' ? t('Suspender cuenta') : t('Reactivar')}
+          onClose={() => setAsk(null)} onConfirm={(reason) => setStatus(ask.status, reason)}>
+          <p className="mb-3 text-sm text-muted">{t('El motivo queda registrado en la auditoría.')}</p>
+        </ReasonDialog>
       )}
     </>
   );

@@ -4,12 +4,13 @@ import { DbService } from '../db/db.service';
 import { SettingsService } from '../settings/settings.service';
 import { StripeService, fromStripeAmount } from './stripe.service';
 import { PaypalService } from './paypal.service';
-import { fromMinor, toMinor } from '../common/money';
+import { MoncashService } from './moncash.service';
+import { applyRate, fromMinor, toMinor } from '../common/money';
 
 /** Longest wait between two lookups of the same charge, whatever the attempt number. */
 const MAX_DELAY_MINUTES = 24 * 60;
 
-type ChargeRow = { payment_id: string; charge_id: string; provider: 'STRIPE' | 'PAYPAL'; external_charge_id: string; currency: string; attempts: number };
+type ChargeRow = { payment_id: string; charge_id: string; provider: 'STRIPE' | 'PAYPAL' | 'MONCASH'; external_charge_id: string; amount: string; paid_at: Date; currency: string; attempts: number };
 type Evidence = { id: string; gross: string; fee: string; net: string; currency: string; status: string | null; availableAt: Date | null; createdAt: Date | null; details: unknown[]; exchangeRate?: number | null };
 /** What a provider lookup found: the evidence to book, a reason to look again later, or a reason a person must look. */
 type Lookup = { ev: Evidence } | { wait: string } | { review: string };
@@ -21,7 +22,7 @@ export function nextDelayMinutes(retryMinutes: number, attempts: number) {
 }
 
 /**
- * Books what Stripe and PayPal really charged for each captured payment.
+ * Books what Stripe, PayPal and MonCash really charged for each captured payment.
  *
  * The fee is only known once the provider settles the charge (Stripe's balance transaction,
  * PayPal's seller_receivable_breakdown), so a scheduled job looks up captured charges, stores the
@@ -29,6 +30,8 @@ export function nextDelayMinutes(retryMinutes: number, attempts: number) {
  * and the reconciliation record) and posts it to the ledger as DEBIT PROCESSOR_FEE_EXPENSE /
  * CREDIT PROCESSOR_CLEARING. Both database functions are idempotent, so a retried run never books
  * a fee twice, and evidence stored earlier without its ledger entry is posted on the next pass.
+ *
+ * MonCash does not tell its commission: it is the percentage of the merchant contract (setting `payments.moncash`).
  *
  * Each charge's progress lives in `processor_fee_sync`: a charge that isn't settled yet or whose
  * lookup failed is retried later with a growing delay, so it never takes the place of the others in
@@ -44,6 +47,7 @@ export class ProcessorFeesService {
     private readonly stripe: StripeService,
     private readonly paypal: PaypalService,
     private readonly settings: SettingsService,
+    private readonly moncash: MoncashService,
   ) {}
 
   async syncPending(): Promise<ProcessorFeeSyncResult> {
@@ -51,12 +55,14 @@ export class ProcessorFeesService {
     const envs: string[] = [];
     if (this.stripe.enabled) envs.push(`STRIPE:${this.stripe.environment}`);
     if (this.paypal.enabled) envs.push(`PAYPAL:${this.paypal.environment}`);
+    const moncashFee = this.moncash.enabled ? (await this.settings.get('payments.moncash'))?.feePercent ?? null : null;
+    if (moncashFee !== null) envs.push(`MONCASH:${this.moncash.environment}`);
     if (!envs.length) return out;
     const sc = await this.settings.get('security.controls');
     // Only charges of the environment the current keys can read (a live key can't see test charges),
     // never tried first, then the ones whose retry is due: a charge that keeps waiting can't starve the rest.
     const rows = await this.db.many<ChargeRow>(
-      `select c.payment_id, c.id as charge_id, c.provider_code as provider, c.external_charge_id, p.currency_code as currency,
+      `select c.payment_id, c.id as charge_id, c.provider_code as provider, c.external_charge_id, p.expected_amount::text as amount, p.paid_at, p.currency_code as currency,
               coalesce(s.attempts, 0) as attempts
          from public.payment_charges c join public.payments p on p.id = c.payment_id
          left join public.processor_fee_sync s on s.payment_charge_id = c.id
@@ -70,7 +76,8 @@ export class ProcessorFeesService {
     for (const r of rows) {
       let found: Lookup;
       try {
-        found = r.provider === 'STRIPE' ? await this.stripeEvidence(r.external_charge_id) : await this.paypalEvidence(r.external_charge_id);
+        found = r.provider === 'STRIPE' ? await this.stripeEvidence(r.external_charge_id)
+          : r.provider === 'MONCASH' ? this.moncashEvidence(r, moncashFee!) : await this.paypalEvidence(r.external_charge_id);
       } catch (e: any) {
         found = { wait: `ERROR: ${String(e?.message ?? e).slice(0, 300)}` };
         out.failed++;
@@ -169,6 +176,18 @@ export class ProcessorFeesService {
         createdAt: bt.created ? new Date(bt.created * 1000) : null,
         details: (bt.fee_details ?? []).map((f: any) => ({ type: f.type, amount: fromStripeAmount(f.amount, String(f.currency).toUpperCase()), description: f.description ?? null })),
         exchangeRate: bt.exchange_rate ?? null,
+      },
+    };
+  }
+
+  /** MonCash: the percentage of the contract on what was charged, in the marketplace currency. */
+  private moncashEvidence(r: ChargeRow, feePercent: number): Lookup {
+    const gross = toMinor(r.amount);
+    const fee = applyRate(gross, (feePercent / 100).toFixed(4));
+    return {
+      ev: {
+        id: `moncash:${r.external_charge_id}`, gross: fromMinor(gross), fee: fromMinor(fee), net: fromMinor(gross - fee), currency: r.currency,
+        status: null, availableAt: null, createdAt: r.paid_at, details: [{ type: 'moncash_fee', amount: fromMinor(fee), description: `${feePercent} %` }],
       },
     };
   }

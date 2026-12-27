@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Avatar, Empty, Pagination, Segmented, Spinner } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { t } from '@/lib/i18n';
 import { useAuth } from '@/lib/auth';
 import { Stars, fmtMinutes } from '@/components/support/support-rating';
@@ -53,7 +54,7 @@ export default function ReportsAdminPage() {
       <PageHeader crumbs={[{ label: t('Panel') }, { label: t('Soporte') }, { label: t('Reportes y problemas') }]} title={t('Seguimiento de problemas reportados')} description={t('Revisa, asigna y resuelve las incidencias notificadas por usuarios de la plataforma.')} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label={t('Total de reportes')} value={c?.total ?? '—'} icon={<FileText />} hint={t('Reportes registrados')} />
-        <StatCard label={t('Pendientes')} value={c?.pending ?? '—'} icon={<Clock />} tone="amber" hint={t('{a} de prioridad crítica', { a: c?.critical ?? 0 })} />
+        <StatCard label={t('Pendientes')} value={c?.pending ?? '—'} icon={<Clock />} tone="amber" hint={c && t('{a} de prioridad crítica', { a: c.critical ?? 0 })} />
         <StatCard label={t('En proceso')} value={c?.in_progress ?? '—'} icon={<RotateCcw />} hint={t('Asignados al equipo')} />
         <StatCard label={t('Resueltos')} value={c?.resolved ?? '—'} icon={<Check />} tone="green" hint={t('Casos finalizados')} />
       </div>
@@ -62,7 +63,7 @@ export default function ReportsAdminPage() {
           <span className="flex items-center gap-2 text-lg font-bold"><BarChart3 className="size-5 text-brand-600" /> {t('Rendimiento del equipo (30 días)')}</span>
           <ChevronDown className={cn('size-5 text-muted transition', showStats && 'rotate-180')} />
         </button>
-        {showStats && (stats.isLoading ? <div className="grid place-items-center pb-6"><Spinner /></div> : stats.data && (
+        {showStats && (stats.isLoading ? <div className="grid place-items-center pb-6"><Spinner /></div> : queryFailed(stats) ? <QueryError q={stats} /> : stats.data && (
           <div className="overflow-x-auto border-t border-line">
             <p className="px-5 pt-3 text-xs text-muted">{t('Los tiempos no cuentan las horas en que el reporte esperaba la respuesta del usuario.')}</p>
             <table className="w-full min-w-[640px] text-sm">
@@ -86,7 +87,7 @@ export default function ReportsAdminPage() {
           <Segmented className="px-3" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[{ value: '', label: t('Todos'), count: c?.total }, { value: 'OPEN', label: t('Pendientes'), count: c?.pending }, { value: 'IN_PROGRESS_ALL', label: t('En proceso'), count: c?.in_progress }, { value: 'DONE', label: t('Resueltos'), count: c?.resolved }]} />
           <div className="flex flex-wrap gap-3 p-4">
             <Input icon={<Search />} placeholder={t('Buscar por ID, asunto o usuario...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-xs" />
-            <Select value={priority} onChange={(e) => setPriority(e.target.value)} className="w-40"><option value="">{t('Prioridad: Todas')}</option><option value="CRITICAL">{t('Crítica')}</option><option value="HIGH">{t('Alta')}</option><option value="NORMAL">{t('Media')}</option><option value="LOW">{t('Baja')}</option></Select>
+            <Select value={priority} onChange={(e) => { setPriority(e.target.value); setPage(1); }} className="w-40"><option value="">{t('Prioridad: Todas')}</option><option value="CRITICAL">{t('Crítica')}</option><option value="HIGH">{t('Alta')}</option><option value="NORMAL">{t('Media')}</option><option value="LOW">{t('Baja')}</option></Select>
             <Select value={platform} onChange={(e) => { setPlatform(e.target.value); setPage(1); }} className="w-44" data-platform-filter><option value="">{t('Plataforma: Todas')}</option><option value="WEB">{t('Computadora')}</option><option value="MOBILE">{t('Celular o tablet')}</option><option value="OTHER">{t('Otro')}</option></Select>
             <Select value={assignee} onChange={(e) => { setAssignee(e.target.value); setPage(1); }} className="w-48" data-assignee-filter>
               <option value="">{t('Responsable: Todos')}</option>
@@ -94,9 +95,9 @@ export default function ReportsAdminPage() {
               <option value="none">{t('Sin asignar ({n})', { n: c?.unassigned ?? 0 })}</option>
               {agents.data?.filter((a) => a.id !== me?.id).map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
             </Select>
-            <Select value={category} onChange={(e) => setCategory(e.target.value)} className="w-48"><option value="">{t('Tipo: Todos')}</option>{cats.data?.categories.map((x: any) => <option key={x.code} value={x.code}>{t(x.name)}</option>)}</Select>
+            <Select value={category} onChange={(e) => { setCategory(e.target.value); setPage(1); }} className="w-48"><option value="">{t('Tipo: Todos')}</option>{cats.data?.categories.map((x: any) => <option key={x.code} value={x.code}>{t(x.name)}</option>)}</Select>
           </div>
-          {list.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : !list.data?.items.length ? <Empty title={t('No hay reportes')} /> : (
+          {list.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : queryFailed(list) ? <QueryError q={list} /> : !list.data?.items.length ? <Empty title={t('No hay reportes')} /> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-sm">
                 <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('ID')}</th><th>{t('Asunto')}</th><th>{t('Usuario')}</th><th>{t('Prioridad')}</th><th>{t('Estado')}</th><th>{t('Responsable')}</th><th>{t('Última act.')}</th></tr></thead>
@@ -116,7 +117,7 @@ export default function ReportsAdminPage() {
           )}
         </Card>
         <Card className="h-fit 2xl:sticky 2xl:top-24">
-          {!sel ? <Empty title={t('Selecciona un reporte')} /> : !d ? <div className="grid place-items-center py-16"><Spinner /></div> : (
+          {!sel ? <Empty title={t('Selecciona un reporte')} /> : queryFailed(tk) ? <QueryError q={tk} /> : !d ? <div className="grid place-items-center py-16"><Spinner /></div> : (
             <div>
               <div className="border-b border-line p-5">
                 <div className="flex items-center justify-between"><p className="text-sm font-bold text-brand-700">{t('REPORTE #')}{d.code}</p><StatusBadge status={d.status} label={d.statusLabel} /></div>

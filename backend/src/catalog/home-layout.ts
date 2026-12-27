@@ -9,11 +9,11 @@ import { defaultLandingHero, LandingHero, normalizeLandingHero } from './hero';
 export const HOME_SECTION_KEYS = [
   'search',
   'categories',
+  'new_arrivals',
   'recommended',
   'flash_deals',
   'best_sellers',
   'featured',
-  'new_arrivals',
   'recently_viewed',
   'deals',
   'category_rows',
@@ -55,11 +55,22 @@ export interface HomeSection {
   thresholds?: number[];
 }
 
+/** The products of the home page change between visits (see frontend/src/lib/home-rotation.ts). */
+export interface HomeRotation {
+  /** Off: every section shows the first products of its own order, the same ones on every visit. */
+  enabled: boolean;
+  /** How many of the newest products always open the hero strip and «Novedades»; the places after them rotate. */
+  newest: number;
+}
+export const HOME_ROTATION_NEWEST = [0, 12] as const;
+export const DEFAULT_HOME_ROTATION: HomeRotation = { enabled: true, newest: 6 };
+
 export interface HomeLayout {
   /** The landing hero at the top of the page (texts and the products sliding behind them). */
   hero: LandingHero;
   /** Skip a product in a section when a section above already shows it (as long as the section keeps enough). */
   avoidRepeats: boolean;
+  rotation: HomeRotation;
   sections: HomeSection[];
 }
 
@@ -98,6 +109,7 @@ export function defaultHomeLayout(): HomeLayout {
   return {
     hero: defaultLandingHero(),
     avoidRepeats: true,
+    rotation: { ...DEFAULT_HOME_ROTATION },
     sections: HOME_SECTION_KEYS.map((key) => ({ key, enabled: !OFF_BY_DEFAULT.has(key), title: '', limit: LIMITS[key][0], ...structuredClone(EXTRA[key] ?? {}) })),
   };
 }
@@ -154,6 +166,22 @@ export function normalizeHomeLayout(raw: unknown): HomeLayout {
     sections.splice(at >= 0 ? at : 0, 0, base.sections.find((s) => s.key === 'search')!);
     seen.add('search');
   }
+  // Layouts saved before the rotation existed: the newest products move up, right above the first product section
+  // (decision 2026-12-23). Once the admin saves with the rotation in the layout, their order is kept as is.
+  const rot = r.rotation && typeof r.rotation === 'object' ? (r.rotation as Partial<HomeRotation>) : null;
+  if (sections.length && !rot) {
+    const from = sections.findIndex((s) => s.key === 'new_arrivals');
+    const to = sections.findIndex((s) => !['search', 'categories'].includes(s.key));
+    if (from > to) sections.splice(to, 0, ...sections.splice(from, 1));
+  }
   for (const s of base.sections) if (!seen.has(s.key)) sections.push(s);
-  return { hero: normalizeLandingHero(r.hero), avoidRepeats: r.avoidRepeats !== false, sections };
+  return {
+    hero: normalizeLandingHero(r.hero),
+    avoidRepeats: r.avoidRepeats !== false,
+    rotation: {
+      enabled: rot?.enabled !== false,
+      newest: int(rot?.newest ?? DEFAULT_HOME_ROTATION.newest, DEFAULT_HOME_ROTATION.newest, ...HOME_ROTATION_NEWEST),
+    },
+    sections,
+  };
 }

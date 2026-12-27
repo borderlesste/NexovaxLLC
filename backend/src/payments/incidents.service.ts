@@ -5,7 +5,7 @@ import { badRequest, conflict, notFound } from '../common/errors';
 import { toMinor } from '../common/money';
 import { orderRef } from '../common/refs';
 import { RequestUser } from '../auth/auth';
-import { NotificationsService } from '../notifications/notifications.service';
+import { NoticeInput, NotificationsService } from '../notifications/notifications.service';
 import { MailService } from '../mail/mail.service';
 import { CancellationsService } from '../orders/cancellations.service';
 import { ReturnsService } from '../returns/returns.service';
@@ -379,7 +379,7 @@ export class PaymentIncidentsService {
           pt: [`Disputa perdida no pedido ${ref}`, 'A disputa foi resolvida a favor do cliente. A perda foi aplicada ao seu saldo conforme a política de disputas.'],
         },
       }[event];
-      const localized = Object.fromEntries(Object.entries(M).map(([l, [title, body]]) => [l, { title, body }]));
+      const localized = Object.fromEntries(Object.entries(M).map(([l, [title, body]]) => [l, { title, body }])) as NoticeInput['localized'];
       await this.notifications.notify(r.owner_user_id, {
         category: 'PAYMENTS', eventType: event, title: M.es[0], body: M.es[1], localized, url: `/vendedor/pedidos/${orderId}`, entityType: 'ORDER', entityId: orderId,
         dedupeKey: `${event.toLowerCase()}:${incidentId}`,

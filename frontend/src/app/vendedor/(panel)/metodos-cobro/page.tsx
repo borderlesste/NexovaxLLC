@@ -2,18 +2,21 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
-import { Check, Clock, Landmark, Lock, MoreHorizontal, Plus, ShieldCheck, Star, Trash2, Wallet } from 'lucide-react';
+import { Check, Clock, Landmark, Lock, MoreHorizontal, Plus, ShieldCheck, Smartphone, Star, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post, put } from '@/lib/api';
+import { rejectionCauses } from '@/lib/payout-rejection';
 import { cn, fmtDate, money } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Field, Input, Select } from '@/components/ui/input';
-import { Checkbox, Empty } from '@/components/ui/misc';
+import { Checkbox, Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { CountrySelect } from '@/components/shop/geo-fields';
 import { usePublicConfig } from '@/lib/config';
+import { HAITI_WALLETS, useHaitiWallets } from '@/lib/moncash';
 import { countryName, getLocale, t } from '@/lib/i18n';
 
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CAD', 'MXN', 'DOP', 'COP', 'CLP', 'PEN', 'ARS', 'BRL'];
@@ -24,15 +27,17 @@ const currencyName = (c: string) => {
     return c;
   }
 };
-type MethodType = 'BANK_ACCOUNT' | 'PAYPAL' | 'WISE' | 'PAYONEER' | 'ZELLE' | 'SKRILL';
+type MethodType = 'BANK_ACCOUNT' | 'PAYPAL' | 'WISE' | 'PAYONEER' | 'ZELLE' | 'SKRILL' | 'MONCASH' | 'NATCASH';
 /** Email-paid methods: what to ask for and a short note. Keep in sync with SELLER_PAYOUT_METHODS in the API. */
-const WALLETS: Record<Exclude<MethodType, 'BANK_ACCOUNT'>, { name: string; field: string; hint?: string }> = {
+const WALLETS: Record<Exclude<MethodType, 'BANK_ACCOUNT' | 'MONCASH' | 'NATCASH'>, { name: string; field: string; hint?: string }> = {
   PAYPAL: { name: 'PayPal', field: 'Correo de PayPal' },
   WISE: { name: 'Wise', field: 'Correo de tu cuenta Wise', hint: 'Recibes en tu cuenta Wise y la retiras en tu moneda local.' },
   PAYONEER: { name: 'Payoneer', field: 'Correo de tu cuenta Payoneer', hint: 'Recibes en tu saldo de Payoneer.' },
   ZELLE: { name: 'Zelle', field: 'Correo o teléfono registrado en Zelle', hint: 'Solo para cuentas bancarias de EE. UU.' },
   SKRILL: { name: 'Skrill', field: 'Correo de tu cuenta Skrill', hint: 'Recibes en tu monedero Skrill.' },
 };
+
+const walletName = (code: string): string | undefined => (WALLETS as any)[code]?.name ?? HAITI_WALLETS[code]?.label;
 
 const EMPTY = { holderName: '', bankName: '', accountNumber: '', accountType: 'CHECKING', routingOrSwift: '', countryCode: '', currency: '', documentId: '', alias: '', email: '' };
 
@@ -48,6 +53,9 @@ export default function PayoutMethodsPage() {
   const [f, setF] = useState(EMPTY);
   const country = f.countryCode || store.data?.countryCode || '';
   const currency = f.currency || cfg?.currency || 'USD';
+  // MonCash and NatCash: only while they are open in Admin. Paid to a Haitian phone, always from the marketplace balance.
+  const haiti = useHaitiWallets();
+  const phonePaid = !!HAITI_WALLETS[type];
   const [primary, setPrimary] = useState(true);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: any) => setF({ ...f, [k]: e.target.value });
@@ -58,7 +66,7 @@ export default function PayoutMethodsPage() {
       await post('/seller/payout-accounts', {
         methodCode: type, holderName: f.holderName, bankName: bank ? f.bankName : undefined, accountNumber: bank ? f.accountNumber : undefined,
         accountType: bank ? f.accountType : undefined, routingOrSwift: bank ? f.routingOrSwift || undefined : undefined, countryCode: country || undefined,
-        email: !bank ? f.email : undefined, currency, alias: f.alias || undefined, isPrimary: primary, documentId: f.documentId || undefined,
+        email: !bank ? f.email : undefined, currency: phonePaid ? undefined : currency, alias: f.alias || undefined, isPrimary: primary, documentId: f.documentId || undefined,
       });
       toast.success(t('Método guardado. Lo verificaremos antes de habilitar retiros.'));
       setF(EMPTY);
@@ -77,8 +85,8 @@ export default function PayoutMethodsPage() {
       toast.error(errorMessage(e));
     }
   };
-  const TYPES: [MethodType, string, typeof Landmark][] = [['BANK_ACCOUNT', t('Cuenta bancaria'), Landmark], ...Object.entries(WALLETS).map(([k, w]) => [k as MethodType, w.name, Wallet] as [MethodType, string, typeof Landmark])];
-  const wallet = type !== 'BANK_ACCOUNT' ? WALLETS[type] : null;
+  const TYPES: [MethodType, string, typeof Landmark][] = [['BANK_ACCOUNT', t('Cuenta bancaria'), Landmark], ...Object.entries(WALLETS).map(([k, w]) => [k as MethodType, w.name, Wallet] as [MethodType, string, typeof Landmark]), ...Object.entries(haiti).map(([k, w]) => [k as MethodType, w.label, Smartphone] as [MethodType, string, typeof Landmark])];
+  const wallet = type === 'BANK_ACCOUNT' ? null : HAITI_WALLETS[type] ? { name: HAITI_WALLETS[type].label, field: HAITI_WALLETS[type].account, hint: HAITI_WALLETS[type].hint } : WALLETS[type as keyof typeof WALLETS];
   return (
     <>
       <PageHeader crumbs={[{ label: t('Configuración') }, { label: t('Métodos de cobro') }]} title={t('Métodos de cobro')} description={t('Registra uno o más métodos para recibir los retiros de tus fondos.')} />
@@ -108,12 +116,14 @@ export default function PayoutMethodsPage() {
                   </>
                 ) : (
                   <Field label={t(wallet!.field)} required hint={wallet!.hint ? t(wallet!.hint) : undefined}>
-                    {type === 'ZELLE'
+                    {phonePaid
+                      ? <Input type="tel" value={f.email} maxLength={20} onChange={set('email')} placeholder="+509 3712 3456" data-haiti-phone />
+                      : type === 'ZELLE'
                       ? <Input value={f.email} maxLength={254} onChange={set('email')} placeholder={t('tucorreo@ejemplo.com · +1 555 123 4567')} />
                       : <Input rule="email" type="email" value={f.email} onChange={set('email')} placeholder={t('tucorreo@ejemplo.com')} />}
                   </Field>
                 )}
-                <Field label={t('Moneda')} required><Select value={currency} onChange={set('currency')}>{CURRENCIES.map((c) => <option key={c} value={c}>{c} – {currencyName(c)}</option>)}</Select></Field>
+                {!phonePaid && <Field label={t('Moneda')} required><Select value={currency} onChange={set('currency')}>{CURRENCIES.map((c) => <option key={c} value={c}>{c} – {currencyName(c)}</option>)}</Select></Field>}
                 <Field label={t('Alias')} hint={t('(opcional)')}><Input value={f.alias} onChange={set('alias')} placeholder={t('Ej. Cuenta principal')} /></Field>
               </div>
               <div className="mt-4"><Checkbox checked={primary} onChange={setPrimary} label={<span><b>{t('Método principal')}</b> <span className="text-muted">{t('— se usará por defecto para tus retiros.')}</span></span>} /></div>
@@ -141,17 +151,23 @@ export default function PayoutMethodsPage() {
                       {a.metadata?.is_primary && <Badge>{t('Principal')}</Badge>}
                       {a.verificationStatus === 'VERIFIED' ? <Badge tone="green"><ShieldCheck className="size-3" /> {t('Verificado')}</Badge> : a.verificationStatus === 'FAILED' ? <Badge tone="red">{t('Rechazado')}</Badge> : <Badge tone="amber"><Clock className="size-3" /> {t('Pendiente')}</Badge>}
                     </div>
-                    {a.verificationStatus === 'FAILED' && <p className="mt-2 text-xs text-red-600">{t('Finanzas no pudo verificar este método. Revisa los datos, elimínalo y agrégalo de nuevo.')}</p>}
+                    {a.verificationStatus === 'FAILED' && (rejectionCauses(a).length ? (
+                      <div className="mt-2 rounded-lg bg-red-50 p-3 text-xs text-red-700" data-rejection>
+                        <p className="font-semibold">{t('Qué debes corregir')}</p>
+                        <ul className="mt-1 list-disc space-y-1 pl-4">{rejectionCauses(a).map((c) => <li key={c} className="break-words">{c}</li>)}</ul>
+                        <p className="mt-2">{t('Después elimina este método y agrégalo de nuevo.')}</p>
+                      </div>
+                    ) : <p className="mt-2 text-xs text-red-600">{t('Finanzas no pudo verificar este método. Revisa los datos, elimínalo y agrégalo de nuevo.')}</p>)}
                     <dl className="mt-3 space-y-0.5 text-xs text-muted">
                       <div>{a.methodCode === 'BANK_ACCOUNT' ? t('Cuenta') : a.metadata?.email_hint?.startsWith('***-') ? t('Teléfono') : t('Correo')}: <b className="text-ink">{a.methodCode === 'BANK_ACCOUNT' ? `**** ${a.last4}` : a.metadata?.email_hint}</b></div>
-                      {a.methodCode !== 'BANK_ACCOUNT' && a.label !== (WALLETS as any)[a.methodCode]?.name && <div>{t('Método')}: {(WALLETS as any)[a.methodCode]?.name ?? t('Billetera digital')}</div>}
+                      {a.methodCode !== 'BANK_ACCOUNT' && a.label !== walletName(a.methodCode) && <div>{t('Método')}: {walletName(a.methodCode) ?? t('Billetera digital')}</div>}
                       <div>{t('Titular:')}{' '}{a.metadata?.holder_name}</div>
                       <div>{t('Moneda')}: {a.metadata?.currency ?? '—'} · {t('País')}: {countryName(a.countryCode)}</div>
                     </dl>
                   </div>
                 ))}
               </div>
-            ) : <Empty icon={<Landmark />} title={t('Aún no tienes métodos de cobro')} />}
+            ) : queryFailed(accounts) ? <QueryError q={accounts} /> : accounts.isLoading ? <PageLoader /> : <Empty icon={<Landmark />} title={t('Aún no tienes métodos de cobro')} />}
           </Card>
         </div>
         <div className="space-y-5">
@@ -171,7 +187,7 @@ export default function PayoutMethodsPage() {
                   <li key={p.id} className="flex items-center justify-between px-5 py-3"><span><span className="text-muted">{fmtDate(p.paidAt)}</span> · {p.accountLabel} (**** {p.accountLast4})</span><b className="text-emerald-700">+ {money(p.amount, p.currency)}</b></li>
                 ))}
               </ul>
-            ) : <Empty title={t('Aún no hay cobros enviados')} />}
+            ) : queryFailed(payouts) ? <QueryError q={payouts} /> : payouts.isLoading ? <PageLoader /> : <Empty title={t('Aún no hay cobros enviados')} />}
           </Card>
           <Card className="p-5 text-sm">
             <p className="text-lg font-bold">{t('Tiempos y entidades compatibles')}</p>

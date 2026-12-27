@@ -218,6 +218,7 @@ export class FlashDealsService {
         en: { title: `We took down your flash deal: ${d.title}`, body: `Reason: ${why}. The product is back to its regular price.` },
         fr: { title: `Nous avons retiré votre vente flash : ${d.title}`, body: `Motif : ${why}. Le produit est revenu à son prix normal.` },
         ht: { title: `Nou retire pwomosyon flash ou a: ${d.title}`, body: `Rezon: ${why}. Pwodwi a tounen nan pri nòmal li.` },
+        pt: { title: `Retiramos sua oferta relâmpago: ${d.title}`, body: `Motivo: ${why}. O produto voltou ao preço normal.` },
       },
     });
     return { ok: true };

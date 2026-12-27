@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, MaxLength, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUUID, MaxLength, Min, ValidateNested } from 'class-validator';
 import { CurrentUser, RequestUser, requireSeller } from '../auth/auth';
 import { badRequest } from '../common/errors';
 import { localizeMessage, requestLocale } from '../common/i18n-errors';
@@ -51,6 +51,8 @@ export class ImportCommitDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => ImportRowDto) rows: ImportRowDto[];
   /** true = send new products to review (or publish when moderation is off); false = keep them as drafts. */
   @IsBoolean() submit: boolean;
+  /** Address of the store the stock of the file is at (the main one when left out). */
+  @IsOptional() @IsUUID() locationId?: string;
 }
 
 @ApiTags('seller')
@@ -77,7 +79,7 @@ export class ProductImportController {
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
   async commit(@CurrentUser() user: RequestUser, @Body() dto: ImportCommitDto, @Req() req: unknown, @Headers('x-seller-id') h?: string) {
     const sellerId = requireSeller(user, h, 'PRODUCTS').id;
-    const results = await this.imports.commit(user, sellerId, dto.rows, dto.submit);
+    const results = await this.imports.commit(user, sellerId, dto.rows, dto.submit, dto.locationId);
     const touched = [...new Set(results.filter((r) => r.status === 'UPDATED' && r.productId).map((r) => r.productId!))];
     if (touched.length) this.alerts.touch(touched); // price or stock changed: tell waiting buyers
     return { results: localizeRows(results, req) };

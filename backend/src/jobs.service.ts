@@ -14,16 +14,22 @@ import { RecommendationsService } from './analytics/recommendations.service';
 import { PoliciesService } from './account/policies.service';
 import { StripeTaxService } from './tax/stripe-tax.service';
 import { IdentityVerificationService } from './seller/identity-verification.service';
+import { HubMoneyService } from './hubs/hub-money.service';
+import { HubPackagesService } from './hubs/hub-packages.service';
+import { HubsService } from './hubs/hubs.service';
 import { DataRetentionService } from './account/data-retention.service';
 import { ProductTranslationsService } from './catalog/product-translations.service';
 import { FxRatesService } from './fx/fx-rates.service';
 import { ProcessorPayoutsService } from './payments/processor-payouts.service';
+import { PaymentsService } from './payments/payments.service';
 import { ProcessorFeesService } from './payments/processor-fees.service';
 import { CommissionInvoicesService } from './admin/commission-invoices.service';
 import { SellerBalanceService } from './seller/seller-balance.service';
 import { TaxFormsService } from './seller/tax-forms.service';
 import { LiveReadinessService } from './admin/live-readiness.service';
 import { ProductVideoService } from './seller/product-video.service';
+import { PayoutRemindersService } from './admin/payout-reminders.service';
+import { CapacityService } from './capacity/capacity.service';
 
 /**
  * Scheduled maintenance (in-process worker for the MVP):
@@ -61,7 +67,22 @@ export class JobsService {
     private readonly commissionInvoices: CommissionInvoicesService,
     private readonly readiness: LiveReadinessService,
     private readonly productVideos: ProductVideoService,
+    private readonly hubs: HubsService,
+    private readonly hubPackages: HubPackagesService,
+    private readonly hubMoney: HubMoneyService,
+    private readonly payments: PaymentsService,
+    private readonly payoutReminders: PayoutRemindersService,
+    private readonly capacity: CapacityService,
   ) {}
+
+  /** MonCash sends no signed notice of a payment: the API asks about the ones that are waiting. */
+  @Cron(CronExpression.EVERY_MINUTE)
+  checkMoncash() {
+    return this.run('checkMoncash', 5, async () => {
+      const r = await this.payments.checkPendingMoncash();
+      return r.paid || r.toReturn || r.failed ? `MonCash payments: ${r.paid} paid, ${r.toReturn} to return, ${r.failed} without an answer` : null;
+    });
+  }
 
   /** Product videos whose upload was started but never finished leave Storage. */
   @Cron(CronExpression.EVERY_HOUR)
@@ -108,6 +129,15 @@ export class JobsService {
     });
   }
 
+  /** Daily (9:30 AM US Eastern): administrators hear about approved payouts nobody paid (days in Admin → Pagos por lote). */
+  @Cron('30 13 * * *')
+  remindUnpaidPayouts() {
+    return this.run('remindUnpaidPayouts', 60, async () => {
+      const n = await this.payoutReminders.remindUnpaid();
+      return n ? `Approved payouts still unpaid: ${n}` : null;
+    });
+  }
+
   /** Tax form reminders: stores close to the 1099-K without a form, and W-8 forms about to expire (Admin → Configuración → Comisiones). */
   @Cron('0 14 * * *')
   remindTaxForms() {
@@ -119,24 +149,50 @@ export class JobsService {
 
   /**
    * Runs one job at most once at a time. The in-process set covers this instance; the database claim
-   * covers several instances (it goes stale after `staleMinutes` if a process dies mid-run).
+   * covers several instances (it goes stale after `staleMinutes` if a process dies mid-run). The claim is renewed
+   * while the job runs; if another instance took it anyway, `owned.lost` tells the job to stop.
    */
-  async run(name: string, staleMinutes: number, job: () => Promise<string | null | undefined | void>) {
+  async run(name: string, staleMinutes: number, job: (owned: { lost: boolean }) => Promise<string | null | undefined | void>) {
     if (process.env.DISABLE_JOBS === 'true' || this.running.has(name)) return;
     this.running.add(name);
     const key = `job:${name}`;
-    let claimed = false;
+    const owned = { lost: false };
+    let token: string | null = null;
+    let renewal: NodeJS.Timeout | undefined;
+    let renewing: Promise<void> = Promise.resolve();
     try {
-      claimed = await this.db.claim(key, staleMinutes);
-      if (!claimed) return;
-      const summary = await job();
+      token = await this.db.claim(key, staleMinutes);
+      if (!token) return;
+      renewal = setInterval(() => {
+        renewing = renewing.then(async () => {
+          if (owned.lost) return;
+          const next = await this.db.renewClaim(key, token!);
+          if (next) token = next;
+          else {
+            owned.lost = true;
+            this.logger.warn(`${name}: another instance took over`);
+          }
+        }).catch(() => undefined); // database hiccup: the next tick tries again
+      }, (staleMinutes * 60_000) / 4);
+      renewal.unref();
+      const summary = await job(owned);
       if (summary) this.logger.log(summary);
+      await this.capacity?.jobDone(name);
     } catch (e: any) {
       this.logger.warn(`${name}: ${e?.message ?? e}`);
+      await this.capacity?.jobDone(name, e ?? 'error');
     } finally {
-      if (claimed) await this.db.releaseClaim(key);
+      clearInterval(renewal);
+      await renewing;
+      if (token && !owned.lost) await this.db.releaseClaim(key, token);
       this.running.delete(name);
     }
+  }
+
+  /** Admin → Capacidad: measures the database, e-mails and services, records changes of state and warns the administrators. */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  checkCapacity() {
+    return this.run('checkCapacity', 10, () => this.capacity.check());
   }
 
   /**
@@ -172,6 +228,15 @@ export class JobsService {
     });
   }
 
+  /** Orders waiting at the store: reminder to the buyer and notice when the time to collect them is over. */
+  @Cron(CronExpression.EVERY_HOUR)
+  pickupReminders() {
+    return this.run('pickupReminders', 60, async () => {
+      const n = await this.orders.pickupReminders();
+      return n ? `Store pickup notices: ${n}` : null;
+    });
+  }
+
   /** Automatic payouts chosen by sellers (weekly / biweekly / monthly). */
   @Cron(CronExpression.EVERY_HOUR)
   scheduledPayouts() {
@@ -195,6 +260,15 @@ export class JobsService {
     return this.run('expireCheckouts', 15, async () => {
       const r = await this.db.tx((c) => this.db.one(`select public.expire_checkout_sessions(100) as n`, [], c));
       return r?.n ? `Expired checkouts: ${r.n}` : null;
+    });
+  }
+
+  /** Purchases left at the payment step (card, PayPal, bank transfer): their stock goes back on sale when their time is over. */
+  @Cron(CronExpression.EVERY_5_MINUTES)
+  expireUnpaidPurchases() {
+    return this.run('expireUnpaidPurchases', 30, async (owned) => {
+      const r = await this.payments.expireAbandoned(200, owned);
+      return Object.values(r).some(Boolean) ? `Unpaid purchases: ${r.released} released, ${r.paid} were paid, ${r.waiting} still being processed, ${r.failed} to retry` : null;
     });
   }
 
@@ -302,6 +376,51 @@ export class JobsService {
     return this.run('purgeIdentityDocuments', 120, async () => {
       const n = await this.identity.purgeExpired();
       return n ? `Identity documents purged for ${n} request(s)` : null;
+    });
+  }
+
+  /** Hub applications: ID and personal photo after the review, photos never sent, and files of rejected or withdrawn ones. */
+  @Cron(CronExpression.EVERY_DAY_AT_4AM)
+  purgeHubDocuments() {
+    return this.run('purgeHubDocuments', 120, async () => {
+      const n = await this.hubs.purgeExpired();
+      return n ? `Hub documents purged: ${n}` : null;
+    });
+  }
+
+  /** Photos of packages delivered, returned or lost some time ago. */
+  @Cron(CronExpression.EVERY_DAY_AT_4AM)
+  purgeHubPackagePhotos() {
+    return this.run('purgeHubPackagePhotos', 120, async () => {
+      const n = await this.hubPackages.purgePhotos();
+      return n ? `Hub package photos purged: ${n}` : null;
+    });
+  }
+
+  /** Packages of new orders, reminders to collect and the ones that go back to the store. */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  hubPackagesTick() {
+    return this.run('hubPackages', 15, async () => {
+      const n = await this.hubPackages.tick();
+      return n ? `Hub packages updated: ${n}` : null;
+    });
+  }
+
+  /** Fee of the packages that ended, refunds to finish and debts to take from a Hub's balance. */
+  @Cron(CronExpression.EVERY_10_MINUTES)
+  hubMoneyTick() {
+    return this.run('hubMoney', 15, async () => {
+      const n = await this.hubMoney.tick();
+      return n ? `Hub money updated: ${n}` : null;
+    });
+  }
+
+  /** The balance of each Hub must match the ledger. */
+  @Cron(CronExpression.EVERY_DAY_AT_5AM)
+  hubMoneyCheck() {
+    return this.run('hubMoneyCheck', 60, async () => {
+      const wrong = await this.hubMoney.check();
+      return wrong.length ? `Hub balances that do not match the ledger: ${wrong.join(', ')}` : null;
     });
   }
 

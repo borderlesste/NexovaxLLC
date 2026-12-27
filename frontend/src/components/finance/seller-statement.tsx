@@ -5,12 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Download, History, Printer } from 'lucide-react';
 import { get } from '@/lib/api';
 import { t } from '@/lib/i18n';
-import { usePublicConfig } from '@/lib/config';
+import { usePublicConfig, useSellerStatsRows } from '@/lib/config';
 import { toCsv } from '@/lib/csv';
-import { fmtDate, fmtDateTime, money } from '@/lib/utils';
+import { cn, fmtDate, fmtDateTime, money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
+import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { LogoMark } from '@/components/layout/logo';
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -30,7 +31,7 @@ export function movementLabel(r: any) {
   const ref = orderRef(r);
   const po = r.payout ? `#PO-${r.payout}` : '';
   const type: string = r.type ?? '';
-  if (type === 'SELLER_BALANCE_ADJUSTMENT') return n(r.amount) >= 0 ? t('Abono del equipo: {a}', { a: r.reason ?? '' }) : t('Cargo del equipo: {a}', { a: r.reason ?? '' });
+  if (type === 'SELLER_BALANCE_ADJUSTMENT') return n(r.amount) >= 0 ? t('Abono del equipo: {a}', { a: t(r.reason ?? '') }) : t('Cargo del equipo: {a}', { a: t(r.reason ?? '') });
   if (type === 'SELLER_DEBT_PAYMENT') return t('Pago de saldo a deber recibido ({a})', { a: r.reference ?? '' });
   if (type === 'SELLER_DEBT_RECOVERY') return t('Saldo a deber descontado del disponible');
   if (po) {
@@ -63,6 +64,7 @@ function parts(r: any, cur: string) {
  * Account statement of a store: every balance movement of a period with opening and closing balances.
  * Used by the store (Vendedor → Finanzas → Estado de cuenta) and by admins (Vendedores → tienda).
  * CSV for spreadsheets; «Imprimir o guardar PDF» prints the statement only (browser PDF).
+ * The screen shows one page of movements; the CSV and the print carry them all.
  */
 export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: string; backHref: string; backLabel: string }) {
   const cfg = usePublicConfig();
@@ -71,8 +73,14 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
   const q = useQuery({ queryKey: ['seller-statement', endpoint, range.from, range.to], queryFn: () => get(`${endpoint}?from=${range.from}&to=${range.to}`) });
   const pickMonth = (ym: string) => { if (!/^\d{4}-\d{2}$/.test(ym)) return; setMonth(ym); setRange(monthRange(ym)); };
   const d = q.data;
+  const pager = usePager<any>(d?.rows ?? [], useSellerStatsRows().statementRows, `${endpoint}|${range.from}|${range.to}`);
+  const firstRow = (pager.page - 1) * pager.pageSize;
   const cur = d?.currency;
   const brand = cfg?.name || 'NEXOVAX';
+
+  // The store's own statement comes without the platform commission while Admin → Configuración → Comisiones →
+  // «Mostrar el desglose de comisión al vendedor» is off; then there is no commission line nor CSV column.
+  const showCommission = !!d?.rows.some((r: any) => r.saleCommission !== undefined);
 
   const exportCsv = () => {
     const rows: unknown[][] = [
@@ -81,11 +89,11 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
       [t('Moneda'), cur],
       [t('Saldo inicial'), d.opening.balance],
       [],
-      [t('Fecha'), t('Asiento'), t('Concepto'), t('Detalle'), t('Referencia'), t('Venta bruta'), t('Comisión de la plataforma'), t('Comisión de afiliado'),
+      [t('Fecha'), t('Asiento'), t('Concepto'), t('Detalle'), t('Referencia'), t('Total pagado por el cliente'), ...(showCommission ? [t('Comisión de la plataforma')] : []), t('Comisión de afiliado'),
        t('Pendiente'), t('Disponible'), t('En retiro'), t('A deber'), t('Movimiento'), t('Saldo')],
       ...d.rows.map((r: any) => [
         r.at, r.entry, movementLabel(r), r.note ?? '', [orderRef(r), r.payout ? `#PO-${r.payout}` : '', r.reference ?? ''].filter(Boolean).join(' '),
-        r.saleGross ?? '', r.saleCommission ?? '', r.saleAffiliate ?? '', r.pending, r.available, r.reserve, r.receivable, r.amount, r.balance,
+        r.saleGross ?? '', ...(showCommission ? [r.saleCommission ?? ''] : []), r.saleAffiliate ?? '', r.pending, r.available, r.reserve, r.receivable, r.amount, r.balance,
       ]),
       [],
       [t('Entradas'), d.totals.inflow],
@@ -122,7 +130,7 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
         </div>
       </div>
 
-      {q.isLoading ? <PageLoader /> : q.isError || !d ? <ErrorBox message={t('No se pudo cargar el estado de cuenta.')} /> : (
+      {q.isLoading ? <PageLoader /> : q.isError || !d ? <ErrorBox message={t('No se pudo cargar el estado de cuenta.')} onRetry={() => void q.refetch()} /> : (
         <article data-print-area data-statement className="card mx-auto p-6 text-sm sm:p-10">
           <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
             <div className="flex items-center gap-3">
@@ -155,20 +163,21 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
           </section>
 
           {d.rows.length ? (
-            <div className="overflow-x-auto py-4">
+            <div className="py-4">
+              <PagedArea pager={pager} label="movimientos" className="overflow-x-auto">
               <table className="w-full min-w-[640px]">
                 <thead><tr className="text-left text-xs uppercase text-muted">
                   <th className="py-1.5 font-semibold">{t('Fecha')}</th><th className="py-1.5 pl-3 font-semibold">{t('Concepto')}</th>
                   <th className="whitespace-nowrap py-1.5 pl-3 text-right font-semibold">{t('Movimiento')}</th><th className="whitespace-nowrap py-1.5 pl-3 text-right font-semibold">{t('Saldo')}</th>
                 </tr></thead>
                 <tbody>
-                  {d.rows.map((r: any) => (
-                    <tr key={r.entry} className="break-inside-avoid border-t border-line/60 align-top">
+                  {d.rows.map((r: any, i: number) => (
+                    <tr key={r.entry} className={cn('break-inside-avoid border-t border-line/60 align-top', (i < firstRow || i >= firstRow + pager.pageSize) && 'hidden print:table-row')}>
                       <td className="whitespace-nowrap py-2 text-muted">{fmtDate(r.at)}</td>
                       <td className="py-2 pl-3">
                         <p className="font-semibold">{movementLabel(r)}</p>
                         {r.type === 'SALE' && r.saleGross != null && (
-                          <p className="text-xs text-muted">{[`${t('Venta bruta')} ${money(r.saleGross, cur)}`, n(r.saleCommission) ? `${t('Comisión')} -${money(r.saleCommission, cur)}` : '', n(r.saleAffiliate) ? `${t('Afiliado')} -${money(r.saleAffiliate, cur)}` : ''].filter(Boolean).join(' · ')}</p>
+                          <p className="text-xs text-muted">{[`${t('Total pagado por el cliente')} ${money(r.saleGross, cur)}`, n(r.saleCommission) ? `${t('Comisión')} -${money(r.saleCommission, cur)}` : '', n(r.saleAffiliate) ? `${t('Afiliado')} -${money(r.saleAffiliate, cur)}` : ''].filter(Boolean).join(' · ')}</p>
                         )}
                         {r.note && <p className="text-xs text-muted">{r.note}</p>}
                         <p className="text-xs text-muted">{parts(r, cur)}</p>
@@ -179,12 +188,14 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
                   ))}
                 </tbody>
               </table>
+              </PagedArea>
               {d.truncated && <p className="mt-3 text-xs text-amber-700 print:hidden">{t('Se muestran los primeros {a} movimientos. Elige un período más corto para ver el resto.', { a: d.maxRows })}</p>}
             </div>
           ) : <div className="py-6"><Empty title={t('Sin movimientos en este período')} /></div>}
 
           <footer className="border-t border-line pt-4 text-xs text-muted">
             <p>{t('Saldo = pendiente + disponible + en retiro − saldo a deber. Los fondos pendientes pasan a disponibles al cumplirse la retención tras la entrega.')}</p>
+            {!showCommission && d.rows.some((r: any) => r.type === 'SALE') && <p className="mt-1">{t('En cada venta, el movimiento es tu ganancia por los productos vendidos.')}</p>}
             <p className="mt-1">{t('Emitido el {date}', { date: fmtDateTime(new Date()) })}</p>
           </footer>
         </article>

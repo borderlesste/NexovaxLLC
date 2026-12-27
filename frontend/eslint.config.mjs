@@ -17,6 +17,9 @@ const config = [
       '@next/next/no-img-element': 'off',
       // `cond ? a() : b()` and `ok && run()` are the house style for event handlers.
       '@typescript-eslint/no-unused-expressions': ['error', { allowShortCircuit: true, allowTernary: true }],
+      // Cancel in window.prompt() is easy to take for an empty answer: use ReasonDialog (or a Dialog) instead.
+      'no-restricted-globals': ['error', { name: 'prompt', message: 'Use ReasonDialog: Cancel must not run the action.' }],
+      'no-restricted-properties': ['error', { object: 'window', property: 'prompt', message: 'Use ReasonDialog: Cancel must not run the action.' }],
       '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
     },
   },

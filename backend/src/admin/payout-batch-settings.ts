@@ -9,6 +9,8 @@
  * - `approvePendingOnBuild`: when building batches, payouts still waiting for approval are approved and included.
  * - `requireVerifiedAccount`: only payouts to a verified payout method go into a batch.
  * - `numberPrefix`: batches are numbered PREFIX-YYYY-0001.
+ * - `unpaidAlertDays`: an approved payout still unpaid after this many days is flagged in Admin → Solicitudes and
+ *   the administrators get a notice, repeated every time the same number of days goes by (0 = no notice).
  * - `files`: bank file format per country of the payee's account, originator data and CSV template
  *   (see payout-files.ts).
  */
@@ -21,10 +23,11 @@ export interface PayoutBatchSettings {
   approvePendingOnBuild: boolean;
   requireVerifiedAccount: boolean;
   numberPrefix: string;
+  unpaidAlertDays: number;
   files: PayoutFileSettings;
 }
 
-export const PAYOUT_BATCH_LIMITS = { maxPayoutsPerBatch: [1, 500], maxAmountPerBatch: [0, 10_000_000] } as const;
+export const PAYOUT_BATCH_LIMITS = { maxPayoutsPerBatch: [1, 500], maxAmountPerBatch: [0, 10_000_000], unpaidAlertDays: [0, 60] } as const;
 const PREFIX = /^[A-Z0-9]{2,10}$/;
 
 export const DEFAULT_PAYOUT_BATCHES: PayoutBatchSettings = {
@@ -34,6 +37,7 @@ export const DEFAULT_PAYOUT_BATCHES: PayoutBatchSettings = {
   approvePendingOnBuild: false,
   requireVerifiedAccount: true,
   numberPrefix: 'NXP',
+  unpaidAlertDays: 2,
   files: DEFAULT_PAYOUT_FILES,
 };
 
@@ -43,6 +47,7 @@ export function normalizePayoutBatches(v: unknown): PayoutBatchSettings {
   const L = PAYOUT_BATCH_LIMITS;
   const n = Number(o.maxPayoutsPerBatch);
   const a = Number(o.maxAmountPerBatch);
+  const days = Number(o.unpaidAlertDays);
   const prefix = String(o.numberPrefix ?? '').trim().toUpperCase();
   return {
     enabled: o.enabled === undefined ? d.enabled : o.enabled === true,
@@ -51,6 +56,7 @@ export function normalizePayoutBatches(v: unknown): PayoutBatchSettings {
     approvePendingOnBuild: o.approvePendingOnBuild === true,
     requireVerifiedAccount: o.requireVerifiedAccount !== false,
     numberPrefix: PREFIX.test(prefix) ? prefix : d.numberPrefix,
+    unpaidAlertDays: o.unpaidAlertDays != null && Number.isFinite(days) ? Math.min(L.unpaidAlertDays[1], Math.max(L.unpaidAlertDays[0], Math.round(days))) : d.unpaidAlertDays,
     files: normalizePayoutFiles((o as any).files),
   };
 }
@@ -69,6 +75,10 @@ export function invalidPayoutBatches(v: unknown): string | null {
     if (!Number.isFinite(n) || n < 0 || n > L.maxAmountPerBatch[1]) return 'El monto máximo por lote debe ser 0 (sin límite) o un monto positivo.';
   }
   if (o.numberPrefix != null && !PREFIX.test(String(o.numberPrefix).trim().toUpperCase())) return 'El prefijo debe tener de 2 a 10 letras o números, sin espacios.';
+  if (o.unpaidAlertDays != null) {
+    const n = Number(o.unpaidAlertDays);
+    if (String(o.unpaidAlertDays).trim() === '' || !Number.isInteger(n) || n < L.unpaidAlertDays[0] || n > L.unpaidAlertDays[1]) return `Los días para avisar de un retiro sin pagar deben estar entre ${L.unpaidAlertDays[0]} y ${L.unpaidAlertDays[1]}.`;
+  }
   return invalidPayoutFiles(o.files);
 }
 

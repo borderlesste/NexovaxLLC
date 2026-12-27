@@ -2,7 +2,9 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { AlertCircle, Bell, CalendarDays, CreditCard, Heart, MapPin, MessageSquare, Package, RotateCcw, Shield, Store, User, Users, LayoutDashboard, Handshake, Share2, BookOpen } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { AlertCircle, Bell, CalendarDays, CreditCard, Heart, MapPin, MessageSquare, Package, RotateCcw, Shield, Store, User, Users, LayoutDashboard, Handshake, Share2, BookOpen, Warehouse } from 'lucide-react';
+import { get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { PageLoader } from '@/components/ui/misc';
@@ -32,13 +34,15 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   useEffect(() => {
     if (!loading && !session) router.replace(`/auth/iniciar-sesion?next=${encodeURIComponent(pathname)}`);
   }, [loading, session, router, pathname]);
+  // The Hub entry only exists for whoever can apply or already has an application or a Hub.
+  const hub = useQuery({ queryKey: ['my-hub'], queryFn: () => get('/me/hub'), enabled: !!session, retry: false, staleTime: 300_000 }).data;
   if (loading || !session) return <PageLoader />;
   return (
     <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:px-8">
       <aside className="h-fit lg:sticky lg:top-24">
         <p className="mb-2 px-3 text-sm font-bold text-muted">{t('Mi cuenta')}</p>
         <nav className="flex gap-1 overflow-x-auto lg:flex-col">
-          {[...LINKS, ...(isStaff ? ([['/cuenta/guia', 'Guía del equipo', BookOpen]] as const) : [])].map(([href, label, Icon]) => (
+          {[...LINKS, ...(hub?.open || hub?.application || hub?.hub ? ([['/cuenta/hub', 'Punto Hub', Warehouse]] as const) : []), ...(isStaff ? ([['/cuenta/guia', 'Guía del equipo', BookOpen]] as const) : [])].map(([href, label, Icon]) => (
             <Link key={href} href={href} className={cn('flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold', pathname.startsWith(href) ? 'bg-brand-50 text-brand-700' : 'text-ink hover:bg-white')}>
               <Icon className="size-[18px]" /> {t(label)}
             </Link>

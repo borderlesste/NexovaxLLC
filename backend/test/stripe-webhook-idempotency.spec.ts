@@ -59,7 +59,7 @@ function harness(opts: { expected?: string } = {}) {
   const mail = { fire: jest.fn(), orderConfirmed: jest.fn() };
   const cards = { recordFromIntent: jest.fn(async () => undefined) };
   const stripeTax = { fire: jest.fn() };
-  const svc = new PaymentsService(db as any, stripe as any, {} as any, mail as any, cards as any, {} as any, {} as any, stripeTax as any);
+  const svc = new PaymentsService(db as any, stripe as any, {} as any, mail as any, cards as any, {} as any, {} as any, stripeTax as any, {} as any);
 
   const succeeded = (eventId: string, amountCents = 2500, livemode = true, intentId = 'pi_1') => Buffer.from(JSON.stringify({
     id: eventId, type: 'payment_intent.succeeded', livemode, created: 1765900000,

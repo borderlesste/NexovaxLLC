@@ -5,20 +5,13 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Printer } from 'lucide-react';
 import { get } from '@/lib/api';
 import { usePublicConfig } from '@/lib/config';
+import { paymentLabel } from '@/lib/moncash';
 import { countryName, t } from '@/lib/i18n';
 import { fmtDateTime, money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ErrorBox, PageLoader } from '@/components/ui/misc';
 import { LogoMark } from '@/components/layout/logo';
 import { OrderLocalEquivalent } from '@/components/shop/local-price';
-
-/** How the order was paid, as shown to the buyer. */
-function paymentLabel(payment: any) {
-  if (!payment?.method) return payment?.status === 'PAID' ? t('Pagado') : t('Pendiente');
-  if (payment.method === 'BANK_TRANSFER') return t('Transferencia bancaria');
-  if (payment.method === 'PAYPAL') return 'PayPal';
-  return payment.brand ? `${payment.brand} •••• ${payment.last4}` : t('Tarjeta');
-}
 
 /** Printable purchase receipt of a buyer's order ("Imprimir o guardar como PDF" uses the browser). */
 export default function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {

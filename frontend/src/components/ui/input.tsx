@@ -51,8 +51,8 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(({ className, icon
         )}
         {...props}
         onFocus={(e) => {
-          // a stored amount like "20" becomes "20.00" so new digits shift in from the right
-          if (def?.shift && e.target.value && !e.target.value.includes('.')) setNativeValue(e.target, Number(e.target.value).toFixed(2));
+          // a stored amount like "20" or "138.5" gets its two decimals, so new digits shift in from the right
+          if (def?.shift && e.target.value && !/\.\d{2}$/.test(e.target.value)) setNativeValue(e.target, Number(e.target.value).toFixed(2));
           if (def?.shift) caretToEnd(e.target);
           onFocus?.(e);
         }}

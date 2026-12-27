@@ -9,6 +9,7 @@ import { t } from '@/lib/i18n';
 import { cn, fmtDateTime, relative } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Empty, PageLoader, Pills, Switch } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { CATEGORY_ICON, CATEGORY_TONE, type Notice } from '@/components/notifications/notification-bell';
 
 const CATEGORIES = [
@@ -68,7 +69,7 @@ function Inbox() {
         </div>
       </div>
       <div className="card mt-4">
-        {q.isLoading ? <PageLoader /> : !items.length ? (
+        {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : !items.length ? (
           <Empty icon={<Bell />} title={t('No tienes notificaciones')} description={t('Aquí verás los avisos de tus compras, ventas y mensajes.')} />
         ) : (
           <ul className="divide-y divide-line" data-notification-list>
@@ -104,6 +105,7 @@ function Preferences() {
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (q.data) setRows(q.data); }, [q.data]);
   if (q.isLoading) return <PageLoader />;
+  if (queryFailed(q)) return <QueryError q={q} />;
   const dirty = JSON.stringify(rows) !== JSON.stringify(q.data);
   const save = async () => {
     setBusy(true);

@@ -23,7 +23,7 @@ function setup(opts: { stripe?: any; paypal?: any; rows?: any[]; failTx?: boolea
   const paypal: any = { enabled: opts.paypal !== undefined, environment: 'LIVE', getCapture: jest.fn(async () => opts.paypal) };
   const settings: any = { get: jest.fn(async () => ({ ...DEFAULT_SECURITY_CONTROLS, ...(opts.controls ?? {}) })) };
   const marks = () => calls.filter((c) => c.sql.includes('processor_fee_sync (payment_charge_id')).map((c) => ({ status: c.params[1], attempts: c.params[2], next: c.params[3], error: c.params[4] }));
-  return { svc: new ProcessorFeesService(db, stripe, paypal, settings), calls, db, stripe, marks };
+  return { svc: new ProcessorFeesService(db, stripe, paypal, settings, { enabled: false } as any), calls, db, stripe, marks };
 }
 
 const stripeRow = { payment_id: 'p1', charge_id: 'c1', provider: 'STRIPE', external_charge_id: 'ch_1', currency: 'USD', attempts: 0 };

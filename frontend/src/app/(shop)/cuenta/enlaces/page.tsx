@@ -5,12 +5,15 @@ import { useQuery } from '@tanstack/react-query';
 import { Copy, Link2, MousePointerClick, Share2, ShoppingBag, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { get } from '@/lib/api';
+import { useSellerStatsRows } from '@/lib/config';
 import { shareUrl } from '@/lib/shares';
 import { fmtDate, money } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty, PageLoader, Segmented } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
+import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { ProductImage } from '@/components/shop/product-card';
 
 type Filter = 'ALL' | 'SALES' | 'NONE';
@@ -22,6 +25,8 @@ export default function SharedLinksPage() {
     () => (q.data?.links ?? []).filter((l: any) => filter === 'ALL' || (filter === 'SALES' ? l.orders > 0 : l.orders === 0)),
     [q.data, filter],
   );
+  const pager = usePager<any>(links, useSellerStatsRows().sharedLinkRows, filter);
+  if (queryFailed(q)) return <QueryError q={q} />;
   if (q.isLoading || !q.data) return <PageLoader />;
   const d = q.data;
   const copy = (slug: string, code: string) =>
@@ -49,32 +54,37 @@ export default function SharedLinksPage() {
           ]} />
         </div>
         {links.length ? (
-          <ul className="divide-y divide-line">
-            {links.map((l: any) => (
-              <li key={l.code} className="flex flex-wrap items-center gap-4 p-4" data-share-row>
-                <Link href={`/producto/${l.product.slug}`} className="size-16 shrink-0 overflow-hidden rounded-xl border border-line bg-white">
-                  <ProductImage src={l.product.imageUrl} alt={l.product.title} className="size-full" />
-                </Link>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link href={`/producto/${l.product.slug}`} className="truncate font-semibold hover:text-brand-700">{l.product.title}</Link>
-                    {l.orders > 0 ? <Badge tone="green">{t('Con venta')}</Badge> : <Badge tone="gray">{t('Sin venta')}</Badge>}
-                    {!l.product.active && <Badge tone="amber">{t('No disponible')}</Badge>}
-                  </div>
-                  <p className="mt-1 text-xs text-muted">
-                    {t('Compartido el {a}', { a: fmtDate(l.lastSharedAt) })} · {l.clicks} {t('visitas')} · {l.visitors} {t('compradores interesados')}
-                  </p>
-                  {l.orders > 0 && (
-                    <p className="mt-1 text-sm font-semibold text-emerald-700">
-                      {l.orders === 1 ? t('1 pedido') : t('{a} pedidos', { a: l.orders })} · {l.units} {t('unidades')}{l.amount != null ? <> · {money(l.amount, l.currency)}</> : null}
-                      {l.lastSaleAt && <span className="font-normal text-muted"> · {t('última el {a}', { a: fmtDate(l.lastSaleAt) })}</span>}
+          <PagedArea pager={pager} label="enlaces">
+            <ul className="divide-y divide-line">
+              {pager.rows.map((l: any) => (
+                <li key={l.code} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 max-sm:items-start" data-share-row>
+                  <Link href={`/producto/${l.product.slug}`} className="size-16 shrink-0 overflow-hidden rounded-xl border border-line bg-white">
+                    <ProductImage src={l.product.imageUrl} alt={l.product.title} className="size-full" />
+                  </Link>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`/producto/${l.product.slug}`} className="min-w-0 font-semibold break-words hover:text-brand-700 sm:truncate">{l.product.title}</Link>
+                      {l.orders > 0 ? <Badge tone="green">{t('Con venta')}</Badge> : <Badge tone="gray">{t('Sin venta')}</Badge>}
+                      {!l.product.active && <Badge tone="amber">{t('No disponible')}</Badge>}
+                    </div>
+                    <p className="mt-1 text-xs text-muted">
+                      {t('Compartido el {a}', { a: fmtDate(l.lastSharedAt) })} · {l.clicks} {t('visitas')} · {l.visitors} {t('compradores interesados')}
                     </p>
-                  )}
-                </div>
-                <Button size="sm" variant="secondary" onClick={() => copy(l.product.slug, l.code)} aria-label={t('Copiar enlace')}><Copy /> {t('Copiar enlace')}</Button>
-              </li>
-            ))}
-          </ul>
+                    {l.orders > 0 && (
+                      <p className="mt-1 text-sm font-semibold text-emerald-700">
+                        {l.orders === 1 ? t('1 pedido') : t('{a} pedidos', { a: l.orders })} · {l.units} {t('unidades')}{l.amount != null ? <> · {money(l.amount, l.currency)}</> : null}
+                        {l.lastSaleAt && <span className="font-normal text-muted"> · {t('última el {a}', { a: fmtDate(l.lastSaleAt) })}</span>}
+                      </p>
+                    )}
+                  </div>
+                  {/* Phones: on its own line under the text (photo 4rem + gap 1rem), so the product name keeps the width. */}
+                  <div className="max-sm:w-full max-sm:pl-20">
+                    <Button size="sm" variant="secondary" onClick={() => copy(l.product.slug, l.code)} aria-label={t('Copiar enlace')}><Copy /> {t('Copiar enlace')}</Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </PagedArea>
         ) : (
           <Empty icon={<Share2 />} title={filter === 'ALL' ? t('Aún no has compartido productos') : t('No hay enlaces en este filtro')}
             description={filter === 'ALL' ? t('Abre un producto y pulsa “Compartir” para obtener tu enlace personal.') : undefined}

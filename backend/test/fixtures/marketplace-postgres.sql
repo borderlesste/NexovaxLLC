@@ -35,7 +35,7 @@ create table public.referral_user_settlement_results (
 );
 create table public.orders (id uuid primary key, public_number bigint);
 create table public.payments (
-  id uuid primary key, order_id uuid, customer_id uuid, status text, environment text, currency_code text, paid_at timestamptz
+  id uuid primary key, order_id uuid, customer_id uuid, status text, environment text, currency_code text, expected_amount numeric(18,2) default 10, paid_at timestamptz
 );
 create table public.payment_charges (
   id uuid primary key default gen_random_uuid(), payment_id uuid, provider_code text, environment text, external_charge_id text,

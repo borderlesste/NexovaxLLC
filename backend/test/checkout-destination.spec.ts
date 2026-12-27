@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { CheckoutService } from '../src/checkout/checkout.service';
 import { SELLER_FREE_SHIPPING } from '../src/shipping/free-shipping';
 import { ShippingService } from '../src/shipping/shipping.service';
+import { DEFAULT_SECURITY_CONTROLS } from '../src/common/security-controls';
 import { DEFAULT_FX_RATES, FxRateSettings } from '../src/fx/fx-settings';
 
 // Checkout validates restrictions with the confirmed address country (NX-GEO-001 §5).
@@ -86,10 +87,11 @@ describe('checkout address version', () => {
     };
     const payments = {
       providerFor: jest.fn(() => ({ code: 'STRIPE', environment: 'TEST' })), releaseAbandoned: jest.fn(), startProviderPayment: jest.fn(),
+      moncash: { offer: jest.fn(async (): Promise<any> => null), terms: jest.fn(async (): Promise<any> => null), charge: jest.fn() },
     };
     // Same surface the checkout uses from SettingsService: get(key) and the marketplace currency.
     const settings = {
-      get: jest.fn(async (key: string) => (key === 'fx.rates' ? fxRates : undefined)),
+      get: jest.fn(async (key: string): Promise<any> => (key === 'fx.rates' ? fxRates : key === 'security.controls' ? DEFAULT_SECURITY_CONTROLS : undefined)),
       currency: jest.fn(async () => 'USD'),
     };
     const svc = new CheckoutService(db as any, settings as any, carts as any, {} as any,
@@ -265,6 +267,29 @@ describe('checkout address version', () => {
       expect.arrayContaining([SELLER_FREE_SHIPPING, 'MARKETPLACE', '0.00']), f.client);
     expect(f.db.exec).toHaveBeenCalledWith(expect.stringContaining('select_checkout_shipping_rate'),
       expect.arrayContaining(['0.00']), f.client);
+  });
+
+  it('a purchase collected at a Hub is only paid by card while the setting says so', async () => {
+    const HUB = 'HUB:0b0c7f0e-6f0f-4c54-9d5c-1d1f7a9d6a11';
+    const f = checkout();
+    let cardOnly = true;
+    f.settings.get.mockImplementation((async (key: string) => (key === 'payments.bank_transfer' ? { enabled: true } : key === 'security.controls' ? { bankTransferMaxOpenOrders: 5 } : key === 'fx.rates' ? DEFAULT_FX_RATES : undefined)) as any);
+    Object.assign(f.svc, { hubs: { config: async () => ({ cardOnly }), offers: async () => new Map([['seller', [{ code: HUB, provider: 'MARKETPLACE', amount: '2.00' }]]]) } });
+    const quote = (rate: string) => f.svc.quote(buyer, { addressId: address.id, shipping: { seller: rate } } as any);
+    const open = async (rate: string) => (await quote(rate)).paymentMethods.filter((m: any) => m.available).map((m: any) => m.code);
+
+    expect(await open('FLAT:STANDARD')).toEqual(['CARD', 'PAYPAL', 'BANK_TRANSFER']);
+    expect((await quote('FLAT:STANDARD')).paymentNotice).toBeNull();
+    const q: any = await quote(HUB);
+    expect(q.groups[0].selectedShipping).toBe(HUB);
+    expect(q.paymentMethods.filter((m: any) => m.available).map((m: any) => m.code)).toEqual(['CARD']);
+    expect(q.paymentMethods.find((m: any) => m.code === 'BANK_TRANSFER').reason).toBe(q.paymentNotice);
+    // The page is not trusted: the order is refused too.
+    const transfer = () => f.svc.placeOrder(buyer, { addressId: address.id, addressVersion: q.addressVersion, shipping: { seller: HUB }, paymentMethod: 'BANK_TRANSFER', idempotencyKey: 'checkout-attempt' });
+    await expect(transfer()).rejects.toMatchObject({ code: 'PAYMENT_METHOD_UNAVAILABLE' });
+    expect(f.db.tx).not.toHaveBeenCalled();
+    cardOnly = false;
+    expect(await open(HUB)).toEqual(['CARD', 'PAYPAL', 'BANK_TRANSFER']);
   });
 
   it('allows the store to ship for free without a paid rate for the confirmed address', async () => {

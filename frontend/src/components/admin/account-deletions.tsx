@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea, Field } from '@/components/ui/input';
 import { Dialog, Empty, Pills, Spinner } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import type { Tone } from '@/lib/status';
 
 const STATUS: Record<string, [string, Tone]> = {
@@ -46,7 +47,7 @@ export function AccountDeletions() {
     <Card className="mt-5" data-account-deletions>
       <CardHeader icon={<UserX />} title={t('Solicitudes de eliminación de cuenta')} subtitle={t('Los usuarios piden eliminar su cuenta desde Seguridad. Al aprobar se borra todo lo relacionado.')}
         action={<Pills value={status} onChange={setStatus} options={[{ value: 'REQUESTED', label: t('Pendientes') }, { value: 'COMPLETED', label: t('Eliminadas') }, { value: 'REJECTED', label: t('Rechazadas') }, { value: '', label: t('Todas') }]} />} />
-      {q.isLoading ? <div className="grid place-items-center p-8"><Spinner /></div> : !q.data?.length ? (
+      {q.isLoading ? <div className="grid place-items-center p-8"><Spinner /></div> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.length ? (
         <Empty icon={<UserX />} title={t('No hay solicitudes')} />
       ) : (
         <ul className="divide-y divide-line">

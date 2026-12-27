@@ -13,8 +13,10 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Empty, Pagination, Segmented, Skeleton } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { ProductImage } from '@/components/shop/product-card';
 import { t } from '@/lib/i18n';
+import { ReasonDialog } from '@/components/admin/reason-dialog';
 import { FeaturedOrder } from '@/components/admin/featured-order';
 import { toCsv } from '@/lib/csv';
 
@@ -39,14 +41,21 @@ function AdminProducts() {
       toast.error(errorMessage(e));
     }
   };
-  const suspend = async (id: string) => {
-    const reason = prompt(t('Motivo de la suspensión / reactivación:')) ?? '';
+  // The product waiting for confirmation: nothing is sent until its dialog is confirmed.
+  const [asking, setAsking] = useState<any>(null);
+  const reactivating = asking?.status === 'SUSPENDED';
+  const setSuspension = async (reason: string) => {
     try {
-      await post(`/admin/products/${id}/suspend`, { reason });
-      toast.success(t('Producto actualizado.'));
-      qc.invalidateQueries({ queryKey: ['admin-products'] });
+      const r = await post(`/admin/products/${asking.id}/suspend`, { action: reactivating ? 'REACTIVATE' : 'SUSPEND', reason: reason || undefined });
+      // Suspended before it was ever published: it goes back to that state instead of to the catalog.
+      const unpublished = reactivating && r?.status && r.status !== 'ACTIVE';
+      toast.success(unpublished ? t('El producto volvió al estado que tenía antes de suspenderlo, sin publicarse.') : t('Producto actualizado.'));
+      return true;
     } catch (e) {
       toast.error(errorMessage(e));
+      return false;
+    } finally {
+      qc.invalidateQueries({ queryKey: ['admin-products'] });
     }
   };
   const exportCsv = () => {
@@ -74,7 +83,7 @@ function AdminProducts() {
           <Input icon={<Search />} placeholder={t('Buscar por nombre, SKU o vendedor...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" />
           <Select value={categoryId} onChange={(e) => { setCategoryId(e.target.value); setPage(1); }} className="w-56"><option value="">{t('Categorías: todas')}</option>{cats.data?.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
         </div>
-        {q.isLoading ? <div className="space-y-2 p-4">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div> : !q.data?.items.length ? <Empty icon={<Box />} title={t('Sin productos')} /> : (
+        {q.isLoading ? <div className="space-y-2 p-4">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.items.length ? <Empty icon={<Box />} title={t('Sin productos')} /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-sm">
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Producto')}</th><th>{t('Categoría')}</th><th>{t('Vendedor')}</th><th>{t('Precio')}</th><th>{t('Stock')}</th><th>{t('Estado')}</th><th /></tr></thead>
@@ -89,7 +98,7 @@ function AdminProducts() {
                         {p.status === 'PENDING_REVIEW' ? <Button size="sm" variant="soft" asChild><Link href={`/admin/moderacion?p=${p.id}`}>{t('Revisar')}</Link></Button>
                           : p.status === 'ACTIVE' ? <Button size="sm" variant="ghost" asChild><Link href={`/producto/${p.slug}`} target="_blank"><Eye /></Link></Button> : null}
                         {q.data.featuredEnabled && p.status === 'ACTIVE' && <Button size="sm" variant="ghost" onClick={() => toggleFeatured(p)} title={p.featured ? t('Quitar de destacados') : t('Destacar en la portada')} aria-pressed={p.featured} data-featured={p.featured ? 'on' : 'off'}><Star className={p.featured ? 'fill-amber-400 text-amber-500' : ''} /></Button>}
-                        {['ACTIVE', 'SUSPENDED'].includes(p.status) && <Button size="sm" variant="ghost" onClick={() => suspend(p.id)} title={p.status === 'SUSPENDED' ? t('Reactivar') : t('Suspender')}><ShieldOff /></Button>}
+                        {['ACTIVE', 'SUSPENDED'].includes(p.status) && <Button size="sm" variant="ghost" onClick={() => setAsking(p)} title={p.status === 'SUSPENDED' ? t('Reactivar') : t('Suspender')}><ShieldOff /></Button>}
                       </div>
                     </td>
                   </tr>
@@ -100,6 +109,12 @@ function AdminProducts() {
           </div>
         )}
       </Card>
+      {asking && (
+        <ReasonDialog title={reactivating ? t('Reactivar producto') : t('Suspender producto')} description={asking.title} reason={reactivating ? 'optional' : 'required'} danger={!reactivating}
+          confirmLabel={reactivating ? t('Reactivar') : t('Suspender')} onClose={() => setAsking(null)} onConfirm={setSuspension}>
+          <p className="mb-3 text-sm text-muted">{reactivating ? t('El producto vuelve a publicarse en el catálogo.') : t('El producto deja de verse en el catálogo hasta que lo reactives. El motivo queda en su historial.')}</p>
+        </ReasonDialog>
+      )}
     </>
   );
 }

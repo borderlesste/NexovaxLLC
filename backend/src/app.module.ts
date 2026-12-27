@@ -29,18 +29,26 @@ import { CartController } from './cart/cart.controller';
 import { CheckoutService } from './checkout/checkout.service';
 import { CheckoutController } from './checkout/checkout.controller';
 import { HealthController } from './health.controller';
+import { HealthService } from './health.service';
+import { CapacityController } from './capacity/capacity.controller';
+import { CapacityService } from './capacity/capacity.service';
 import { GeoController } from './geo/geo.controller';
 import { AvailabilityService } from './geo/availability';
+import { PickupDistanceService } from './geo/pickup-distance.service';
 import { OrdersService } from './orders/orders.service';
 import { OrdersController } from './orders/orders.controller';
+import { SellerLocationsService } from './seller/seller-locations.service';
 import { SellerService } from './seller/seller.service';
 import { SellerBalanceService } from './seller/seller-balance.service';
 import { TaxFormsService } from './seller/tax-forms.service';
 import { CategoryCommissionsService } from './admin/category-commissions.service';
 import { AccountingPeriodsService } from './admin/accounting-periods.service';
 import { CommissionInvoicesService } from './admin/commission-invoices.service';
+import { OrderInvoicesService } from './admin/order-invoices.service';
+import { AdminOrderInvoicesController, SellerOrderInvoicesController } from './admin/order-invoices.controller';
 import { PayoutBatchesService } from './admin/payout-batches.service';
 import { LiveReadinessService } from './admin/live-readiness.service';
+import { PayoutRemindersService } from './admin/payout-reminders.service';
 import { AdminReadinessController } from './admin/live-readiness.controller';
 import { BankReferencesService } from './admin/bank-references.service';
 import { AdminBankReferencesController } from './admin/bank-references.controller';
@@ -81,6 +89,9 @@ import { ShippingService } from './shipping/shipping.service';
 import { WebhooksController } from './shipping/webhooks.controller';
 import { StripeService } from './payments/stripe.service';
 import { PaypalService } from './payments/paypal.service';
+import { MoncashAdminController } from './payments/moncash-admin.controller';
+import { MoncashPaymentsService } from './payments/moncash-payments.service';
+import { MoncashService } from './payments/moncash.service';
 import { PaymentsService } from './payments/payments.service';
 import { ProcessorPayoutsService } from './payments/processor-payouts.service';
 import { ProcessorFeesService } from './payments/processor-fees.service';
@@ -89,6 +100,15 @@ import { PaymentIncidentsController } from './payments/incidents.controller';
 import { PaymentIncidentsService } from './payments/incidents.service';
 import { NotificationsService } from './notifications/notifications.service';
 import { IdentityVerificationService } from './seller/identity-verification.service';
+import { HubDeliveryService } from './hubs/hub-delivery.service';
+import { AdminHubPackagesController, HubOrdersController, HubPackagesController } from './hubs/hub-packages.controller';
+import { HubPackagesService } from './hubs/hub-packages.service';
+import { AdminHubMoneyController, HubMoneyController } from './hubs/hub-money.controller';
+import { HubMoneyService } from './hubs/hub-money.service';
+import { HubPilotService } from './hubs/hub-pilot.service';
+import { HubsAdminService } from './hubs/hubs-admin.service';
+import { AdminHubsController, HubsController } from './hubs/hubs.controller';
+import { HubsService } from './hubs/hubs.service';
 import { AdminIdentityController, SellerIdentityController } from './seller/identity-verification.controller';
 import { NotificationsController } from './notifications/notifications.controller';
 import { ReturnsService } from './returns/returns.service';
@@ -142,12 +162,19 @@ import { FxController } from './fx/fx.controller';
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     ScheduleModule.forRoot(),
   ],
-  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, SearchAnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, ProductPhotoColorsController, PreordersController, SellerIdentityController, AdminIdentityController, RecruitmentController, SellerTaxFormsController, AdminTaxController, AdminCategoryCommissionsController, SellerCategoryCommissionsController, AdminAccountingController, AdminCommissionInvoicesController, SellerCommissionInvoicesController, AdminPayoutBatchesController, AdminReadinessController, AdminBankReferencesController, AdminPaidHistoryController],
+  controllers: [HealthController, GeoController, FxController, CatalogController, MediaController, AccountController, CartController, CheckoutController, OrdersController, SellerController, MessagingController, ChatModerationController, SellerRepliesController, SupportController, AdminController, WebhooksController, PaymentsWebhooksController, PaymentIncidentsController, MoncashAdminController, PoliciesAdminController, ChargebackPolicyController, NotificationsController, ReturnsController, CancellationsController, PromotionsController, AnalyticsController, SearchAnalyticsController, CardsController, PayoutSchedulesController, AccountDeletionController, TeamController, ProductImportController, ProductPhotoColorsController, PreordersController, SellerIdentityController, AdminIdentityController, HubPackagesController, HubOrdersController, AdminHubPackagesController, HubMoneyController, AdminHubMoneyController, HubsController, AdminHubsController, RecruitmentController, SellerTaxFormsController, AdminTaxController, AdminCategoryCommissionsController, SellerCategoryCommissionsController, AdminAccountingController, AdminCommissionInvoicesController, SellerCommissionInvoicesController, AdminOrderInvoicesController, SellerOrderInvoicesController, AdminPayoutBatchesController, AdminReadinessController, CapacityController, AdminBankReferencesController, AdminPaidHistoryController],
   providers: [
     DbService,
     IdentityVerificationService,
+    HubsService,
+    HubsAdminService,
+    HubDeliveryService,
+    HubMoneyService,
+    HubPackagesService,
+    HubPilotService,
     SettingsService,
     AvailabilityService,
+    PickupDistanceService,
     SupabaseAdminService,
     CatalogService,
     ProductTranslationsService,
@@ -156,14 +183,17 @@ import { FxController } from './fx/fx.controller';
     CartService,
     CheckoutService,
     OrdersService,
+    SellerLocationsService,
     SellerService,
     SellerBalanceService,
     TaxFormsService,
     CategoryCommissionsService,
     AccountingPeriodsService,
     CommissionInvoicesService,
+    OrderInvoicesService,
     PayoutBatchesService,
-    LiveReadinessService,
+    HealthService, CapacityService, LiveReadinessService,
+    PayoutRemindersService,
     BankReferencesService,
     PaidHistoryService,
     ProductAiService,
@@ -185,6 +215,8 @@ import { FxController } from './fx/fx.controller';
     ShippingService,
     StripeService,
     PaypalService,
+    MoncashService,
+    MoncashPaymentsService,
     PaymentsService,
     ProcessorFeesService,
     ProcessorPayoutsService,

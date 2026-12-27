@@ -34,7 +34,8 @@ export function RefundWithoutReturn({ order }: { order: any }) {
         sellerOrderId: soId, reasonCode: reason, note: note.trim(), manualReference: ref.trim() || undefined,
         items: Object.entries(qty).filter(([, q]) => q > 0).map(([orderItemId, quantity]) => ({ orderItemId, quantity })),
       });
-      toast.success(t('Reembolso realizado.'));
+      if (r.status === 'REFUND_PENDING') toast.info(t('Falta enviar el dinero por MonCash y registrar la referencia.'));
+      else toast.success(t('Reembolso realizado.'));
       router.push(`/admin/devoluciones/${r.id}`);
     } catch (e) {
       toast.error(errorMessage(e));
@@ -66,7 +67,9 @@ export function RefundWithoutReturn({ order }: { order: any }) {
                 {(reasons.data ?? []).map((r: any) => <option key={r.code} value={r.code}>{getLocale() === 'en' && r.labelEn ? r.labelEn : t(r.label)}</option>)}
               </Select>
             </Field>
-            <Field label={t('Referencia de la transferencia')} hint={t('Solo si se pagó por transferencia')}><Input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={60} /></Field>
+            {order.payment?.method === 'MONCASH'
+              ? <p className="self-end rounded-lg bg-amber-50 p-3 text-amber-900">{t('Se pagó con MonCash: al confirmar verás cuántos gourdes enviar y a qué teléfono.')}</p>
+              : <Field label={t('Referencia de la transferencia')} hint={t('Solo si se pagó por transferencia')}><Input value={ref} onChange={(e) => setRef(e.target.value)} maxLength={60} /></Field>}
           </div>
           <Field label={t('Nota para el cliente')} required><Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder={t('Ej. Lamentamos que el producto llegara dañado; te devolvemos el importe.')} data-no-return-note /></Field>
           <p className="text-xs text-muted">{t('Si se reembolsan todas las unidades, también se reembolsa el envío según la política de la tienda. El monto del vendedor y la comisión se revierten.')}</p>

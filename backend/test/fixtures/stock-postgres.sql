@@ -5,7 +5,9 @@
 
 create table public.product_variants (id uuid primary key, seller_id uuid not null, status text not null default 'ACTIVE');
 create table public.inventory_locations (id uuid primary key, seller_id uuid not null, status text not null default 'ACTIVE',
-  fulfillment_priority int not null default 1);
+  fulfillment_priority int not null default 1, fulfillment_enabled boolean not null default true, ship_from_address_id uuid, code text, name text not null default 'Almacén principal',
+  location_type text, pickup_enabled boolean not null default true, pickup_hours text, pickup_instructions text, archived_at timestamptz,
+  created_at timestamptz not null default current_timestamp, updated_at timestamptz not null default current_timestamp);
 create table public.inventory_items (id uuid primary key default gen_random_uuid(), seller_id uuid not null, variant_id uuid not null,
   location_id uuid not null, on_hand bigint not null default 0, reserved bigint not null default 0, low_stock_threshold bigint,
   status text not null default 'ACTIVE', version bigint not null default 0, last_counted_at timestamptz,

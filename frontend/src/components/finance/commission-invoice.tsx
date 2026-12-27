@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ArrowLeft, Printer, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
-import { t } from '@/lib/i18n';
+import { formatDate, t } from '@/lib/i18n';
 import { usePublicConfig } from '@/lib/config';
 import { fmtDate, money } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ export const LINE_LABEL: Record<string, string> = {
 
 export const monthLabel = (m: string) => {
   const [y, mo] = m.split('-').map(Number);
-  const s = new Date(Date.UTC(y, mo - 1, 15)).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const s = formatDate(new Date(Date.UTC(y, mo - 1, 15)), { month: 'long', year: 'numeric', timeZone: 'UTC' });
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 

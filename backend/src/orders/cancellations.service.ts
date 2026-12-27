@@ -11,25 +11,30 @@ import { MailService } from '../mail/mail.service';
 import { StripeService } from '../payments/stripe.service';
 import { PaypalService } from '../payments/paypal.service';
 import { ReturnPolicyService } from '../returns/return-policy.service';
+import { restockParts, restockRow } from '../shipping/store-locations';
+import { WAITING_PICKUP_SQL } from '../shipping/store-pickup';
+import { manualRefundReference, moncashRefund, moncashRefundMode } from '../payments/manual-refund';
 
 export type CancelRole = 'CUSTOMER' | 'SELLER' | 'STAFF';
 
 /** Reasons each party may give (OTHER always needs a note). */
 export const CANCEL_REASONS: Record<CancelRole, string[]> = {
   CUSTOMER: ['CHANGED_MIND', 'ORDERED_BY_MISTAKE', 'FOUND_BETTER_PRICE', 'DELIVERY_TOO_SLOW', 'WRONG_ADDRESS', 'OTHER'],
-  SELLER: ['OUT_OF_STOCK', 'CANNOT_SHIP_TO_ADDRESS', 'PRICING_ERROR', 'CUSTOMER_REQUEST', 'OTHER'],
-  STAFF: ['CUSTOMER_REQUEST', 'FRAUD_SUSPECTED', 'SELLER_UNRESPONSIVE', 'OUT_OF_STOCK', 'OTHER'],
+  SELLER: ['NOT_COLLECTED', 'OUT_OF_STOCK', 'CANNOT_SHIP_TO_ADDRESS', 'PRICING_ERROR', 'CUSTOMER_REQUEST', 'OTHER'],
+  STAFF: ['NOT_COLLECTED', 'CUSTOMER_REQUEST', 'FRAUD_SUSPECTED', 'SELLER_UNRESPONSIVE', 'OUT_OF_STOCK', 'OTHER'],
 };
 
 /**
  * Whether a seller order can still be cancelled: paid, nothing shipped, no label bought,
- * no refunds or returns yet. Shared by the order detail and every cancel action.
+ * no refunds or returns yet. An order left ready at the store that nobody collected counts as not
+ * shipped. Shared by the order detail and every cancel action.
  */
 export const CANCELLABLE_SQL = (so: string, o: string) => `(
   ${so}.lifecycle_status not in ('CANCELLED','CLOSED','COMPLETED')
   and ${o}.payment_status in ('PAID','PARTIALLY_REFUNDED')
-  and not exists (select 1 from public.order_items x where x.seller_order_id = ${so}.id and (x.shipped_quantity > 0 or x.refunded_quantity > 0 or x.cancelled_quantity > 0))
-  and not exists (select 1 from public.shipments x where x.seller_order_id = ${so}.id and x.status not in ('CANCELLED','NOT_READY','READY_TO_SHIP'))
+  and not exists (select 1 from public.order_items x where x.seller_order_id = ${so}.id and (x.refunded_quantity > 0 or x.cancelled_quantity > 0
+                     or x.shipped_quantity > 0 and not exists (select 1 from public.shipments w where w.seller_order_id = ${so}.id and ${WAITING_PICKUP_SQL('w')})))
+  and not exists (select 1 from public.shipments x where x.seller_order_id = ${so}.id and x.status not in ('CANCELLED','NOT_READY','READY_TO_SHIP') and not ${WAITING_PICKUP_SQL('x')})
   and not exists (select 1 from public.shipping_labels l join public.shipments x on x.id = l.shipment_id
                    where x.seller_order_id = ${so}.id and l.status in ('QUEUED','PURCHASED','VOID_REQUESTED'))
   and not exists (select 1 from public.return_requests x where x.seller_order_id = ${so}.id)
@@ -41,6 +46,8 @@ const OPEN = ['REQUESTED', 'APPROVED'];
  * Cancellation of paid orders before they ship (per store / seller order):
  *  - customer: instant while the store hasn't prepared it; afterwards the store accepts or rejects;
  *  - seller and support: cancel directly (out of stock, fraud, …);
+ *  - store pickup: an order ready at the store that nobody collected can be cancelled the same way; once
+ *    its deadline passes the store does it by itself (NOT_COLLECTED);
  *  - on approval the fulfillment is undone and stock returns; the order can no longer ship;
  *  - an admin issues the full refund (products, tax, shipping, fees) through the refund engine,
  *    reversing the commission and the seller's pending earnings. Admin approvals refund at once.
@@ -80,6 +87,7 @@ export class CancellationsService {
     const so = await this.db.one(`select id, seller_id from public.seller_orders where id = $1`, [sellerOrderId]);
     if (!so || so.seller_id !== sellerId) throw notFound('Pedido');
     this.checkReason('SELLER', input.reasonCode, input.note);
+    if (input.reasonCode === 'NOT_COLLECTED') await this.checkNotCollected(so.id, true);
     const id = await this.open(user, so.id, 'SELLER', input.reasonCode, input.note, true);
     return this.view(id, 'seller');
   }
@@ -89,6 +97,7 @@ export class CancellationsService {
     this.checkReason('STAFF', input.reasonCode, input.note);
     const so = await this.db.one(`select id from public.seller_orders where id = $1`, [sellerOrderId]);
     if (!so) throw notFound('Pedido');
+    if (input.reasonCode === 'NOT_COLLECTED') await this.checkNotCollected(so.id, false);
     const id = await this.open(user, so.id, 'STAFF', input.reasonCode, input.note, true);
     await this.autoRefund(user, id, input.manualReference);
     return this.view(id, 'staff');
@@ -143,12 +152,7 @@ export class CancellationsService {
     if (!c) throw notFound('Pedido');
     if (c.status === 'REFUNDED') return this.view(id, 'staff');
     if (c.status !== 'APPROVED') throw conflict('CANCELLATION_NOT_APPROVED', 'La cancelación aún no está aprobada.');
-    const pay = await this.db.one(
-      `select p.id, p.provider_code, p.environment, pc.external_charge_id
-         from public.payments p left join lateral (select external_charge_id from public.payment_charges x where x.payment_id = p.id order by x.created_at desc limit 1) pc on true
-        where p.order_id = $1 and p.status in ('PAID','PARTIALLY_REFUNDED') order by p.created_at desc limit 1`,
-      [c.order_id],
-    );
+    const pay = await this.payment(c.order_id);
     if (!pay) throw conflict('PAYMENT_NOT_FOUND', 'No se encontró el pago original del pedido.');
     const policy = await this.policies.resolve(c.seller_id);
     const identity = `cancellation-refund:${id}`;
@@ -156,12 +160,7 @@ export class CancellationsService {
     const corr: string = prior?.correlation_id ?? randomUUID();
     try {
       const refundId: string = await this.db.tx(async (tx) => {
-        const rid = (await this.db.one(`select public.nx_create_cancellation_refund($1,$2,$3,$4,$5,$6) as id`, [id, pay.id, policy.versionId, user.id, identity, corr], tx))!.id;
-        const st = (await this.db.one(`select status from public.refunds where id = $1`, [rid], tx))!.status;
-        if (['REQUESTED', 'APPROVAL_REQUIRED', 'FAILED'].includes(st)) await this.db.exec(`select public.approve_refund($1,$2)`, [rid, user.id], tx);
-        const st2 = (await this.db.one(`select status from public.refunds where id = $1`, [rid], tx))!.status;
-        if (st2 === 'APPROVED') await this.db.exec(`select public.start_refund_processing($1)`, [rid], tx);
-        return rid;
+        return this.startRefund(tx, { id, paymentId: pay.id, policyId: policy.versionId, actorId: user.id, identity, corr });
       });
       const r = await this.db.one(`select status, refund_amount::text as amount, currency_code from public.refunds where id = $1`, [refundId]);
       let providerId: string | null = null;
@@ -172,7 +171,8 @@ export class CancellationsService {
         providerStatus = input.external.providerStatus;
       } else if (r!.status !== 'COMPLETED') {
         const mode = pay.provider_code === 'STRIPE' ? providerRefundMode(pay.environment, this.stripe.environment)
-          : pay.provider_code === 'PAYPAL' ? providerRefundMode(pay.environment, this.paypal.environment) : 'PROVIDER';
+          : pay.provider_code === 'PAYPAL' ? providerRefundMode(pay.environment, this.paypal.environment)
+          : pay.provider_code === 'MONCASH' ? moncashRefundMode(pay.environment) : 'PROVIDER';
         if (mode === 'BOOK_ONLY') {
           ({ providerId, providerStatus } = testRefundReference(refundId));
         } else if (pay.provider_code === 'STRIPE') {
@@ -188,9 +188,7 @@ export class CancellationsService {
           providerId = pr.id;
           providerStatus = pr.status;
         } else {
-          const ref = input.manualReference?.trim();
-          if (!ref) throw badRequest('REFUND_REFERENCE_REQUIRED', 'Este pedido se pagó por transferencia: indica la referencia de la devolución del dinero.');
-          providerId = `manual:${ref}`;
+          providerId = `manual:${manualRefundReference(pay.provider_code, input.manualReference)}`;
           providerStatus = 'MANUAL';
         }
       }
@@ -205,6 +203,48 @@ export class CancellationsService {
     this.stripeTax.fireRefunds(c.order_id);
     this.mail.fire(() => this.mail.orderCancellationEvent(id, 'REFUNDED'));
     return this.view(id, 'staff');
+  }
+
+  /** The payment of an order that can be refunded, with the provider's charge. */
+  payment(orderId: string, c?: PoolClient) {
+    return this.db.one<{ id: string; provider_code: string; environment: string | null; external_charge_id: string | null }>(
+      `select p.id, p.provider_code, p.environment, pc.external_charge_id
+         from public.payments p left join lateral (select external_charge_id from public.payment_charges x where x.payment_id = p.id order by x.created_at desc limit 1) pc on true
+        where p.order_id = $1 and p.status in ('PAID','PARTIALLY_REFUNDED') order by p.created_at desc limit 1`,
+      [orderId],
+      c,
+    );
+  }
+
+  private async startRefund(tx: PoolClient, r: { id: string; paymentId: string; policyId: string; actorId: string; identity: string; corr: string }): Promise<string> {
+    const rid = (await this.db.one(`select public.nx_create_cancellation_refund($1,$2,$3,$4,$5,$6) as id`, [r.id, r.paymentId, r.policyId, r.actorId, r.identity, r.corr], tx))!.id;
+    const st = (await this.db.one(`select status from public.refunds where id = $1`, [rid], tx))!.status;
+    if (['REQUESTED', 'APPROVAL_REQUIRED', 'FAILED'].includes(st)) await this.db.exec(`select public.approve_refund($1,$2)`, [rid, r.actorId], tx);
+    const st2 = (await this.db.one(`select status from public.refunds where id = $1`, [rid], tx))!.status;
+    if (st2 === 'APPROVED') await this.db.exec(`select public.start_refund_processing($1)`, [rid], tx);
+    return rid;
+  }
+
+  /**
+   * Books the whole refund of an approved cancellation inside the caller's transaction and undoes it: whatever the
+   * database would refuse shows up here, before any money is asked back from the payment provider.
+   */
+  async rehearse(c: PoolClient, user: RequestUser, id: string) {
+    const x = await this.db.one(`select order_id, seller_id, refund_id from public.nx_order_cancellations where id = $1`, [id], c);
+    if (!x) throw notFound('Pedido');
+    if (x.refund_id) return; // already started once: it passed
+    const pay = await this.payment(x.order_id, c);
+    if (!pay) throw conflict('PAYMENT_NOT_FOUND', 'No se encontró el pago original del pedido.');
+    const policy = await this.policies.resolve(x.seller_id);
+    const corr = randomUUID();
+    await this.db.exec('savepoint refund_rehearsal', [], c);
+    const refundId = await this.startRefund(c, { id, paymentId: pay.id, policyId: policy.versionId, actorId: user.id, identity: `refund-rehearsal:${id}:${corr}`, corr });
+    const ref = testRefundReference(refundId);
+    await this.db.exec(`select public.execute_referral_refund($1,$2,$3,$4,$5,null)`, [refundId, user.id, corr, ref.providerId, ref.providerStatus], c);
+    await this.db.exec(`select public.nx_finish_order_cancellation($1)`, [id], c);
+    await this.db.exec('set constraints all immediate', [], c);
+    await this.db.exec('rollback to savepoint refund_rehearsal', [], c);
+    await this.db.exec('release savepoint refund_rehearsal', [], c);
   }
 
   /**
@@ -272,6 +312,8 @@ export class CancellationsService {
       [id],
     );
     if (!c) throw notFound('Pedido');
+    // Paid with MonCash: what the team sends back by hand, in gourdes, and to which account.
+    const back = kind === 'staff' && c.status === 'APPROVED' ? await moncashRefund(this.db, c.order_id, [c.refund_amount ?? c.total]) : null;
     return {
       id: c.id,
       number: cancellationRef(c.public_number),
@@ -291,6 +333,7 @@ export class CancellationsService {
       currency: c.currency_code,
       refund: c.refund_number && c.refund_status === 'COMPLETED' ? { number: refundRef(c.refund_number), amount: c.refund_amount } : null,
       lastError: kind === 'staff' ? c.last_error : undefined,
+      moncash: back ? { phone: back.phone, transactionId: back.transactionId, amountHtg: back.amountsHtg[0] } : undefined,
     };
   }
 
@@ -298,6 +341,41 @@ export class CancellationsService {
   private checkReason(role: CancelRole, code: string, note?: string) {
     if (!CANCEL_REASONS[role].includes(code)) throw badRequest('CANCELLATION_REASON_INVALID', 'Elige un motivo de la lista.');
     if (code === 'OTHER' && !note?.trim()) throw badRequest('CANCELLATION_NOTE_REQUIRED', 'Describe el motivo de la cancelación.');
+  }
+
+  /** «Nobody collected it» is only for orders waiting at the store; the store itself waits until the deadline. */
+  private async checkNotCollected(sellerOrderId: string, afterDeadline: boolean) {
+    const w = await this.db.one<{ n: number; late: boolean | null }>(
+      `select count(*)::int as n, bool_and((to_jsonb(sh)->>'pickup_deadline')::timestamptz <= now()) as late
+         from public.shipments sh where sh.seller_order_id = $1 and ${WAITING_PICKUP_SQL('sh')}`,
+      [sellerOrderId],
+    );
+    if (!w?.n) throw conflict('NOT_STORE_PICKUP', 'Este pedido no está esperando a que lo retiren en la tienda.');
+    if (afterDeadline && !w.late) throw conflict('PICKUP_DEADLINE_PENDING', 'El comprador todavía está a tiempo de retirar este pedido.');
+  }
+
+  /**
+   * Locks the parcels waiting at the store before the order: the same order as confirming the pickup
+   * (tracking → shipment → order), so whoever arrives second sees what the first one did.
+   */
+  private lockWaiting(c: PoolClient, sellerOrderId: string) {
+    return this.db.many<{ id: string; fulfillment_id: string; tracking_id: string }>(
+      `select sh.id, sh.fulfillment_id, st.id as tracking_id from public.shipments sh
+         join lateral (select id from public.shipment_trackings x where x.shipment_id = sh.id order by x.created_at desc limit 1) l on true
+         join public.shipment_trackings st on st.id = l.id
+        where sh.seller_order_id = $1 and ${WAITING_PICKUP_SQL('sh')} order by sh.created_at, sh.id for update of st, sh`,
+      [sellerOrderId],
+      c,
+    );
+  }
+
+  /** The buyer collected the order: a request to cancel it that nobody answered no longer makes sense. */
+  async withdrawCollected(c: PoolClient, sellerOrderId: string) {
+    await this.db.exec(
+      `update public.nx_order_cancellations set status = 'WITHDRAWN', updated_at = now() where seller_order_id = $1 and status = 'REQUESTED'`,
+      [sellerOrderId],
+      c,
+    );
   }
 
   /** Creates the cancellation (and, when approved now, undoes the fulfillment) atomically. */
@@ -321,6 +399,7 @@ export class CancellationsService {
   }
 
   private async lockCancellable(c: PoolClient, sellerOrderId: string) {
+    await this.lockWaiting(c, sellerOrderId);
     const so = await this.db.one(
       `select so.id, so.order_id, so.seller_id, o.customer_id, ${CANCELLABLE_SQL('so', 'o')} as ok
          from public.seller_orders so join public.orders o on o.id = so.order_id where so.id = $1 for update of so`,
@@ -333,36 +412,43 @@ export class CancellationsService {
   }
 
   private async lockOwned(c: PoolClient, id: string, as: { sellerId?: string; staff?: boolean }) {
+    const of = await this.db.one(`select seller_order_id from public.nx_order_cancellations where id = $1`, [id], c);
+    if (of) await this.lockWaiting(c, of.seller_order_id);
     const row = await this.db.one(`select * from public.nx_order_cancellations where id = $1 for update`, [id], c);
     if (!row || (!as.staff && row.seller_id !== as.sellerId)) throw notFound('Pedido');
     await this.lockCancellable(c, row.seller_order_id);
     return row;
   }
 
-  /** Cancels prepared fulfillments (and their unshipped shipments) and puts the stock back. */
+  /** Cancels prepared fulfillments (and their unshipped shipments), closes what was waiting at the store and puts the stock back. */
   private async undoFulfillment(c: PoolClient, sellerOrderId: string, actor: string, cancellationId: string) {
     const fs = await this.db.many(`select id from public.fulfillments where seller_order_id = $1 and status <> 'CANCELLED'`, [sellerOrderId], c);
-    for (const f of fs) await this.db.exec(`select public.cancel_fulfillment($1)`, [f.id], c);
+    const waiting = await this.lockWaiting(c, sellerOrderId);
+    for (const w of waiting)
+      await this.db.exec(
+        `select public.apply_tracking_event($1,$2,'RETURNED',now(),'returned',null,$3,null,null,null,null,null,null,$4::jsonb)`,
+        [w.tracking_id, `pickup-cancelled:${cancellationId}:${w.id}`, 'El pedido no se retiró y volvió al inventario de la tienda.', JSON.stringify({ source: 'cancellation', cancellationId, userId: actor })],
+        c,
+      );
+    for (const f of fs) if (!waiting.some((w) => w.fulfillment_id === f.id)) await this.db.exec(`select public.cancel_fulfillment($1)`, [f.id], c);
+    await this.restock(c, sellerOrderId, actor, cancellationId);
+  }
+
+  /** Puts every unit of the store's part back in stock, where it was shipped from. */
+  async restock(c: PoolClient, sellerOrderId: string, actor: string, cancellationId: string) {
     const lines = await this.db.many(
-      // One row per order item: an item split across several shipping groups / locations must be
-      // restocked once with its quantity, not once per group (that would create phantom stock).
-      `select distinct on (oi.id) oi.variant_id, oi.seller_id, oi.quantity::int as qty, g.inventory_location_id as location
+      `select oi.id, oi.variant_id, oi.seller_id, oi.quantity::int as qty, gi.quantity::int as part, g.inventory_location_id as location
          from public.order_items oi
          left join public.order_shipping_group_items gi on gi.order_item_id = oi.id
          left join public.order_shipping_groups g on g.id = gi.order_shipping_group_id
         where oi.seller_order_id = $1
-        order by oi.id, g.created_at nulls last`,
+        order by oi.id, g.created_at nulls last, g.id`,
       [sellerOrderId],
       c,
     );
     const ref = await this.db.one(`select public_number from public.nx_order_cancellations where id = $1`, [cancellationId], c);
-    for (const l of lines) {
-      const item = await this.db.one(
-        `select id, on_hand::int as on_hand from public.inventory_items where variant_id = $1 and seller_id = $2
-          order by (location_id = $3) desc nulls last, on_hand desc, created_at limit 1 for update`,
-        [l.variant_id, l.seller_id, l.location],
-        c,
-      );
+    for (const l of restockParts(lines)) {
+      const item = await restockRow(this.db, c, l.seller_id, l.variant_id, l.location);
       if (!item) continue;
       const adj = await this.db.one(
         `insert into public.inventory_adjustments (seller_id, adjustment_type, status, reason_code, reason_text, requested_by_user_id, approved_by_user_id, requested_at, approved_at, correlation_id)

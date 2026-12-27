@@ -11,9 +11,9 @@ describe('checkout: physical origins', () => {
     { seller_id: 's1', variant_id: 'v2', qty: 1, weight_value: 1, weight_unit: 'kg' },
   ];
   const stock = [
-    { variant_id: 'v1', seller_id: 's1', available: 2, ship_from_address_id: 'A' },
-    { variant_id: 'v1', seller_id: 's1', available: 5, ship_from_address_id: 'B' },
-    { variant_id: 'v2', seller_id: 's1', available: 4, ship_from_address_id: 'A' },
+    { variant_id: 'v1', seller_id: 's1', available: 2, ship_from_address_id: 'A', location_id: 'LA', fulfillment_priority: 10, origin_country: 'US' },
+    { variant_id: 'v1', seller_id: 's1', available: 5, ship_from_address_id: 'B', location_id: 'LB', fulfillment_priority: 100, origin_country: 'US' },
+    { variant_id: 'v2', seller_id: 's1', available: 4, ship_from_address_id: 'A', location_id: 'LA', fulfillment_priority: 10, origin_country: 'US' },
   ];
   const opt = (code: string, amount: string, days = 3) => ({ code, provider: 'MARKETPLACE', amount, estimatedDays: days, description: '' });
   const ctx = (rates: Record<string, any[]>, policies: unknown[] = []) => {
@@ -65,10 +65,10 @@ describe('checkout: physical origins', () => {
     expect(r.origins.map((o: any) => o.options[0].serviceToken)).toEqual([SELLER_FREE_SHIPPING, SELLER_FREE_SHIPPING]);
   });
 
-  it('keeps pickup and offers free delivery when a warehouse has no paid rate', async () => {
+  it('offers free delivery when a warehouse has no paid rate, and no pickup in two places for one order', async () => {
     const self = ctx({ A: [opt('PICKUP', '0.00'), opt('FLAT:STD', '6.99')], B: [opt('PICKUP', '0.00')] }, both);
     const r = (await groupOptions.call(self, 'cart', groups, { country_code: 'US' }, 'USD')).get('s1');
-    expect(r.options.map((option: any) => [option.code, option.amount])).toEqual([[SELLER_FREE_SHIPPING, '0.00'], ['PICKUP', '0.00']]);
+    expect(r.options.map((option: any) => [option.code, option.amount])).toEqual([[SELLER_FREE_SHIPPING, '0.00']]);
   });
 
   it.each([

@@ -1,11 +1,14 @@
 'use client';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { t } from '@/lib/i18n';
 import Link from 'next/link';
-import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Box, Building2, Coins, FileText, Landmark, Percent, ShieldCheck, ShoppingCart, SlidersHorizontal, Undo2, Wallet, X } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AlertTriangle, Box, Building2, ChevronRight, Clock, Coins, FileText, Landmark, Percent, Plus, ShieldCheck, ShoppingCart, SlidersHorizontal, Undo2, Wallet, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
+import { sellerWithdrawal } from '@/lib/seller-withdrawal';
 import { cn, fmtDate, fmtDateTime, money, uid } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
@@ -15,6 +18,14 @@ import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, Empty, PageLoader, Pills } from '@/components/ui/misc';
 import { AreaTrend } from '@/components/charts/charts';
 import { AutoPayoutCard } from '@/components/seller/auto-payout';
+
+/** What each open withdrawal is waiting for, in the store's words. */
+const PAYOUT_STEP: Record<string, string> = {
+  REQUESTED: 'Esperando que finanzas lo apruebe.',
+  APPROVAL_REQUIRED: 'Esperando que finanzas lo apruebe.',
+  APPROVED: 'Aprobado: finanzas enviará la transferencia a tu cuenta. Te avisaremos cuando salga.',
+  PROCESSING: 'La transferencia está en proceso. Te avisaremos cuando salga.',
+};
 
 export default function SellerFinancePage() {
   const qc = useQueryClient();
@@ -30,14 +41,48 @@ export default function SellerFinancePage() {
   const [idem, setIdem] = useState(uid());
   const [busy, setBusy] = useState(false);
   const [payCurrency, setPayCurrency] = useState<string | null>(null);
+  const [toCancel, setToCancel] = useState<{ id: string; number: string; amount: string; currency: string } | null>(null);
+  const cancel = useMutation({
+    mutationFn: (id: string) => post(`/seller/payouts/${id}/cancel`),
+    onSuccess: () => toast.success(t('Retiro cancelado.')),
+    onError: (e) => toast.error(errorMessage(e)),
+    // Also after an error: finance may have approved it meanwhile, so the page shows its real state.
+    onSettled: () => {
+      setToCancel(null);
+      qc.invalidateQueries({ queryKey: ['seller-payouts'] });
+      qc.invalidateQueries({ queryKey: ['seller-finance'] });
+    },
+  });
+  // «Solicitar retiro» on the dashboard comes here with the request open, unless something else goes first (tax form, minimum).
+  const asked = useSearchParams().get('solicitar') === '1';
+  const ready = !!q.data && accounts.isFetched && tax.isFetched;
+  useEffect(() => {
+    if (!asked || !ready) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    const w = sellerWithdrawal(q.data);
+    if (!w.canRequest || tax.data?.canWithdraw === false) return;
+    const account = (accounts.data ?? []).find((a: any) => a.verificationStatus === 'VERIFIED' && a.status === 'ACTIVE' && (a.metadata?.currency ?? q.data.currency) === q.data.currency);
+    setF({ accountId: account?.id ?? '', amount: String(w.withdrawable) });
+    setOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when everything it needs has arrived
+  }, [asked, ready]);
   if (q.isLoading) return <PageLoader />;
+  if (queryFailed(q)) return <QueryError q={q} />;
   const d = q.data;
   const cur = payCurrency ?? d.currency;
   const available = cur === d.currency ? d.balances.available : (d.otherBalances ?? []).find((b: any) => b.currency === cur)?.available ?? '0';
   // Part of the balance may be held by the rolling reserve (new stores) until its date.
   const reserve = d.reserve ?? null;
   const withdrawable = cur === d.currency && reserve ? reserve.withdrawable : available;
+  // Money already asked for left the available balance: shown apart so it does not look lost.
+  const openPayouts: any[] = d.openPayouts ?? [];
+  const { inProgress: inPayout, withdrawable: canWithdraw, minimum, canRequest } = sellerWithdrawal(d);
+  const whyNot = canRequest ? null : minimum > 0
+    ? t('Ahora puedes retirar {a} y el mínimo por retiro es {b}: podrás solicitar otro cuando llegues a esa cantidad.', { a: money(canWithdraw, d.currency), b: money(minimum, d.currency) })
+    : t('Ahora no tienes saldo para retirar.');
   const verified = (accounts.data ?? []).filter((a: any) => a.verificationStatus === 'VERIFIED' && a.status === 'ACTIVE' && (a.metadata?.currency ?? cur) === cur);
+  // Just added, not usable yet: shown so it does not look lost.
+  const reviewing = (accounts.data ?? []).filter((a: any) => a.verificationStatus === 'PENDING' && (a.metadata?.currency ?? cur) === cur);
   const request = async () => {
     setBusy(true);
     try {
@@ -51,16 +96,6 @@ export default function SellerFinancePage() {
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);
-    }
-  };
-  const cancel = async (id: string) => {
-    try {
-      await post(`/seller/payouts/${id}/cancel`);
-      toast.success(t('Retiro cancelado.'));
-      qc.invalidateQueries({ queryKey: ['seller-payouts'] });
-      qc.invalidateQueries({ queryKey: ['seller-finance'] });
-    } catch (e) {
-      toast.error(errorMessage(e));
     }
   };
   const ICON: Record<string, any> = { SALE: ShoppingCart, COMMISSION: Percent, AFFILIATE: Percent, PAYOUT: Landmark, REFUND: Undo2, ADJUSTMENT: SlidersHorizontal };
@@ -82,7 +117,7 @@ export default function SellerFinancePage() {
     <>
       <PageHeader crumbs={[{ label: t('Mi tienda') }, { label: t('Finanzas') }]} title={t('Finanzas de mi tienda')} description={breakdown ? t('Consulta tus ventas, ganancias, comisiones y retiros.') : t('Consulta tus ventas, ganancias y retiros.')}
         actions={<><Button variant="secondary" asChild><Link href="/vendedor/finanzas/datos-fiscales">{t('Datos fiscales')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/finanzas/estado-de-cuenta"><FileText /> {t('Estado de cuenta')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/finanzas/facturas">{t('Facturas de comisión')}</Link></Button><Select value={days} onChange={(e) => setDays(Number(e.target.value))} className="w-44"><option value={7}>{t('Últimos 7 días')}</option><option value={30}>{t('Últimos 30 días')}</option><option value={90}>{t('Últimos 90 días')}</option><option value={365}>{t('Último año')}</option></Select>
-          <Button onClick={() => { setF({ accountId: verified[0]?.id ?? '', amount: String(Number(reserve ? reserve.withdrawable : d.balances.available)) }); setOpen(true); }} disabled={Number(reserve ? reserve.withdrawable : d.balances.available) <= 0}><Landmark /> {t('Solicitar retiro')}</Button></>} />
+          <Button onClick={() => { setF({ accountId: verified[0]?.id ?? '', amount: String(canWithdraw) }); setOpen(true); }} disabled={!canRequest}><Landmark /> {t('Solicitar retiro')}</Button></>} />
       {tax.data && !tax.data.canWithdraw && (
         <Card className="mb-5 border-amber-200 bg-amber-50 p-5 text-sm" data-tax-form-required>
           <div className="flex flex-wrap items-start gap-3">
@@ -108,6 +143,25 @@ export default function SellerFinancePage() {
           </div>
         </Card>
       )}
+      {openPayouts.length > 0 && (
+        <Card className="mb-5 border-brand-200 bg-brand-50 p-5 text-sm" data-open-payouts>
+          <div className="flex items-start gap-3">
+            <Clock className="mt-0.5 size-5 shrink-0 text-brand-700" />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold text-ink">{t('En retiro: {a}', { a: money(inPayout, d.currency) })}</p>
+              <p className="mt-1 text-ink">{t('Ese dinero es tuyo y ya está apartado para enviártelo: por eso no aparece en tu saldo disponible y no tienes que volver a pedirlo.')}</p>
+              <ul className="mt-3 grid gap-2">{openPayouts.map((p) => (
+                <li key={p.id} className="rounded-xl bg-white p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2"><b>{p.number} · {money(p.amount, d.currency)}</b><span className="text-xs text-muted">{p.approvedAt ? t('Aprobado el {a}', { a: fmtDate(p.approvedAt) }) : t('Solicitado el {a}', { a: fmtDate(p.requestedAt) })}</span></div>
+                  <p className="mt-1 text-xs text-muted">{t(PAYOUT_STEP[p.status] ?? '')}</p>
+                </li>
+              ))}</ul>
+              {whyNot && <p className="mt-3 text-xs text-muted">{whyNot}</p>}
+            </div>
+          </div>
+        </Card>
+      )}
+      {whyNot && !openPayouts.length && <p className="mb-5 text-sm text-muted" data-payout-why-not>{whyNot}</p>}
       {reserve && (Number(reserve.held) > 0 || reserve.rule?.applies) && (
         <Card className="mb-5 border-amber-200 bg-amber-50 p-5 text-sm" data-seller-reserve>
           <div className="flex flex-wrap items-start gap-3">
@@ -124,7 +178,7 @@ export default function SellerFinancePage() {
         </Card>
       )}
       <div className={cn('grid grid-cols-1 gap-4 sm:grid-cols-2', breakdown ? 'xl:grid-cols-4' : 'xl:grid-cols-3')}>
-        <StatCard label={t('Ventas (brutas)')} value={money(d.period.gross, d.currency)} icon={<ShoppingCart />} hint={[t('incluye envío e impuestos'), Number(d.period.refunded) > 0 ? t('Reembolsado: {a}', { a: money(d.period.refunded, d.currency) }) : ''].filter(Boolean).join(' · ')} />
+        <StatCard label={t('Total cobrado a clientes')} value={money(d.period.gross, d.currency)} icon={<ShoppingCart />} hint={[t('productos, envío e impuestos, menos reembolsos'), Number(d.period.refunded) > 0 ? t('Reembolsado: {a}', { a: money(d.period.refunded, d.currency) }) : ''].filter(Boolean).join(' · ')} />
         {breakdown && <StatCard label={t('Comisión de la plataforma')} value={`- ${money(d.period.commission, d.currency)}`} icon={<Box />} hint={[rate != null ? t('{a} sobre el precio de los productos', { a: pct(rate) }) : '',
           d.ownCommission ? (d.ownCommission.until ? t('Tu comisión hoy: {a} hasta el {b} (luego {c})', { a: pct(d.ownCommission.rate), b: fmtDate(d.ownCommission.until), c: d.ownCommission.globalRate != null ? pct(d.ownCommission.globalRate) : '—' }) : t('Tu comisión hoy: {a}', { a: pct(d.ownCommission.rate) })) : ''].filter(Boolean).join(' · ')} />}
         <StatCard label={t('Ganancia neta')} value={money(d.period.net, d.currency)} icon={<Wallet />} tone="green" hint={!breakdown ? [t('lo que recibes por tus productos'), Number(d.period.affiliate) > 0 ? t('Afiliados: {a}', { a: money(d.period.affiliate, d.currency) }) : ''].filter(Boolean).join(' · ') : Number(d.period.affiliate) > 0 ? [t('productos menos comisiones y afiliados'), t('Afiliados: {a}', { a: money(d.period.affiliate, d.currency) })].join(' · ') : t('productos menos comisión')} />
@@ -178,7 +232,7 @@ export default function SellerFinancePage() {
               {payouts.data.map((p: any) => (
                 <tr key={p.id}><td className="px-5 py-3 font-bold">{p.number}</td><td className="text-muted"><span className="flex items-center gap-1"><Building2 className="size-4" /> {p.accountLabel} ****{p.accountLast4}</span></td>
                   <td className="font-semibold">{money(p.amount, p.currency)}</td><td className="text-muted">{fmtDate(p.requestedAt)}</td><td><StatusBadge status={p.status} /></td>
-                  <td className="pr-5 text-right">{['REQUESTED', 'APPROVAL_REQUIRED', 'APPROVED'].includes(p.status) && <Button size="sm" variant="ghost" onClick={() => cancel(p.id)}><X /> {t('Cancelar')}</Button>}</td></tr>
+                  <td className="pr-5 text-right">{['REQUESTED', 'APPROVAL_REQUIRED'].includes(p.status) && <Button size="sm" variant="ghost" onClick={() => setToCancel(p)}><X /> {t('Cancelar')}</Button>}</td></tr>
               ))}
             </tbody></table></div>
         ) : <Empty icon={<Landmark />} title={t('No has solicitado retiros')} />}
@@ -199,18 +253,44 @@ export default function SellerFinancePage() {
           </div>
         </Card>
       )}
+      <Dialog open={!!toCancel} onOpenChange={(o) => { if (!o && !cancel.isPending) setToCancel(null); }} title={t('¿Cancelar el retiro {a}?', { a: toCancel?.number ?? '' })}
+        footer={<><Button variant="secondary" onClick={() => setToCancel(null)} disabled={cancel.isPending}>{t('No, mantenerlo')}</Button><Button variant="danger" onClick={() => toCancel && cancel.mutate(toCancel.id)} loading={cancel.isPending}>{t('Sí, cancelar el retiro')}</Button></>}>
+        <p className="text-sm text-ink">{t('Los {a} vuelven a tu saldo disponible y finanzas no te enviará esta transferencia. Si después quieres cobrarlos, tendrás que solicitar un retiro nuevo y esperar otra vez la aprobación.', { a: toCancel ? money(toCancel.amount, toCancel.currency) : '' })}</p>
+      </Dialog>
       <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setPayCurrency(null); }} title={t('Solicitar retiro')} description={withdrawable !== available ? `${t('Saldo disponible')}: ${money(available, cur)} · ${t('Puedes retirar ahora: {a}.', { a: money(withdrawable, cur) })}` : `${t('Saldo disponible')}: ${money(available, cur)}`}
         footer={<><Button variant="secondary" onClick={() => setOpen(false)}>{t('Cancelar')}</Button><Button onClick={request} loading={busy} disabled={!f.accountId || !(Number(f.amount) > 0)}>{t('Solicitar')}</Button></>}>
         {verified.length ? (
           <div className="grid gap-4">
             <Field label={t('Cuenta de destino')} required><Select value={f.accountId} onChange={(e) => setF({ ...f, accountId: e.target.value })}>{verified.map((a: any) => <option key={a.id} value={a.id}>{a.label} ****{a.last4} · {a.metadata?.currency}</option>)}</Select></Field>
+            <ReviewingMethods list={reviewing} />
+            <Link href="/vendedor/metodos-cobro" className="-mt-1 flex items-center gap-3 rounded-xl border border-dashed border-brand-400 bg-brand-50/50 p-3 transition hover:bg-brand-50" data-add-method>
+              <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-brand-600 ring-1 ring-brand-200"><Plus className="size-4" /></span>
+              <span className="min-w-0 flex-1"><b className="block text-sm text-brand-700">{t('Agregar otro método de cobro')}</b><span className="block text-xs text-muted">{t('Podrás usarlo cuando nuestro equipo lo verifique.')}</span></span>
+              <ChevronRight className="size-4 shrink-0 text-brand-600" />
+            </Link>
             <Field label={`${t('Monto')} (${cur})`} required><Input rule="money" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/[^\d.]/g, '') })} /></Field>
             {d.payoutPolicy && <p className="text-xs text-muted">{t('Monto mínimo:')}{' '}{money(d.payoutPolicy.minimum, d.currency)}{t('. El equipo de finanzas aprobará y ejecutará la transferencia.')}</p>}
+          </div>
+        ) : reviewing.length ? (
+          <div className="grid gap-4">
+            <div className="-my-8"><Empty icon={<Clock />} title={t('Tu método de cobro está en verificación')} description={t('Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.')} /></div>
+            <ReviewingMethods list={reviewing} />
+            <Button variant="secondary" asChild><Link href="/vendedor/metodos-cobro"><Plus /> {t('Agregar otro método de cobro')}</Link></Button>
           </div>
         ) : (
           <Empty icon={<Landmark />} title={t('Necesitas un método de cobro verificado')} description={t('Registra tu cuenta bancaria; el equipo del marketplace la verificará.')} action={<Button asChild><Link href="/vendedor/metodos-cobro">{t('Agregar método de cobro')}</Link></Button>} />
         )}
       </Dialog>
     </>
+  );
+}
+
+/** Payout methods waiting for the marketplace team to verify them. */
+function ReviewingMethods({ list }: { list: any[] }) {
+  if (!list.length) return null;
+  return (
+    <ul className="-mt-1 grid gap-2">{list.map((a) => (
+      <li key={a.id} className="flex items-center gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-xs text-amber-800"><Clock className="size-4 shrink-0" /><span className="min-w-0 flex-1"><b>{a.label}{a.last4 ? ` ****${a.last4}` : ''}</b> · {t('en verificación, todavía no puedes usarlo')}</span></li>
+    ))}</ul>
   );
 }

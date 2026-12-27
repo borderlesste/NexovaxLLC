@@ -7,10 +7,11 @@ import { toast } from 'sonner';
 import { ApiError, del, errorMessage, get, post, put } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { guestCart, useGuestCart } from '@/lib/guest-cart';
-import { money } from '@/lib/utils';
+import { fmtDateTime, money } from '@/lib/utils';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { Button } from '@/components/ui/button';
 import { Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { ProductImage } from '@/components/shop/product-card';
 import { Recommendations } from '@/components/shop/recommendations';
 import { t } from '@/lib/i18n';
@@ -61,6 +62,15 @@ export default function CartPage() {
 
   if (loading) return <PageLoader />;
   if ((guest ? guestQ.isLoading && lines.length > 0 : cart.isLoading)) return <PageLoader />;
+  const source = guest ? guestQ : cart;
+  if (queryFailed(source) && (!guest || lines.length > 0))
+    return (
+      <div className="mx-auto max-w-[1200px] px-4 py-6 lg:px-8">
+        <Breadcrumbs items={[{ label: t('Carrito') }]} />
+        <h1 className="mt-4 text-3xl font-extrabold">{t('Tu carrito')}</h1>
+        <QueryError q={source} className="mt-6" />
+      </div>
+    );
   const c = guest ? (lines.length ? guestQ.data : { groups: [], itemCount: 0, subtotal: '0.00' }) : cart.data;
   const hasIssues = c?.groups.some((g: any) => g.items.some((i: any) => lineIssue(i)));
   const pp = c?.pendingPayment;
@@ -80,6 +90,7 @@ export default function CartPage() {
                   ? t('Tu carrito está reservado para ese pago. Si aún no enviaste la transferencia, cancélala para modificar el carrito.')
                   : t('Tu carrito está reservado para ese pago. Complétalo o cancélalo para modificar el carrito.')
                 : t('El pago se está procesando. Podrás modificar el carrito cuando se confirme.')}
+              {pp.cancellable && pp.expiresAt && <> {t('Reservado hasta: {a}', { a: fmtDateTime(pp.expiresAt) })}</>}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">

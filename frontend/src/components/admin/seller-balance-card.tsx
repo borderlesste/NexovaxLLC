@@ -8,6 +8,7 @@ import { errorMessage, get, post } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { fmtDateTime, money, uid } from '@/lib/utils';
 import { Card, CardHeader } from '@/components/ui/card';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
@@ -28,6 +29,7 @@ export function SellerBalanceCard({ sellerId, onChanged }: { sellerId: string; o
   const [f, setF] = useState({ amount: '', reason: '', note: '', reference: '' });
   const [idem, setIdem] = useState(uid());
   const [busy, setBusy] = useState(false);
+  if (queryFailed(q)) return <Card className="mt-5"><QueryError q={q} /></Card>;
   if (q.isLoading || !q.data) return null;
   const d = q.data;
   const cur = d.currency;

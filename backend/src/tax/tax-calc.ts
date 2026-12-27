@@ -1,14 +1,18 @@
 import { applyRate, Minor } from '../common/money';
 import type { TaxRate } from './tax.service';
 
-export type TaxClass = 'STANDARD' | 'REDUCED' | 'EXEMPT';
-export const TAX_CLASSES: TaxClass[] = ['STANDARD', 'REDUCED', 'EXEMPT'];
+/** CLOTHING = everyday clothing and shoes: some US states don't tax them. */
+export type TaxClass = 'STANDARD' | 'REDUCED' | 'EXEMPT' | 'CLOTHING';
+export const TAX_CLASSES: TaxClass[] = ['STANDARD', 'REDUCED', 'EXEMPT', 'CLOTHING'];
 
 export function normalizeTaxClass(v: unknown): TaxClass {
-  return v === 'REDUCED' || v === 'EXEMPT' ? v : 'STANDARD';
+  return TAX_CLASSES.includes(v as TaxClass) ? (v as TaxClass) : 'STANDARD';
 }
 
-/** Rate of a tax class in a country: reduced falls back to the standard rate when not configured. */
+/**
+ * Rate of a tax class in a country: reduced falls back to the standard rate when not configured.
+ * Clothing pays the standard rate here; only Stripe Tax knows the clothing rule of each state.
+ */
 export function rateFor(tax: TaxRate, cls: TaxClass): string {
   if (cls === 'EXEMPT') return '0';
   if (cls === 'REDUCED') return tax.reducedRate ?? tax.rate;

@@ -1,10 +1,11 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, put } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { useUnsavedChanges } from '@/lib/unsaved-changes';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
@@ -34,10 +35,11 @@ export function policySummary(p: { windowDays: number; labelPayer: string; shipp
   ].filter(Boolean).join(' · ');
 }
 
-function PolicyForm({ value, onSave, busy }: { value: Policy; onSave: (p: Policy) => void; busy: boolean }) {
+function PolicyForm({ value, onSave, busy }: { value: Policy; onSave: (p: Policy, done?: () => void) => void; busy: boolean }) {
   const [f, setF] = useState<Policy>(value);
   useEffect(() => setF(value), [value]);
   const dirty = JSON.stringify(f) !== JSON.stringify(value);
+  useUnsavedChanges({ dirty, where: [t('Política de devoluciones')], save: (done) => onSave(f, done) });
   return (
     <div className="space-y-4 p-5" data-return-policy-form>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -74,12 +76,15 @@ export function MarketplaceReturnPolicy() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['return-policy', 'admin'], queryFn: () => get('/admin/returns/policy') });
   const [busy, setBusy] = useState(false);
-  if (!q.data) return null;
-  const save = async (p: Policy) => {
+  // The same object while the data is the same: a new one would undo what is being edited.
+  const value = useMemo(() => q.data && pick(q.data), [q.data]);
+  if (!value) return null;
+  const save = async (p: Policy, done?: () => void) => {
     setBusy(true);
     try {
       qc.setQueryData(['return-policy', 'admin'], await put('/admin/returns/policy', p));
       toast.success(t('Política de devoluciones actualizada.'));
+      done?.();
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -89,7 +94,7 @@ export function MarketplaceReturnPolicy() {
   return (
     <Card className="mb-5">
       <CardHeader icon={<RotateCcw />} title={t('Política de devoluciones del marketplace')} subtitle={t('Aplica a todas las tiendas por igual; las tiendas no pueden cambiarla.')} />
-      <PolicyForm value={pick(q.data)} onSave={save} busy={busy} />
+      <PolicyForm value={value} onSave={save} busy={busy} />
     </Card>
   );
 }

@@ -11,12 +11,14 @@ import { IsCleanText, IsCountryCode, IsEmailAddress, IsPaymentReference, IsPerso
 import { CurrentUser, RequestUser, Roles } from '../auth/auth';
 import { badRequest } from '../common/errors';
 import { AdminService } from './admin.service';
+import { REJECTION_LIMITS } from './payout-rejection-reasons';
 import { staffGuides } from './staff-guides';
 import { requestLocale } from '../common/i18n-errors';
 import { OrdersService } from '../orders/orders.service';
 import { ShippingService } from '../shipping/shipping.service';
 import { OnboardingDto } from '../seller/seller.controller';
-import type { SellerAdminAction } from './admin.service';
+import type { PayoutAction, ProductSuspensionAction, SellerAdminAction } from './admin.service';
+import { TAX_CLASSES, type TaxClass } from '../tax/tax-calc';
 
 export class AttributeOptionDto {
   @IsOptional() @Matches(/^[a-z0-9_]{1,40}$/, { message: 'El código de la opción solo puede contener minúsculas, números y guiones bajos.' }) value?: string;
@@ -32,16 +34,26 @@ export class AttributeConfigDto {
 export class ApproveDto {
   @IsBoolean({ message: 'Valor inválido.' }) approve: boolean;
 }
+export class VerifyPayoutAccountDto extends ApproveDto {
+  /** Causes chosen in the list, required to reject (the store sees them). */
+  @IsOptional() @IsArray() @ArrayMaxSize(REJECTION_LIMITS.reasons) @IsString({ each: true }) @MaxLength(40, { each: true }) reasonIds?: string[];
+}
 
 export class UserStatusDto {
   @IsIn(['ACTIVE', 'SUSPENDED']) status: 'ACTIVE' | 'SUSPENDED';
+  /** Required to suspend; kept in the audit trail. */
+  @IsOptional() @IsCleanText(0, 300) reason?: string;
 }
 
 export class ModerateDto {
   @IsIn(['APPROVE', 'REJECT', 'REQUEST_CHANGES']) decision: 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES';
   @IsOptional() @IsCleanText(0, 300) note?: string;
 }
-export class ReasonDto {
+export class ProductSuspensionDto {
+  /** Always explicit: the same call must never suspend or reactivate depending on the product's current state. */
+  @IsIn(['SUSPEND', 'REACTIVATE'], { message: 'Indica si quieres suspender o reactivar el producto. Recarga la página si no ves la opción.' })
+  action: ProductSuspensionAction;
+  /** Required to suspend. */
   @IsOptional() @IsCleanText(0, 300) reason?: string;
 }
 export class SellerActionDto {
@@ -65,12 +77,14 @@ export class CategoryDto {
   @IsOptional() @IsIn(['ACTIVE', 'INACTIVE']) status?: 'ACTIVE' | 'INACTIVE';
   @IsOptional() @ToNumber() @IsInt({ message: 'El orden debe ser un número entero.' }) @Min(0) @Max(100000) sortOrder?: number;
   @IsOptional() @IsCleanText(0, 500) description?: string;
-  @IsOptional() @IsIn(['STANDARD', 'REDUCED', 'EXEMPT'], { message: 'Categoría fiscal inválida.' }) taxClass?: 'STANDARD' | 'REDUCED' | 'EXEMPT';
+  @IsOptional() @IsIn(TAX_CLASSES, { message: 'Categoría fiscal inválida.' }) taxClass?: TaxClass;
 }
 export class PayoutActionDto {
-  @IsIn(['APPROVE', 'MARK_PAID', 'FAIL', 'CANCEL']) action: 'APPROVE' | 'MARK_PAID' | 'FAIL' | 'CANCEL';
+  @IsIn(['APPROVE', 'START', 'MARK_PAID', 'NOT_PAID', 'CANCEL']) action: PayoutAction;
   @IsOptional() @IsPaymentReference() reference?: string;
   @IsOptional() @IsCleanText(0, 300) reason?: string;
+  /** NOT_PAID only: the admin checked with the bank that the transfer didn't go out or came back. */
+  @IsOptional() @IsBoolean() confirmed?: boolean;
 }
 export class TransferDto {
   @IsOptional() @IsPaymentReference() reference?: string;
@@ -242,8 +256,8 @@ export class AdminController {
 
   @Roles('MODERATOR')
   @Post('products/:id/suspend')
-  suspend(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ReasonDto) {
-    return this.admin.suspendProduct(user, id, dto.reason ?? '');
+  suspend(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ProductSuspensionDto) {
+    return this.admin.setProductSuspension(user, id, dto.action, dto.reason);
   }
 
   // orders
@@ -272,6 +286,12 @@ export class AdminController {
   }
 
   @Roles('SUPPORT')
+  @Post('shipments/:id/extend-pickup')
+  extendPickup(@CurrentUser() u: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.orders.extendPickup({ kind: 'admin', userId: u.id }, id);
+  }
+
+  @Roles('SUPPORT')
   @Post('shipments/:id/tracking')
   tracking(@Param('id', ParseUUIDPipe) id: string, @Body() dto: AdminTrackingDto) {
     return this.orders.updateTracking({ kind: 'admin' }, id, dto.status, dto.detail);
@@ -286,8 +306,8 @@ export class AdminController {
   // sellers
   @Roles('MODERATOR')
   @Get('sellers')
-  sellers(@Query() q: Record<string, string>) {
-    return this.admin.sellersList({ status: q.status, search: q.search, page: Number(q.page) || 1 });
+  sellers(@CurrentUser() u: RequestUser, @Query() q: Record<string, string>) {
+    return this.admin.sellersList(u, { status: q.status, search: q.search, page: Number(q.page) || 1 });
   }
 
   @Roles('MODERATOR')
@@ -320,6 +340,19 @@ export class AdminController {
     return this.admin.createSeller(user, dto);
   }
 
+  /** Admin → Métodos de cobro: payout methods of every store (pending, verified, rejected, all) with the count of each. */
+  @Roles('ADMIN')
+  @Get('payout-accounts')
+  payoutAccountsQueue(@Query('status') status?: string, @Query('q') q?: string, @Query('page') page?: string) {
+    return this.admin.payoutAccountsQueue({ status, q: q?.slice(0, 80), page });
+  }
+
+  @Roles('ADMIN')
+  @Get('payout-accounts/rejection-reasons')
+  payoutRejectionReasons() {
+    return this.admin.payoutRejectionReasons();
+  }
+
   @Roles('ADMIN')
   @Get('payout-accounts/:id/details')
   payoutAccountDetails(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
@@ -328,8 +361,8 @@ export class AdminController {
 
   @Roles('ADMIN')
   @Post('payout-accounts/:id/verify')
-  verifyAccount(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ApproveDto) {
-    return this.admin.verifyPayoutAccount(user, id, dto.approve);
+  verifyAccount(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VerifyPayoutAccountDto) {
+    return this.admin.verifyPayoutAccount(user, id, dto.approve, dto.reasonIds);
   }
 
   // categories
@@ -459,7 +492,7 @@ export class AdminController {
     return this.sellerBalances.releaseReserveEarly(user, id, dto);
   }
 
-  /** The store's account statement, as the store sees it (Vendedor → Finanzas → Estado de cuenta). */
+  /** The store's account statement (Vendedor → Finanzas → Estado de cuenta), always with the platform commission of each sale. */
   @Roles('ADMIN')
   @Get('sellers/:id/statement')
   sellerStatement(@Param('id', ParseUUIDPipe) id: string, @Query('from') from?: string, @Query('to') to?: string) {
@@ -476,6 +509,12 @@ export class AdminController {
   @Get('transfers')
   transfers() {
     return this.admin.pendingTransfers();
+  }
+
+  @Roles('ADMIN')
+  @Get('transfers/closed')
+  closedTransfers(@Query('q') q?: string) {
+    return this.admin.closedTransfers(typeof q === 'string' ? q : '');
   }
 
   @Roles('ADMIN')
@@ -604,6 +643,6 @@ export class AdminController {
   @Roles('ADMIN')
   @Post('users/:id/status')
   setStatus(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UserStatusDto) {
-    return this.admin.setUserStatus(user, id, dto.status);
+    return this.admin.setUserStatus(user, id, dto.status, dto.reason);
   }
 }

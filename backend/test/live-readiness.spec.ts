@@ -22,7 +22,7 @@ function liveConfig() {
   delete process.env.DISABLE_JOBS;
 }
 
-function setup(o: { missingPayout?: boolean; missingPolicy?: boolean; shippoTest?: boolean; stripeEnv?: 'TEST' | 'LIVE' } = {}) {
+function setup(o: { missingPayout?: boolean; missingPolicy?: boolean; shippoTest?: boolean; stripeEnv?: 'TEST' | 'LIVE'; moncash?: 'TEST' | 'LIVE'; noRate?: boolean } = {}) {
   const notified: any[] = [];
   const db: any = {
     one: jest.fn(async (sql: string, params: any[] = []) => {
@@ -44,7 +44,8 @@ function setup(o: { missingPayout?: boolean; missingPolicy?: boolean; shippoTest
   const paypal: any = { enabled: false, environment: 'TEST' };
   const shippo: any = { enabled: true, testMode: !!o.shippoTest };
   const notifications: any = { notify: jest.fn(async (id: string, n: any) => notified.push({ id, ...n })) };
-  return { svc: new LiveReadinessService(db, settings, stripe, paypal, shippo, notifications), notified };
+  const moncash: any = { active: async () => (o.moncash ? { code: 'MONCASH', environment: o.moncash, countries: ['HT'], payouts: [] } : null), gourde: async () => (o.noRate ? null : { rate: '131' }) };
+  return { svc: new LiveReadinessService(db, settings, stripe, paypal, shippo, notifications, moncash), notified };
 }
 
 describe('LiveReadinessService', () => {
@@ -72,6 +73,15 @@ describe('LiveReadinessService', () => {
     const r = await setup({ shippoTest: true, stripeEnv: 'TEST' }).svc.check();
     expect(r.checks.find((c) => c.code === 'SHIPPO_MODE')!.status).toBe('ERROR');
     expect(r.checks.find((c) => c.code === 'STRIPE_MODE')!.status).toBe('ERROR');
+  });
+
+  it('checks MonCash only when buyers can use it', async () => {
+    const code = (r: any, c: string) => r.checks.find((x: any) => x.code === c)?.status;
+    expect(code(await setup().svc.check(), 'MONCASH_MODE')).toBeUndefined();
+    const good = await setup({ moncash: 'LIVE' }).svc.check();
+    expect([good.ok, code(good, 'MONCASH_MODE'), code(good, 'MONCASH_RATE')]).toEqual([true, 'OK', 'OK']);
+    expect(code(await setup({ moncash: 'TEST' }).svc.check(), 'MONCASH_MODE')).toBe('ERROR');
+    expect(code(await setup({ moncash: 'LIVE', noRate: true }).svc.check(), 'MONCASH_RATE')).toBe('ERROR');
   });
 
   it('flags a currency without payout policy and missing secrets', async () => {

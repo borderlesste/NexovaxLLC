@@ -1,6 +1,6 @@
 import { localizeMessage } from '../src/common/i18n-errors';
 import { EXTRA } from '../src/common/i18n-extra';
-import { notFound } from '../src/common/errors';
+import { DOMAIN_MESSAGES, forbidden, notFound } from '../src/common/errors';
 import { PT } from '../src/common/i18n-pt';
 
 describe('API messages in every UI language', () => {
@@ -37,6 +37,16 @@ describe('API messages in every UI language', () => {
     expect(localizeMessage('Devolución no encontrada.', 'pt')).not.toBe('Devolución no encontrada.');
     expect(localizeMessage('Solo hay 3 unidades disponibles.', 'pt')).toContain('3');
     expect(localizeMessage('Solo hay 3 unidades disponibles.', 'pt')).not.toBe('Solo hay 3 unidades disponibles.');
+  });
+
+  it('translates the messages of the database rules (cart, checkout, payouts) and the default ones', () => {
+    for (const es of [...Object.values(DOMAIN_MESSAGES).map(([, m]) => m), forbidden().message, 'No se pudo completar la operación (some rule).'])
+      for (const l of ['en', 'fr', 'ht', 'pt'] as const) expect([l, es, localizeMessage(es, l)]).not.toEqual([l, es, es]);
+  });
+
+  it('translates the label of «debe ser un número entre x e y»', () => {
+    expect(localizeMessage('Peso de la misma categoría: debe ser un número entre 0 y 1.', 'pt')).toBe('Peso da mesma categoria: deve ser um número entre 0 e 1.');
+    expect(localizeMessage('Descripción: es obligatoria (mínimo 10 caracteres).', 'fr')).toBe('Descripción : obligatoire (10 caractères minimum).');
   });
 
   it('leaves Spanish untouched', () => {

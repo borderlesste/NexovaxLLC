@@ -5,6 +5,8 @@ import { badRequest } from '../common/errors';
 import { toMinor } from '../common/money';
 import { rateCoversRoute, SettingsService, ShippingRate } from '../settings/settings.service';
 import { ShippoService } from '../shipping/shippo.service';
+import { HUB_TAKES_PART } from '../hubs/hub-delivery';
+import { ADDRESS_PICKUP_SQL } from '../shipping/store-pickup';
 
 export type AvailabilityStatus = 'AVAILABLE' | 'UNAVAILABLE' | 'UNCONFIRMED';
 /** Why: the UI explains it in the buyer's language (NX-GEO-001 §4). */
@@ -12,6 +14,7 @@ export type AvailabilityReason =
   | 'NO_SHIPPING_NEEDED'
   | 'ROUTE_OK'
   | 'PICKUP_ONLY'
+  | 'HUB_ONLY'
   | 'MARKETPLACE_NOT_SERVED'
   | 'STORE_DOMESTIC_ONLY'
   | 'STORE_EXCLUDED'
@@ -54,6 +57,10 @@ export interface RouteFacts {
   liveRates: boolean;
   /** The store got live carrier rates to this country recently. */
   knownLane: boolean;
+  /** Pickup points («Hubs») of the destination take this product. */
+  hub?: boolean;
+  /** False when the store turned pickup off at the address the product leaves from. */
+  storePickup?: boolean;
 }
 
 const allows = (r: Restriction | null, dest: string, origin: string | null): boolean | 'DOMESTIC' => {
@@ -107,8 +114,9 @@ export function evaluateRoute(f: RouteFacts): Availability {
   const freeMinimum = f.sellerFreeShippingMinimum;
   if (flat || (f.liveRates && f.knownLane) || (freeMinimum != null && toMinor(freeMinimum) === 0n))
     return out('AVAILABLE', 'ROUTE_OK');
-  if (!f.liveRates && f.origin === f.destination && f.flatRates.some((r) => r.code === 'PICKUP'))
+  if (!f.liveRates && f.storePickup !== false && f.origin === f.destination && f.flatRates.some((r) => r.code === 'PICKUP'))
     return out('AVAILABLE', 'PICKUP_ONLY');
+  if (f.hub && f.origin === f.destination) return out('AVAILABLE', 'HUB_ONLY');
   if (freeMinimum != null) return out('UNCONFIRMED', 'FREE_SHIPPING_MINIMUM');
   if (f.liveRates) return out('UNCONFIRMED', 'NEEDS_ADDRESS');
   return out('UNAVAILABLE', 'NO_SHIPPING_OPTION');
@@ -154,27 +162,27 @@ export class AvailabilityService {
     const geo = s['geo.delivery'] ?? { ipDetection: true, showSelector: true, countries: [] };
     const days = Math.min(Math.max(Number(geo.laneHistoryDays ?? 90) || 90, 1), 365);
     const liveRates = this.shippo.enabled && !!s['shipping.shippo_enabled'];
-    // Variants: their own origin (the highest-priority active fulfillment location that stocks them).
+    // Variants: their own origin (the location that stocks them in the buyer's country, or the highest-priority one: see locationOrder).
     const vrows = vids.length
-      ? await this.db.many<{ id: string; product_id: string; origin: string | null }>(
-          `select v.id, v.product_id,
-                  (select a.country_code from public.inventory_items ii
+      ? await this.db.many<{ id: string; product_id: string; origin: string | null; pickup: boolean | null }>(
+          `select v.id, v.product_id, o.country_code as origin, o.pickup
+             from public.product_variants v left join lateral (
+                  select a.country_code, ${ADDRESS_PICKUP_SQL('a')} as pickup from public.inventory_items ii
                      join public.inventory_locations il on il.id = ii.location_id
                      join public.seller_ship_from_addresses a on a.id = il.ship_from_address_id and a.status = 'ACTIVE'
                     where ii.variant_id = v.id and ii.status = 'ACTIVE' and il.status = 'ACTIVE' and il.fulfillment_enabled
-                    order by (ii.available_to_sell > 0) desc, il.fulfillment_priority, ii.available_to_sell desc limit 1) as origin
-             from public.product_variants v where v.id = any($1::uuid[])`,
-          [vids], client,
+                    order by (ii.available_to_sell > 0) desc, (a.country_code = $2) desc nulls last, il.fulfillment_priority, ii.available_to_sell desc limit 1) o on true
+            where v.id = any($1::uuid[])`,
+          [vids, country], client,
         )
       : [];
     const allIds = [...new Set([...ids, ...vrows.map((v) => v.product_id)])];
     const rows = await this.db.many<{
-      id: string; seller_id: string; requires_shipping: boolean; origin: string | null; free_shipping_minimum: string | null;
+      id: string; seller_id: string; requires_shipping: boolean; origin: string | null; pickup: boolean | null; free_shipping_minimum: string | null;
       store_mode: RestrictionMode | null; store_countries: string[] | null; product_mode: RestrictionMode | null; product_countries: string[] | null; lane: boolean;
     }>(
       `select p.id, p.seller_id, p.requires_shipping,
-              (select a.country_code from public.seller_ship_from_addresses a where a.seller_id = p.seller_id and a.status = 'ACTIVE'
-                order by a.is_default desc, a.created_at limit 1) as origin,
+              o.country_code as origin, o.pickup,
               sr.mode as store_mode, sr.countries::text[] as store_countries, pr.mode as product_mode, pr.countries::text[] as product_countries,
               (case when fs.product_id is not null then coalesce(fs.minimum_subtotal, 0) end)::text as free_shipping_minimum,
               ($3 and exists (select 1 from public.shipping_quote_requests q
@@ -182,6 +190,13 @@ export class AvailabilityService {
                         where q.seller_id = p.seller_id and q.request_snapshot -> 'destination' ->> 'country' = $2
                           and q.created_at > now() - make_interval(days => $4))) as lane
          from public.products p
+         left join lateral (select a.country_code, ${ADDRESS_PICKUP_SQL('a')} as pickup from public.seller_ship_from_addresses a
+                             where a.seller_id = p.seller_id and a.status = 'ACTIVE'
+                             -- One address: that one. Several: where the product has stock, the buyer's country first.
+                             order by exists (select 1 from public.inventory_items ii join public.inventory_locations il on il.id = ii.location_id and il.status = 'ACTIVE' and il.fulfillment_enabled
+                                                join public.product_variants pv on pv.id = ii.variant_id and pv.status = 'ACTIVE'
+                                               where il.ship_from_address_id = a.id and pv.product_id = p.id and ii.status = 'ACTIVE' and ii.available_to_sell > 0) desc,
+                                      (a.country_code = $2) desc nulls last, a.is_default desc, a.created_at limit 1) o on true
          left join public.destination_restrictions sr on sr.seller_id = p.seller_id and sr.product_id is null
          left join public.destination_restrictions pr on pr.product_id = p.id
          left join public.nx_product_free_shipping fs on fs.product_id = p.id and fs.enabled
@@ -190,7 +205,16 @@ export class AvailabilityService {
       [allIds, country, liveRates, days, s['marketplace.currency'] || 'USD'], client,
     );
     const offered = (geo.countries ?? []).map((c: string) => c.toUpperCase());
-    const facts = (r: (typeof rows)[number], origin: string | null): RouteFacts => ({
+    // A country can only be open when the tables of the Hubs exist.
+    const hubs = s['hubs.delivery'];
+    const viaHub = new Set(allIds.length && (hubs?.countries as string[] | undefined)?.includes(country)
+      ? (await this.db.many<{ id: string }>(
+          `select z.product_id as id from public.nx_product_hub_size z where z.product_id = any($1::uuid[])
+              and exists (select 1 from public.nx_hubs h where h.status = 'ACTIVE' and h.country_code = $2 and ${HUB_TAKES_PART('h', '$3')})`,
+          [allIds, country, hubs.pilotHubs], client,
+        )).map((r) => r.id)
+      : []);
+    const facts = (r: (typeof rows)[number], origin: string | null, pickup: boolean | null): RouteFacts => ({
       destination: country,
       offered,
       requiresShipping: r.requires_shipping !== false,
@@ -201,17 +225,19 @@ export class AvailabilityService {
       sellerFreeShippingMinimum: r.free_shipping_minimum,
       liveRates,
       knownLane: r.lane,
+      hub: viaHub.has(r.id),
+      storePickup: pickup !== false,
     });
     const byId = new Map(rows.map((r) => [r.id, r]));
     for (const id of ids) {
       const r = byId.get(id);
-      items[id] = r ? evaluateRoute(facts(r, r.origin)) : { status: 'UNCONFIRMED', reason: 'NOT_FOUND', shipsFrom: null };
+      items[id] = r ? evaluateRoute(facts(r, r.origin, r.pickup)) : { status: 'UNCONFIRMED', reason: 'NOT_FOUND', shipsFrom: null };
     }
     const vById = new Map(vrows.map((v) => [v.id, v]));
     for (const vid of vids) {
       const v = vById.get(vid);
       const r = v ? byId.get(v.product_id) : undefined;
-      variants[vid] = r ? evaluateRoute(facts(r, v!.origin ?? r.origin)) : { status: 'UNCONFIRMED', reason: 'NOT_FOUND', shipsFrom: null };
+      variants[vid] = r ? evaluateRoute(facts(r, v!.origin ?? r.origin, v!.origin ? v!.pickup : r.pickup)) : { status: 'UNCONFIRMED', reason: 'NOT_FOUND', shipsFrom: null };
     }
     return { country, items, variants };
   }

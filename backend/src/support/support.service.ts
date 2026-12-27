@@ -173,6 +173,7 @@ export class SupportService {
           en: { title: `${priority === 'CRITICAL' ? 'Critical report' : 'High-priority report'}: ${code}`, body: subject },
           fr: { title: `${priority === 'CRITICAL' ? 'Signalement critique' : 'Signalement de priorité haute'} : ${code}`, body: subject },
           ht: { title: `${priority === 'CRITICAL' ? 'Rapò kritik' : 'Rapò priyorite wo'}: ${code}`, body: subject },
+          pt: { title: `${priority === 'CRITICAL' ? 'Chamado crítico' : 'Chamado de prioridade alta'}: ${code}`, body: subject },
         },
         body: subject, url: `/admin/reportes?ticket=${id}`, entityType: 'SUPPORT_TICKET', entityId: id, dedupeKey: `ticket-priority:${id}`,
       });

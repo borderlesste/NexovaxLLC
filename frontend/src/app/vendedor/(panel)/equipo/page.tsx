@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Input } from '@/components/ui/input';
 import { Avatar, Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 
 const AREAS: { code: SellerArea; label: string; hint: string }[] = [
   { code: 'PRODUCTS', label: 'Productos e inventario', hint: 'Crear y editar productos, fotos y stock.' },
@@ -76,6 +77,7 @@ export default function TeamPage() {
   };
 
   if (q.isLoading) return <PageLoader />;
+  if (queryFailed(q)) return <QueryError q={q} />;
   const d = q.data;
   const people = (d?.members.length ?? 0) + (d?.invitations.length ?? 0);
 

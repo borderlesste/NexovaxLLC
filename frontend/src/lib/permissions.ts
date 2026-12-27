@@ -14,9 +14,12 @@ const RULES = {
   'categories.edit': [],
   sellers: ['MODERATOR'],
   'sellers.create': [],
+  /** Admin → Métodos de cobro: verify or reject the stores' payout methods. Administrators only. */
   'payoutAccounts.verify': [],
   /** «Identidad verificada» documents and decisions: administrators only. */
   identity: [],
+  /** Admin → Hubs: pickup point applications (identity documents), limits and status. Administrators only. */
+  hubs: [],
   orders: ['SUPPORT', 'MODERATOR'],
   'orders.tracking': ['SUPPORT'],
   'orders.refundWithoutReturn': [],
@@ -44,6 +47,8 @@ const RULES = {
   searchStats: [],
   /** Admin → Captación: seller recruitment links, message templates and the recruited-stores report. */
   recruitment: [],
+  /** Admin → Capacidad: health of the platform and limits of each plan. Administrators only. */
+  capacity: [],
 } satisfies Record<string, Role[]>;
 
 export type Permission = keyof typeof RULES;
@@ -60,20 +65,32 @@ export function can(roles: Role[] | undefined, perm: Permission) {
   return (RULES[perm] as Role[]).some((r) => roles.includes(r));
 }
 
-/** Admin sections by path prefix; the first match decides. */
-export const SECTIONS: { href: string; label: string; perm: Permission }[] = [
+/** Admin sections by path prefix; the first match decides. A section with `pages` folds and unfolds in the menu. */
+export const SECTIONS: { href: string; label: string; perm: Permission; pages?: { href: string; label: string }[] }[] = [
   { href: '/admin/dashboard', label: 'Dashboard', perm: 'dashboard' },
   { href: '/admin/productos', label: 'Productos', perm: 'products' },
   { href: '/admin/pedidos', label: 'Pedidos', perm: 'orders' },
   { href: '/admin/categorias', label: 'Categorías', perm: 'categories' },
   { href: '/admin/identidad', label: 'Verificación de identidad', perm: 'identity' },
   { href: '/admin/vendedores', label: 'Vendedores', perm: 'sellers' },
+  {
+    href: '/admin/hubs', label: 'Hubs', perm: 'hubs', pages: [
+      { href: '/admin/hubs/solicitudes', label: 'Solicitudes' },
+      { href: '/admin/hubs/hubs-aprobados', label: 'Hubs aprobados' },
+      { href: '/admin/hubs/paquetes', label: 'Paquetes' },
+      { href: '/admin/hubs/pagos', label: 'Pagos' },
+      { href: '/admin/hubs/piloto', label: 'Piloto' },
+      { href: '/admin/hubs/ajustes', label: 'Ajustes' },
+    ],
+  },
   { href: '/admin/moderacion', label: 'Moderación', perm: 'moderation' },
   { href: '/admin/reportes', label: 'Reportes y soporte', perm: 'tickets' },
   { href: '/admin/devoluciones', label: 'Devoluciones', perm: 'returns' },
   { href: '/admin/finanzas', label: 'Finanzas', perm: 'finance' },
   { href: '/admin/incidencias-pago', label: 'Disputas y reembolsos', perm: 'paymentIncidents' },
+  { href: '/admin/pagos-moncash', label: 'Pagos de MonCash', perm: 'paymentIncidents' },
   { href: '/admin/comisiones', label: 'Comisiones y payouts', perm: 'commissions' },
+  { href: '/admin/metodos-cobro', label: 'Métodos de cobro', perm: 'payoutAccounts.verify' },
   { href: '/admin/solicitudes', label: 'Solicitudes de retiro', perm: 'payoutRequests' },
   { href: '/admin/pagados', label: 'Pagados', perm: 'paidHistory' },
   { href: '/admin/referencias-bancarias', label: 'Referencias bancarias', perm: 'bankReferences' },
@@ -81,11 +98,33 @@ export const SECTIONS: { href: string; label: string; perm: Permission }[] = [
   { href: '/admin/usuarios', label: 'Usuarios', perm: 'users' },
   { href: '/admin/busquedas', label: 'Búsquedas', perm: 'searchStats' },
   { href: '/admin/captacion', label: 'Captación de vendedores', perm: 'recruitment' },
-  { href: '/admin/configuracion', label: 'Configuración', perm: 'settings' },
+  { href: '/admin/capacidad', label: 'Capacidad', perm: 'capacity' },
+  {
+    href: '/admin/configuracion', label: 'Configuración', perm: 'settings', pages: [
+      { href: '/admin/configuracion/general', label: 'General' },
+      { href: '/admin/configuracion/portada', label: 'Portada' },
+      { href: '/admin/configuracion/impuestos', label: 'Impuestos' },
+      { href: '/admin/configuracion/comisiones', label: 'Comisiones' },
+      { href: '/admin/configuracion/envios', label: 'Envíos' },
+      { href: '/admin/configuracion/pagos', label: 'Pagos' },
+      { href: '/admin/configuracion/monedas', label: 'Monedas' },
+      { href: '/admin/configuracion/notificaciones', label: 'Notificaciones' },
+      { href: '/admin/configuracion/disputas', label: 'Disputas' },
+      { href: '/admin/configuracion/ayuda', label: 'Ayuda y redes' },
+      { href: '/admin/configuracion/seo', label: 'SEO' },
+      { href: '/admin/configuracion/google', label: 'Google' },
+      { href: '/admin/configuracion/seguridad', label: 'Seguridad' },
+      { href: '/admin/configuracion/roles', label: 'Roles y permisos' },
+      { href: '/admin/configuracion/verificacion', label: 'Verificación de producción' },
+    ],
+  },
   { href: '/admin/politicas', label: 'Políticas legales', perm: 'policies' },
 ];
 
-export const sectionFor = (path: string) => SECTIONS.find((s) => path === s.href || path.startsWith(s.href + '/'));
+const holds = (path: string) => (x: { href: string }) => path === x.href || path.startsWith(x.href + '/');
+export const sectionFor = (path: string) => SECTIONS.find(holds(path));
+/** The page of the menu, in the sections that have a list. */
+export const pageFor = (path: string) => sectionFor(path)?.pages?.find(holds(path));
 
 /** Plain-language summary of each staff role, shown on the "no permission" screen and in Settings → Roles. */
 export const ROLE_SCOPE: Partial<Record<Role, { can: string[]; cannot: string[] }>> = {

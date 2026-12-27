@@ -67,6 +67,37 @@ export class AccountExportService {
     }
   }
 
+  /** What the person's Hub earned, was paid and owed. */
+  private async hubMoney(userId: string) {
+    const on = await this.db.many<{ ok: boolean }>(`select to_regclass('public.nx_hub_earnings') is not null and to_regclass('public.nx_hub_movements') is not null as ok`).catch(() => []);
+    if (!on[0]?.ok) return {};
+    return {
+      hubEarnings: await this.section('hubEarnings', `select jsonb_build_object('hub', 'HUB-' || h.public_number, 'fee', e.fee, 'sharePercent', e.share_percent, 'amount', e.hub_amount, 'currency', e.currency_code,
+                 'availableAt', e.available_at, 'createdAt', e.created_at) as row
+            from public.nx_hub_earnings e join public.nx_hubs h on h.id = e.hub_id where h.user_id = $1 order by e.created_at desc limit $2`, userId),
+      hubMovements: await this.section('hubMovements', `select jsonb_build_object('hub', 'HUB-' || h.public_number, 'number', 'HM-' || m.public_number, 'kind', m.kind, 'amount', m.amount, 'currency', m.currency_code,
+                 'method', m.method, 'destination', m.destination, 'reference', m.reference, 'createdAt', m.created_at) as row
+            from public.nx_hub_movements m join public.nx_hubs h on h.id = m.hub_id where h.user_id = $1 order by m.created_at desc limit $2`, userId),
+    };
+  }
+
+  /** Hub applications, with the declaration accepted each time, and the Hub itself. Left out while that module is not installed. */
+  private async hubs(userId: string) {
+    const on = await this.db.many<{ ok: boolean }>(`select to_regclass('public.nx_hub_applications') is not null and to_regclass('public.nx_hubs') is not null as ok`).catch(() => []);
+    if (!on[0]?.ok) return {};
+    return {
+      hubs: await this.section('hubs', `select jsonb_build_object('status', a.status, 'country', a.country_code, 'pointName', a.point_name, 'contactName', a.contact_name, 'phone', a.phone,
+                 'region', a.region, 'city', a.city, 'sector', a.sector, 'address', a.address_line, 'reference', a.reference, 'openingHours', a.hours, 'capacityPackages', a.capacity_packages,
+                 'submittedAt', a.submitted_at, 'reviewedAt', a.reviewed_at, 'reason', a.decision_reason, 'note', a.decision_note,
+                 'files', (select coalesce(jsonb_agg(jsonb_build_object('kind', f.kind, 'name', f.original_filename, 'uploadedAt', f.created_at, 'deletedAt', f.deleted_at) order by f.created_at), '[]'::jsonb) from public.nx_hub_files f where f.application_id = a.id),
+                 'declarations', (select coalesce(jsonb_agg(jsonb_build_object('text', d.declaration_text, 'acceptedAt', d.accepted_at, 'ip', d.ip, 'device', d.user_agent) order by d.submission), '[]'::jsonb) from public.nx_hub_declarations d where d.application_id = a.id),
+                 'hub', (select jsonb_build_object('number', 'HUB-' || h.public_number, 'status', h.status, 'approvedAt', h.approved_at, 'currency', h.currency_code,
+                                                   'maxPackageValue', h.max_package_value, 'maxHeldValue', h.max_held_value) from public.nx_hubs h where h.application_id = a.id)) as row
+            from public.nx_hub_applications a where a.user_id = $1 order by a.created_at desc limit $2`, userId),
+      ...(await this.hubMoney(userId)),
+    };
+  }
+
   /** Each copy handed out is recorded in the audit log (who and when; row counts, never the data itself). */
   private async audit(userId: string, counts: Record<string, number | string>) {
     try {
@@ -186,6 +217,7 @@ export class AccountExportService {
     const sections = {
       roles, addresses, paymentMethods, notificationPreferences, orders, reviews, favorites, following, policies, support,
       conversations, notifications: redact(notifications), stores, storeNotifications: redact(storeNotifications), deletion,
+      ...(await this.hubs(userId)),
     };
     await this.audit(userId, Object.fromEntries(Object.entries(sections).map(([k, v]) => [k, Array.isArray(v) ? v.length : 'unavailable'])));
     return {

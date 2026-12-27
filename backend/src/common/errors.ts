@@ -33,7 +33,7 @@ export const badRequest = (code: string, msg: string, details?: unknown) =>
 export const conflict = (code: string, msg: string) => new AppError(code, msg, HttpStatus.CONFLICT);
 
 /** Spanish messages for the domain exception codes raised by PostgreSQL functions. */
-const DOMAIN_MESSAGES: Record<string, [number, string]> = {
+export const DOMAIN_MESSAGES: Record<string, [number, string]> = {
   CART_NOT_FOUND: [404, 'El carrito no existe.'],
   CART_NOT_MUTABLE: [409, 'El carrito está en proceso de pago y no puede modificarse.'],
   CART_EXPIRED: [409, 'El carrito expiró.'],

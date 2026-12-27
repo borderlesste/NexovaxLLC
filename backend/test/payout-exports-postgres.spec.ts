@@ -33,6 +33,8 @@ create table public.seller_payout_accounts (
 create table public.payouts (
   id uuid primary key, seller_id uuid, seller_payout_account_id uuid, status text, public_number bigint, requested_amount numeric(18,2),
   currency_code text, requested_at timestamptz default now());
+create table public.seller_orders (id uuid primary key default gen_random_uuid(), seller_id uuid, order_id uuid, dispute_status text default 'NONE');
+create table public.nx_payment_incidents (order_id uuid, status text);
 create table public.payout_attempts (id uuid primary key default gen_random_uuid(), payout_id uuid, idempotency_key text unique, created_at timestamptz default now());
 -- Stand-ins for the ledger functions: a payout goes PROCESSING once per idempotency key.
 create function public.begin_payout_processing(p uuid, k text, corr uuid, at timestamptz) returns uuid language plpgsql as $$
@@ -44,6 +46,9 @@ begin
   return a;
 end $$;
 create function public.record_payout_provider_submission(a uuid, k text, ext text, ev jsonb, at timestamptz) returns void language sql as $$ select $$;
+create function public.confirm_payout_paid(p uuid, a uuid, x text, amt numeric, fee numeric, net numeric, actor uuid, corr uuid, at timestamptz) returns void language sql as $$ update public.payouts set status = 'PAID' where id = p $$;
+create function public.fail_payout_processing(p uuid, a uuid, code text, detail text, at timestamptz) returns void language sql as $$ update public.payouts set status = 'FAILED' where id = p $$;
+create function public.cancel_payout(p uuid, actor uuid, reason text, corr uuid, at timestamptz) returns void language sql as $$ update public.payouts set status = 'CANCELLED' where id = p $$;
 create function public.record_audit_event(variadic x text[]) returns void language sql as $$ select $$;
 `;
 
@@ -74,6 +79,9 @@ withPostgres('batch payout files in PostgreSQL (several connections)', () => {
       await c.query(withRoles(FIXTURE.replace(/create role [a-z_]+;/g, '')));
       await c.query(withRoles(migration('20261210130000_nexovax_payout_batches')));
       await c.query(withRoles(migration('20261214010000_nexovax_payout_batch_exports')));
+      // The real guard that refuses to move payouts of a store with an open dispute.
+      const guard = migration('20261127170000_nexovax_security_findings').match(/create or replace function public\.nx_payout_incident_guard\(\)[\s\S]*?execute function public\.nx_payout_incident_guard\(\);/);
+      await c.query(guard![0]);
     } finally {
       c.release();
     }
@@ -138,6 +146,39 @@ withPostgres('batch payout files in PostgreSQL (several connections)', () => {
         expect(out).toContain('EXPORT_ACTIVE');
       }
     }
+  });
+
+  it('a dispute in one store never stops the others nor lets that store be paid', async () => {
+    const statuses = async (ids: string[]) => Promise.all(ids.map(async (p) => (await pool.query(`select status from public.payouts where id = $1`, [p])).rows[0].status));
+    const batchStatus = async (id: string) => (await pool.query(`select status from public.nx_payout_batches where id = $1`, [id])).rows[0].status;
+    const b = await batch(3);
+    const seller = (await pool.query(`select seller_id from public.payouts where id = $1`, [b.payouts[1]])).rows[0].seller_id;
+    const ex = await svc.file(A2, b.id);
+    await svc.markSent(A2, b.id, { exportId: ex.exportId });
+    const order = randomUUID();
+    await pool.query(`insert into public.seller_orders (seller_id, order_id) values ($1,$2)`, [seller, order]);
+    await pool.query(`insert into public.nx_payment_incidents values ($1,'OPEN')`, [order]);
+    const r: any = await svc.settle(A2, b.id, {});
+    expect(await statuses(b.payouts)).toEqual(['PAID', 'PROCESSING', 'PAID']);
+    expect(await batchStatus(b.id)).toBe('SENT');
+    expect(r.items.filter((i: any) => i.disputed).map((i: any) => i.payoutId)).toEqual([b.payouts[1]]);
+    expect(await svc.activeBatchOf(b.payouts[1])).toBe(b.number);
+    await expect(svc.settle(A2, b.id, {})).rejects.toMatchObject({ code: 'BATCH_STORE_DISPUTE' });
+    await pool.query(`update public.nx_payment_incidents set status = 'RESOLVED' where order_id = $1`, [order]);
+    await svc.settle(A2, b.id, {});
+    expect(await statuses(b.payouts)).toEqual(['PAID', 'PAID', 'PAID']);
+    expect(await batchStatus(b.id)).toBe('COMPLETED');
+
+    // Before the files are issued, the disputed store has to be taken out; after, marking as sent names it.
+    const c = await batch(2);
+    const other = (await pool.query(`select seller_id from public.payouts where id = $1`, [c.payouts[0]])).rows[0].seller_id;
+    const issued = await batch(1);
+    const files = await svc.file(A2, issued.id);
+    const last = (await pool.query(`select seller_id from public.payouts where id = $1`, [issued.payouts[0]])).rows[0].seller_id;
+    await pool.query(`insert into public.seller_orders (seller_id, dispute_status) values ($1,'UNDER_REVIEW'), ($2,'OPEN')`, [other, last]);
+    await expect(svc.file(A2, c.id)).rejects.toMatchObject({ code: 'BATCH_HAS_EXCLUDED' });
+    await expect(svc.markSent(A2, issued.id, { exportId: files.exportId })).rejects.toMatchObject({ code: 'BATCH_STORE_DISPUTE' });
+    expect(await statuses([...c.payouts, ...issued.payouts])).toEqual(['APPROVED', 'APPROVED', 'APPROVED']);
   });
 
   it('two downloads at the same time issue one export and give the same bytes', async () => {

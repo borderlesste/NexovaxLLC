@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Globe2, Link2, Headphones, LayoutGrid, ShieldCheck, ShoppingCart, Store, Truck } from 'lucide-react';
 import { serverGet } from '@/lib/server-api';
+import { rotateHome } from '@/lib/home-rotation';
 import { Recommendations } from '@/components/shop/recommendations';
 import { ProductGrid } from '@/components/shop/product-card';
 import { HeroMarquee } from '@/components/shop/hero-marquee';
@@ -147,7 +148,9 @@ function withSearch(sections: any[], apiKnowsSearch: boolean) {
 export default async function HomePage() {
   const t = await getT();
   const locale = await getServerLocale();
-  const [data, cfg] = await Promise.all([serverGet<any>('/home', 30), serverGet<{ storeDirectory?: boolean }>('/config/public', 60)]);
+  const [home, cfg] = await Promise.all([serverGet<any>('/home', 30), serverGet<{ storeDirectory?: boolean }>('/config/public', 60)]);
+  // The products of this visit: the newest first, the rest change every time (Admin → Configuración → Portada).
+  const data = rotateHome(home);
   // «Ver todas las tiendas» only when the public store directory is on (Admin → Configuración → General → Opciones).
   const storeDirectory = cfg?.storeDirectory === true;
   const categories = data?.categories ?? [];

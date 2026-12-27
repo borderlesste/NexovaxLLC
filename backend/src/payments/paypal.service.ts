@@ -49,7 +49,7 @@ export class PaypalService {
       this.logger.warn(`PayPal ${method} ${path}: ${res.status} ${issue}`);
       if (issue === 'INSTRUMENT_DECLINED' || issue === 'PAYER_ACTION_REQUIRED')
         throw new AppError('PAYMENT_DECLINED', 'PayPal rechazó el método de pago. Elige otro método en PayPal.', HttpStatus.PAYMENT_REQUIRED, { issue });
-      throw new AppError('PAYMENT_PROVIDER_ERROR', 'PayPal no pudo procesar la operación.', HttpStatus.BAD_GATEWAY, { issue });
+      throw new AppError('PAYMENT_PROVIDER_ERROR', 'PayPal no pudo procesar la operación.', HttpStatus.BAD_GATEWAY, { issue, status: res.status });
     }
     return data as T;
   }

@@ -1,13 +1,15 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
-import { serverGet } from '@/lib/server-api';
+import { serverFind, serverGet } from '@/lib/server-api';
 import { getSeo, pageMetadata } from '@/lib/seo';
 import { getT } from '@/lib/i18n/server';
 import { ProductDetail } from './product-detail';
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const p = await serverGet<any>(`/products/${encodeURIComponent(slug)}`, 60);
+  // Undefined: the API failed. The page itself answers with an error then, so nothing here may say «no encontrado».
+  const p = await serverFind<any>(`/products/${encodeURIComponent(slug)}`, 60).catch(() => undefined);
+  if (p === undefined) return {};
   const t = await getT();
   if (!p) return { title: t('Producto no encontrado'), robots: { index: false, follow: true } };
   return pageMetadata({
@@ -60,7 +62,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const { slug } = await params;
   const ldPath = `/products/${encodeURIComponent(slug)}/structured-data`;
   const [p, first, seo] = await Promise.all([
-    serverGet<any>(`/products/${encodeURIComponent(slug)}`, 0),
+    serverFind<any>(`/products/${encodeURIComponent(slug)}`, 0),
     serverGet<Record<string, any>>(ldPath, 300),
     getSeo(),
   ]);

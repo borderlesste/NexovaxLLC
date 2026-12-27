@@ -145,6 +145,13 @@ export class ShippoService {
     return this.accountsCache.list;
   }
 
+  /** Answers and accepts our key. One quick try: used by the checks of Admin → Capacidad. */
+  async ping() {
+    const res = await fetch(`${API}/carrier_accounts/?results=1`, { headers: { Authorization: `ShippoToken ${config.shippoApiKey}` }, signal: AbortSignal.timeout(9000) });
+    await res.body?.cancel().catch(() => undefined);
+    if (!res.ok) throw new Error(`Shippo ${res.status}`);
+  }
+
   /** Buys a label for a rate. */
   async buyLabel(rateId: string, reference?: string) {
     const t = await this.call<any>('POST', '/transactions/', { rate: rateId, label_file_type: config.shippoLabelFormat, async: false, metadata: reference?.slice(0, 100) }, 45_000);

@@ -21,6 +21,7 @@ import { useAuth } from '@/lib/auth';
 import { useGuestCart } from '@/lib/guest-cart';
 import { roleList } from '@/lib/permissions';
 import { get } from '@/lib/api';
+import { leaveSafely } from '@/lib/unsaved-changes';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { usePublicConfig } from '@/lib/config';
@@ -104,10 +105,10 @@ export function UserMenu() {
           <Dropdown.Separator className="my-1 h-px bg-line" />
           <Dropdown.Item
             className={cn(item, 'cursor-pointer text-red-600 [&_svg]:text-red-500')}
-            onSelect={async () => {
+            onSelect={() => leaveSafely(async () => {
               await signOut();
               router.push('/');
-            }}
+            })}
           >
             <LogOut /> {t('Cerrar sesión')}
           </Dropdown.Item>

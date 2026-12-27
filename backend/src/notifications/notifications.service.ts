@@ -18,7 +18,8 @@ export interface NoticeInput {
   entityId?: string | null;
   dedupeKey?: string | null;
   /** Same notice in each language; the recipient's language is used (title/body above = fallback). */
-  localized?: Partial<Record<'es' | 'en' | 'fr' | 'ht' | 'pt', { title: string; body?: string | null }>>;
+  /** Every UI language except Spanish (title/body) is required, so none falls back to Spanish by omission. */
+  localized?: Record<'en' | 'fr' | 'ht' | 'pt', { title: string; body?: string | null }> & { es?: { title: string; body?: string | null } };
 }
 
 /** E-mail template → notification category (anything not listed is ACCOUNT, always delivered). */
@@ -31,8 +32,8 @@ const TEMPLATE_CATEGORY: [RegExp, NotificationCategory][] = [
   [/^(SELLER_APPROVE|SELLER_REJECT|SELLER_SUSPEND|SELLER_REACTIVATE|SELLER_APPLICATION_RECEIVED|PRODUCT_)/, 'STORE'],
   [/^MESSAGE_/, 'MESSAGES'],
 ];
-/** Security mail that never becomes a bell notice (links must stay in the inbox only). */
-const NO_IN_APP = new Set(['EMAIL_VERIFICATION', 'PASSWORD_RECOVERY', 'PAYMENT_INCIDENT_ADMIN']);
+/** Mail that never becomes a bell notice: security links stay in the inbox, and the rest write their own notice. */
+const NO_IN_APP = new Set(['EMAIL_VERIFICATION', 'PASSWORD_RECOVERY', 'PAYMENT_INCIDENT_ADMIN', 'PLATFORM_CAPACITY_ADMIN', 'PLATFORM_CAPACITY_WEEKLY', 'PAYOUT_METHOD_VERIFIED', 'PAYOUT_METHOD_REJECTED']);
 
 const LOCALES = ['es', 'en', 'fr', 'ht', 'pt'] as const;
 type Lang = (typeof LOCALES)[number];

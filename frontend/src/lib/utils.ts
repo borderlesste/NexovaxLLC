@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { getCurrency, getIntlLocale, getLocale, t } from './i18n';
+import { formatDate, getCurrency, getIntlLocale, getLocale, t } from './i18n';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -47,9 +47,11 @@ export function pct(v: number | null | undefined, digits = 1) {
   return `${v > 0 ? '+' : ''}${v.toFixed(digits)} %`;
 }
 
-const fmt = (d: string | Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(getIntlLocale(), o).format(new Date(d));
+const fmt = (d: string | Date, o: Intl.DateTimeFormatOptions) => formatDate(new Date(d), o);
 export const fmtDate = (d?: string | Date | null) => (d ? fmt(d, { day: '2-digit', month: 'short', year: 'numeric' }) : '—');
 export const fmtDateTime = (d?: string | Date | null) => (d ? fmt(d, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+/** Date and time in a given zone instead of the browser's (accounting months are cut in the zone set in the panel). */
+export const fmtDateTimeIn = (d: string | Date | null | undefined, timeZone: string) => (d ? fmt(d, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone }) : '—');
 export const fmtTime = (d?: string | Date | null) => (d ? fmt(d, { hour: '2-digit', minute: '2-digit' }) : '');
 export const fmtDay = (d: string | Date, o: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short' }) => fmt(d, o);
 

@@ -5,17 +5,20 @@ import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-
 import { PayPalButtons, PayPalScriptProvider } from '@paypal/react-paypal-js';
 import { Lock } from 'lucide-react';
 import { toast } from 'sonner';
-import { errorMessage, post } from '@/lib/api';
+import { ApiError, errorMessage, post } from '@/lib/api';
 import { getPaypalLocale, getStripeLocale, t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { currencyDigits } from '@/lib/utils';
 
 const minorUnits = (amount: string | number, currency: string) => Math.round(Number(amount) * 10 ** currencyDigits(currency));
 
+/** Page of MonCash where the buyer pays; it stops working after about ten minutes and then `payUrl` is null. */
+export interface MoncashAction { provider: 'MONCASH'; payUrl: string | null; payUntil: string | null; charge: { currency: string; amount: number } }
+
 export interface PlacedCheckout {
   checkoutId: string;
   orderId?: string | null;
-  paymentAction?: { provider: 'STRIPE'; clientSecret: string } | { provider: 'PAYPAL'; orderId: string } | null;
+  paymentAction?: { provider: 'STRIPE'; clientSecret: string } | { provider: 'PAYPAL'; orderId: string } | MoncashAction | null;
 }
 
 /** Stripe Elements in deferred-intent mode: the card form renders before the order is created. */
@@ -109,11 +112,14 @@ export function StripePayButton({ place, onPaid, disabled, resetKey, savedCard }
             confirmParams: { return_url: `${window.location.origin}/checkout/confirmacion/${checkoutId}` },
             redirect: 'if_required',
           });
-      if (error) return toast.error(error.message ?? t('El pago fue rechazado.'));
+      // Closed or paid in the meantime (time over, another tab): our server says which.
+      if (error && error.code !== 'payment_intent_unexpected_state') return toast.error(error.message ?? t('El pago fue rechazado.'));
       await post(`/checkout/${checkoutId}/payments/stripe/confirm`);
       pending.current = null;
       onPaid(checkoutId);
     } catch (e) {
+      // The next click starts a new purchase instead of insisting on the closed one.
+      if (e instanceof ApiError && e.code === 'PAYMENT_EXPIRED') pending.current = null;
       toast.error(errorMessage(e));
     } finally {
       setBusy(false);

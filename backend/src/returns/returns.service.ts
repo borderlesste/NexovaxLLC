@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { DbService } from '../db/db.service';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { clampPage } from '../common/paging';
+import { SettingsService } from '../settings/settings.service';
 import { isStaff, RequestUser, sellerCan } from '../auth/auth';
 import { orderRef, refundRef, returnRef } from '../common/refs';
 import { mediaUrl } from '../catalog/catalog.sql';
@@ -16,8 +17,10 @@ import { StripeService } from '../payments/stripe.service';
 import { PaypalService } from '../payments/paypal.service';
 import { MAX_MESSAGE_FILES, UploadedFile } from '../messaging/messaging.service';
 import { ResolvedPolicy, ReturnPolicyService, STORE_FAULT_REASONS } from './return-policy.service';
+import { restockRow, RETURN_ADDRESS_SQL } from '../shipping/store-locations';
 import { ShippingService, Parcel } from '../shipping/shipping.service';
 import { fromMinor, toMinor } from '../common/money';
+import { manualRefundReference, moncashRefund, moncashRefundMode } from '../payments/manual-refund';
 
 export const RETURN_STATUS_LABEL: Record<string, string> = {
   REQUESTED: 'Solicitada',
@@ -62,6 +65,7 @@ export class ReturnsService {
     private readonly policies: ReturnPolicyService,
     private readonly shipping: ShippingService,
     private readonly stripeTax: StripeTaxService,
+    private readonly settings: SettingsService,
   ) {}
 
   // ------------------------------------------------------------------ policy & eligibility
@@ -324,18 +328,20 @@ export class ReturnsService {
         if (sel.restock > 0) restocks.push({ variantId: i.variant_id, sellerId: i.seller_id, qty: sel.restock });
       }
       await this.db.exec(`select public.complete_return_inspection($1,$2)`, [insp!.id, user.id], c);
-      for (const r of restocks) await this.restock(c, user.id, r.sellerId, r.variantId, r.qty, rr.public_number);
+      if (restocks.length) {
+        // Back to the address the parcel was returned to.
+        const to = await this.db.one<{ id: string }>(
+          `select il.id from public.return_requests rr join lateral (${RETURN_ADDRESS_SQL('rr')}) a on true
+             join public.inventory_locations il on il.ship_from_address_id = a.id and il.status = 'ACTIVE' where rr.id = $1 limit 1`, [id], c);
+        for (const r of restocks) await this.restock(c, user.id, r.sellerId, r.variantId, r.qty, rr.public_number, to?.id ?? null);
+      }
     });
     this.mail.fire(() => this.mail.returnEvent(id, 'INSPECTED'));
     return this.detail(user, id, scope);
   }
 
-  private async restock(c: PoolClient, actor: string, sellerId: string, variantId: string, qty: number, returnNumber: unknown) {
-    const item = await this.db.one(
-      `select id, on_hand::int as on_hand from public.inventory_items where variant_id = $1 and seller_id = $2 order by on_hand desc, created_at limit 1 for update`,
-      [variantId, sellerId],
-      c,
-    );
+  private async restock(c: PoolClient, actor: string, sellerId: string, variantId: string, qty: number, returnNumber: unknown, locationId: string | null) {
+    const item = await restockRow(this.db, c, sellerId, variantId, locationId);
     if (!item) return;
     const adj = await this.db.one(
       `insert into public.inventory_adjustments (seller_id, adjustment_type, status, reason_code, reason_text, requested_by_user_id, approved_by_user_id, requested_at, approved_at, correlation_id)
@@ -400,7 +406,8 @@ export class ReturnsService {
     if (Number(r!.amount) > 0) {
       try {
         const mode = pay.provider_code === 'STRIPE' ? providerRefundMode(pay.environment, this.stripe.environment)
-          : pay.provider_code === 'PAYPAL' ? providerRefundMode(pay.environment, this.paypal.environment) : 'PROVIDER';
+          : pay.provider_code === 'PAYPAL' ? providerRefundMode(pay.environment, this.paypal.environment)
+          : pay.provider_code === 'MONCASH' ? moncashRefundMode(pay.environment) : 'PROVIDER';
         if (mode === 'BOOK_ONLY') {
           ({ providerId, providerStatus } = testRefundReference(refundId));
         } else if (pay.provider_code === 'STRIPE') {
@@ -423,10 +430,10 @@ export class ReturnsService {
           providerStatus = pr.status;
           if (providerStatus !== 'COMPLETED') await this.refundStillPending(refundId, providerId!, providerStatus!);
         } else {
-          // Bank transfer / sandbox: finance sends the money and records the reference.
-          const ref = input.manualReference?.trim();
-          if (!ref) throw badRequest('REFUND_REFERENCE_REQUIRED', 'Este pedido se pagó por transferencia: indica la referencia de la devolución del dinero.');
-          providerId = `manual:${ref}`;
+          // Bank transfer, MonCash, sandbox: finance sends the money and records the reference.
+          // MonCash: the first call fixes the amount, so the team knows how many gourdes to send; the second one records it.
+          if (pay.provider_code === 'MONCASH' && !input.manualReference?.trim()) return this.detail(user, id, { as: 'staff' });
+          providerId = `manual:${manualRefundReference(pay.provider_code, input.manualReference)}`;
           providerStatus = 'MANUAL';
         }
       } catch (e: any) {
@@ -464,6 +471,7 @@ export class ReturnsService {
       where.push(`rr.status = $${params.length}`);
     }
     const page = clampPage(q.page);
+    const pageSize = scope.as === 'staff' ? (await this.settings.get('catalog.listing')).sellerStats.adminListRows : 20;
     const rows = await this.db.many(
       `select rr.id, rr.public_number, rr.status, rr.requested_at, rr.updated_at, rr.currency_code, o.id as order_id, o.public_number as order_number,
               coalesce(ssp.display_name, s.slug) as store, coalesce(nullif(up.display_name,''), u.email::text) as customer,
@@ -475,7 +483,7 @@ export class ReturnsService {
          join public.sellers s on s.id = rr.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          join public.users u on u.id = rr.customer_id left join public.user_profiles up on up.user_id = u.id
         ${where.length ? 'where ' + where.join(' and ') : ''}
-        order by rr.requested_at desc limit 20 offset ${(page - 1) * 20}`,
+        order by rr.requested_at desc limit ${pageSize} offset ${(page - 1) * pageSize}`,
       params,
     );
     const counts =
@@ -499,6 +507,7 @@ export class ReturnsService {
       total: rows[0] ? Number(rows[0].total) : 0,
       counts,
       page,
+      pageSize,
     };
   }
 
@@ -513,7 +522,7 @@ export class ReturnsService {
          join public.sellers s on s.id = rr.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          join public.users u on u.id = rr.customer_id left join public.user_profiles up on up.user_id = u.id
          left join public.nx_return_request_shipping sh on sh.return_request_id = rr.id
-         left join lateral (select a.* from public.seller_ship_from_addresses a where a.seller_id = rr.seller_id and a.archived_at is null order by a.is_default desc nulls last, a.created_at limit 1) sfa on true
+         left join lateral (${RETURN_ADDRESS_SQL('rr')}) sfa on true
         where rr.id = $1`,
       [id],
     );
@@ -551,6 +560,8 @@ export class ReturnsService {
       ),
     ]);
     const pol = await this.pinnedPolicy(id);
+    // Paid with MonCash: what the team sends back by hand. The amount is known once the refund has been calculated.
+    const back = scope.as === 'staff' && rr.status === 'REFUND_PENDING' ? await moncashRefund(this.db, rr.order_id, [refunds.find((f: any) => f.status !== 'COMPLETED')?.amount]) : null;
     const label = await this.db.one(`select * from public.nx_return_labels where return_request_id = $1`, [id]);
     const payer = label ? label.payer : await this.labelPayer(id);
     const can = {
@@ -607,6 +618,7 @@ export class ReturnsService {
         id: f.id, number: refundRef(f.public_number), status: f.status, amount: money(f.amount), product: money(f.product), tax: money(f.tax), shipping: money(f.shipping),
         provider: f.provider_code, providerRefundId: scope.as === 'staff' ? f.provider_refund_id : undefined, completedAt: f.completed_at, error: scope.as === 'staff' ? f.error : undefined,
       })),
+      moncash: back ? { phone: back.phone, transactionId: back.transactionId, amountHtg: back.amountsHtg[0] } : undefined,
       can,
     };
   }
@@ -667,13 +679,14 @@ export class ReturnsService {
     // One purchase per return: concurrent requests (or the automatic purchase after approval) must not
     // each buy a label from Shippo before the first one is recorded.
     const key = `return-label:${id}`;
-    if (!(await this.db.claim(key))) throw conflict('LABEL_IN_PROGRESS', 'La etiqueta de devolución se está generando. Espera unos segundos.');
+    const claim = await this.db.claim(key);
+    if (!claim) throw conflict('LABEL_IN_PROGRESS', 'La etiqueta de devolución se está generando. Espera unos segundos.');
     try {
       if (await this.db.one(`select 1 from public.nx_return_labels where return_request_id = $1`, [id])) return;
       await this.purchaseLabel(user, id);
     } catch (e: any) {
       // Free the claim only when nothing was bought; after a purchase it stays until it goes stale.
-      if (!e?.labelPurchased) await this.db.releaseClaim(key);
+      if (!e?.labelPurchased) await this.db.releaseClaim(key, claim);
       throw e;
     }
   }
@@ -691,8 +704,8 @@ export class ReturnsService {
     const [customerAddr, storeAddr, pkg, items, emails] = await Promise.all([
       this.db.one(`select * from public.shipment_address_snapshots where shipment_id = $1 and address_type = 'TO'`, [sh.id]),
       this.db.one(
-        `select a.*, a.contact_name as recipient_name from public.seller_ship_from_addresses a where a.seller_id = $1 and a.status = 'ACTIVE' order by a.is_default desc, a.created_at limit 1`,
-        [rr!.seller_id],
+        `select sfa.*, sfa.contact_name as recipient_name from public.return_requests rr join lateral (${RETURN_ADDRESS_SQL('rr')}) sfa on true where rr.id = $1`,
+        [id],
       ),
       this.db.one(`select * from public.shipment_packages where shipment_id = $1 order by package_sequence limit 1`, [sh.id]),
       this.db.many(

@@ -33,6 +33,8 @@ async function token() {
  * request/response size limits (≈4.5 MB on Vercel) would cut them. Unset: everything uses /api.
  */
 const DIRECT_API = (process.env.NEXT_PUBLIC_API_URL ?? '').replace(/\/+$/, '').replace(/\/api$/, '');
+/** Where outside services reach the API (addresses to copy in the panel). */
+export const apiOrigin = () => DIRECT_API || window.location.origin;
 const apiUrl = (path: string, direct?: boolean) => `${direct && DIRECT_API ? DIRECT_API : ''}/api${path}`;
 
 /** Calls the NestJS API through the same-origin /api proxy (or directly, see DIRECT_API), attaching the Supabase JWT. */

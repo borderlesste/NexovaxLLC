@@ -28,6 +28,7 @@ function fixture(status = 'DRAFT') {
       return { id: 'variant' };
     }),
     many: jest.fn(async (sql: string) => {
+      if (sql.includes('from public.inventory_locations')) return [{ id: 'main', priority: 10, label: 'Almacén principal', main: true }];
       if (sql.includes('category_attribute_definitions')) return [{ id: 'style', code: 'style', name: 'Estilo', data_type: 'TEXT', validation_rules: rules }];
       if (sql.includes('join public.attribute_definitions ad')) return styles.map((value_text) => ({ code: 'style', name: 'Estilo', value_text, validation_rules: rules }));
       if (sql.includes('from public.product_attribute_values pav')) return styles.map((value) => ({ definition_id: 'style', value }));

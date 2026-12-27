@@ -9,6 +9,7 @@ import { t } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 
 /**
  * Admin: a partial refund was made at Stripe/PayPal. Pick the delivered units it covered; NEXOVAX
@@ -39,8 +40,8 @@ export function PartialRefundDialog({ incidentId, onClose, onDone }: { incidentI
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} size="lg" title={t('Registrar reembolso parcial')}
       description={d ? t('El procesador reembolsó {a}. Indica qué unidades entregadas cubrió.', { a: money(d.amount, d.currency) }) : undefined}
-      footer={<><Button variant="secondary" onClick={onClose}>{t('Cancelar')}</Button><Button loading={busy} disabled={!matches} onClick={book} data-partial-book><CheckCircle2 /> {t('Registrar y descontar a la tienda')}</Button></>}>
-      {!d ? <PageLoader /> : !d.items.length ? (
+      footer={<><Button variant="secondary" onClick={onClose}>{t('Cancelar')}</Button><Button loading={busy} disabled={!d || !matches} onClick={book} data-partial-book><CheckCircle2 /> {t('Registrar y descontar a la tienda')}</Button></>}>
+      {queryFailed(q) ? <QueryError q={q} className="" /> : !d ? <PageLoader /> : !d.items.length ? (
         <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{t('No hay unidades entregadas pendientes de reembolso en este pedido. Resuélvelo con la tienda y márcalo como revisado.')}</p>
       ) : (
         <div className="space-y-4" data-partial-dialog>

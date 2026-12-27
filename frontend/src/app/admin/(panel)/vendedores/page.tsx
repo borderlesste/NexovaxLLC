@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Avatar, Dialog, Empty, Pagination, Segmented, Spinner } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { GeoFields, PhoneInput } from '@/components/shop/geo-fields';
 import { ENTITY_TYPES, entityLabel, fiscalPayload, taxIdHint } from '@/lib/entities';
 import { t } from '@/lib/i18n';
@@ -84,15 +85,15 @@ function AdminSellers() {
           { value: '', label: t('Todas las tiendas'), count: c?.total }, { value: 'ACTIVE', label: t('Activas') }, { value: 'PENDING_VERIFICATION', label: t('Pendientes'), count: c?.pending }, { value: 'SUSPENDED', label: t('Suspendidas') }, { value: 'REJECTED', label: t('Rechazadas') },
         ]} />
         <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar vendedor, tienda o correo...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" /></div>
-        {q.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : !q.data?.items.length ? <Empty icon={<Store />} title={t('Sin vendedores')} /> : (
+        {q.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.items.length ? <Empty icon={<Store />} title={t('Sin vendedores')} /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-sm">
-              <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Tienda')}</th><th>{t('Propietario')}</th><th>{t('Registro')}</th><th>{t('Productos')}</th><th>{t('Ventas totales')}</th><th>{t('Estado')}</th><th /></tr></thead>
+              <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Tienda')}</th><th>{t('Propietario')}</th><th>{t('Registro')}</th><th>{t('Productos')}</th>{isAdmin && <th>{t('Ventas totales')}</th>}<th>{t('Estado')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">
                 {q.data.items.map((s: any) => (
                   <tr key={s.id} className="hover:bg-surface/60">
                     <td className="px-5 py-3"><Link href={`/admin/vendedores/${s.id}`} className="flex items-center gap-3"><Avatar name={s.name} src={s.logoUrl} size={38} /><span><b>{s.name}</b><span className="block text-xs text-muted">{s.email}</span>{s.ownCommission != null && <Badge tone="violet" className="mt-1">{t('Comisión propia: {a}', { a: `${Number((s.ownCommission * 100).toFixed(2))} %` })}</Badge>}</span></Link></td>
-                    <td>{s.owner}</td><td className="text-muted">{fmtDate(s.createdAt)}</td><td className="font-semibold">{s.products}</td><td className="font-semibold">{money(s.sales)}</td>
+                    <td>{s.owner}</td><td className="text-muted">{fmtDate(s.createdAt)}</td><td className="font-semibold">{s.products}</td>{isAdmin && <td className="font-semibold">{money(s.sales)}</td>}
                     <td><StatusBadge status={s.status} /></td>
                     <td className="pr-5 text-right"><Link href={`/admin/vendedores/${s.id}`} className="inline-flex items-center gap-1 font-semibold text-brand-700">{t('Gestionar')}{' '}<ChevronRight className="size-4" /></Link></td>
                   </tr>

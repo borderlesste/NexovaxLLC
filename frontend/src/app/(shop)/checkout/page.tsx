@@ -6,11 +6,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ga } from '@/lib/ga';
 import { toast } from 'sonner';
 import {
-  Zap, Building2, Check, ChevronLeft, CreditCard, Headphones, Home, Landmark, Lock, MapPin, PackageCheck, Pencil, Plus, ShieldCheck, ShoppingBag, Store, Truck, Wallet,
+  Zap, Building2, Check, ChevronLeft, CreditCard, Headphones, Home, Landmark, Lock, MapPin, PackageCheck, Pencil, Plus, ShieldCheck, ShoppingBag, Smartphone, Store, Truck, Wallet,
 } from 'lucide-react';
 import { ApiError, errorMessage, get, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { cn, money, uid } from '@/lib/utils';
+import { gourdes } from '@/lib/moncash';
+import { cn, fmtDate, money, num, uid } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Checkbox, Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
@@ -22,6 +23,8 @@ import { AddressCountryNotice } from '@/components/shop/availability';
 import { usePublicConfig } from '@/lib/config';
 import { countryName, t } from '@/lib/i18n';
 import { ChargeNotice, LocalEquivalent } from '@/components/shop/local-price';
+import { HubPicker } from '@/components/hubs/hub-picker';
+import { PickupPointPicker, usePickupDistances } from '@/components/checkout/pickup-points';
 
 function Steps({ current }: { current: number }) {
   const steps = [t('Carrito'), t('Envío'), t('Pago'), t('Confirmación')];
@@ -35,17 +38,19 @@ function Steps({ current }: { current: number }) {
             </span>
             <span className={cn('text-xs font-semibold', i <= current ? 'text-brand-700' : 'text-muted')}>{s}</span>
           </div>
-          {i < steps.length - 1 && <span className={cn('mx-2 mb-5 h-0.5 w-10 sm:w-20', i < current ? 'bg-brand-600' : 'bg-line')} />}
+          {i < steps.length - 1 && <span className={cn('mx-2 mb-5 h-0.5 w-7 sm:w-20', i < current ? 'bg-brand-600' : 'bg-line')} />}
         </li>
       ))}
     </ol>
   );
 }
 
-const PAY_ICONS: Record<string, any> = { CARD: CreditCard, PAYPAL: Wallet, BANK_TRANSFER: Landmark, CASH_ON_DELIVERY: PackageCheck };
+const PAY_ICONS: Record<string, any> = { CARD: CreditCard, PAYPAL: Wallet, MONCASH: Smartphone, BANK_TRANSFER: Landmark, CASH_ON_DELIVERY: PackageCheck };
 
 interface PaymentDetails {
-  paymentMethod: 'CARD' | 'PAYPAL' | 'BANK_TRANSFER';
+  paymentMethod: 'CARD' | 'PAYPAL' | 'MONCASH' | 'BANK_TRANSFER';
+  /** MonCash: gourdes the buyer saw. */
+  quotedCharge?: number;
   idempotencyKey: string;
   card?: { number: string; expMonth: number; expYear: number; cvc: string; name: string };
   savedCardId?: string;
@@ -83,6 +88,7 @@ export default function CheckoutPage() {
     placeholderData: (prev) => prev,
   });
   const q = quote.data;
+  const near = usePickupDistances(q?.groups, addressId);
   const destBlocked = !!q?.groups?.some((g: any) => g.destinationBlocked?.length);
   // Codes the server did not accept are reported once and dropped.
   useEffect(() => {
@@ -91,6 +97,12 @@ export default function CheckoutPage() {
     bad.forEach((e: any) => toast.error(`${e.code}: ${t(e.message)}`));
     setCodes((c) => c.filter((x) => !bad.some((e: any) => e.code === x)));
   }, [q?.couponErrors]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The chosen method stopped being possible (a purchase collected at a Hub, MonCash outside Haiti): back to the card.
+  useEffect(() => {
+    if (!q) return;
+    const now = q.paymentMethods.find((m: any) => m.code === method);
+    if (!now?.available && q.paymentMethods.some((m: any) => m.code === 'CARD' && m.available)) setMethod('CARD');
+  }, [q, method]);
   const applied: string[] = (q?.coupons ?? []).map((c: any) => c.code);
   const applyCode = () => {
     const code = codeInput.trim().toUpperCase();
@@ -124,6 +136,10 @@ export default function CheckoutPage() {
     && q?.addressId === addressId && typeof q.addressVersion === 'string' ? q.addressVersion : null;
   const selectedCodes = Object.values(shippingSelection);
   const shippingAvailable = !destBlocked && selectedCodes.length > 0 && selectedCodes.every(Boolean);
+  // Only places to collect at (Hubs or addresses of the store) are left: the buyer has to say which one.
+  const choosePlace = !shippingAvailable && !destBlocked && !!q?.groups?.length && q.groups.every((g: any) => selectedFor(g) || g.shippingOptions.some((o: any) => o.hub || o.point));
+  const onlyHubs = choosePlace && !q.groups.some((g: any) => !selectedFor(g) && g.shippingOptions.some((o: any) => o.point));
+  const choosePlaceText = onlyHubs ? t('Elige el Hub donde retirarás tu pedido.') : t('Elige el punto donde retirarás tu pedido.');
   const canPlace = !!addressVersion && shippingAvailable;
   const resetKey = q ? JSON.stringify([addressId, q.addressVersion, shippingSelection, q.total, applied]) : '';
   const readyPlacementKey = useRef<string | null>(null);
@@ -152,10 +168,11 @@ export default function CheckoutPage() {
     return <div className="mx-auto max-w-3xl px-4 py-16"><ErrorBox message={errorMessage(checkoutError)} onRetry={refreshAddressesAndQuote} /></div>;
 
   const addressChanging = quote.isPlaceholderData && q.addressId !== addressId;
-  const pickupOnly = shippingAvailable && selectedCodes.every((code) => code === 'PICKUP');
+  const pickupOnly = shippingAvailable && selectedCodes.every((code) => code === 'PICKUP' || code?.startsWith('PICKUP:'));
   let shippingSummary = money(q.shipping, q.currency);
   if (quote.isPlaceholderData) shippingSummary = t('Cargando…');
   else if (q.needsAddress) shippingSummary = t('Agrega tu dirección');
+  else if (!checkoutError && choosePlace) shippingSummary = onlyHubs ? t('Elige un Hub') : t('Elige un punto de retiro');
   else if (checkoutError || !shippingAvailable) shippingSummary = t('No disponible');
   else if (Number(q.shipping) === 0) shippingSummary = t('Gratis');
 
@@ -163,10 +180,12 @@ export default function CheckoutPage() {
   const chosenCard = cardChoice === 'new' ? null : usableCards.find((c: any) => c.id === cardChoice) ?? (cardChoice === null ? usableCards.find((c: any) => c.isDefault) ?? usableCards[0] : null);
   const stripeKey: string | null = cardMethod?.provider === 'STRIPE' ? cardMethod.publishableKey ?? null : null;
   const paypalMethod = q?.paymentMethods.find((m: any) => m.code === 'PAYPAL' && m.available);
+  const moncash = method === 'MONCASH' ? q?.paymentMethods.find((m: any) => m.code === 'MONCASH' && m.available) : undefined;
 
-  const QUOTE_CHANGED = ['CHECKOUT_ADDRESS_CHANGED', 'CHECKOUT_TOTAL_CHANGED', 'SHIPPING_ORIGIN_CHANGED', 'SHIPPING_OPTION_UNAVAILABLE', 'DESTINATION_UNAVAILABLE', 'CART_CHANGED'];
+  const QUOTE_CHANGED = ['CHECKOUT_ADDRESS_CHANGED', 'CHECKOUT_TOTAL_CHANGED', 'SHIPPING_ORIGIN_CHANGED', 'SHIPPING_OPTION_UNAVAILABLE', 'DESTINATION_UNAVAILABLE', 'CART_CHANGED', 'HUB_FULL', 'PICKUP_POINT_UNAVAILABLE'];
   const submitCheckout = async (payment: PaymentDetails) => {
     if (!addressId) throw new Error(t('Selecciona una dirección de envío.'));
+    if (choosePlace) throw new Error(choosePlaceText);
     if (!shippingAvailable) throw new Error(t('No hay métodos de envío disponibles para esta dirección.'));
     if (!addressVersion || readyPlacementKey.current !== resetKey) throw new Error(t('Cargando…'));
     try {
@@ -205,6 +224,20 @@ export default function CheckoutPage() {
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
+      setPlacing(false);
+    }
+  };
+
+  /** Creates the payment and takes the buyer to MonCash. They come back to /checkout/moncash. */
+  const payWithMoncash = async () => {
+    setPlacing(true);
+    try {
+      const r = await submitCheckout({ paymentMethod: 'MONCASH', idempotencyKey: uid(), quotedCharge: moncash?.charge?.amount });
+      const url = r.paymentAction?.provider === 'MONCASH' ? r.paymentAction.payUrl : null;
+      if (url) window.location.assign(url);
+      else router.push('/checkout/moncash');
+    } catch (e) {
+      toast.error(errorMessage(e));
       setPlacing(false);
     }
   };
@@ -277,7 +310,7 @@ export default function CheckoutPage() {
                     </div>
                   )}
                   {!g.destinationBlocked?.length && <div className="space-y-2">
-                    {g.shippingOptions.map((r: any) => {
+                    {g.shippingOptions.filter((r: any) => !r.hub && !r.point).map((r: any) => {
                       const sel = selectedFor(g) === r.code;
                       const sellerFree = (r.freeShipping === true || r.code === 'NX_SELLER_FREE_SHIPPING') && Number(r.amount) === 0;
                       return (
@@ -293,12 +326,20 @@ export default function CheckoutPage() {
                               {r.attributes?.includes('CHEAPEST') && <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">{t('Más económico')}</span>}
                               {r.attributes?.includes('FASTEST') && <span className="rounded bg-accent-50 px-1.5 py-0.5 text-[11px] font-semibold text-accent-700">{t('Más rápido')}</span>}
                             </p>
-                            <p className="text-muted">{r.estimatedDays ? t('Entrega estimada: {n} días', { n: r.estimatedDays }) : t(r.description)}</p>
+                            <p className="text-muted">{r.code === 'PICKUP' ? t('Recoges tu pedido en la tienda. Verás la dirección completa después de comprar.') : r.estimatedDays ? t('Entrega estimada: {n} días', { n: r.estimatedDays }) : t(r.description)}</p>
                           </div>
                           <span className={cn('whitespace-nowrap font-bold', sellerFree && 'text-emerald-700')}>{Number(r.amount) === 0 ? t('Gratis') : money(r.amount, q.currency)}</span>
                         </label>
                       );
                     })}
+                    {g.shippingOptions.some((r: any) => r.point) && (
+                      <PickupPointPicker name={`shipping-${g.sellerId}`} options={g.shippingOptions.filter((r: any) => r.point)} selected={selectedFor(g)} currency={q.currency} near={near}
+                        startOpen={g.shippingOptions.every((r: any) => r.point)} onSelect={(code) => setShipping((s) => ({ ...s, [g.sellerId]: code }))} />
+                    )}
+                    {g.shippingOptions.some((r: any) => r.hub) && (
+                      <HubPicker name={`shipping-${g.sellerId}`} options={g.shippingOptions.filter((r: any) => r.hub)} selected={selectedFor(g)} currency={q.currency}
+                        startOpen={g.shippingOptions.every((r: any) => r.hub)} onSelect={(code) => setShipping((s) => ({ ...s, [g.sellerId]: code }))} />
+                    )}
                     {!g.shippingOptions.length && (
                       <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">{t('Esta tienda no envía a la dirección seleccionada.')} {g.shippingMessages?.[0] ?? ''}</p>
                     )}
@@ -315,15 +356,16 @@ export default function CheckoutPage() {
               <CreditCard className="mt-0.5 size-6 text-brand-600" />
               <div><h2 className="text-lg font-bold">{t('Método de pago')}</h2><p className="text-sm text-muted">{t('Selecciona tu forma de pago.')}</p></div>
             </div>
+            {q.paymentNotice && <p className="mb-3 rounded-lg bg-surface px-3 py-2 text-sm text-muted" data-payment-notice>{t(q.paymentNotice)}</p>}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
               {q.paymentMethods.map((m: any) => {
                 const Icon = PAY_ICONS[m.code] ?? CreditCard;
                 const sel = method === m.code;
                 return (
-                  <button key={m.code} disabled={!m.available} title={m.reason ? t(m.reason) : undefined} onClick={() => setMethod(m.code)}
+                  <button key={m.code} disabled={!m.available} title={m.reason ? t(m.reason, m.reasonVars && { n: num(m.reasonVars.n) }) : undefined} onClick={() => setMethod(m.code)}
                     className={cn('flex items-center gap-3 rounded-xl border p-3 text-left text-sm font-semibold', sel ? 'border-brand-400 bg-brand-50/60 ring-1 ring-brand-200' : 'border-line', !m.available && 'cursor-not-allowed opacity-50')}>
                     <span className={cn('grid size-4 place-items-center rounded-full border', sel ? 'border-brand-600' : 'border-gray-300')}>{sel && <span className="size-2 rounded-full bg-brand-600" />}</span>
-                    <Icon className="size-5 shrink-0" /> <span className="leading-tight">{t(m.name)}{!m.available && <span className="block text-[11px] font-normal text-muted">{t('No disponible')}</span>}</span>
+                    <Icon className="size-5 shrink-0" /> <span className="leading-tight">{t(m.name)}{!m.available && <span className="block text-[11px] font-normal text-muted">{m.code === 'MONCASH' && m.reason ? t(m.reason, m.reasonVars && { n: num(m.reasonVars.n) }) : t('No disponible')}</span>}</span>
                   </button>
                 );
               })}
@@ -360,6 +402,16 @@ export default function CheckoutPage() {
               <p className="mt-4 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800">
                 {t('Pagarás con tu cuenta PayPal en una ventana segura. Tu pedido se confirma al aprobar el pago.')}
               </p>
+            )}
+            {moncash && (
+              <div className="mt-4 space-y-1 rounded-lg bg-brand-50 px-4 py-3 text-sm text-brand-800" data-moncash-info>
+                <p>{t('Te llevaremos a la página de MonCash para pagar {a}. Tu pedido se confirma cuando MonCash apruebe el pago.', { a: gourdes(moncash.charge.amount) })}</p>
+                <p className="text-xs">
+                  {t('Tasa del día: 1 {b} = {r} {c} ({d}).', { b: q.currency, r: num(moncash.charge.rate), c: 'HTG', d: fmtDate(moncash.charge.rateAt) })}
+                  {moncash.charge.attribution && <> <a href={moncash.charge.attribution.url} target="_blank" rel="noopener noreferrer" className="underline">{moncash.charge.attribution.text}</a></>}
+                </p>
+                {moncash.testMode && <p className="text-xs font-semibold text-amber-800">{t('MonCash está en modo de prueba: no se cobra dinero real.')}</p>}
+              </div>
             )}
             {method === 'CARD' && !stripeKey && (
               <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-[1.2fr_0.8fr_0.6fr]">
@@ -426,13 +478,20 @@ export default function CheckoutPage() {
               <dd>{money(q.taxTotal, q.currency)}</dd>
             </div>
           </dl>
-          <div className="mt-4 flex items-center justify-between rounded-xl bg-brand-50 px-4 py-3 text-xl font-extrabold"><span>{t('Total a pagar')}</span><span className="text-right text-brand-800">{money(q.total, q.currency)}<LocalEquivalent amount={q.total} className="text-brand-700" /></span></div>
-          <ChargeNotice total={q.total} currency={q.currency} className="mt-3" />
+          <div className="mt-4 flex items-center justify-between rounded-xl bg-brand-50 px-4 py-3 text-xl font-extrabold"><span>{t('Total a pagar')}</span><span className="text-right text-brand-800">{money(q.total, q.currency)}{!moncash && <LocalEquivalent amount={q.total} className="text-brand-700" />}</span></div>
+          {moncash ? (
+            <p className="mt-3 flex items-center justify-between rounded-xl border border-line px-4 py-3 text-sm font-semibold" data-moncash-total><span>{t('Pagarás con MonCash')}</span><span>{gourdes(moncash.charge.amount)}</span></p>
+          ) : <ChargeNotice total={q.total} currency={q.currency} className="mt-3" />}
+          {choosePlace && !checkoutError && <p className="mt-3 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800" data-choose-hub>{choosePlaceText}</p>}
           {checkoutError && <div className="mt-3"><ErrorBox message={errorMessage(checkoutError)} onRetry={refreshAddressesAndQuote} /></div>}
           {method === 'CARD' && stripeKey ? (
             <StripePayButton place={() => placeOnline('CARD')} onPaid={onPaid} disabled={!canPlace} resetKey={`${resetKey}|${chosenCard?.id ?? 'new'}|${saveStripe}`} savedCard={!!chosenCard} />
           ) : method === 'PAYPAL' && paypalMethod ? (
             <PaypalPay clientId={paypalMethod.clientId} currency={q.currency} place={() => placeOnline('PAYPAL')} onPaid={onPaid} disabled={!canPlace} />
+          ) : moncash ? (
+            <Button size="lg" className="mt-5 h-14 w-full text-lg" onClick={payWithMoncash} loading={placing} disabled={!canPlace || quote.isFetching} data-moncash-pay>
+              <Lock /> {t('Pagar con MonCash')}
+            </Button>
           ) : (
           <Button size="lg" className="mt-5 h-14 w-full text-lg" onClick={place} loading={placing} disabled={!canPlace}>
             <Lock /> {t('Confirmar compra')}

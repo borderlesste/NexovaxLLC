@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, HttpCode, Post, Req } from '@nestjs/common';
+import { All, Body, Controller, Headers, HttpCode, Post, Req } from '@nestjs/common';
 import { ApiExcludeController } from '@nestjs/swagger';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request } from 'express';
@@ -11,6 +11,7 @@ import { PaymentsService } from './payments.service';
  * Payment provider webhooks (public, signature-verified):
  *   Stripe  → POST /api/stripe/webhook   events: payment_intent.succeeded
  *   PayPal  → POST /api/paypal/webhook   events: PAYMENT.CAPTURE.COMPLETED
+ *   MonCash → /api/moncash/notify        unsigned: only a hint to ask MonCash again
  */
 @ApiExcludeController()
 @Controller()
@@ -32,5 +33,18 @@ export class PaymentsWebhooksController {
   @HttpCode(200)
   paypal(@Headers() headers: Record<string, string>, @Body() body: any) {
     return this.payments.handlePaypalWebhook(headers, body);
+  }
+
+  /**
+   * «Alert URL» of the MonCash merchant portal. The notice is not signed, so nothing in it is read: it only makes the
+   * API ask MonCash now, instead of within a minute, about the payments that are waiting. One round at a time.
+   */
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @All('moncash/notify')
+  @HttpCode(200)
+  moncash() {
+    void this.payments.checkPendingMoncash(true).catch(() => undefined);
+    return { received: true };
   }
 }

@@ -113,10 +113,10 @@ export function ShippingDimensions({ value, onChange }: { value: ShipCanonical; 
     <div className="p-5">
       <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
         <span className="text-muted">{t('Unidades:')}</span>
-        <Select value={wUnit} onChange={(e) => changeUnits(e.target.value as WeightUnit, dUnit)} className="h-9 w-32" aria-label={t('Unidad de peso')}>
+        <Select value={wUnit} onChange={(e) => changeUnits(e.target.value as WeightUnit, dUnit)} className="h-9 w-40" aria-label={t('Unidad de peso')}>
           <option value="g">{t('Gramos (g)')}</option><option value="kg">{t('Kilogramos (kg)')}</option><option value="oz">{t('Onzas (oz)')}</option><option value="lb">{t('Libras (lb)')}</option>
         </Select>
-        <Select value={dUnit} onChange={(e) => changeUnits(wUnit, e.target.value as LengthUnit)} className="h-9 w-40" aria-label={t('Unidad de medida')}>
+        <Select value={dUnit} onChange={(e) => changeUnits(wUnit, e.target.value as LengthUnit)} className="h-9 w-48" aria-label={t('Unidad de medida')}>
           <option value="cm">{t('Centímetros (cm)')}</option><option value="in">{t('Pulgadas (in)')}</option>
         </Select>
       </div>

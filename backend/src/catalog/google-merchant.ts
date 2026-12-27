@@ -34,6 +34,8 @@ type Row = {
   id: string; slug: string; seller_id: string; seller_slug: string; title: string; short_description: string | null; description: string | null; requires_shipping: boolean;
   item_condition: 'NEW' | 'USED' | null; brand: string | null; store: string; origin: string | null; category_path: string | null;
   price: string | null; compare_at: string | null; sku: string | null; barcode: string | null; stock: number;
+  /** Stock by country of the address it leaves from (stores with several addresses). */
+  by_country?: { country: string; stock: number }[] | null;
   weight_value: string | null; weight_unit: string | null; images: string[];
   store_mode: string | null; store_countries: string[] | null; product_mode: string | null; product_countries: string[] | null;
 };
@@ -73,7 +75,7 @@ function loadRows(db: DbService, currency: string, opts: { slug?: string; seller
             (with recursive up as (select id, parent_id, name, 0 as depth from public.categories where id = p.category_id
                                     union all select c.id, c.parent_id, c.name, up.depth + 1 from public.categories c join up on c.id = up.parent_id)
               select string_agg(name, ' > ' order by depth desc) from up) as category_path,
-            v.amount::text as price, v.compare_at_amount::text as compare_at, v.sku, v.barcode, coalesce(v.stock, 0)::int as stock,
+            v.amount::text as price, v.compare_at_amount::text as compare_at, v.sku, v.barcode, coalesce(v.stock, 0)::int as stock, v.by_country,
             v.weight_value::text as weight_value, v.weight_unit,
             coalesce((select array_agg(pm.asset_id::text order by pm.is_primary desc, pm.sort_order, pm.created_at)
                         from public.product_media pm where pm.product_id = p.id and pm.media_role in ('COVER','GALLERY')), '{}') as images,
@@ -86,7 +88,12 @@ function loadRows(db: DbService, currency: string, opts: { slug?: string; seller
        left join public.destination_restrictions pr on pr.product_id = p.id
        join lateral (
          select pv.sku, pv.barcode, pv.weight_value, pv.weight_unit, ap.amount, ap.compare_at_amount,
-                (select sum(ii.available_to_sell) from public.inventory_items ii where ii.variant_id = pv.id and ii.status = 'ACTIVE') as stock
+                (select sum(ii.available_to_sell) from public.inventory_items ii where ii.variant_id = pv.id and ii.status = 'ACTIVE') as stock,
+                (select json_agg(o) from (
+                   select sf.country_code as country, sum(ii.available_to_sell)::int as stock
+                     from public.inventory_items ii join public.inventory_locations il on il.id = ii.location_id and il.status = 'ACTIVE' and il.fulfillment_enabled
+                     join public.seller_ship_from_addresses sf on sf.id = il.ship_from_address_id
+                    where ii.variant_id = pv.id and ii.status = 'ACTIVE' and ii.available_to_sell > 0 group by 1) o) as by_country
            from public.product_variants pv
            join lateral (
              select vpv.amount, vpv.compare_at_amount from public.variant_price_versions vpv
@@ -129,14 +136,32 @@ export function deliveryTimes(g: Partial<GoogleSettings>) {
   return { handling: range(g.merchantHandlingMinDays, g.merchantHandlingMaxDays), transit: range(g.merchantTransitMinDays, g.merchantTransitMaxDays) };
 }
 
-/** Cheapest flat rate per destination the store and the product both ship to (in-store pickup excluded). */
+/** Countries the product can leave from: where it has stock, the store's main address first; that one when it has none. */
+function originsOf(r: Row): (string | null)[] {
+  const stocked = (r.by_country ?? []).filter((o) => o.stock > 0).map((o) => o.country);
+  return stocked.length ? [...stocked].sort((a, b) => Number(b === r.origin) - Number(a === r.origin)) : [r.origin];
+}
+
+/** Flat rates from one origin to a country the store and the product both sell to (in-store pickup excluded). */
+const ratesFrom = (r: Row, c: Ctx, origin: string | null, cc: string) =>
+  allowed(r.store_mode, r.store_countries, cc, origin) && allowed(r.product_mode, r.product_countries, cc, origin)
+    ? c.rates.filter((x) => rateCoversRoute({ ...x, regions: undefined }, origin, { country_code: cc })) : [];
+
+/** Units that can reach at least one of the Merchant countries; all of them when none does (as with a single address). */
+function stockFor(r: Row, c: Ctx) {
+  if ((r.by_country ?? []).length < 2) return r.stock;
+  const reach = r.by_country!.filter((o) => c.shipCountries.some((cc) => ratesFrom(r, c, o.country, cc).length));
+  return reach.length ? reach.reduce((sum, o) => sum + o.stock, 0) : r.stock;
+}
+
+/** Cheapest flat rate per destination the store and the product both ship to; it leaves from that country when it can. */
 function shippingTo(r: Row, c: Ctx, countries: string[]) {
   const shipping: { country: string; service: string; amount: number }[] = [];
   if (r.requires_shipping === false) return shipping;
   for (const cc of countries) {
-    if (!allowed(r.store_mode, r.store_countries, cc, r.origin) || !allowed(r.product_mode, r.product_countries, cc, r.origin)) continue;
-    const cover = c.rates.filter((x) => rateCoversRoute({ ...x, regions: undefined }, r.origin, { country_code: cc }));
-    if (!cover.length) continue;
+    const origins = originsOf(r);
+    const cover = [...origins.filter((o) => o === cc), ...origins.filter((o) => o !== cc)].map((o) => ratesFrom(r, c, o, cc)).find((x) => x.length);
+    if (!cover) continue;
     const best = cover.reduce((a, b) => (Number(b.amount) < Number(a.amount) ? b : a));
     shipping.push({ country: cc, service: clip(best.name || 'Standard', 100), amount: Number(best.amount) });
   }
@@ -150,7 +175,7 @@ function shippingTo(r: Row, c: Ctx, countries: string[]) {
  * product can't reach; the feed keeps to the Merchant countries.
  */
 function ownDestinations(r: Row) {
-  const listed = (mode: string | null, list: string[] | null) => (mode === 'ONLY' ? list ?? [] : mode === 'DOMESTIC' && r.origin ? [r.origin] : []);
+  const listed = (mode: string | null, list: string[] | null) => (mode === 'ONLY' ? list ?? [] : mode === 'DOMESTIC' ? originsOf(r).filter((o): o is string => !!o) : []);
   const own = listed(r.product_mode, r.product_countries);
   return [...new Set((own.length ? own : listed(r.store_mode, r.store_countries)).map((x) => x.toUpperCase()))].slice(0, 20);
 }
@@ -208,7 +233,7 @@ export async function googleMerchantFeed(db: DbService, settings: SettingsServic
 
   const items: string[] = [];
   for (const r of rows) {
-    const inStock = r.stock > 0;
+    const inStock = stockFor(r, c) > 0;
     if (!inStock && !g.merchantIncludeOutOfStock) continue;
     if (!r.images.length) continue; // Google rejects items without an image
     const x = facts(r, c);
@@ -338,7 +363,7 @@ export async function productJsonLd(db: DbService, settings: SettingsService, po
       price: Number(r.price).toFixed(2),
       priceCurrency: c.currency,
       itemCondition: `https://schema.org/${condition}`,
-      availability: r.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+      availability: stockFor(r, c) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
       seller: { '@type': 'Organization', name: r.store },
       ...(shippingDetails.length ? { shippingDetails } : {}),
       ...(p && countries.length ? { hasMerchantReturnPolicy: returnPolicyJsonLd(p, countries, r.origin, c.base) } : {}),

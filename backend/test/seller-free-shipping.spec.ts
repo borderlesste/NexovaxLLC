@@ -3,6 +3,7 @@ jest.mock('../src/orders/orders.service', () => ({ OrdersService: class OrdersSe
 jest.mock('../src/shipping/shipping.service', () => ({ CARRIERS: [] }));
 import { ProductVideoService } from '../src/seller/product-video.service';
 import { ProductTranslationsService } from '../src/catalog/product-translations.service';
+import { SellerLocationsService } from '../src/seller/seller-locations.service';
 import { ProductAiService } from '../src/seller/product-ai.service';
 import { SellerBalanceService } from '../src/seller/seller-balance.service';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
@@ -43,7 +44,7 @@ describe('product free shipping settings over HTTP', () => {
     const module = await Test.createTestingModule({
       controllers: [SellerController], providers: [
         { provide: SellerService, useValue: service }, { provide: DbService, useValue: db }, { provide: APP_GUARD, useClass: AuthGuard },
-        ...[OrdersService, AlertsService, AvailabilityService, ProductTranslationsService, ProductAiService, SellerBalanceService, ProductVideoService].map((provide) => ({ provide, useValue: {} })),
+        ...[OrdersService, AlertsService, AvailabilityService, ProductTranslationsService, ProductAiService, SellerLocationsService, SellerBalanceService, ProductVideoService].map((provide) => ({ provide, useValue: {} })),
       ],
     }).compile();
     app = module.createNestApplication();

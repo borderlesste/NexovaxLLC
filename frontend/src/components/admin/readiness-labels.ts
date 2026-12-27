@@ -22,6 +22,8 @@ export const READINESS_CHECK: Record<string, { title: string; ok: string; fail: 
   PAYMENT_PLATFORM_ACCOUNT: { title: 'Cuenta de la plataforma {provider} ({environment})', ok: 'Activa.', fail: 'Falta la cuenta de la plataforma de {provider} para {environment}: el checkout falla con ese método.', fix: MIGRATION },
   STRIPE_WEBHOOK: { title: 'Webhook de Stripe', ok: 'Configurado.', fail: 'Falta el secreto del webhook de Stripe: los pagos con tarjeta no se confirman solos.', fix: 'Agrega el secreto del webhook (Stripe → Developers → Webhooks) en las variables del servidor.' },
   PAYPAL_WEBHOOK: { title: 'Webhook de PayPal', ok: 'Configurado.', fail: 'Falta el ID del webhook de PayPal: las disputas y los reembolsos hechos en PayPal no llegan solos.', fix: 'Agrega el ID del webhook de PayPal en las variables del servidor.' },
+  MONCASH_MODE: { title: 'MonCash en modo real', ok: 'MonCash está en modo real.', fail: 'MonCash tiene claves de prueba y el sitio cobra dinero real: los compradores verían un pago que no cobra nada.', fix: 'Pon las claves reales de MonCash y su modo real en las variables del servidor, o apágalo en Configuración → Pagos.' },
+  MONCASH_RATE: { title: 'Tasa del gourde para MonCash', ok: 'Hay una tasa vigente.', fail: 'No hay una tasa vigente del gourde (HTG): MonCash sale como no disponible en la compra.', fix: 'Actualiza las tasas en Configuración → Monedas y revisa que HTG esté en la lista.' },
   PAYOUT_PROVIDER_CONFIG: { title: 'Retiros a vendedores {provider} ({environment})', ok: 'Activo.', fail: 'Falta la configuración de retiros para {environment}: ninguna tienda puede solicitar retiros.', fix: MIGRATION },
   PAYOUT_POLICY: { title: 'Política de retiros en {currency}', ok: 'Activa.', fail: 'No hay política de retiros en {currency}: las tiendas no pueden retirar en esa moneda.', fix: 'Guarda la moneda en Configuración → General para crearla.' },
   ENCRYPTION_KEY: { title: 'Clave de cifrado de datos', ok: 'Configurada.', fail: 'Falta la clave de cifrado: no se pueden guardar ni leer métodos de cobro ni datos fiscales.', fix: 'Agrega la clave de cifrado de siempre en las variables del servidor. Si cambia, los datos cifrados no se pueden leer.' },
@@ -35,5 +37,5 @@ export const READINESS_CHECK: Record<string, { title: string; ok: string; fail: 
   SCHEDULED_JOBS: { title: 'Tareas programadas', ok: 'Activas en este servidor.', fail: 'Las tareas programadas están desactivadas en este servidor (liberación de fondos, recordatorios, facturas).', fix: 'Actívalas en las variables del servidor, salvo que otro servidor las ejecute.' },
 };
 
-export const PAYMENT_METHOD_LABEL: Record<string, string> = { CARD: 'Tarjeta', PAYPAL: 'PayPal', BANK_TRANSFER: 'Transferencia bancaria' };
+export const PAYMENT_METHOD_LABEL: Record<string, string> = { CARD: 'Tarjeta', PAYPAL: 'PayPal', BANK_TRANSFER: 'Transferencia bancaria', MONCASH: 'MonCash' };
 export const ENVIRONMENT_LABEL: Record<string, string> = { LIVE: 'modo real', TEST: 'modo de prueba' };

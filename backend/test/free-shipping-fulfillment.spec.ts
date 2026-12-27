@@ -28,9 +28,9 @@ function fulfillmentFixture(packages: (typeof paidPackage)[]) {
     exec: jest.fn(),
   };
   const shipping = { shippoEnabled: true, buyLabel: jest.fn().mockResolvedValue({ labelId: 'label' }), manualTrackingProvider: jest.fn() };
-  // The tracking number is not used by another shipment.
+  // The tracking number is not used by another shipment, and the order was not bought with delivery at a Hub.
   const lookup = db.one;
-  db.one = jest.fn((sql: string, ...rest: unknown[]) => (/upper\(st\.tracking_number\)/.test(sql) ? Promise.resolve(null) : lookup(sql, ...rest))) as any;
+  db.one = jest.fn((sql: string, ...rest: unknown[]) => (/upper\(st\.tracking_number\)|select 1 from public\.order_shipping_groups/.test(sql) ? Promise.resolve(null) : lookup(sql, ...rest))) as any;
   const settlement = { settle: jest.fn() };
   const mail = { fire: jest.fn() };
   const orders = new OrdersService(db as any, mail as any, shipping as any, settlement as any, null!);

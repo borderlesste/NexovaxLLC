@@ -1,17 +1,20 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { cn, fmtDateTime, money } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { useSellerStatsRows } from '@/lib/config';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
+import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { ProductImage } from '@/components/shop/product-card';
 import { FlashCountdown } from '@/components/shop/flash-countdown';
 
@@ -22,24 +25,27 @@ const FLASH_STATE: Record<string, [string, 'green' | 'amber' | 'gray' | 'red' | 
 /** <input type="datetime-local"> value for a date (local time). */
 const toLocal = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
-function ProductSelect({ value, onChange }: { value: any; onChange: (p: any) => void }) {
+/** `pinned`: a product chosen before opening the list (from its editor); it goes first, so it is always in sight. */
+function ProductSelect({ value, pinned, onChange }: { value: any; pinned?: any; onChange: (p: any) => void }) {
   const [search, setSearch] = useState('');
   const q = useQuery({
     queryKey: ['seller-products-flash', search],
     queryFn: () => get<any>(`/seller/products?status=ACTIVE&pageSize=50&search=${encodeURIComponent(search)}`),
   });
+  const items: any[] = q.data?.items ?? [];
+  const shown = pinned && !search.trim() ? [pinned, ...items.filter((p) => p.id !== pinned.id)] : items;
   return (
     <div className="rounded-xl border border-line" data-flash-product-select>
       <div className="border-b border-line p-2"><Input icon={<Search />} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Buscar en mis productos')} /></div>
       <div className="max-h-56 overflow-y-auto p-1">
-        {(q.data?.items ?? []).map((p: any) => (
+        {shown.map((p) => (
           <button key={p.id} type="button" onClick={() => onChange(p)} className={cn('flex w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-surface', value?.id === p.id && 'bg-brand-50 font-semibold text-brand-700')}>
             <ProductImage src={p.imageUrl} alt={p.title} className="size-10 rounded-md object-cover" />
             <span className="flex-1 truncate">{p.title}</span>
             {p.price && <span className="text-xs text-muted">{money(p.price)}</span>}
           </button>
         ))}
-        {q.data && !q.data.items?.length && <p className="p-3 text-sm text-muted">{t('No hay productos publicados que coincidan.')}</p>}
+        {q.data && !shown.length && <p className="p-3 text-sm text-muted">{t('No hay productos publicados que coincidan.')}</p>}
       </div>
     </div>
   );
@@ -50,19 +56,38 @@ export default function FlashDealsPage() {
   const q = useQuery({ queryKey: ['seller-flash-deals'], queryFn: () => get<any>('/seller/flash-deals') });
   const [open, setOpen] = useState(false);
   const [product, setProduct] = useState<any>(null);
+  const [pinned, setPinned] = useState<any>(null);
   const [discount, setDiscount] = useState('');
   const [startsAt, setStartsAt] = useState('');
   const [endsAt, setEndsAt] = useState('');
   const [busy, setBusy] = useState(false);
+  const pager = usePager<any>(q.data?.items ?? [], useSellerStatsRows().flashRows);
   const rules = q.data?.rules;
   const refresh = () => qc.invalidateQueries({ queryKey: ['seller-flash-deals'] });
   const openNew = () => {
     setProduct(null);
+    setPinned(null);
     setDiscount(String(Math.max(rules?.minDiscount ?? 10, 20)));
     setStartsAt('');
     setEndsAt(toLocal(new Date(Date.now() + Math.min(24, rules?.maxHours ?? 24) * 3600_000)));
     setOpen(true);
   };
+  // Coming from the product editor («Crear oferta relámpago»): the window opens with that product chosen.
+  const ready = !!q.data;
+  useEffect(() => {
+    const pid = new URLSearchParams(window.location.search).get('producto');
+    if (!ready || rules?.enabled === false || !pid || !/^[0-9a-f-]{36}$/i.test(pid)) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    openNew();
+    get<any>(`/seller/products/${pid}`).then((p) => {
+      const prices = p.variants.map((v: any) => Number(v.price)).filter((n: number) => n > 0);
+      if (p.status !== 'ACTIVE') return void toast.info(t('Solo los productos publicados pueden tener una oferta relámpago.'));
+      const chosen = { id: p.id, title: p.title, price: prices.length ? String(Math.min(...prices)) : null, imageUrl: p.media.find((m: any) => m.isPrimary)?.url ?? p.media[0]?.url ?? null };
+      setPinned(chosen);
+      setProduct(chosen);
+    }).catch((e) => toast.error(errorMessage(e)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the rules arrive
+  }, [ready]);
   const create = async () => {
     setBusy(true);
     try {
@@ -72,6 +97,7 @@ export default function FlashDealsPage() {
       });
       toast.success(t('Oferta relámpago creada.'));
       setOpen(false);
+      pager.setPage(1);
       refresh();
     } catch (e) {
       toast.error(errorMessage(e));
@@ -98,22 +124,22 @@ export default function FlashDealsPage() {
         </p>
       )}
       <Card>
-        {q.isLoading ? <PageLoader /> : !q.data?.items?.length ? (
+        {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.items?.length ? (
           <Empty icon={<Zap />} title={t('Aún no tienes ofertas relámpago')} description={t('Elige un producto, el descuento y cuándo termina.')} />
         ) : (
-          <div className="overflow-x-auto">
+          <PagedArea pager={pager} label="ofertas" className="overflow-x-auto">
             <table className="w-full text-sm" data-flash-table>
-              <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Producto')}</th><th>{t('Descuento')}</th><th>{t('Precio')}</th><th>{t('Vigencia')}</th><th>{t('Estado')}</th><th /></tr></thead>
+              <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Producto')}</th><th className="px-3">{t('Descuento')}</th><th className="px-3">{t('Precio')}</th><th className="px-3">{t('Vigencia')}</th><th className="px-3">{t('Estado')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">
-                {q.data.items.map((d: any) => (
+                {pager.rows.map((d: any) => (
                   <tr key={d.id} data-flash-row={d.state}>
                     <td className="px-5 py-3">
                       <span className="flex items-center gap-3"><ProductImage src={d.imageUrl} alt={d.title} className="size-10 rounded-md object-cover" /><span className="max-w-64 truncate font-semibold">{d.title}</span></span>
                     </td>
-                    <td className="font-semibold">-{d.discountPercent} %</td>
-                    <td className="text-xs">{d.flashPrice && <b className="text-sm">{money(d.flashPrice)}</b>} {d.regularPrice && <span className="text-muted line-through">{money(d.regularPrice)}</span>}</td>
-                    <td className="text-xs text-muted">{fmtDateTime(d.startsAt)} → {fmtDateTime(d.endsAt)}{d.state === 'LIVE' && <span className="mt-1 block"><FlashCountdown endsAt={d.endsAt} compact /></span>}</td>
-                    <td>
+                    <td className="whitespace-nowrap px-3 font-semibold">-{d.discountPercent} %</td>
+                    <td className="whitespace-nowrap px-3 text-xs">{d.flashPrice && <b className="text-sm">{money(d.flashPrice)}</b>} {d.regularPrice && <span className="text-muted line-through">{money(d.regularPrice)}</span>}</td>
+                    <td className="whitespace-nowrap px-3 py-3 text-xs text-muted">{fmtDateTime(d.startsAt)}<span className="block">→ {fmtDateTime(d.endsAt)}</span>{d.state === 'LIVE' && <span className="mt-1 block"><FlashCountdown endsAt={d.endsAt} compact /></span>}</td>
+                    <td className="px-3">
                       <Badge tone={FLASH_STATE[d.state]?.[1] ?? 'gray'}>{t(FLASH_STATE[d.state]?.[0] ?? d.state)}</Badge>
                       {d.removalReason && <span className="mt-1 block max-w-56 text-xs text-muted">{d.removalReason}</span>}
                     </td>
@@ -122,7 +148,7 @@ export default function FlashDealsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </PagedArea>
         )}
       </Card>
       {open && (
@@ -132,7 +158,7 @@ export default function FlashDealsPage() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-flash-form>
             <div className="sm:col-span-2">
               <p className="mb-2 text-sm font-semibold">{t('Producto')}</p>
-              <ProductSelect value={product} onChange={setProduct} />
+              <ProductSelect value={product} pinned={pinned} onChange={setProduct} />
             </div>
             <Field label={t('Descuento')} required hint={rules ? t('Mínimo {a} %', { a: rules.minDiscount }) : undefined}>
               <Input inputMode="decimal" suffix="%" value={discount} onChange={(e) => setDiscount(e.target.value.replace(/[^\d.]/g, ''))} data-flash-discount />

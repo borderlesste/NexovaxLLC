@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nestjs';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { PoolClient } from 'pg';
@@ -10,15 +11,36 @@ import { StripeTaxService } from '../tax/stripe-tax.service';
 import { orderRef } from '../common/refs';
 import { fromStripeAmount, StripeService } from './stripe.service';
 import { PaypalService } from './paypal.service';
+import { MoncashCharge, MoncashPaymentsService } from './moncash-payments.service';
 import { CardsService } from './cards.service';
 import { DisputeEvent, PaymentIncidentsService } from './incidents.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { paymentsLive } from '../common/live-orders';
 
-export type ProviderCode = 'STRIPE' | 'PAYPAL' | 'RD_SANDBOX';
+export type ProviderCode = 'STRIPE' | 'PAYPAL' | 'MONCASH' | 'RD_SANDBOX';
 
-/** Card/PayPal payments are short-lived; bank transfers keep the reservation longer. */
-export const ONLINE_PAYMENT_TTL_MIN = 30;
+/** Minutes an unpaid MonCash purchase stays open. Cards, PayPal and transfers: Admin → Configuración → Seguridad. */
+export const MONCASH_PAYMENT_TTL_MIN = 30;
+
+const UNPAID = ['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD'];
+/** Not paid yet, counting what the provider is still clearing. */
+const OPEN = [...UNPAID, 'PROCESSING', 'AUTHORIZED'];
+/** Closed without ever being paid. */
+const CLOSED = ['CANCELLED', 'EXPIRED', 'FAILED'];
+/** PayPal order states in which nobody has paid nor can we have charged: the only ones that let a purchase be closed. */
+const PAYPAL_UNPAID = ['CREATED', 'SAVED', 'PAYER_ACTION_REQUIRED', 'VOIDED'];
+/** Answers of PayPal that name a missing order (a bare 404 can have other causes). */
+const PAYPAL_GONE = ['RESOURCE_NOT_FOUND', 'INVALID_RESOURCE_ID'];
+/** One round of `expireAbandoned`: total time, and time one provider may waste in failed calls (an outage) before it is left for the next round. */
+const EXPIRY_ROUND_MS = 10 * 60_000;
+const EXPIRY_PROVIDER_FAILURE_MS = 2 * 60_000;
+/** Hours past its deadline from which a purchase that still can't be closed is reported to Sentry. */
+const STUCK_HOURS = 6;
+const paymentExpired = () => conflict('PAYMENT_EXPIRED', 'Esta compra ya se cerró y no se te cobró: se acabó el tiempo para pagarla o se canceló. Tus productos siguen en el carrito; vuelve a iniciar la compra.');
+
+/** SQL: payment `p` was closed because its time was over (the reason is written by `cancel_unpaid_payment`). */
+export const EXPIRED_SQL = `exists (select 1 from public.outbox_events oe where oe.aggregate_type = 'PAYMENT' and oe.aggregate_id = p.id
+  and oe.event_type = 'PAYMENT_CANCELLED' and oe.payload->>'reason_code' = 'PAYMENT_EXPIRED')`;
 
 /** SQL: payment `p` is a bank transfer (its latest provider intent says so). */
 export const BANK_TRANSFER_SQL = `exists (select 1 from public.payment_provider_intents bi where bi.payment_id = p.id and bi.sanitized_metadata->>'method' = 'BANK_TRANSFER')`;
@@ -62,16 +84,19 @@ export class PaymentsService {
     private readonly incidents: PaymentIncidentsService,
     private readonly notifications: NotificationsService,
     private readonly stripeTax: StripeTaxService,
+    /** MonCash (Haiti): the purchase stays in the marketplace currency, the buyer pays its equivalent in gourdes. */
+    readonly moncash: MoncashPaymentsService,
   ) {}
 
-  providerFor(method: 'CARD' | 'PAYPAL' | 'BANK_TRANSFER'): { code: ProviderCode; environment: 'TEST' | 'LIVE' } | null {
+  providerFor(method: 'CARD' | 'PAYPAL' | 'MONCASH' | 'BANK_TRANSFER'): { code: ProviderCode; environment: 'TEST' | 'LIVE' } | null {
     if (method === 'CARD') return this.stripe.enabled ? { code: 'STRIPE', environment: this.stripe.environment } : null;
     if (method === 'PAYPAL') return this.paypal.enabled ? { code: 'PAYPAL', environment: this.paypal.environment } : null;
+    if (method === 'MONCASH') return this.moncash.provider;
     return null;
   }
 
   /** Inside the checkout transaction: creates the provider intent and leaves the payment REQUIRES_ACTION. */
-  async startProviderPayment(c: PoolClient, input: { paymentId: string; checkoutId: string; provider: ProviderCode; amount: string; currency: string; customerEmail?: string; reference: string; corr: string; userId?: string; saveCard?: boolean; savedCardId?: string }) {
+  async startProviderPayment(c: PoolClient, input: { paymentId: string; checkoutId: string; provider: ProviderCode; amount: string; currency: string; customerEmail?: string; reference: string; corr: string; userId?: string; saveCard?: boolean; savedCardId?: string; moncash?: MoncashCharge }) {
     if (input.provider === 'STRIPE') {
       // Saved card: pay with its PaymentMethod. "Save this card": attach the new one to the buyer's Stripe customer.
       const saved = input.savedCardId && input.userId ? await this.cards.forPayment(input.userId, input.savedCardId) : null;
@@ -98,6 +123,16 @@ export class PaymentsService {
       ))!.id;
       await this.db.exec(`select public.mark_payment_requires_action($1,$2,$3)`, [input.paymentId, intentId, input.corr], c);
       return { provider: 'PAYPAL' as const, externalId: order.id as string };
+    }
+    if (input.provider === 'MONCASH' && input.moncash) {
+      const reference = await this.moncash.start(c, { paymentId: input.paymentId, amount: input.amount, currency: input.currency, charge: input.moncash, reference: input.reference });
+      const intentId: string = (await this.db.one(
+        `select public.register_payment_provider_intent($1,$2,'created','REQUIRES_ACTION',null,null,now(),$3::jsonb) as id`,
+        [input.paymentId, reference, JSON.stringify({ method: 'MONCASH', provider: 'MONCASH', amountHtg: input.moncash.amountHtg, rate: input.moncash.rate })],
+        c,
+      ))!.id;
+      await this.db.exec(`select public.mark_payment_requires_action($1,$2,$3)`, [input.paymentId, intentId, input.corr], c);
+      return { provider: 'MONCASH' as const, externalId: reference };
     }
     throw new AppError('PAYMENT_METHOD_UNAVAILABLE', 'Método de pago no disponible.', HttpStatus.BAD_REQUEST);
   }
@@ -126,6 +161,7 @@ export class PaymentsService {
       return { provider: 'STRIPE', clientSecret: pi.client_secret, intentStatus: pi.status };
     }
     if (p.provider_code === 'PAYPAL' && p.external_intent_id) return { provider: 'PAYPAL', orderId: p.external_intent_id };
+    if (p.provider_code === 'MONCASH') return this.moncash.action(p.id);
     return null;
   }
 
@@ -148,6 +184,7 @@ export class PaymentsService {
       return { status: 'PAID', orderId };
     }
     if (pi.status === 'processing') return { status: 'PROCESSING' };
+    if (pi.status === 'canceled') throw paymentExpired();
     const err = pi.last_payment_error;
     throw new AppError(
       err?.code === 'card_declined' ? 'CARD_DECLINED' : 'PAYMENT_NOT_COMPLETED',
@@ -157,12 +194,36 @@ export class PaymentsService {
     );
   }
 
+  /**
+   * Capturing and closing the same PayPal payment never overlap, in any instance: each one decides with the state the
+   * other left. The buyer's browser and the webhook usually arrive together, so the second waits for the first.
+   */
+  private async paypalTurn<T>(paymentId: string, work: () => Promise<T>): Promise<T> {
+    const key = `paypal:${paymentId}`;
+    for (const deadline = Date.now() + 20_000; ; ) {
+      const token = await this.db.claim(key, 5);
+      if (token) {
+        try { return await work(); } finally { await this.db.releaseClaim(key, token); }
+      }
+      if (Date.now() > deadline) throw conflict('PAYMENT_PROCESSING', 'PayPal está procesando este pago. Espera unos segundos e inténtalo de nuevo.');
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+
   /** Captures an approved PayPal order and creates the marketplace order. */
   async capturePaypal(checkoutId: string, userId: string) {
+    const p = await this.paymentForCheckout(checkoutId, userId);
+    if (p.provider_code !== 'PAYPAL') throw conflict('PAYMENT_PROVIDER_MISMATCH', 'El pago no corresponde a PayPal.');
+    return this.paypalTurn(p.id, () => this.capturePaypalInTurn(checkoutId, userId));
+  }
+
+  private async capturePaypalInTurn(checkoutId: string, userId: string) {
     const p = await this.paymentForCheckout(checkoutId, userId);
     if (p.provider_code !== 'PAYPAL' || !p.external_intent_id) throw conflict('PAYMENT_PROVIDER_MISMATCH', 'El pago no corresponde a PayPal.');
     if (p.status === 'PAID') return { status: 'PAID', orderId: p.order_id };
     let order = await this.paypal.getOrder(p.external_intent_id);
+    // Approved after its time was over: the stock may be someone else's, so the money is not taken at all.
+    if (order.status === 'APPROVED' && CLOSED.includes(p.status)) throw paymentExpired();
     if (order.status === 'APPROVED') order = await this.paypal.captureOrder(p.external_intent_id, p.id);
     const capture = order?.purchase_units?.[0]?.payments?.captures?.[0];
     if (capture?.status === 'PENDING') {
@@ -171,7 +232,7 @@ export class PaymentsService {
       return { status: 'PROCESSING' };
     }
     if (capture && ['DECLINED', 'FAILED'].includes(capture.status)) {
-      await this.cancelLocally(p, 'PROVIDER_DECLINED');
+      await this.cancelLocally(p, 'PROVIDER_DECLINED', OPEN);
       throw new AppError('PAYMENT_DECLINED', 'PayPal rechazó el pago. Prueba con otro medio de pago.', HttpStatus.PAYMENT_REQUIRED, { captureStatus: capture.status });
     }
     if (order.status !== 'COMPLETED' || !capture || capture.status !== 'COMPLETED')
@@ -203,6 +264,81 @@ export class PaymentsService {
       await this.paypal.refundCapture(ev.externalChargeId, ev.amount, ev.currency, `orphan-${ev.externalChargeId}`, 'Pedido cancelado antes de confirmar el pago.');
       throw new AppError('PAYMENT_REFUNDED_AFTER_CANCEL', 'El pedido ya estaba cancelado: PayPal te devolverá el cobro.', HttpStatus.CONFLICT);
     }
+  }
+
+  /**
+   * Asks MonCash about a payment and acts on the answer: paid → order. MonCash sends no signed notice, so this
+   * question is the only proof; the return page, the notice address, «cancel» and the job all come through here.
+   * Money that arrives for a purchase already closed can't become an order: it is kept as «to return».
+   */
+  async checkMoncash(paymentId: string, actorUserId: string | null = null): Promise<{ status: 'PAID' | 'PENDING' | 'CLOSED' | 'TO_RETURN'; orderId?: string }> {
+    const row = await this.moncash.row(paymentId);
+    if (!row) throw notFound('Pago');
+    if (row.status === 'PAID') return { status: 'PAID', orderId: row.order_id ?? undefined };
+    if (row.status === 'TO_RETURN' || row.status === 'RETURNED') return { status: 'TO_RETURN' };
+    const found = await this.moncash.lookup(row);
+    if (!found) {
+      if (['CANCELLED', 'EXPIRED', 'FAILED'].includes(row.payment_status)) return { status: 'CLOSED' };
+      // The address to pay stopped working long ago and nobody paid: the stock and the cart are released.
+      if (!UNPAID.includes(row.payment_status) || Date.now() - row.created_at.getTime() < MONCASH_PAYMENT_TTL_MIN * 60_000) return { status: 'PENDING' };
+      await this.cancelLocally({ id: row.payment_id, customer_id: row.customer_id, checkout_session_id: row.checkout_session_id }, 'PAYMENT_EXPIRED');
+      return { status: 'CLOSED' };
+    }
+    if (toMinor(found.amount) < toMinor(row.amount_htg)) {
+      // Less than what was asked for: never an order.
+      await this.moncash.markToReturn(row, found, 'AMOUNT');
+      if (UNPAID.includes(row.payment_status)) await this.cancelLocally({ id: row.payment_id, customer_id: row.customer_id, checkout_session_id: row.checkout_session_id }, 'PROVIDER_AMOUNT_MISMATCH');
+      return { status: 'TO_RETURN' };
+    }
+    try {
+      const orderId = await this.finalize(paymentId, { externalChargeId: found.transactionId, amount: row.base_amount, currency: row.base_currency, eventAt: new Date() }, actorUserId);
+      await this.moncash.markPaid(row, found);
+      return { status: 'PAID', orderId };
+    } catch (e) {
+      if (!(e instanceof AppError) || e.code !== 'PAYMENT_NOT_PENDING') throw e;
+      const now = await this.db.one<{ status: string; order_id: string | null }>(`select status, order_id from public.payments where id = $1`, [paymentId]);
+      if (now && !['CANCELLED', 'EXPIRED', 'FAILED'].includes(now.status)) {
+        // Paid before and changed since (a refund, a dispute): the order exists.
+        await this.moncash.markPaid(row, found);
+        return { status: 'PAID', orderId: now.order_id ?? undefined };
+      }
+      await this.moncash.markToReturn(row, found, 'CLOSED');
+      return { status: 'TO_RETURN' };
+    }
+  }
+
+  /** The buyer comes back from MonCash: `transactionId` is only a hint of which payment to ask about. */
+  async returnFromMoncash(userId: string, transactionId?: string) {
+    const row = await this.moncash.returning(userId, transactionId);
+    if (!row) throw notFound('Pago');
+    const r = await this.checkMoncash(row.payment_id, userId);
+    return { checkoutId: row.checkout_session_id, status: r.status, orderId: r.orderId ?? null };
+  }
+
+  private moncashRun?: Promise<{ paid: number; toReturn: number; failed: number }>;
+  private moncashHintAt = 0;
+  /** Payments waiting for an answer of MonCash. `all`: also the ones whose turn has not come (MonCash says something changed). */
+  checkPendingMoncash(all = false) {
+    // Anybody can call the notice address: at most one round every ten seconds comes from it.
+    if (all && Date.now() - this.moncashHintAt < 10_000) return this.moncashRun ?? Promise.resolve({ paid: 0, toReturn: 0, failed: 0 });
+    if (all) this.moncashHintAt = Date.now();
+    this.moncashRun ??= (async () => {
+      const out = { paid: 0, toReturn: 0, failed: 0 };
+      for (const id of await this.moncash.due(40, all)) {
+        try {
+          const r = await this.checkMoncash(id);
+          if (r.status === 'PAID') out.paid++;
+          else if (r.status === 'TO_RETURN') out.toReturn++;
+        } catch (e: any) {
+          out.failed++;
+          this.logger.warn(`MonCash payment ${id}: ${e?.message ?? e}`);
+          // Paid but not turned into an order: it is tried again every minute, and somebody has to know.
+          if (!(e instanceof AppError)) Sentry.captureException(e);
+        }
+      }
+      return out;
+    })().finally(() => (this.moncashRun = undefined));
+    return this.moncashRun;
   }
 
   /**
@@ -251,14 +387,14 @@ export class PaymentsService {
   async cancelPending(checkoutId: string, userId: string | null, reason = 'CUSTOMER_ABANDONED') {
     const p = await this.paymentForCheckout(checkoutId, userId);
     if (p.status === 'PAID') return { status: 'PAID', orderId: p.order_id };
-    if (!['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD'].includes(p.status) || !['STRIPE', 'PAYPAL', 'RD_SANDBOX'].includes(p.provider_code)) return { status: p.status };
+    if (!['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD'].includes(p.status) || !['STRIPE', 'PAYPAL', 'MONCASH', 'RD_SANDBOX'].includes(p.provider_code)) return { status: p.status };
     // A TEST payment once real payments are live can never take real money (and the live
     // keys can't even look it up): close it locally. Same for sandbox payments and bank
     // transfers, which no processor holds: an admin confirms those by hand.
     if (p.provider_code === 'RD_SANDBOX' || (p.environment === 'TEST' && paymentsLive())) {
-      await this.cancelLocally(p, reason);
-      return { status: 'CANCELLED' };
+      return this.closeUnpaid(p, reason);
     }
+    if (p.provider_code === 'PAYPAL' && p.external_intent_id) return this.paypalTurn(p.id, () => this.cancelPaypalInTurn(checkoutId, userId, reason));
     if (p.provider_code === 'STRIPE' && p.external_intent_id) {
       const pi = await this.stripe.retrieveIntent(p.external_intent_id);
       if (pi.status === 'succeeded') return this.confirmStripe(checkoutId, p.customer_id);
@@ -269,24 +405,166 @@ export class PaymentsService {
       // Only mirror the cancellation locally once Stripe itself reports it.
       if (after.status !== 'canceled') throw conflict('PAYMENT_CANCEL_FAILED', 'No se pudo cancelar el pago con el procesador. Inténtalo de nuevo.');
     }
-    if (p.provider_code === 'PAYPAL' && p.external_intent_id) {
-      // Unknown provider state: never cancel locally on a guess (PayPal may be capturing right now).
-      const order = await this.paypal.getOrder(p.external_intent_id).catch(() => null);
-      if (!order) throw conflict('PAYMENT_CANCEL_FAILED', 'No se pudo confirmar el estado del pago con PayPal. Inténtalo de nuevo.');
-      if (order.status === 'COMPLETED' || order.status === 'APPROVED') return this.capturePaypal(checkoutId, p.customer_id);
+    if (p.provider_code === 'MONCASH') {
+      // MonCash can't cancel a payment: it is closed here once MonCash says nobody paid it. If the money comes later, it is returned.
+      const r = await this.checkMoncash(p.id, userId).catch(() => null);
+      if (!r) throw conflict('PAYMENT_CANCEL_FAILED', 'No se pudo confirmar el estado del pago con MonCash. Inténtalo de nuevo.');
+      if (r.status === 'PAID') return { status: 'PAID', orderId: r.orderId };
+      if (r.status !== 'PENDING') return { status: 'CANCELLED' };
     }
-    await this.cancelLocally(p, reason);
-    return { status: 'CANCELLED' };
+    return this.closeUnpaid(p, reason);
   }
 
-  /** Mirrors a cancelled/declined provider payment: payment cancelled, checkout closed, stock released. */
-  private async cancelLocally(p: { id: string; customer_id: string; checkout_session_id: string }, reason: string) {
-    await this.db.tx(async (c) => {
+  /** `cancelPending` for PayPal, while nobody else is capturing this payment. */
+  private async cancelPaypalInTurn(checkoutId: string, userId: string | null, reason: string) {
+    const p = await this.paymentForCheckout(checkoutId, userId);
+    if (p.status === 'PAID') return { status: 'PAID', orderId: p.order_id };
+    if (!UNPAID.includes(p.status)) return { status: p.status };
+    // An order PayPal no longer has can't be captured any more: it is safe to close.
+    const order = await this.paypal.getOrder(p.external_intent_id).catch((e) => {
+      const d = e instanceof AppError ? (e.details as any) : null;
+      return d?.status === 404 && PAYPAL_GONE.includes(d.issue) && p.environment === this.paypal.environment ? { id: p.external_intent_id, status: 'VOIDED' } : null;
+    });
+    if (order?.id === p.external_intent_id && ['COMPLETED', 'APPROVED'].includes(order.status)) {
+      try {
+        return await this.capturePaypalInTurn(checkoutId, p.customer_id);
+      } catch (e) {
+        // PayPal refused the buyer's payment method: nothing was charged, the purchase is closed.
+        if (!(e instanceof AppError) || e.code !== 'PAYMENT_DECLINED') throw e;
+      }
+    } else if (order?.id !== p.external_intent_id || !PAYPAL_UNPAID.includes(order.status))
+      // No answer, or one we don't understand: never close on a guess.
+      throw conflict('PAYMENT_CANCEL_FAILED', 'No se pudo confirmar el estado del pago con PayPal. Inténtalo de nuevo.');
+    return this.closeUnpaid(p, reason);
+  }
+
+  /** Closes an unpaid payment and answers with what is true now, also when somebody else decided first. */
+  private async closeUnpaid(p: { id: string; customer_id: string; checkout_session_id: string }, reason: string): Promise<{ status: string; orderId?: string }> {
+    if (await this.cancelLocally(p, reason)) return { status: 'CANCELLED' };
+    const now = await this.db.one<{ status: string; order_id: string | null }>(`select status, order_id from public.payments where id = $1`, [p.id]);
+    if (now?.status === 'PAID') return { status: 'PAID', orderId: now.order_id ?? undefined };
+    return { status: now?.status ?? 'CANCELLED' };
+  }
+
+  /**
+   * Mirrors a cancelled/declined provider payment: payment cancelled, checkout closed, stock released. Returns false,
+   * and changes nothing, when the payment is no longer in one of the `from` states.
+   */
+  private async cancelLocally(p: { id: string; customer_id: string; checkout_session_id: string }, reason: string, from: string[] = UNPAID): Promise<boolean> {
+    return this.db.tx(async (c) => {
+      const now = await this.db.one<{ status: string }>(`select status from public.payments where id = $1 for update`, [p.id], c);
+      if (!now || !from.includes(now.status)) return false;
       await this.db.exec(`select public.cancel_unpaid_payment($1,$2,$3,$4)`, [p.id, reason, p.customer_id, randomUUID()], c);
       const cs = await this.db.one(`select status from public.checkout_sessions where id = $1`, [p.checkout_session_id], c);
       if (cs && !['CANCELLED', 'COMPLETED', 'EXPIRED', 'FAILED'].includes(cs.status))
-        await this.db.exec(`select public.cancel_checkout_session($1,$2,$3,null)`, [p.checkout_session_id, p.customer_id, reason], c).catch(() => undefined);
+        await this.db.exec(`select public.cancel_checkout_session($1,$2,$3,null)`, [p.checkout_session_id, p.customer_id, reason], c);
+      return true;
     });
+  }
+
+  private readonly reportedStuck = new Set<string>();
+  /** Purchases that could not be settled yet: when to ask again. Lost on restart, which only means asking sooner. */
+  private readonly expiryRetry = new Map<string, { tries: number; at: number }>();
+  /**
+   * Purchases left at the payment step whose time is over (`checkout_sessions.expires_at`): the payment is closed at
+   * the provider first and only then the stock, the coupon and the cart are released. `expire_checkout_sessions` can't do it: the
+   * database doesn't know whether Stripe or PayPal took the money. One that turns out to be paid becomes its order; one the
+   * provider is still clearing keeps its stock, and after an hour it is asked about in case its notice got lost. MonCash
+   * purchases close in `checkPendingMoncash`.
+   *
+   * What fails waits longer each time (5 minutes to 1 hour) and takes at most one of every four places while there is
+   * something new, so it never holds back the rest. Transfers, which need no provider, have their own places.
+   */
+  async expireAbandoned(limit = 200, owned: { lost: boolean } = { lost: false }) {
+    const started = Date.now();
+    const retry = [...this.expiryRetry];
+    const rows = await this.db.many<{ id: string; payment_id: string; customer_id: string; provider: string; processing: boolean; stuck: boolean }>(
+      `select * from (
+         select cs.id, p.id as payment_id, p.customer_id, p.provider_code as provider, p.status = 'PROCESSING' as processing, cs.expires_at,
+                cs.expires_at < now() - make_interval(hours => $2) as stuck, p.id = any($3::uuid[]) as retried,
+                row_number() over (partition by p.id = any($3::uuid[]), p.provider_code = 'RD_SANDBOX' order by cs.expires_at, p.id) as place
+           from public.checkout_sessions cs join public.payments p on p.checkout_session_id = cs.id
+          where cs.status = 'PAYMENT_PENDING' and cs.expires_at <= now() and p.id <> all($4::uuid[])
+            and ((p.status in ('REQUIRES_ACTION','REQUIRES_PAYMENT_METHOD') and p.provider_code in ('STRIPE','PAYPAL','RD_SANDBOX'))
+                 or (p.status = 'PROCESSING' and p.processing_at < now() - interval '1 hour' and p.provider_code in ('STRIPE','PAYPAL')))
+       ) due order by place * case when retried then 3 else 1 end, retried, expires_at, payment_id limit $1`,
+      [limit, STUCK_HOURS, retry.map(([id]) => id), retry.filter(([, r]) => r.at > started).map(([id]) => id)],
+    );
+    const out = { released: 0, paid: 0, waiting: 0, failed: 0 };
+    const wasted = new Map<string, number>();
+    for (const r of rows) {
+      if (owned.lost || Date.now() - started > EXPIRY_ROUND_MS) break;
+      if ((wasted.get(r.provider) ?? 0) > EXPIRY_PROVIDER_FAILURE_MS) continue;
+      const asked = Date.now();
+      try {
+        const res = r.processing ? await this.settleProcessing(r) : await this.cancelPending(r.id, null, 'PAYMENT_EXPIRED');
+        if (res.status === 'PROCESSING') {
+          out.waiting++;
+          this.retryExpiryLater(r.payment_id);
+          continue;
+        }
+        if (res.status === 'PAID') out.paid++;
+        else if (CLOSED.includes(res.status)) out.released++;
+        this.expiryRetry.delete(r.payment_id);
+      } catch (e: any) {
+        // Unknown state at the provider: the stock stays reserved and it is asked again later.
+        out.failed++;
+        wasted.set(r.provider, (wasted.get(r.provider) ?? 0) + Date.now() - asked);
+        this.retryExpiryLater(r.payment_id);
+        this.logger.warn(`expire ${r.id}: ${e?.message ?? e}`);
+        if (r.stuck && !this.reportedStuck.has(r.id)) {
+          this.reportedStuck.add(r.id);
+          Sentry.captureException(e, { tags: { area: 'checkout-expiry' }, extra: { checkoutId: r.id } });
+        }
+      }
+    }
+    // Settled meanwhile by the buyer or a webhook: nothing to remember.
+    for (const [id, r] of this.expiryRetry) if (r.at < started - 2 * 3600_000) this.expiryRetry.delete(id);
+    await this.noticeExpiredTransfers();
+    return out;
+  }
+
+  private retryExpiryLater(paymentId: string) {
+    const tries = (this.expiryRetry.get(paymentId)?.tries ?? 0) + 1;
+    // A little less than whole rounds, so that a round starting on time finds it ready.
+    this.expiryRetry.set(paymentId, { tries, at: Date.now() + Math.min(60, 5 * 2 ** (tries - 1)) * 60_000 - 30_000 });
+  }
+
+  /**
+   * The buyer may have sent the money already: they have to know, with the reference. Read from what is written in the
+   * database (closed because of the time, e-mail not sent yet), so a restart between both steps loses nothing.
+   */
+  private async noticeExpiredTransfers() {
+    const rows = await this.db.many<{ id: string }>(
+      `select p.id from public.payments p
+        where p.status = 'CANCELLED' and p.provider_code = 'RD_SANDBOX' and p.created_at > now() - interval '10 days' and p.cancelled_at > now() - interval '2 days'
+          and ${BANK_TRANSFER_SQL} and ${EXPIRED_SQL}
+          and not exists (select 1 from public.email_deliveries d where d.dedupe_key = 'transfer-expired:' || p.id)
+        order by p.cancelled_at limit 100`,
+    );
+    for (const r of rows) this.mail.fire(() => this.mail.transferExpired(r.id));
+  }
+
+  /** A payment the provider was clearing long ago: asks how it ended, in case its webhook was lost. */
+  private async settleProcessing(r: { id: string; customer_id: string }): Promise<{ status: string; orderId?: string }> {
+    const p = await this.paymentForCheckout(r.id, null);
+    if (p.status !== 'PROCESSING') return { status: p.status, orderId: p.order_id };
+    if (p.provider_code === 'PAYPAL') {
+      try {
+        return await this.capturePaypal(r.id, r.customer_id);
+      } catch (e) {
+        if (e instanceof AppError && e.code === 'PAYMENT_DECLINED') return { status: 'CANCELLED' };
+        throw e;
+      }
+    }
+    let pi: { status: string } = await this.stripe.retrieveIntent(p.external_intent_id);
+    // It came back unpaid: the time to pay is over, so it can't be tried again.
+    if (!['succeeded', 'processing', 'canceled'].includes(pi.status)) pi = await this.stripe.cancelIntent(p.external_intent_id);
+    if (pi.status === 'succeeded') return this.confirmStripe(r.id, r.customer_id);
+    if (pi.status === 'processing') return { status: 'PROCESSING' };
+    if (pi.status !== 'canceled') throw conflict('PAYMENT_CANCEL_FAILED', 'No se pudo cancelar el pago con el procesador. Inténtalo de nuevo.');
+    await this.cancelLocally(p, 'PROVIDER_CANCELLED', OPEN);
+    return { status: 'CANCELLED' };
   }
 
   /** Provider accepted the payment but hasn't cleared it yet: keep the reservation, wait for the webhook. */
@@ -320,10 +598,10 @@ export class PaymentsService {
   }
 
   /**
-   * Releases abandoned payments of a buyer so the cart can be edited again: unpaid card/PayPal
+   * Releases abandoned payments of a buyer so the cart can be edited again: unpaid card/PayPal/MonCash
    * payments, simulated (sandbox) card payments and, once real payments are live, any TEST
    * payment. A pending bank transfer is kept (the buyer may already have sent the money): the
-   * buyer cancels it explicitly from the cart, or it expires.
+   * buyer cancels it explicitly from the cart, or it expires (`expireAbandoned`).
    *
    * A new checkout passes `scope`: it only replaces attempts that already existed when it started
    * (`createdBefore`, database clock) and never the attempt of its own idempotency key, so a twin
@@ -334,7 +612,7 @@ export class PaymentsService {
       `select p.checkout_session_id from public.payments p
          left join public.checkout_sessions cs on cs.id = p.checkout_session_id
         where p.customer_id = $1 and p.status in ('REQUIRES_ACTION','REQUIRES_PAYMENT_METHOD')
-          and (p.provider_code in ('STRIPE','PAYPAL')
+          and (p.provider_code in ('STRIPE','PAYPAL','MONCASH')
                or (p.provider_code = 'RD_SANDBOX' and not ${BANK_TRANSFER_SQL})
                or ($2::boolean and p.environment = 'TEST'))
           and ($3::text is null or cs.idempotency_key is distinct from $3::text)
@@ -415,8 +693,9 @@ export class PaymentsService {
         // A declined card leaves the intent open for another attempt; only a delayed payment that failed, or a cancelled intent, ends it.
         if (!own || (event.type === 'payment_intent.payment_failed' && own.status !== 'PROCESSING')) return false;
         if (!['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD', 'PROCESSING', 'AUTHORIZED'].includes(own.status)) return false;
-        await this.cancelLocally(own, event.type === 'payment_intent.canceled' ? 'PROVIDER_CANCELLED' : 'PROVIDER_DECLINED');
-        await this.paymentFailedNotice(own.customer_id, own.id, 'tarjeta');
+        await this.cancelLocally(own, event.type === 'payment_intent.canceled' ? 'PROVIDER_CANCELLED' : 'PROVIDER_DECLINED', OPEN);
+        // «abandoned»: we closed it (the buyer left or the time was over), no card was declined.
+        if (o.cancellation_reason !== 'abandoned') await this.paymentFailedNotice(own.customer_id, own.id, 'tarjeta');
         return true;
       }
       case 'charge.refunded': {
@@ -501,6 +780,11 @@ export class PaymentsService {
       await this.closeReceipt(rec.id, done ? 'PROCESSED' : 'IGNORED');
       return done ? { received: true } : { received: true, ignored: true };
     } catch (e: any) {
+      // The money of a closed purchase was returned: that is the outcome of this event, not a failure to repeat.
+      if (e instanceof AppError && e.code === 'PAYMENT_REFUNDED_AFTER_CANCEL') {
+        await this.closeReceipt(rec.id, 'PROCESSED');
+        return { received: true };
+      }
       await this.closeReceipt(rec.id, 'FAILED', e?.message ?? String(e));
       throw e;
     }
@@ -537,7 +821,7 @@ export class PaymentsService {
       case 'PAYMENT.CAPTURE.DECLINED': {
         const own = await this.pendingPayment(r.custom_id, 'PAYPAL', env);
         if (!own || !['REQUIRES_ACTION', 'REQUIRES_PAYMENT_METHOD', 'PROCESSING', 'AUTHORIZED'].includes(own.status)) return false;
-        await this.cancelLocally(own, 'PROVIDER_DECLINED');
+        await this.cancelLocally(own, 'PROVIDER_DECLINED', OPEN);
         await this.paymentFailedNotice(own.customer_id, own.id, 'PayPal');
         return true;
       }
@@ -612,6 +896,7 @@ export class PaymentsService {
         en: { title: 'Your payment couldn’t be completed', body: `The ${via === 'tarjeta' ? 'card' : via} payment was declined and you weren’t charged. Your items are still in your cart: you can try again with another payment method.` },
         fr: { title: 'Votre paiement n’a pas pu être finalisé', body: `Le paiement par ${via === 'tarjeta' ? 'carte' : via} a été refusé et vous n’avez pas été débité. Vos articles sont toujours dans votre panier : vous pouvez réessayer avec un autre moyen de paiement.` },
         ht: { title: 'Peman ou pa t ka fini', body: `Peman ak ${via === 'tarjeta' ? 'kat' : via} la refize epi yo pa t retire lajan sou ou. Atik ou yo toujou nan panye ou: ou ka eseye ankò ak yon lòt metòd peman.` },
+        pt: { title: 'Não foi possível concluir seu pagamento', body: `O pagamento com ${via === 'tarjeta' ? 'cartão' : via} foi recusado e nada foi cobrado. Seus produtos continuam no carrinho: você pode tentar de novo com outro método de pagamento.` },
       },
       url: '/carrito', entityType: 'PAYMENT', entityId: paymentId, dedupeKey: `payment-declined:${paymentId}`,
     });

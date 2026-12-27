@@ -4,6 +4,7 @@ import { Ban, Check, CreditCard, Undo2, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, post } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { MoncashRefundNote } from '@/lib/moncash';
 import { fmtDateTime, money } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
@@ -24,7 +25,10 @@ export const CANCEL_REASON_LABELS: Record<string, string> = {
   CUSTOMER_REQUEST: 'A pedido del cliente',
   FRAUD_SUSPECTED: 'Sospecha de fraude',
   SELLER_UNRESPONSIVE: 'La tienda no despacha',
+  NOT_COLLECTED: 'No se retiró a tiempo',
   OTHER: 'Otro motivo',
+  HUB_PACKAGE_LOST: 'El paquete se perdió camino al Hub o en el Hub',
+  HUB_PACKAGE_RETURNED: 'El paquete no se retiró del Hub y volvió a la tienda',
 };
 const REASONS: Record<Role, string[]> = {
   customer: ['CHANGED_MIND', 'ORDERED_BY_MISTAKE', 'FOUND_BETTER_PRICE', 'DELIVERY_TOO_SLOW', 'WRONG_ADDRESS', 'OTHER'],
@@ -53,6 +57,8 @@ export function CancelPurchaseDialog({ role, order, so, onClose, onDone }: { rol
       setBusy(false);
     }
   };
+  // Ready at the store and not collected: «nobody came» is a reason too, for the store only once its time is over.
+  const reasons = (role === 'seller' ? so.pickupLate : role === 'admin' && so.pickupWaiting) ? ['NOT_COLLECTED', ...REASONS[role]] : REASONS[role];
   const many = order.sellerOrders.length > 1;
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} title={t('Cancelar compra')}
@@ -63,6 +69,8 @@ export function CancelPurchaseDialog({ role, order, so, onClose, onDone }: { rol
           {role === 'customer'
             ? instant
               ? t('La tienda aún no prepara tu compra: se cancela de inmediato y te devolvemos {amount} (productos, impuestos y envío) al mismo medio de pago.', { amount: money(so.totals.total, order.currency) })
+              : so.pickupWaiting
+                ? t('Tu pedido está listo para retirar en la tienda: le enviaremos tu solicitud y, si la acepta, te devolvemos {amount} al mismo medio de pago.', { amount: money(so.totals.total, order.currency) })
               : t('La tienda ya está preparando tu compra: le enviaremos tu solicitud y, si la acepta, te devolvemos {amount} al mismo medio de pago.', { amount: money(so.totals.total, order.currency) })
             : role === 'seller'
               ? t('El cliente recibe el reembolso completo ({amount}), el stock vuelve a tu inventario y el ingreso pendiente de esta venta se anula.', { amount: money(so.totals.total, order.currency) })
@@ -71,7 +79,7 @@ export function CancelPurchaseDialog({ role, order, so, onClose, onDone }: { rol
         <Field label={t('Motivo')} required>
           <Select value={reason} onChange={(e) => setReason(e.target.value)} data-cancel-reason>
             <option value="">{t('Elige un motivo')}</option>
-            {REASONS[role].map((r) => <option key={r} value={r}>{t(CANCEL_REASON_LABELS[r])}</option>)}
+            {reasons.map((r) => <option key={r} value={r}>{t(CANCEL_REASON_LABELS[r])}</option>)}
           </Select>
         </Field>
         <Field label={reason === 'OTHER' ? t('Detalle') : t('Comentario (opcional)')} required={reason === 'OTHER'}>
@@ -107,7 +115,8 @@ export function CancellationPanel({ role, order, so, onChanged }: { role: Role; 
       setBusy(null);
     }
   };
-  const transfer = order.payment?.method === 'BANK_TRANSFER';
+  // Money that is sent back by hand: its reference is recorded.
+  const byHand = order.payment?.method === 'BANK_TRANSFER' || !!c.moncash;
   const tone = c.status === 'REJECTED' ? 'border-red-200 bg-red-50/60' : c.status === 'REFUNDED' ? 'border-line bg-surface' : 'border-amber-200 bg-amber-50/60';
   const title = {
     REQUESTED: role === 'customer' ? t('Pediste cancelar esta compra') : t('El cliente pidió cancelar esta compra'),
@@ -121,7 +130,7 @@ export function CancellationPanel({ role, order, so, onChanged }: { role: Role; 
         <div className="space-y-1">
           <p className="flex items-center gap-2 font-bold"><Ban className="size-4" /> {title} <span className="font-normal text-muted">· {c.number}</span></p>
           <p className="text-muted">{t('Motivo:')} {t(CANCEL_REASON_LABELS[c.reasonCode] ?? c.reasonCode)}{c.note ? ` — ${c.note}` : ''}</p>
-          {c.status === 'REQUESTED' && role !== 'customer' && <p className="text-muted">{t('No prepares ni envíes esta compra hasta resolver la solicitud.')}</p>}
+          {c.status === 'REQUESTED' && role !== 'customer' && <p className="text-muted">{so.pickupWaiting ? t('No entregues esta compra hasta resolver la solicitud. Si el comprador ya la retiró, confirma el retiro.') : t('No prepares ni envíes esta compra hasta resolver la solicitud.')}</p>}
           {c.status === 'REQUESTED' && role === 'customer' && <p className="text-muted">{t('La tienda debe aceptarla porque ya estaba preparando tu compra.')}</p>}
           {c.status === 'APPROVED' && <p className="text-muted">{role === 'customer' ? t('Te devolveremos {amount} al mismo medio de pago.', { amount: money(c.amount, c.currency) }) : t('El stock volvió al inventario. El reembolso de {amount} lo emite un administrador.', { amount: money(c.amount, c.currency) })}</p>}
           {c.status === 'REFUNDED' && c.refund && <p className="text-muted">{t('Reembolso {n} de {amount} emitido el {date}.', { n: c.refund.number, amount: money(c.refund.amount, c.currency), date: fmtDateTime(c.refundedAt) })}</p>}
@@ -139,20 +148,23 @@ export function CancellationPanel({ role, order, so, onChanged }: { role: Role; 
             </>
           )}
           {c.status === 'APPROVED' && role === 'admin' && can('cancellations.refund') && (
-            <Button size="sm" loading={busy === 'refund'} onClick={() => (transfer ? setRefunding(true) : act('refund', () => post(`/admin/cancellations/${c.id}/refund`, {}), t('Reembolso emitido.')))} data-cancel-refund><CreditCard /> {t('Reembolsar al cliente')}</Button>
+            <Button size="sm" loading={busy === 'refund'} onClick={() => (byHand ? setRefunding(true) : act('refund', () => post(`/admin/cancellations/${c.id}/refund`, {}), t('Reembolso emitido.')))} data-cancel-refund><CreditCard /> {t('Reembolsar al cliente')}</Button>
           )}
         </div>
       </div>
       {rejecting && (
-        <Dialog open onOpenChange={(o) => !o && setRejecting(false)} title={t('Rechazar cancelación')} description={t('El cliente verá tu respuesta. Solo rechaza si la compra ya va en camino.')}
+        <Dialog open onOpenChange={(o) => !o && setRejecting(false)} title={t('Rechazar cancelación')} description={so.pickupWaiting ? t('El cliente verá tu respuesta.') : t('El cliente verá tu respuesta. Solo rechaza si la compra ya va en camino.')}
           footer={<><Button variant="secondary" onClick={() => setRejecting(false)}>{t('Volver')}</Button><Button variant="dangerSolid" loading={busy === 'reject'} disabled={reason.trim().length < 5} onClick={() => act('reject', () => post(`${base}/${c.id}/reject`, { note: reason.trim() }), t('Solicitud rechazada.'))}><XCircle /> {t('Rechazar')}</Button></>}>
-          <Textarea rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('Ej.: el paquete ya fue entregado a la transportadora.')} data-cancel-reject-note />
+          <Textarea rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={so.pickupWaiting ? undefined : t('Ej.: el paquete ya fue entregado a la transportadora.')} data-cancel-reject-note />
         </Dialog>
       )}
       {refunding && (
-        <Dialog open onOpenChange={(o) => !o && setRefunding(false)} title={t('Reembolsar cancelación')} description={t('Este pedido se pagó por transferencia: envía el dinero al cliente y registra la referencia.')}
+        <Dialog open onOpenChange={(o) => !o && setRefunding(false)} title={t('Reembolsar cancelación')} description={c.moncash ? undefined : t('Este pedido se pagó por transferencia: envía el dinero al cliente y registra la referencia.')}
           footer={<><Button variant="secondary" onClick={() => setRefunding(false)}>{t('Volver')}</Button><Button loading={busy === 'refund'} disabled={reference.trim().length < 3} onClick={() => act('refund', () => post(`/admin/cancellations/${c.id}/refund`, { manualReference: reference.trim() }), t('Reembolso registrado.'))}>{t('Registrar reembolso')}</Button></>}>
-          <Field label={t('Referencia de la transferencia')} required><Input value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} /></Field>
+          <div className="space-y-3">
+            {c.moncash && <MoncashRefundNote {...c.moncash} />}
+            <Field label={t(c.moncash ? 'Referencia de la devolución' : 'Referencia de la transferencia')} required><Input value={reference} maxLength={60} onChange={(e) => setReference(e.target.value)} data-refund-reference /></Field>
+          </div>
         </Dialog>
       )}
     </div>

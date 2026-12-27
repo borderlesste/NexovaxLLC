@@ -7,6 +7,7 @@ import { get } from '@/lib/api';
 import { fmtDate, money } from '@/lib/utils';
 import { StatusBadge } from '@/components/ui/badge';
 import { Empty, Pagination, Segmented, Skeleton } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Button } from '@/components/ui/button';
 import { ProductImage } from '@/components/shop/product-card';
 import { t } from '@/lib/i18n';
@@ -25,7 +26,7 @@ export default function OrdersPage() {
           { value: 'PREPARING', label: t('En preparación') }, { value: 'SHIPPED', label: t('Enviados') }, { value: 'DELIVERED', label: t('Entregados') },
         ]} />
         {q.isLoading ? <div className="space-y-3 p-5">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24" />)}</div> :
-          !q.data?.items.length ? <Empty icon={<Package />} title={t('Aún no tienes pedidos')} action={<Button asChild><Link href="/catalogo">{t('Explorar productos')}</Link></Button>} /> : (
+          queryFailed(q) ? <QueryError q={q} /> : !q.data?.items.length ? <Empty icon={<Package />} title={t('Aún no tienes pedidos')} action={<Button asChild><Link href="/catalogo">{t('Explorar productos')}</Link></Button>} /> : (
             <>
               <ul className="divide-y divide-line">
                 {q.data.items.map((o: any) => (

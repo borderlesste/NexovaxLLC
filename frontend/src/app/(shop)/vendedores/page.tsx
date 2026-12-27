@@ -7,6 +7,7 @@ import { get } from '@/lib/api';
 import { Breadcrumbs } from '@/components/layout/breadcrumbs';
 import { Input } from '@/components/ui/input';
 import { Empty, Skeleton } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { LogoMark } from '@/components/layout/logo';
 import { Button } from '@/components/ui/button';
 import { t } from '@/lib/i18n';
@@ -37,6 +38,7 @@ export default function SellersPage() {
           </Link>
         ))}
       </div>
+      {queryFailed(sellers) && <QueryError q={sellers} className="mt-6" />}
       {sellers.data?.length === 0 && <div className="card mt-6"><Empty icon={<Store />} title={t('No encontramos tiendas')} action={<Button asChild><Link href="/vendedor/registro">{t('Abre tu tienda')}</Link></Button>} /></div>}
     </div>
   );

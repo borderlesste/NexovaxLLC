@@ -56,11 +56,7 @@ export function StoreView({ initial }: { initial: any }) {
   };
   const shipsFrom = (() => {
     if (!store.shipsFrom) return null;
-    let country = store.shipsFrom.countryCode;
-    try {
-      country = new Intl.DisplayNames([getIntlLocale()], { type: 'region' }).of(country) ?? country;
-    } catch {}
-    return [store.shipsFrom.city, country].filter(Boolean).join(', ');
+    return [store.shipsFrom.city, countryName(store.shipsFrom.countryCode)].filter(Boolean).join(', ');
   })();
 
   const follow = async () => {

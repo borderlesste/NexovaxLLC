@@ -1,3 +1,4 @@
+import { invalidCapacity, normalizeCapacity } from '../capacity/capacity-settings';
 import { invalidSearchAnalytics, normalizeSearchAnalytics } from '../common/search-analytics-settings';
 import { invalidProductTranslation, normalizeProductTranslation } from '../catalog/product-translation-settings';
 import { invalidProductAi, normalizeProductAi } from '../catalog/product-ai-settings';
@@ -6,20 +7,31 @@ import { invalidateCached } from '../common/single-flight';
 import { MARKETPLACE_CURRENCIES } from '../common/currencies';
 import { invalidSecurityControl, normalizeSecurityControls } from '../common/security-controls';
 import { invalidSellerBalance, normalizeSellerBalance } from '../seller/seller-balance-settings';
+import { chosenRejections, invalidPayoutRejectionReasons, normalizePayoutRejectionReasons, RejectionText } from './payout-rejection-reasons';
+import { invalidAffiliatePayouts, normalizeAffiliatePayouts } from '../promotions/affiliate-payout-settings';
+import { invalidHubDelivery, normalizeHubDelivery } from '../hubs/hub-delivery';
+import { hubLaunchReady, invalidHubMoney, normalizeHubMoney } from '../hubs/hub-money';
+import { invalidHubProgram, normalizeHubProgram } from '../hubs/hub-program';
+import { HubDeliveryService } from '../hubs/hub-delivery.service';
+import { HubsService } from '../hubs/hubs.service';
 import { invalidTaxForms, normalizeTaxForms } from '../seller/tax-forms-settings';
 import { invalidCommissionInvoices, normalizeCommissionInvoices } from './commission-invoice-settings';
 import { invalidPayoutBatches, normalizePayoutBatches } from './payout-batch-settings';
+import { checkHolder, type NameCheck, type StoreNames } from './payout-name-check';
 import { PayoutBatchesService } from './payout-batches.service';
+import { unpaidPayout } from './payout-reminders.service';
 import { invalidPeriodClose, normalizePeriodClose } from './period-close-settings';
 import { invalidRollingReserve, normalizeRollingReserve } from '../seller/rolling-reserve-settings';
 import { defaultHomeLayout } from '../catalog/home-layout';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { decrypt } from '../common/crypto';
 import { NotificationsService } from '../notifications/notifications.service';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { DbService } from '../db/db.service';
-import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX, CATALOG_IMAGE_FITS, CATALOG_IMAGE_PX_MIN, CATALOG_IMAGE_PX_MAX, normalizeRecommendations, invalidRecommendations, normalizeProductVideo, invalidProductVideo } from '../settings/settings.service';
+import { SettingsService, PlatformSettings, GoogleSettings, CATALOG_PAGE_SIZE_MIN, CATALOG_PAGE_SIZE_MAX, CATALOG_IMAGE_FITS, CATALOG_IMAGE_PX_MIN, CATALOG_IMAGE_PX_MAX, normalizeRecommendations, normalizeSellerStats, invalidRecommendations, invalidSellerStats, normalizeProductVideo, invalidProductVideo } from '../settings/settings.service';
+import { normalizeStoreLocations, storeLocationsProblem } from '../shipping/store-locations';
+import { normalizeStorePickup, storePickupProblem } from '../shipping/store-pickup';
 import { normalizeReceiptTaxId, RECEIPT_TAX_ID_ELIGIBLE_TYPES } from '../orders/receipt-tax-id';
 import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import { OnboardingInput, SellerService } from '../seller/seller.service';
@@ -29,6 +41,7 @@ import { ORDER_PREFIX } from '../common/refs';
 import { config } from '../config';
 
 import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors';
+import { recordAudit } from '../common/audit';
 import { clampPage } from '../common/paging';
 import { fromMinor, toMinor } from '../common/money';
 import { slugify } from '../common/slug';
@@ -38,14 +51,23 @@ import { describeSellerCommission, parseSellerCommission, sellerCommissionGroupC
 import { postSaleAllocation } from '../checkout/sale-ledger';
 import { attributeInput, attributeOptions } from '../common/attributes';
 import { MailService } from '../mail/mail.service';
+import { invalidMoncash, normalizeMoncash, openHaitiWallets } from '../payments/moncash-settings';
+import { MoncashPaymentsService } from '../payments/moncash-payments.service';
+import { EXPIRED_SQL } from '../payments/payments.service';
 import { StripeTaxService } from '../tax/stripe-tax.service';
 import { StripeService } from '../payments/stripe.service';
 import { PaypalService } from '../payments/paypal.service';
 import { paymentsLive, realOrder, TEST_PENDING } from '../common/live-orders';
 import { inPreviousWindow, inWindow, orderRefunds, orderSellerNetExpr, sellerNetExpr, sellerOrderRefunds, soldOrder, soldSellerOrder } from '../common/sales-sql';
 import { merchantStores } from '../catalog/google-merchant';
+import type { TaxClass } from '../tax/tax-calc';
 
+export type ProductSuspensionAction = 'SUSPEND' | 'REACTIVATE';
+/** States of a published product: the only ones a suspension can start from, and the only ones that go back to ACTIVE after it. */
+const PUBLISHED_PRODUCT = ['ACTIVE', 'OUT_OF_STOCK'];
 export type SellerAdminAction = 'APPROVE' | 'REJECT' | 'SUSPEND' | 'REACTIVATE' | 'VERIFY' | 'REJECT_VERIFICATION' | 'REVOKE_IDENTITY';
+
+export type PayoutAction = 'APPROVE' | 'START' | 'MARK_PAID' | 'NOT_PAID' | 'CANCEL';
 
 /** Stages of a seller payout in Admin → Solicitudes de retiro (REQUESTED only lasts inside the request). */
 const PAYOUT_STAGES = {
@@ -56,6 +78,10 @@ const PAYOUT_STAGES = {
   all: [] as string[],
 };
 type PayoutStage = keyof typeof PAYOUT_STAGES;
+
+/** Tabs of Admin → Métodos de cobro and the verification status behind each one (null = any). */
+const PAYOUT_ACCOUNT_STAGES = { pending: 'PENDING', verified: 'VERIFIED', rejected: 'FAILED', all: null } as const;
+type PayoutAccountStage = keyof typeof PAYOUT_ACCOUNT_STAGES;
 
 const pct = (a: string | number, b: string | number) => (Number(b) > 0 ? Math.round(((Number(a) - Number(b)) / Number(b)) * 1000) / 10 : null);
 
@@ -81,6 +107,9 @@ export class AdminService {
     private readonly notifications: NotificationsService,
     private readonly stripeTax: StripeTaxService,
     private readonly payoutBatches: PayoutBatchesService,
+    private readonly hubs: HubsService,
+    private readonly hubDelivery: HubDeliveryService,
+    private readonly moncash: MoncashPaymentsService,
   ) {}
 
   // ------------------------------------------------------------------ dashboard
@@ -93,6 +122,7 @@ export class AdminService {
     const mod = admin || user.roles.includes('MODERATOR');
     const sup = admin || user.roles.includes('SUPPORT');
     const currency = await this.settings.currency();
+    const affiliateMinimum = (await this.settings.get('finance.affiliate_payouts')).minimumAmount;
     // Same rule as Finanzas: paid orders net of completed refunds, over the chart's calendar window.
     const SALES = `select coalesce(sum(ofs.grand_total - rf.total),0)::text as sales, count(*)::int as orders
            from public.orders o join public.order_financial_snapshots ofs on ofs.order_id = o.id ${orderRefunds('o')}
@@ -115,15 +145,20 @@ export class AdminService {
       this.db.one(
         `select (select count(*) from public.products where status = 'PENDING_REVIEW')::int as products_pending,
                 (select count(*) from public.sellers where status = 'PENDING_VERIFICATION')::int as sellers_pending,
-                (select count(*) from public.inventory_items where status = 'ACTIVE' and available_to_sell <= coalesce(low_stock_threshold, 5))::int as low_stock,
+                (select count(*) from (select 1 from public.inventory_items where status = 'ACTIVE' group by variant_id
+                          having coalesce(sum(available_to_sell), 0) <= coalesce(max(low_stock_threshold), 5)) low)::int as low_stock,
                 (select count(*) from public.support_tickets where status in ('OPEN','IN_PROGRESS'))::int as open_tickets,
                 (select count(*) from public.payouts where status = 'APPROVAL_REQUIRED')::int as payouts_pending,
+                (select count(*) from public.payouts where status in ('APPROVED','PROCESSING'))::int as payouts_unpaid,
                 (select count(*) from public.payments p where p.status = 'REQUIRES_ACTION' and p.provider_code = 'RD_SANDBOX' and exists (select 1 from public.payment_provider_intents bi where bi.payment_id = p.id and bi.sanitized_metadata->>'method' = 'BANK_TRANSFER')${paymentsLive() ? " and p.environment = 'LIVE'" : ''})::int as transfers_pending,
                 (select count(*) from public.seller_payout_accounts where verification_status = 'PENDING' and status <> 'DISABLED')::int as payout_accounts_pending,
                 (select count(*) from public.return_requests where status in ('REQUESTED','UNDER_REVIEW','RECEIVED','INSPECTING'))::int as returns_pending,
                 (select count(*) from public.nx_order_cancellations where status = 'APPROVED')::int as cancellations_pending,
-                (select count(distinct referrer_id) from public.referral_commissions where status = 'AVAILABLE')::int as affiliates_payable,
+                (select count(*) from (select la.owner_user_id from public.ledger_accounts la where la.definition_code = 'REFERRAL_AVAILABLE' group by la.owner_user_id
+                                        having sum(public.ledger_account_posted_balance(la.id)) >= greatest($1::numeric, 0.01)) af)::int as affiliates_payable,
                 (select count(*) from public.nx_identity_verification_requests where status = 'PENDING')::int as identity_pending`,
+        // Affiliates below the minimum are not a task yet (Admin → Configuración → Comisiones → Pagos a afiliados).
+        [affiliateMinimum],
       ),
     ]);
     const recent = await this.db.many(
@@ -157,11 +192,15 @@ export class AdminService {
         open_tickets: att.open_tickets,
         returns_pending: keep('returns_pending', sup),
         payouts_pending: keep('payouts_pending', admin),
+        // Approved but the transfer is not recorded yet: still a task for finance.
+        payouts_unpaid: keep('payouts_unpaid', admin),
         transfers_pending: keep('transfers_pending', admin),
         payout_accounts_pending: keep('payout_accounts_pending', admin),
         cancellations_pending: keep('cancellations_pending', admin),
         affiliates_payable: keep('affiliates_payable', admin),
         identity_pending: keep('identity_pending', admin),
+        // Asked apart: the Hub tables may not be installed yet.
+        hubs_pending: admin ? (await this.hubs.pendingCount().catch(() => 0)) + (await this.hubDelivery.attentionCount().catch(() => 0)) : 0,
       },
     };
   }
@@ -228,16 +267,17 @@ export class AdminService {
       [p.seller_id],
     );
     const category = await this.db.one(
-      `select c.name, pc.name as parent from public.categories c left join public.categories pc on pc.id = c.parent_id where c.id = $1`,
+      `select c.name, pc.name as parent, c.tax_class from public.categories c left join public.categories pc on pc.id = c.parent_id where c.id = $1`,
       [detail.categoryId],
     );
     const checklist = {
       complete: !!(detail.title && detail.description?.length >= 30 && detail.categoryId),
       images: detail.media.length > 0,
       priceStock: detail.variants.every((v: any) => v.price && Number(v.price) > 0),
-      policies: true,
+      // Nobody has checked this automatically: the moderator reads the listing and decides.
+      policies: null,
     };
-    return { ...detail, seller, category: category?.parent ? `${category.parent} · ${category.name}` : category?.name, checklist };
+    return { ...detail, seller, category: category?.parent ? `${category.parent} · ${category.name}` : category?.name, categoryTaxClass: category?.tax_class ?? 'STANDARD', checklist };
   }
 
   async moderate(admin: RequestUser, productId: string, decision: 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES', note?: string) {
@@ -266,6 +306,8 @@ export class AdminService {
           [productId, reviewStatus, admin.id, note?.trim() || null],
           c,
         );
+      // Approving the product approves the tax class the seller picked.
+      if (decision === 'APPROVE') await this.db.exec(`update public.products set tax_class_pending = false where id = $1 and tax_class_pending`, [productId], c);
       await this.sellers.transition(c, productId, 'PENDING_REVIEW', decision === 'APPROVE' ? 'ACTIVE' : decision === 'REJECT' ? 'REJECTED' : 'DRAFT', admin.id,
         note?.trim() || (decision === 'APPROVE' ? 'Aprobado por moderación' : 'Moderación'));
     });
@@ -273,18 +315,41 @@ export class AdminService {
     return { ok: true };
   }
 
-  async suspendProduct(admin: RequestUser, productId: string, reason: string) {
-    await this.db.tx(async (c) => {
-      const p = await this.db.one(`select status from public.products where id = $1 for update`, [productId], c);
+  /**
+   * Suspends or reactivates a product. The action is explicit, so a repeated or stale request never does the opposite.
+   * Only a published product is suspended. Reactivating undoes the suspension: a product that was not published when it
+   * was suspended (possible with earlier versions) goes back to that state, and one without history to draft, so this
+   * never publishes something that skipped the usual way.
+   */
+  async setProductSuspension(admin: RequestUser, productId: string, action: ProductSuspensionAction, reason?: string) {
+    const why = reason?.trim() ?? '';
+    if (action === 'SUSPEND' && !why) throw badRequest('REASON_REQUIRED', 'Indica el motivo.');
+    const status = await this.db.tx(async (c) => {
+      const p = await this.db.one(`select status, tax_class_pending from public.products where id = $1 for update`, [productId], c);
       if (!p) throw notFound('Producto');
-      if (p.status === 'SUSPENDED') await this.sellers.transition(c, productId, 'SUSPENDED', 'ACTIVE', admin.id, reason || 'Reactivado por administración');
-      else await this.sellers.transition(c, productId, p.status, 'SUSPENDED', admin.id, reason || 'Suspendido por administración');
+      if ((p.status === 'SUSPENDED') === (action === 'SUSPEND'))
+        throw conflict('INVALID_TRANSITION', 'El producto ya cambió de estado. Actualiza la lista antes de continuar.');
+      let to = 'SUSPENDED';
+      if (action === 'SUSPEND') {
+        if (!PUBLISHED_PRODUCT.includes(p.status)) throw conflict('PRODUCT_NOT_PUBLISHED', 'Solo se puede suspender un producto publicado.');
+      } else {
+        const before = await this.db.one<{ from_status: string | null }>(
+          `select from_status from public.product_status_history where product_id = $1 and to_status = 'SUSPENDED' order by created_at desc limit 1`,
+          [productId],
+          c,
+        );
+        const from = before?.from_status ?? 'DRAFT';
+        to = !PUBLISHED_PRODUCT.includes(from) ? from : p.tax_class_pending ? 'PENDING_REVIEW' : 'ACTIVE';
+      }
+      await this.sellers.transition(c, productId, p.status, to, admin.id, why || 'Reactivado por administración');
+      return to;
     });
-    return { ok: true };
+    return { ok: true, status };
   }
 
   // ------------------------------------------------------------------ sellers
-  async sellersList(q: { status?: string; search?: string; page?: number }) {
+  /** The sales column is for administrators only, like the store's finance in sellerDetail. */
+  async sellersList(user: RequestUser, q: { status?: string; search?: string; page?: number }) {
     const params: unknown[] = [];
     const where: string[] = [];
     if (q.status) {
@@ -295,6 +360,7 @@ export class AdminService {
       params.push(`%${q.search.trim()}%`);
       where.push(`(coalesce(ssp.display_name, s.slug) ilike $${params.length} or u.email::text ilike $${params.length} or coalesce(up.display_name,'') ilike $${params.length})`);
     }
+    const seesMoney = user.roles.includes('ADMIN') || user.roles.includes('SUPER_ADMIN');
     const page = clampPage(q.page);
     const rows = await this.db.many(
       `select s.id, s.slug, s.status, s.verification_status, s.created_at, coalesce(ssp.display_name, s.slug) as name, ssp.logo_asset_id,
@@ -320,7 +386,7 @@ export class AdminService {
     return {
       items: rows.map((r: any) => ({
         id: r.id, slug: r.slug, name: r.name, email: r.email, owner: r.owner, status: r.status, verificationStatus: r.verification_status,
-        createdAt: r.created_at, products: r.products, sales: r.sales, ownCommission: r.own_commission != null ? Number(r.own_commission) : null, logoUrl: r.logo_asset_id ? mediaUrl(r.logo_asset_id) : null,
+        createdAt: r.created_at, products: r.products, sales: seesMoney ? r.sales : null, ownCommission: seesMoney && r.own_commission != null ? Number(r.own_commission) : null, logoUrl: r.logo_asset_id ? mediaUrl(r.logo_asset_id) : null,
       })),
       total: rows[0] ? Number(rows[0].total) : 0,
       counts,
@@ -332,7 +398,7 @@ export class AdminService {
   async sellerDetail(user: RequestUser, sellerId: string) {
     const admin = user.roles.includes('ADMIN') || user.roles.includes('SUPER_ADMIN');
     const store = await this.sellers.store(sellerId);
-    const [owner, stats, accounts, commission] = await Promise.all([
+    const [owner, stats, accounts, commission, locations] = await Promise.all([
       this.db.one(
         `select u.id, u.email::text as email, coalesce(up.display_name, u.email::text) as name, up.phone, u.created_at
            from public.sellers s join public.users u on u.id = s.owner_user_id left join public.user_profiles up on up.user_id = u.id where s.id = $1`,
@@ -341,12 +407,14 @@ export class AdminService {
       admin ? this.sellers.finance(sellerId, 365) : null,
       admin ? this.sellers.payoutAccounts(sellerId) : null,
       admin ? this.sellerCommission(sellerId) : null,
+      this.sellers.locations(sellerId),
     ]);
     const history = await this.db.many(
       `select h.from_status, h.to_status, h.reason, h.created_at from public.seller_status_history h where h.seller_id = $1 order by h.created_at desc limit 20`,
       [sellerId],
     );
-    return { store, owner, finance: stats, payoutAccounts: accounts, commission, history };
+    const names = accounts?.length ? await this.holderChecks(accounts.map((a: any) => ({ sellerId, holder: a.metadata?.holder_name }))) : null;
+    return { store, locations, owner, finance: stats, payoutAccounts: accounts?.map((a: any, i: number) => ({ ...a, names: names?.[i] ?? null })) ?? null, commission, history };
   }
 
   /** Internal review of an active store's declared tax details (receipts, KYB). It gives no public badge. */
@@ -430,15 +498,18 @@ export class AdminService {
         [sellerId, s.status, to, admin.id, reason?.trim() || (action === 'APPROVE' ? 'Tienda aprobada' : 'Reactivada')],
         c,
       );
+      // Optional step under a savepoint: a plain catch would leave the whole transaction aborted.
       if (action === 'APPROVE' || action === 'REJECT')
-        await this.db.exec(
-          `update public.seller_verifications set status = $2, reviewed_at = now(), reviewed_by = $3,
-                  verified_at = case when $2 = 'VERIFIED' then now() end, rejected_at = case when $2 = 'REJECTED' then now() end,
-                  failure_reason = $4
-            where seller_id = $1 and status in ('PENDING','SUBMITTED','IN_REVIEW')`,
-          [sellerId, action === 'APPROVE' ? 'VERIFIED' : 'REJECTED', admin.id, action === 'REJECT' ? reason : null],
-          c,
-        ).catch(() => undefined);
+        await this.db.optional(c, () =>
+          this.db.exec(
+            `update public.seller_verifications set status = $2, reviewed_at = now(), reviewed_by = $3,
+                    verified_at = case when $2 = 'VERIFIED' then now() end, rejected_at = case when $2 = 'REJECTED' then now() end,
+                    failure_reason = $4
+              where seller_id = $1 and status in ('PENDING','SUBMITTED','IN_REVIEW')`,
+            [sellerId, action === 'APPROVE' ? 'VERIFIED' : 'REJECTED', admin.id, action === 'REJECT' ? reason : null],
+            c,
+          ),
+        );
       if (to === 'SUSPENDED')
         await this.db.exec(
           `update public.products set status = 'PAUSED', paused_at = now() where seller_id = $1 and status = 'ACTIVE'`,
@@ -475,7 +546,93 @@ export class AdminService {
     return { sellerId: r.sellerId, ownerEmail: input.ownerEmail, temporaryPassword: tempPassword ?? null };
   }
 
-  async verifyPayoutAccount(admin: RequestUser, accountId: string, approve: boolean) {
+  /** For each payout method, whether its holder is the owner, the legal name or the tax form of its store. Null when that can't be read. */
+  private async holderChecks(methods: { sellerId: string; holder?: string | null }[]): Promise<(NameCheck[] | null)[]> {
+    const stores = await this.db
+      .many<StoreNames & { seller_id: string }>(
+        `select s.id as seller_id, up.first_name, up.last_name, up.display_name, slp.legal_name,
+                f.form_type, f.status as form_status, f.name as form_name, f.business_name as form_business_name
+           from public.sellers s
+           left join public.user_profiles up on up.user_id = s.owner_user_id
+           left join public.seller_legal_profiles slp on slp.seller_id = s.id
+           left join lateral (select x.form_type, x.status, x.name, x.business_name from public.nx_seller_tax_forms x
+                               where x.seller_id = s.id and x.status in ('SUBMITTED','APPROVED') order by x.created_at desc limit 1) f on true
+          where s.id = any($1::uuid[])`,
+        [[...new Set(methods.map((m) => m.sellerId))]],
+      )
+      .catch((e: any) => (this.payoutLog.warn(`payout holder names: ${e?.message ?? e}`), []));
+    return methods.map((m) => {
+      const s = stores.find((x) => x.seller_id === m.sellerId);
+      return s ? checkHolder(m.holder, s) : null;
+    });
+  }
+
+  /** Admin → Métodos de cobro: the payout methods of every store, with how many are waiting. No account numbers here. */
+  async payoutAccountsQueue(q: { status?: string; q?: string; page?: string }) {
+    const status: PayoutAccountStage = q.status && Object.hasOwn(PAYOUT_ACCOUNT_STAGES, q.status) ? (q.status as PayoutAccountStage) : 'pending';
+    const search = q.q?.trim() ? `%${q.q.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
+    const from = `from public.seller_payout_accounts pa join public.sellers s on s.id = pa.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+          where pa.status <> 'DISABLED' and ($1::text is null or pa.verification_status = $1)
+            and ($2::text is null or coalesce(ssp.display_name, s.slug) ilike $2 or pa.metadata->>'holder_name' ilike $2 or pa.display_label ilike $2)`;
+    const filter = [PAYOUT_ACCOUNT_STAGES[status], search];
+    const [pageSize, counts, [found]] = await Promise.all([
+      this.settings.get('catalog.listing').then((l) => l.sellerStats.adminListRows),
+      this.db.many<{ status: string; n: number }>(
+        `select verification_status as status, count(*)::int as n from public.seller_payout_accounts where status <> 'DISABLED' group by 1`,
+      ),
+      this.db.many<{ total: number }>(`select count(*)::int as total ${from}`, filter),
+    ]);
+    const total = found?.total ?? 0;
+    // Reviewing the last method of the last page leaves that page empty: the previous one is served instead.
+    const page = Math.min(clampPage(q.page), Math.max(1, Math.ceil(total / pageSize)));
+    // The one waiting longest goes first; the ones already reviewed, newest first.
+    const rows = await this.db.many(
+      `select pa.id, pa.seller_id as "sellerId", coalesce(ssp.display_name, s.slug) as seller, pa.method_code as "methodCode", pa.display_label as label,
+              pa.display_last4 as last4, pa.country_code as "countryCode", pa.verification_status as "verificationStatus", pa.metadata->>'holder_name' as holder,
+              pa.metadata->>'currency' as currency, pa.created_at as "createdAt", pa.verified_at as "verifiedAt"
+         ${from}
+        order by case when pa.verification_status = 'PENDING' then 0 else 1 end,
+                 case when pa.verification_status = 'PENDING' then pa.created_at end, pa.created_at desc, pa.id
+        limit $3 offset $4`,
+      [...filter, pageSize, (page - 1) * pageSize],
+    );
+    // Who decided and why comes from the audit trail; the list works without it.
+    const reviewed = rows.filter((r: any) => r.verificationStatus !== 'PENDING').map((r: any) => r.id);
+    const decisions = new Map<string, any>();
+    if (reviewed.length)
+      for (const d of await this.db
+        .many(
+          `select distinct on (e.entity_id) e.entity_id, e.occurred_at, e.metadata->>'reason' as reason, e.metadata->'reasons' as reasons, up.display_name as reviewer
+             from public.audit_events e left join public.user_profiles up on up.user_id = e.actor_user_id
+            where e.entity_type = 'seller_payout_account' and e.entity_id = any($1::uuid[]) and e.action_code in ('PAYOUT.ACCOUNT.VERIFIED','PAYOUT.ACCOUNT.REJECTED')
+            order by e.entity_id, e.occurred_at desc`,
+          [reviewed],
+        )
+        .catch((e: any) => (this.payoutLog.warn(`payout account decisions: ${e?.message ?? e}`), [])))
+        decisions.set(d.entity_id, d);
+    const names = rows.length ? await this.holderChecks(rows as any[]) : [];
+    const n = (s: string) => counts.find((c) => c.status === s)?.n ?? 0;
+    return {
+      status,
+      counts: { pending: n('PENDING'), verified: n('VERIFIED'), rejected: n('FAILED') },
+      page,
+      pageSize,
+      total,
+      items: rows.map((r: any, i: number) => {
+        const d = decisions.get(r.id);
+        return { ...r, names: names[i] ?? null, reviewedAt: d?.occurred_at ?? r.verifiedAt ?? null, reviewer: d?.reviewer ?? null, ...(r.verificationStatus === 'FAILED' ? { reason: d?.reason ?? null, reasons: d?.reasons ?? null } : { reason: null, reasons: null }) };
+      }),
+    };
+  }
+
+  async payoutRejectionReasons() {
+    return { reasons: await this.settings.get('finance.payout_rejection_reasons') };
+  }
+
+  /** `reasonIds`: causes ticked in the list of finance.payout_rejection_reasons; at least one to reject. */
+  async verifyPayoutAccount(admin: RequestUser, accountId: string, approve: boolean, reasonIds?: string[]) {
+    const why = approve ? null : chosenRejections(await this.settings.get('finance.payout_rejection_reasons'), reasonIds);
+    if (!approve && !why) throw badRequest('REASON_REQUIRED', 'Elige al menos un motivo de la lista. Si no la ves o cambió, recarga la página.');
     // A rejected method stays visible to the store as "Rechazado" (RESTRICTED) so it knows to replace it.
     const a = await this.db.one<{ seller_id: string; display_label: string; owner_user_id: string }>(
       `update public.seller_payout_accounts pa set status = $2, verification_status = $3, verified_at = case when $3 = 'VERIFIED' then now() end
@@ -486,17 +643,27 @@ export class AdminService {
     );
     if (!a) throw notFound('Método de cobro');
     this.payoutLog.log(`payout account ${accountId} ${approve ? 'verified' : 'rejected'} by ${admin.id}`);
+    const said = (l: keyof RejectionText) => why?.texts.map((x) => x[l]).join(' ') ?? '';
+    await recordAudit(this.db, {
+      actorId: admin.id, action: approve ? 'PAYOUT.ACCOUNT.VERIFIED' : 'PAYOUT.ACCOUNT.REJECTED', entityType: 'seller_payout_account', entityId: accountId,
+      // `reasons`: the texts as they were that day, for the store and the panel.
+      meta: { sellerId: a.seller_id, reason: said('es') || null, ...(why ? { reasonIds: why.ids, reasons: why.texts } : {}) },
+    });
+    const dedupeKey = `payout-account-${accountId}-${why ? `ko-${createHash('sha256').update(why.ids.join()).digest('hex').slice(0, 16)}` : 'ok'}`;
     await this.notifications.notify(a.owner_user_id, {
       category: 'PAYMENTS', eventType: approve ? 'PAYOUT_ACCOUNT_VERIFIED' : 'PAYOUT_ACCOUNT_REJECTED', entityType: 'SELLER_PAYOUT_ACCOUNT', entityId: accountId,
-      url: '/vendedor/metodos-cobro', dedupeKey: `payout-account-${accountId}-${approve ? 'ok' : 'ko'}`,
+      url: '/vendedor/metodos-cobro', // A retry sends nothing new; another rejection with other causes does reach the store.
+      dedupeKey,
       title: approve ? `Método de cobro verificado: ${a.display_label}` : `Método de cobro rechazado: ${a.display_label}`,
-      body: approve ? 'Ya puedes solicitar retiros a este método.' : 'Revisa los datos y agrega el método de nuevo.',
+      body: approve ? 'Ya puedes solicitar retiros a este método.' : `Corrige esto y agrega el método de nuevo: ${said('es')}`,
       localized: {
-        en: { title: approve ? `Payout method verified: ${a.display_label}` : `Payout method rejected: ${a.display_label}`, body: approve ? 'You can now request payouts to this method.' : 'Check the details and add the method again.' },
-        fr: { title: approve ? `Moyen de versement vérifié : ${a.display_label}` : `Moyen de versement refusé : ${a.display_label}`, body: approve ? 'Vous pouvez maintenant demander des versements vers ce moyen.' : 'Vérifiez les informations et ajoutez à nouveau le moyen.' },
-        ht: { title: approve ? `Metòd peman verifye: ${a.display_label}` : `Metòd peman refize: ${a.display_label}`, body: approve ? 'Kounye a ou ka mande retrè sou metòd sa a.' : 'Tcheke enfòmasyon yo epi ajoute metòd la ankò.' },
+        en: { title: approve ? `Payout method verified: ${a.display_label}` : `Payout method rejected: ${a.display_label}`, body: approve ? 'You can now request payouts to this method.' : `Fix this and add the method again: ${said('en')}` },
+        fr: { title: approve ? `Moyen de versement vérifié : ${a.display_label}` : `Moyen de versement refusé : ${a.display_label}`, body: approve ? 'Vous pouvez maintenant demander des versements vers ce moyen.' : `Corrigez ceci et ajoutez à nouveau le moyen : ${said('fr')}` },
+        ht: { title: approve ? `Metòd peman verifye: ${a.display_label}` : `Metòd peman refize: ${a.display_label}`, body: approve ? 'Kounye a ou ka mande retrè sou metòd sa a.' : `Korije sa epi ajoute metòd la ankò: ${said('ht')}` },
+        pt: { title: approve ? `Método de recebimento verificado: ${a.display_label}` : `Método de recebimento recusado: ${a.display_label}`, body: approve ? 'Você já pode solicitar saques para este método.' : `Corrija isto e adicione o método novamente: ${said('pt')}` },
       },
     });
+    this.mail.fire(() => this.mail.payoutAccountReviewed(accountId, approve, why?.texts ?? [], dedupeKey));
     return { ok: true };
   }
 
@@ -613,7 +780,7 @@ export class AdminService {
     return rows.map((r: any) => ({ id: r.id, parentId: r.parent_id, name: r.name, slug: r.slug, status: r.status, sortOrder: r.sort_order, taxClass: r.tax_class, updatedAt: r.updated_at, children: r.children, products: r.products }));
   }
 
-  async saveCategory(input: { id?: string; name: string; parentId?: string | null; status?: 'ACTIVE' | 'INACTIVE'; sortOrder?: number; description?: string; taxClass?: 'STANDARD' | 'REDUCED' | 'EXEMPT' }) {
+  async saveCategory(input: { id?: string; name: string; parentId?: string | null; status?: 'ACTIVE' | 'INACTIVE'; sortOrder?: number; description?: string; taxClass?: TaxClass }) {
     invalidateCached('catalog:categories');
     const slugBase = slugify(input.name, 60);
     return this.db.tx(async (c) => {
@@ -648,7 +815,7 @@ export class AdminService {
     const used = await this.db.one(
       `with recursive t as (select id from public.categories where id = $1 union all select k.id from public.categories k join t on k.parent_id = t.id)
        select (select count(*) from public.products where category_id in (select id from t) and status <> 'ARCHIVED')::int as products,
-              (select count(*) from t)::int - 1 as children`,
+              (select count(*) from t join public.categories k on k.id = t.id where k.id <> $1 and k.status <> 'ARCHIVED')::int as children`,
       [id],
     );
     if (used!.products > 0) throw conflict('CATEGORY_IN_USE', 'La categoría tiene productos. Muévelos antes de archivarla.');
@@ -703,7 +870,7 @@ export class AdminService {
       ),
       this.currentCommission(),
     ]);
-    const [payouts, held] = await Promise.all([this.payouts({}), this.reserveHeldBySeller(currency)]);
+    const [payouts, held] = await Promise.all([this.payouts({ limit: 300 }), this.reserveHeldBySeller(currency)]);
     // Part of the available balance may be held by the rolling reserve: the store cannot withdraw it yet.
     const heldTotal = [...held.values()].reduce((a, b) => a + toMinor(b), 0n);
     return {
@@ -862,10 +1029,12 @@ export class AdminService {
       `select p.id, 'PO-' || p.public_number as number, p.seller_id, coalesce(ssp.display_name, s.slug) as seller, p.requested_amount::text as amount,
               p.currency_code as currency, p.status, p.requested_at, p.approved_at, p.paid_at, p.cancelled_at, p.failed_at, p.failure_detail,
               p.cancellation_reason, a.id as account_id, a.display_label as account_label, a.display_last4 as account_last4, a.method_code,
-              pa.external_transfer_id as transfer_ref, pa.provider_evidence->>'method' as paid_via, pa.provider_evidence->>'bank_reference' as batch_bank_ref
+              pa.external_transfer_id as transfer_ref, pa.provider_evidence->>'method' as paid_via, pa.provider_evidence->>'bank_reference' as batch_bank_ref,
+              pa.created_at as started_at, pa.provider_evidence->>'started_by' as started_by, starter.display_name as started_by_name
          from public.payouts p join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          left join public.seller_payout_accounts a on a.id = p.seller_payout_account_id
-         left join lateral (select x.external_transfer_id, x.provider_evidence from public.payout_attempts x where x.payout_id = p.id order by x.created_at desc limit 1) pa on true
+         left join lateral (select x.external_transfer_id, x.provider_evidence, x.created_at from public.payout_attempts x where x.payout_id = p.id order by x.created_at desc limit 1) pa on true
+         left join public.user_profiles starter on starter.user_id::text = pa.provider_evidence->>'started_by'
         where ($1::text is null or p.status = $1) and ($2::text[] is null or p.status = any($2::text[]))
           and ($3::text is null or coalesce(ssp.display_name, s.slug) ilike $3 or ('PO-' || p.public_number) ilike $3 or pa.external_transfer_id ilike $3)
         order by p.requested_at desc limit ${Math.min(Math.max(q.limit ?? 100, 1), 300)}`,
@@ -887,6 +1056,8 @@ export class AdminService {
       reference: r.paid_via === 'BATCH_FILE' ? r.batch_bank_ref || null : r.transfer_ref || null,
       account: { id: r.account_id, label: r.account_label, last4: r.account_last4, method: r.method_code },
       batch: batches.get(r.id) ?? null,
+      // Who pressed «Iniciar pago»: the payout is theirs to transfer, so nobody else sends it again.
+      payment: r.status === 'PROCESSING' && r.started_at ? { startedAt: r.started_at, startedById: r.started_by ?? null, startedBy: r.started_by_name ?? null } : null,
     }));
   }
 
@@ -907,10 +1078,18 @@ export class AdminService {
         return [k, { count: rows.reduce((a, r) => a + r.n, 0), amount: fromMinor(rows.reduce((a, r) => a + toMinor(r.amount), 0n)) }];
       }),
     );
-    return { currency, stage, stages, payouts };
+    // Approved ones waiting longer than Admin → Pagos por lote allows are flagged.
+    const alertDays = (await this.settings.get('finance.payout_batches')).unpaidAlertDays;
+    return { currency, stage, stages, payouts: payouts.map((p) => ({ ...p, unpaid: unpaidPayout(p, alertDays) })) };
   }
 
-  async payoutAction(admin: RequestUser, payoutId: string, action: 'APPROVE' | 'MARK_PAID' | 'FAIL' | 'CANCEL', input: { reference?: string; reason?: string }) {
+  /**
+   * One-by-one payout: APPROVE → START → MARK_PAID (or NOT_PAID). START locks the payout before the bank details are
+   * shown: from then on neither the store nor another administrator can cancel it, reject it or start it again, so a
+   * transfer that already left can't go back to the store's balance and be paid twice. The only ways out are
+   * recording the transfer, or stating that the bank never sent it (or returned it), which gives the money back.
+   */
+  async payoutAction(admin: RequestUser, payoutId: string, action: PayoutAction, input: { reference?: string; reason?: string; confirmed?: boolean }) {
     await this.db.tx(async (c) => {
       const p = await this.db.one(`select status, requested_amount::text as amount from public.payouts where id = $1 for update`, [payoutId], c);
       if (!p) throw notFound('Retiro');
@@ -919,27 +1098,47 @@ export class AdminService {
       const corr = randomUUID();
       if (action === 'APPROVE') {
         await this.db.exec(`select public.approve_payout($1,$2,$3,$4,now())`, [payoutId, admin.id, input.reason ?? 'Aprobado por finanzas', corr], c);
-      } else if (action === 'MARK_PAID') {
-        if (!input.reference?.trim()) throw badRequest('REFERENCE_REQUIRED', 'Indica la referencia de la transferencia bancaria.');
-        if (p.status === 'APPROVAL_REQUIRED') await this.db.exec(`select public.approve_payout($1,$2,$3,$4,now())`, [payoutId, admin.id, 'Aprobado al liquidar', corr], c);
-        let attempt = await this.db.one(`select id, status from public.payout_attempts where payout_id = $1 order by created_at desc limit 1`, [payoutId], c);
-        if (!attempt || !['SUBMITTING', 'SUBMITTED', 'PENDING'].includes(attempt.status)) {
-          const a = await this.db.one(`select public.begin_payout_processing($1,$2,$3,now()) as id`, [payoutId, `payout:${payoutId}:${Date.now()}`, corr], c);
-          attempt = { id: a!.id, status: 'SUBMITTING' };
-        }
-        if (attempt.status === 'SUBMITTING')
-          await this.db.exec(`select public.record_payout_provider_submission($1,$2,$3,$4::jsonb,now())`,
-            [attempt.id, `manual-${payoutId}`, input.reference.trim(), JSON.stringify({ method: 'MANUAL_BANK_TRANSFER', recorded_by: admin.id })], c);
-        await this.db.exec(`select public.confirm_payout_paid($1,$2,null,$3,0,$3,$4,$5,now())`, [payoutId, attempt.id, p.amount, admin.id, corr], c);
-      } else if (action === 'FAIL') {
-        const attempt = await this.db.one(`select id from public.payout_attempts where payout_id = $1 order by created_at desc limit 1`, [payoutId], c);
+      } else if (action === 'START') {
+        if (p.status === 'PROCESSING') throw conflict('PAYOUT_ALREADY_STARTED', 'El pago de este retiro ya está iniciado. No hagas otra transferencia: actualiza la página para ver quién lo inició.');
+        if (p.status !== 'APPROVED') throw conflict('PAYOUT_NOT_APPROVED', 'Aprueba el retiro antes de iniciar el pago.');
+        const a = await this.db.one<{ id: string }>(`select public.begin_payout_processing($1,$2,$3,now()) as id`, [payoutId, `payout:${payoutId}:${Date.now()}`, corr], c);
+        await this.db.exec(`update public.payout_attempts set provider_evidence = $2::jsonb where id = $1`,
+          [a!.id, JSON.stringify({ method: 'MANUAL_BANK_TRANSFER', started_by: admin.id })], c);
+      } else if (action === 'MARK_PAID' || action === 'NOT_PAID') {
+        if (p.status === 'PAID') throw conflict('PAYOUT_ALREADY_PAID', 'Este retiro ya está pagado. No hagas otra transferencia.');
+        if (p.status !== 'PROCESSING') throw conflict('PAYOUT_NOT_STARTED', 'Pulsa «Iniciar pago» antes de hacer la transferencia: así nadie puede cancelar el retiro mientras el dinero está en camino.');
+        const attempt = await this.db.one(`select id, status, provider_evidence->>'started_by' as started_by from public.payout_attempts where payout_id = $1 order by created_at desc limit 1`, [payoutId], c);
         if (!attempt) throw conflict('NO_ATTEMPT', 'El retiro no está en procesamiento.');
-        await this.db.exec(`select public.fail_payout_processing($1,$2,'MANUAL_FAILURE',$3,now())`, [payoutId, attempt.id, input.reason ?? 'Transferencia rechazada'], c);
+        if (action === 'NOT_PAID') {
+          const reason = input.reason?.trim() ?? '';
+          if (reason.length < 5) throw badRequest('REASON_REQUIRED', 'Escribe el motivo.');
+          if (input.confirmed !== true) throw badRequest('NOT_PAID_CONFIRMATION_REQUIRED', 'Confirma que revisaste el banco y que la transferencia no salió o fue devuelta.');
+          await this.db.exec(`select public.fail_payout_processing($1,$2,'MANUAL_FAILURE',$3,now())`, [payoutId, attempt.id, reason], c);
+          // A failed payout keeps its money set aside: cancelling it is what returns the money to the store.
+          await this.db.exec(`select public.cancel_payout($1,$2,$3,$4,now())`, [payoutId, admin.id, reason, corr], c);
+        } else {
+          if (!input.reference?.trim()) throw badRequest('REFERENCE_REQUIRED', 'Indica la referencia de la transferencia bancaria.');
+          try {
+            if (attempt.status === 'SUBMITTING')
+              await this.db.exec(`select public.record_payout_provider_submission($1,$2,$3,$4::jsonb,now())`,
+                [attempt.id, `manual-${payoutId}`, input.reference.trim(), JSON.stringify({ method: 'MANUAL_BANK_TRANSFER', recorded_by: admin.id, started_by: attempt.started_by ?? null })], c);
+            await this.db.exec(`select public.confirm_payout_paid($1,$2,null,$3,0,$3,$4,$5,now())`, [payoutId, attempt.id, p.amount, admin.id, corr], c);
+          } catch (e: any) {
+            // The money may already be out: say what to do instead of a generic error.
+            const code = e?.getResponse?.()?.code;
+            if (code === 'DUPLICATE') throw conflict('PAYOUT_REFERENCE_USED', 'Esa referencia bancaria ya está registrada en otro retiro. Revisa en el banco que no sea la misma transferencia.');
+            if (code === 'PAYOUT_BLOCKED_OPEN_INCIDENT')
+              throw conflict('PAYOUT_RECORD_BLOCKED', 'La tienda tiene un contracargo, disputa o reembolso abierto y el pago no se puede registrar hasta que se resuelva. Si ya hiciste la transferencia, no uses «No se pagó»: el retiro sigue bloqueado y podrás registrarlo después.');
+            throw e;
+          }
+        }
       } else {
+        if (p.status === 'PROCESSING') throw conflict('PAYOUT_ALREADY_STARTED', 'El pago de este retiro ya está iniciado. No hagas otra transferencia: actualiza la página para ver quién lo inició.');
         await this.db.exec(`select public.cancel_payout($1,$2,$3,$4,now())`, [payoutId, admin.id, input.reason ?? 'Cancelado por finanzas', corr], c);
       }
     });
-    if (action !== 'APPROVE') this.mail.fire(() => this.mail.payoutUpdated(payoutId, action, action === 'MARK_PAID' ? input.reference : input.reason));
+    if (action !== 'APPROVE' && action !== 'START')
+      this.mail.fire(() => this.mail.payoutUpdated(payoutId, action === 'NOT_PAID' ? 'FAIL' : action, action === 'MARK_PAID' ? input.reference : input.reason));
     return { ok: true };
   }
 
@@ -953,6 +1152,23 @@ export class AdminService {
         where p.status = 'REQUIRES_ACTION' and p.provider_code = 'RD_SANDBOX'${paymentsLive() ? " and p.environment = 'LIVE'" : ''}
           and exists (select 1 from public.payment_provider_intents i where i.payment_id = p.id and i.sanitized_metadata->>'method' = 'BANK_TRANSFER')
         order by p.created_at`,
+    );
+  }
+
+  /** Latest transfers closed without the money (expired, rejected or cancelled): whose it is when it arrives late. `q`: reference, name or e-mail. */
+  async closedTransfers(q = '') {
+    const text = q.trim().slice(0, 100);
+    const number = /(\d{1,15})$/.exec(text)?.[1] ?? null;
+    return this.db.many(
+      `select p.id, '${ORDER_PREFIX}-PAY-' || p.public_number as reference, p.expected_amount::text as amount, p.currency_code as currency, p.cancelled_at as "closedAt",
+              coalesce(up.display_name, u.email::text) as customer, u.email::text as email, ${EXPIRED_SQL} as expired
+         from public.payments p
+         join public.users u on u.id = p.customer_id left join public.user_profiles up on up.user_id = u.id
+        where p.status = 'CANCELLED' and p.provider_code = 'RD_SANDBOX'${paymentsLive() ? " and p.environment = 'LIVE'" : ''}
+          and exists (select 1 from public.payment_provider_intents i where i.payment_id = p.id and i.sanitized_metadata->>'method' = 'BANK_TRANSFER')
+          and ($1 = '' or p.public_number = $2::bigint or strpos(lower(coalesce(up.display_name, '')), lower($1)) > 0 or strpos(lower(u.email::text), lower($1)) > 0)
+        order by p.cancelled_at desc nulls last limit 50`,
+      [text, number],
     );
   }
 
@@ -1001,7 +1217,7 @@ export class AdminService {
       await this.db.exec(`select public.cancel_unpaid_payment($1,'TRANSFER_NOT_RECEIVED',$2,$3)`, [paymentId, admin.id, randomUUID()], c);
       const cs = await this.db.one(`select status from public.checkout_sessions where id = $1`, [p.checkout_session_id], c);
       if (cs && !['CANCELLED', 'COMPLETED', 'EXPIRED', 'FAILED'].includes(cs.status))
-        await this.db.exec(`select public.cancel_checkout_session($1,$2,'TRANSFER_NOT_RECEIVED',null)`, [p.checkout_session_id, p.customer_id], c).catch(() => undefined);
+        await this.db.exec(`select public.cancel_checkout_session($1,$2,'TRANSFER_NOT_RECEIVED',null)`, [p.checkout_session_id, p.customer_id], c);
     });
     this.mail.fire(() => this.mail.transferRejected(paymentId, reason));
     return { ok: true };
@@ -1056,7 +1272,7 @@ export class AdminService {
       ),
     ]);
     const paid = await this.db.one(`select coalesce(sum(requested_amount),0)::text as paid from public.payouts where status = 'PAID' and paid_at >= now() - $1::interval and currency_code = $2`, [period, currency]);
-    // What Stripe/PayPal kept from the period's payments (a platform expense; refunds don't give it back).
+    // What Stripe, PayPal and MonCash kept from the period's payments (a platform expense; refunds don't give it back).
     const fees = await this.db.one(
       `select coalesce(sum(bt.fee_amount),0)::numeric(18,2)::text as fees
          from public.payment_provider_balance_transactions bt join public.payments p on p.id = bt.payment_id
@@ -1074,7 +1290,7 @@ export class AdminService {
          from public.payment_charges c join public.payments p on p.id = c.payment_id
          join public.orders o on o.id = p.order_id
          left join public.processor_fee_sync s on s.payment_charge_id = c.id
-        where p.paid_at is not null and c.provider_code in ('STRIPE','PAYPAL') and ${inWindow('o.placed_at', '$1')} and ${realOrder('o.id')}`,
+        where p.paid_at is not null and c.provider_code in ('STRIPE','PAYPAL','MONCASH') and ${inWindow('o.placed_at', '$1')} and ${realOrder('o.id')}`,
       [days],
     ).catch(() => null); // table not created yet (migration 20261207060000): the page still loads
     const feeReview = await this.db.many(
@@ -1098,6 +1314,7 @@ export class AdminService {
       kpis: { ...k, payoutsPaid: paid!.paid, processorFees: fees!.fees, activeSellers: sellers!.active, sellersWithSales: sellers!.with_sales, avgCommissionRate: Number(k!.products) > 0 ? Number(k!.commission) / Number(k!.products) : null },
       series,
       pendingTransfers: await this.pendingTransfers(),
+      closedTransfers: await this.closedTransfers(),
       taxes: await this.taxSummary(currency, period),
     };
   }
@@ -1217,7 +1434,9 @@ export class AdminService {
     await this.validateSettings(rest);
     await this.requireAal2ForSensitive(admin, rest);
     if (rest['marketplace.currency']) await this.ensurePayoutPolicy(admin, rest['marketplace.currency']);
+    const hubsBefore = rest['hubs.delivery'] || rest['hubs.money'] ? (await this.hubDelivery.receiving()).map((h) => h.id) : null;
     if (Object.keys(rest).length) await this.settings.update(admin.id, rest);
+    if (hubsBefore) this.mail.fire(() => this.hubDelivery.tellOpened(hubsBefore));
     invalidateCached('feed:');
     invalidateCached('catalog:');
     if (commissionRate != null) {
@@ -1268,8 +1487,8 @@ export class AdminService {
     if (loc != null && !['es', 'en', 'fr', 'ht', 'pt'].includes(loc)) throw badRequest('LOCALE_INVALID', 'Idioma no soportado.');
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
-      'shipping.rates', 'shipping.shippo_enabled', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches']);
+      'shipping.rates', 'shipping.shippo_enabled', 'shipping.pickup', 'shipping.locations', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown',
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'platform.capacity', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.payout_rejection_reasons', 'finance.affiliate_payouts', 'hubs.program', 'hubs.delivery', 'hubs.money', 'payments.moncash']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1297,6 +1516,8 @@ export class AdminService {
       if (badVideo) throw badRequest('PRODUCT_VIDEO_SETTINGS_INVALID', badVideo);
       const badReco = invalidRecommendations((cl as any)?.recommendations);
       if (badReco) throw badRequest('RECOMMENDATIONS_INVALID', badReco);
+      const badStats = invalidSellerStats((cl as any)?.sellerStats);
+      if (badStats) throw badRequest('SELLER_STATS_INVALID', badStats);
       if (ic.maxSide < Math.max(g.recommendedWidth, g.recommendedHeight))
         throw badRequest('IMAGE_COMPRESSION_INVALID', 'El lado máximo de compresión no puede ser menor que el tamaño recomendado de las fotos.');
       s['catalog.listing'] = {
@@ -1306,6 +1527,7 @@ export class AdminService {
         imageCompression: { enabled: ic.enabled, maxSide: ic.maxSide, quality: ic.quality },
         video: normalizeProductVideo(vid),
         recommendations: normalizeRecommendations({ ...saved.recommendations, ...((cl as any)?.recommendations ?? {}) }),
+        sellerStats: normalizeSellerStats({ ...saved.sellerStats, ...((cl as any)?.sellerStats ?? {}) }),
       };
     }
     const pt = s['catalog.translation'];
@@ -1338,6 +1560,58 @@ export class AdminService {
       const bad = invalidSellerBalance(sb);
       if (bad) throw badRequest('SELLER_BALANCE_SETTINGS_INVALID', bad);
       s['finance.seller_balance'] = normalizeSellerBalance({ ...(await this.settings.get('finance.seller_balance')), ...(sb as any) });
+    }
+    const ap = s['finance.affiliate_payouts'];
+    if (ap != null) {
+      const bad = invalidAffiliatePayouts(ap);
+      if (bad) throw badRequest('AFFILIATE_PAYOUTS_INVALID', bad);
+      s['finance.affiliate_payouts'] = normalizeAffiliatePayouts(ap);
+    }
+    const rejections = s['finance.payout_rejection_reasons'];
+    if (rejections != null) {
+      const bad = invalidPayoutRejectionReasons(rejections);
+      if (bad) throw badRequest('PAYOUT_REJECTION_REASONS_INVALID', bad);
+      s['finance.payout_rejection_reasons'] = normalizePayoutRejectionReasons(rejections);
+    }
+    const hp = s['hubs.program'];
+    if (hp != null) {
+      const bad = invalidHubProgram(hp);
+      if (bad) throw badRequest('HUB_PROGRAM_INVALID', bad);
+      if (hp.applicationCountries.length && !(await this.hubs.ready())) throw conflict('MIGRATION_REQUIRED', 'Falta aplicar la migración de los Hubs (20261224030000).');
+      s['hubs.program'] = normalizeHubProgram(hp);
+    }
+    const mc = s['payments.moncash'];
+    if (mc != null) {
+      const saved = await this.settings.get('payments.moncash');
+      const next = mc && typeof mc === 'object' ? { ...saved, ...(mc as object) } : mc;
+      const bad = invalidMoncash(next);
+      if (bad) throw badRequest('MONCASH_SETTINGS_INVALID', bad);
+      const m = normalizeMoncash(next);
+      if (m.enabled || openHaitiWallets(m).length) await this.moncash.requireReady();
+      // Switching it on without the keys or without a rate would change nothing for the buyers: say it here.
+      if (m.enabled && !saved.enabled) {
+        if (!this.moncash.provider) throw conflict('MONCASH_NOT_READY', 'Faltan las claves de MonCash en el servidor.');
+        if (!(await this.moncash.gourde())) throw conflict('MONCASH_NOT_READY', 'No hay una tasa vigente del gourde (HTG): actualízala en Admin → Monedas.');
+      }
+      s['payments.moncash'] = m;
+    }
+    const hm = s['hubs.money'];
+    if (hm != null) {
+      const bad = invalidHubMoney(hm);
+      if (bad) throw badRequest('HUB_MONEY_INVALID', bad);
+      if (!(await this.hubDelivery.moneyReady())) throw conflict('MIGRATION_REQUIRED', 'Falta aplicar la migración del dinero de los Hubs (20261224070000).');
+      s['hubs.money'] = normalizeHubMoney(hm);
+      // Unticking a check closes every country: ticking it again later must not open them by itself.
+      const now = await this.settings.get('hubs.delivery');
+      if (!hubLaunchReady(s['hubs.money']) && now.countries.length && !s['hubs.delivery']) s['hubs.delivery'] = { ...now, countries: [] };
+    }
+    const hd = s['hubs.delivery'];
+    if (hd != null) {
+      const open = hubLaunchReady(s['hubs.money'] ?? (await this.settings.get('hubs.money'))) && (await this.hubDelivery.moneyReady());
+      const bad = invalidHubDelivery(hd, open);
+      if (bad) throw badRequest('HUB_DELIVERY_INVALID', bad);
+      if (!(await this.hubDelivery.ready())) throw conflict('MIGRATION_REQUIRED', 'Falta aplicar la migración de los paquetes de los Hubs (20261224050000).');
+      s['hubs.delivery'] = normalizeHubDelivery(hd, open);
     }
     const tf = s['finance.tax_forms'];
     if (tf != null) {
@@ -1376,6 +1650,17 @@ export class AdminService {
       const bad = invalidSearchAnalytics(sa);
       if (bad) throw badRequest('SEARCH_ANALYTICS_INVALID', bad);
       s['search.analytics'] = normalizeSearchAnalytics({ ...(await this.settings.get('search.analytics')), ...(sa as any) });
+    }
+    const cap = s['platform.capacity'];
+    if (cap != null) {
+      const cur = await this.settings.get('platform.capacity');
+      const o = cap as any;
+      const bad = invalidCapacity(o);
+      if (bad) throw badRequest('CAPACITY_INVALID', bad);
+      const merged = { ...cur, ...o, limits: { ...cur.limits, ...o.limits }, next: { ...cur.next, ...o.next }, growth: { ...cur.growth, ...o.growth } };
+      const badTogether = invalidCapacity(merged);
+      if (badTogether) throw badRequest('CAPACITY_INVALID', badTogether);
+      s['platform.capacity'] = normalizeCapacity(merged);
     }
     const rt = s['receipts.seller_tax_id'];
     if (rt != null) {
@@ -1488,6 +1773,16 @@ export class AdminService {
         r.zone = zone;
       }
     }
+    if (s['shipping.pickup'] != null) {
+      const problem = storePickupProblem(s['shipping.pickup']);
+      if (problem) throw badRequest('STORE_PICKUP_SETTING_INVALID', problem);
+      s['shipping.pickup'] = normalizeStorePickup(s['shipping.pickup']);
+    }
+    if (s['shipping.locations'] != null) {
+      const problem = storeLocationsProblem(s['shipping.locations']);
+      if (problem) throw badRequest('STORE_LOCATIONS_SETTING_INVALID', problem);
+      s['shipping.locations'] = normalizeStoreLocations(s['shipping.locations']);
+    }
     const bt = s['payments.bank_transfer'];
     if (bt != null) {
       if (typeof bt !== 'object' || typeof bt.enabled !== 'boolean') throw badRequest('BANK_TRANSFER_INVALID', 'Revisa los datos de transferencia bancaria.');
@@ -1497,7 +1792,7 @@ export class AdminService {
       if (bt.account_holder && !text(bt.account_holder, 2, 120, /\p{L}/u)) throw badRequest('BANK_TRANSFER_INVALID', 'El titular de la cuenta no es válido.');
       if (bt.account_number && !/^(?=(?:.*\d){4})[A-Z0-9]{4,34}$/.test(String(bt.account_number).replace(/[\s-]/g, '').toUpperCase()))
         throw badRequest('BANK_TRANSFER_INVALID', 'Número de cuenta inválido: usa solo números (o el IBAN).');
-      if (bt.instructions != null && (typeof bt.instructions !== 'string' || bt.instructions.length > 1000 || /[<>]/.test(bt.instructions)))
+      if ([bt.instructions, bt.instructionsEn, bt.instructionsFr, bt.instructionsHt, bt.instructionsPt].some((x) => x != null && (typeof x !== 'string' || x.length > 1000 || /[<>]/.test(x))))
         throw badRequest('BANK_TRANSFER_INVALID', 'Las instrucciones no son válidas.');
     }
   }
@@ -1628,16 +1923,18 @@ export class AdminService {
       }
     };
     const s = await this.settings.all();
-    const [db, stripe, paypal, storage] = await Promise.all([
+    const mon = await this.moncash.active();
+    const [db, stripe, paypal, moncash, storage] = await Promise.all([
       timed(() => this.db.one('select 1')),
       this.stripe.enabled ? timed(() => this.stripe.ping()) : Promise.resolve(null),
       this.paypal.enabled ? timed(() => this.paypal.ping()) : Promise.resolve(null),
+      mon ? timed(() => this.moncash.ping()) : Promise.resolve(null),
       this.supa.enabled ? timed(() => this.supa.ping()) : Promise.resolve(null),
     ]);
     const q = async <T>(sql: string, fallback: T) => (await this.db.one<any>(sql).catch(() => null)) ?? fallback;
 
     // Payments: every configured processor answers; test keys are reported as such.
-    const procs = [stripe && { name: 'Stripe', ...stripe, test: this.stripe.environment === 'TEST' }, paypal && { name: 'PayPal', ...paypal, test: this.paypal.environment === 'TEST' }].filter(Boolean) as any[];
+    const procs = [stripe && { name: 'Stripe', ...stripe, test: this.stripe.environment === 'TEST' }, paypal && { name: 'PayPal', ...paypal, test: this.paypal.environment === 'TEST' }, moncash && { name: 'MonCash', ...moncash, test: mon!.environment === 'TEST' }].filter(Boolean) as any[];
     const failedHooks = (await q(`select count(*)::int as n from public.integration_webhook_receipts where status = 'FAILED' and provider_code in ('STRIPE','PAYPAL') and received_at > now() - interval '24 hours'`, { n: 0 })).n;
     const payStatus = !procs.length ? 'Sin configurar' : procs.every((p) => !p.ok) ? 'Caído' : procs.some((p) => !p.ok) || failedHooks ? 'Con fallas' : procs.some((p) => p.test) ? 'Modo prueba' : 'Operativo';
     // Details go as translatable pieces ({text, vars}); `detail` keeps the Spanish string.
@@ -1770,19 +2067,28 @@ export class AdminService {
     return { ok: true };
   }
 
-  async setUserStatus(admin: RequestUser, userId: string, status: 'ACTIVE' | 'SUSPENDED') {
+  async setUserStatus(admin: RequestUser, userId: string, status: 'ACTIVE' | 'SUSPENDED', reason?: string) {
     if (userId === admin.id) throw badRequest('SELF_STATUS', 'No puedes cambiar el estado de tu propia cuenta.');
-    await this.db.tx(async (c) => {
+    const why = reason?.trim() ?? '';
+    if (status === 'SUSPENDED' && !why) throw badRequest('REASON_REQUIRED', 'Indica el motivo.');
+    const from = await this.db.tx(async (c) => {
       const target = await this.guardStaffChange(c, admin, userId, { status });
       if (!['ACTIVE', 'SUSPENDED'].includes(target.status))
         throw conflict('USER_STATUS_LOCKED', 'Esta cuenta no se puede suspender ni reactivar desde aquí (aún no confirmó su correo o fue eliminada).');
-      if (target.status === status) return;
+      if (target.status === status) return null;
       await this.db.exec(`update public.users set status = $2 where id = $1`, [userId, status], c);
       // Also at the identity provider: no new sign-in and no session refresh while suspended. Inside the
       // transaction, so a failure there leaves the account as it was instead of half suspended.
       await this.supa.setSignInBlocked(userId, status === 'SUSPENDED');
+      return target.status as string;
     });
     invalidateUserCache(userId);
+    // Who did it and why (public.users keeps only the current status).
+    if (from)
+      await recordAudit(this.db, {
+        actorId: admin.id, action: status === 'SUSPENDED' ? 'USER.ACCOUNT.SUSPENDED' : 'USER.ACCOUNT.REACTIVATED', entityType: 'user', entityId: userId,
+        meta: { from, to: status, reason: why || null },
+      });
     return { ok: true, status };
   }
 }

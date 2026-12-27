@@ -5,8 +5,11 @@ import { DbService } from '../db/db.service';
 import { rateCoversRoute, SettingsService } from '../settings/settings.service';
 import { AppError, conflict, notFound } from '../common/errors';
 import { fromMinor, toMinor } from '../common/money';
+import type { HubOffer } from '../hubs/hub-delivery';
 import { SELLER_FREE_SHIPPING } from './free-shipping';
+import { ADDRESS_PICKUP_SQL, STORE_PICKUP } from './store-pickup';
 import { normalizeTrack, NormalizedTrackEvent, ShippoAddress, ShippoParcel, ShippoRate, ShippoService } from './shippo.service';
+import { isDataNotice } from '../common/carrier-events';
 
 export const SHIPPO = 'SHIPPO';
 export const MARKETPLACE = 'MARKETPLACE';
@@ -16,7 +19,7 @@ export const sellerFreeShippingLabelError = () =>
 
 /** One option the buyer can choose for a seller group. */
 export interface ShippingOption {
-  code: string; // SHIPPO:<servicelevel token> | FLAT:<code> | PICKUP
+  code: string; // SHIPPO:<servicelevel token> | FLAT:<code> | PICKUP | PICKUP:<location id> | HUB:<hub id>
   provider: 'SHIPPO' | 'MARKETPLACE';
   carrierCode: string;
   carrierName: string;
@@ -34,6 +37,20 @@ export interface ShippingOption {
   carrierLogo: string | null;
   /** Shippo carrier account behind the rate (used to skip carriers that can't issue labels). */
   carrierAccountId?: string | null;
+  /** Delivery to a pickup point («Hub»): the place, so the buyer can choose it. */
+  hub?: HubOffer | null;
+  /** One address of the store the buyer can collect at. Never its street: that is shown after paying. */
+  point?: PickupPoint | null;
+}
+
+export interface PickupPoint {
+  locationId: string;
+  city: string;
+  region: string | null;
+  countryCode: string;
+  hours: string | null;
+  /** 1, 2… when the store has several in the same city; otherwise null. */
+  number: number | null;
 }
 
 /** Shippo rejects labels from carrier accounts whose registration isn't finished. */
@@ -50,7 +67,12 @@ export interface OriginAddress {
   postal_code: string | null;
   country_code: string;
   phone: string | null;
+  /** The store hands orders over here; undefined = yes. */
+  pickup_enabled?: boolean;
 }
+
+/** Columns of an OriginAddress, from seller_ship_from_addresses `a`. */
+export const ORIGIN_COLUMNS = `a.id, a.contact_name, a.company_name, a.line1, a.line2, a.city, a.region, a.postal_code, a.country_code, a.phone, ${ADDRESS_PICKUP_SQL('a')} as pickup_enabled`;
 
 export interface DestinationAddress {
   recipient_name: string;
@@ -324,8 +346,7 @@ export class ShippingService {
 
   async originFor(sellerId: string, c?: PoolClient): Promise<OriginAddress | null> {
     return this.db.one<OriginAddress>(
-      `select id, contact_name, company_name, line1, line2, city, region, postal_code, country_code, phone
-         from public.seller_ship_from_addresses where seller_id = $1 and status = 'ACTIVE' order by is_default desc, created_at limit 1`,
+      `select ${ORIGIN_COLUMNS} from public.seller_ship_from_addresses a where a.seller_id = $1 and a.status = 'ACTIVE' order by a.is_default desc, a.created_at limit 1`,
       [sellerId],
       c,
     );
@@ -335,6 +356,30 @@ export class ShippingService {
     return createHash('sha256')
       .update(JSON.stringify([origin.id, origin.line1, origin.postal_code, origin.country_code, dest.line1, dest.line2, dest.city, dest.region, dest.postal_code, dest.country_code, destinationVersion, parcel, currency]))
       .digest('hex');
+  }
+
+  /** Collecting the order at the store, or null while the marketplace has no PICKUP rate. */
+  async pickupOption(city: string, currency: string): Promise<ShippingOption | null> {
+    const pickup = ((await this.settings.get('shipping.rates')) ?? []).find((r) => r.code === STORE_PICKUP);
+    if (!pickup) return null;
+    return {
+      code: STORE_PICKUP,
+      provider: 'MARKETPLACE',
+      carrierCode: STORE_PICKUP,
+      carrierName: 'Retiro en tienda',
+      serviceToken: STORE_PICKUP,
+      serviceName: pickup.name,
+      description: `${pickup.description} (${city})`,
+      amount: fromMinor(toMinor(pickup.amount)),
+      currency,
+      estimatedDays: pickup.estimated_days ?? 1,
+      providerRateId: null,
+      providerShipmentId: null,
+      providerAmount: null,
+      providerCurrency: null,
+      attributes: [],
+      carrierLogo: null,
+    };
   }
 
   /** All options for one seller group, cheapest first (pickup last). */
@@ -418,26 +463,8 @@ export class ShippingService {
         carrierLogo: null,
       });
     }
-    const pickup = flat.find((r) => r.code === 'PICKUP');
-    if (pickup && origin && (!dest || dest.country_code === origin.country_code))
-      out.push({
-        code: 'PICKUP',
-        provider: 'MARKETPLACE',
-        carrierCode: 'PICKUP',
-        carrierName: 'Retiro en tienda',
-        serviceToken: 'PICKUP',
-        serviceName: pickup.name,
-        description: `${pickup.description} (${origin.city})`,
-        amount: fromMinor(toMinor(pickup.amount)),
-        currency,
-        estimatedDays: pickup.estimated_days ?? 1,
-        providerRateId: null,
-        providerShipmentId: null,
-        providerAmount: null,
-        providerCurrency: null,
-        attributes: [],
-        carrierLogo: null,
-      });
+    const pickup = origin && origin.pickup_enabled !== false && (!dest || dest.country_code === origin.country_code) ? await this.pickupOption(origin.city, currency) : null;
+    if (pickup) out.push(pickup);
     if (live.length) {
       live[0].attributes = Array.from(new Set([...live[0].attributes, 'CHEAPEST']));
       const fastest = [...live].sort((a, b) => (a.estimatedDays ?? 99) - (b.estimatedDays ?? 99))[0];
@@ -674,7 +701,8 @@ export class ShippingService {
         return false;
       };
       for (const e of sorted) {
-        const status = e.status === 'LABEL_CREATED' ? 'PRE_TRANSIT' : e.substatus === 'out_for_delivery' && e.status === 'IN_TRANSIT' ? 'OUT_FOR_DELIVERY' : e.status;
+        // USPS repeats its «info sent» notice as TRANSIT: the package did not move.
+        const status = e.status === 'LABEL_CREATED' || (e.status === 'IN_TRANSIT' && isDataNotice(e.substatus)) ? 'PRE_TRANSIT' : e.substatus === 'out_for_delivery' && e.status === 'IN_TRANSIT' ? 'OUT_FOR_DELIVERY' : e.status;
         if (status === 'DELIVERED' && (!shipment.shipped_at || shipment.status === 'DELIVERED' || shipment.current_status === 'DELIVERED' || delivered)) continue;
         if (status === 'DELIVERED' && unboundDelivery(e)) {
           this.logger.warn(`Ignored carrier delivery for tracking ${t.id}: it does not match this order (time or destination).`);

@@ -62,7 +62,7 @@ describe('saving a product without SKUs', () => {
         if (sql.includes('from public.products where id')) return { id: 'product', title: 'Zapatillas', description: 'Descripción larga', category_id: 'category', status: 'DRAFT' };
         return { id: 'row' };
       }),
-      many: jest.fn(async (sql: string) => (sql.includes('select sku from public.product_variants where product_id') ? existingVariants.map((v) => ({ sku: v.sku })) : [])),
+      many: jest.fn(async (sql: string) => (sql.includes('select sku from public.product_variants where product_id') ? existingVariants.map((v) => ({ sku: v.sku })) : sql.includes('from public.inventory_locations') ? [{ id: 'main', priority: 10 }] : [])),
       exec: jest.fn(async (sql: string, args: any[]) => {
         if (sql.includes('update public.product_variants set sku')) updated.push(args[1]);
         return 1;

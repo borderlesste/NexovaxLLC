@@ -65,14 +65,18 @@ export default async function SellOnNexovaxPage() {
 
       <section id="comisiones" className="card mt-6 scroll-mt-24 p-6" data-sell-costs>
         <h2 className="text-2xl font-extrabold">{t('Cuánto cuesta vender')}</h2>
-        {c && (c.rate != null || c.payoutMinimum != null || c.holdDays != null) && (
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {c.rate != null && <div className="rounded-xl bg-brand-50 px-4 py-3"><p className="text-xs text-muted">{t('Comisión por venta')}</p><p className="text-2xl font-extrabold text-brand-700">{(c.rate * 100).toLocaleString(numLocale, { maximumFractionDigits: 2 })} %</p></div>}
-            {c.payoutMinimum != null && <div className="rounded-xl bg-brand-50 px-4 py-3"><p className="text-xs text-muted">{t('Retiro mínimo')}</p><p className="text-2xl font-extrabold text-brand-700">{fmt(c.payoutMinimum, c.currency)}</p></div>}
-            {c.holdDays != null && <div className="rounded-xl bg-brand-50 px-4 py-3"><p className="text-xs text-muted">{t('Retención tras la entrega')}</p><p className="text-2xl font-extrabold text-brand-700">{c.holdDays === 0 ? t('Sin retención') : t('{n} días', { n: c.holdDays })}</p></div>}
-          </div>
-        )}
-        {c?.body && <p className="mt-3 whitespace-pre-line text-muted">{tr(c.body, c.bodyEn, (c as any)[`body${L}`])}</p>}
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-brand-50 px-4 py-3" data-sell-start-free><p className="text-xs text-muted">{t('¿Cuánto cuesta vender en NEXOVAX?')}</p><p className="text-2xl font-extrabold text-brand-700">{t('NADA')}</p><p className="text-xs text-muted">{t('Solo pagas si vendes')}</p></div>
+          {c?.payoutMinimum != null && <div className="rounded-xl bg-brand-50 px-4 py-3"><p className="text-xs text-muted">{t('Retiro mínimo')}</p><p className="text-2xl font-extrabold text-brand-700">{fmt(c.payoutMinimum, c.currency)}</p></div>}
+          {c?.holdDays != null && <div className="rounded-xl bg-brand-50 px-4 py-3"><p className="text-xs text-muted">{t('Retención tras la entrega')}</p><p className="text-2xl font-extrabold text-brand-700">{c.holdDays === 0 ? t('Sin retención') : t('{n} días', { n: c.holdDays })}</p></div>}
+        </div>
+        {/* «NADA» is the cost until a sale is made: the commission charged on each sale is always stated right below it. */}
+        <p className="mt-4 font-semibold" data-sell-commission>
+          {c?.rate != null
+            ? t('Abrir tu tienda y publicar productos no cuesta nada, y no hay mensualidad. Solo si vendes descontamos una comisión del {rate} %.', { rate: (c.rate * 100).toLocaleString(numLocale, { maximumFractionDigits: 2 }) })
+            : t('Abrir tu tienda y publicar productos no cuesta nada, y no hay mensualidad. Solo si vendes descontamos una comisión.')}
+        </p>
+        {c?.body && <p className="mt-2 whitespace-pre-line text-muted">{tr(c.body, c.bodyEn, (c as any)[`body${L}`])}</p>}
       </section>
 
       <section className="mt-6" data-sell-steps>

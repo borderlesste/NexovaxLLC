@@ -4,12 +4,12 @@ import { countryName, t } from '@/lib/i18n';
 import { cityLine } from '@/components/shop/geo-fields';
 import Link from 'next/link';
 import { use, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Ban, Check, Eye, ExternalLink, Landmark, RotateCcw, ShieldCheck, ShieldOff, X } from 'lucide-react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Ban, Check, ExternalLink, Landmark, RotateCcw, ShieldCheck, ShieldOff, X } from 'lucide-react';
 import { SellerTrustBadges } from '@/components/shop/seller-trust';
-import { PayoutDestination, PAYOUT_METHOD_NAMES } from '@/components/admin/payout-destination';
+import { PayoutMethodRow } from '@/components/admin/payout-method-row';
 import { toast } from 'sonner';
-import { errorMessage, get, post } from '@/lib/api';
+import { ApiError, errorMessage, get, post } from '@/lib/api';
 import { fmtDate, fmtDateTime, money } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { PageHeader } from '@/components/layout/dashboard-shell';
@@ -17,6 +17,7 @@ import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Dialog, Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Textarea } from '@/components/ui/input';
 import { statusInfo } from '@/lib/status';
 import { SellerCommissionCard } from '@/components/admin/seller-commission-card';
@@ -26,13 +27,13 @@ import { SellerReserveCard } from '@/components/admin/seller-reserve-card';
 export default function SellerAdminPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const { isAdmin } = useAuth();
+  const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-seller', id], queryFn: () => get(`/admin/sellers/${id}`) });
   const [dlg, setDlg] = useState<null | 'REJECT' | 'SUSPEND' | 'REJECT_VERIFICATION' | 'REVOKE_IDENTITY'>(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const [shown, setShown] = useState<string | null>(null);
   if (q.isLoading) return <PageLoader />;
-  if (q.isError) return <ErrorBox message="Vendedor no encontrado." />;
+  if (queryFailed(q)) return q.error instanceof ApiError && q.error.status === 404 ? <ErrorBox message="Vendedor no encontrado." /> : <QueryError q={q} />;
   const { store, owner, finance, payoutAccounts, commission, history } = q.data;
   const act = async (action: string, r?: string) => {
     setBusy(action);
@@ -43,8 +44,10 @@ export default function SellerAdminPage({ params }: { params: Promise<{ id: stri
       q.refetch();
     } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(null); }
   };
-  const verify = async (accId: string, approve: boolean) => {
-    try { await post(`/admin/payout-accounts/${accId}/verify`, { approve }); toast.success(approve ? t('Método verificado.') : t('Método rechazado.')); q.refetch(); } catch (e) { toast.error(errorMessage(e)); }
+  const refreshMethods = () => {
+    q.refetch();
+    qc.invalidateQueries({ queryKey: ['admin-attention'] });
+    qc.invalidateQueries({ queryKey: ['admin-payout-methods'] });
   };
   return (
     <>
@@ -80,7 +83,11 @@ export default function SellerAdminPage({ params }: { params: Promise<{ id: stri
             <div className="sm:col-span-2"><dt className="text-muted">{t('Insignias públicas')}</dt><dd className="mt-1"><SellerTrustBadges trust={store.trust} />
               {!store.identityVerifiedAt && <p className="mt-1 text-xs text-muted">{t('«Identidad verificada» se concede al aprobar una solicitud con documentos en')}{' '}<Link href="/admin/identidad" className="font-semibold text-brand-700">{t('Verificación de identidad')}</Link>.</p>}
               {store.identityVerifiedAt && <p className="mt-1 text-xs text-muted">{t('Identidad verificada el {d} con {m}.', { d: fmtDate(store.identityVerifiedAt), m: store.identityVerificationMethod === 'GOVERNMENT_ID' ? t('un documento de identidad oficial') : t('un registro oficial de empresas') })}</p>}</dd></div>
-            <div><dt className="text-muted">{t('Despacho')}</dt><dd className="font-semibold">{store.shipFrom ? `${store.shipFrom.line1} · ${cityLine(store.shipFrom)}` : '—'}</dd></div>
+            {(q.data.locations?.length ?? 0) > 1 ? (
+              <div className="sm:col-span-2" data-seller-locations><dt className="text-muted">{t('Direcciones de la tienda')}</dt><dd><ul className="mt-1 space-y-1">
+                {q.data.locations.map((l: any) => <li key={l.id}><b>{l.label}</b>{l.main && <> <Badge tone="violet">{t('Principal')}</Badge></>}<span className="block text-xs text-muted">{l.line1} · {cityLine(l)}</span></li>)}
+              </ul></dd></div>
+            ) : <div><dt className="text-muted">{t('Despacho')}</dt><dd className="font-semibold">{store.shipFrom ? `${store.shipFrom.line1} · ${cityLine(store.shipFrom)}` : '—'}</dd></div>}
             {store.shortDescription && <div className="sm:col-span-2"><dt className="text-muted">{t('Descripción')}</dt><dd>{store.shortDescription}</dd></div>}
           </dl>
         </Card>
@@ -89,14 +96,7 @@ export default function SellerAdminPage({ params }: { params: Promise<{ id: stri
           {payoutAccounts.length ? (
             <ul className="divide-y divide-line">
               {payoutAccounts.map((a: any) => (
-                <li key={a.id} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm">
-                  <div className="flex-1"><b>{a.label}</b> {a.last4 && <span className="text-muted">**** {a.last4}</span>}<p className="text-xs text-muted">{a.metadata?.holder_name} · {t(PAYOUT_METHOD_NAMES[a.methodCode] ?? a.methodCode)} · {a.metadata?.currency}</p></div>
-                  {isAdmin && <Button size="sm" variant="ghost" onClick={() => setShown(shown === a.id ? null : a.id)}><Eye /> {shown === a.id ? t('Ocultar datos') : t('Ver datos')}</Button>}
-                  {a.verificationStatus === 'VERIFIED' ? <Badge tone="green"><ShieldCheck className="size-3" /> {t('Verificado')}</Badge> : a.verificationStatus === 'FAILED' ? <Badge tone="red">{t('Rechazado')}</Badge> : isAdmin ? (
-                    <span className="flex gap-1"><Button size="sm" onClick={() => verify(a.id, true)}><Check /> {t('Verificar')}</Button><Button size="sm" variant="danger" onClick={() => verify(a.id, false)}><X /></Button></span>
-                  ) : <Badge tone="amber">{t('Pendiente')}</Badge>}
-                  {shown === a.id && <div className="w-full"><PayoutDestination accountId={a.id} /></div>}
-                </li>
+                <PayoutMethodRow key={a.id} method={{ ...a, holder: a.metadata?.holder_name, currency: a.metadata?.currency }} onDone={refreshMethods} />
               ))}
             </ul>
           ) : <Empty title={t('Sin métodos de cobro registrados')} />}
@@ -113,7 +113,7 @@ export default function SellerAdminPage({ params }: { params: Promise<{ id: stri
           ))}</ul>
         ) : <Empty title={t('Sin cambios registrados')} />}
       </Card>
-      <Dialog open={!!dlg} onOpenChange={(o) => !o && setDlg(null)} title={dlg === 'REJECT' ? t('Rechazar solicitud') : dlg === 'REJECT_VERIFICATION' ? t('Rechazar verificación') : dlg === 'REVOKE_IDENTITY' ? t('Retirar identidad verificada') : t('Suspender tienda')} description={t('El motivo se registra en el historial.')}
+      <Dialog open={!!dlg} onOpenChange={(o) => !o && setDlg(null)} title={dlg === 'REJECT' ? t('Rechazar solicitud') : dlg === 'REJECT_VERIFICATION' ? t('Rechazar verificación') : dlg === 'REVOKE_IDENTITY' ? t('Retirar identidad verificada') : t('Suspender tienda')} description={dlg === 'REJECT_VERIFICATION' || dlg === 'REVOKE_IDENTITY' ? t('El motivo queda registrado en la auditoría.') : t('El motivo se registra en el historial.')}
         footer={<><Button variant="secondary" onClick={() => setDlg(null)}>{t('Cancelar')}</Button><Button variant="dangerSolid" onClick={() => act(dlg!, reason)} loading={!!busy} disabled={!reason.trim()}>{t('Confirmar')}</Button></>}>
         <Textarea value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('Motivo…')} maxLength={300} />
         {dlg === 'SUSPEND' && <p className="mt-2 text-xs text-muted">{t('Los productos publicados de la tienda quedarán pausados.')}</p>}

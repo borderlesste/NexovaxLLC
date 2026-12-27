@@ -8,6 +8,7 @@ import { Bell, CheckCheck, CreditCard, Headphones, MessageSquare, Package, Rotat
 import { get, post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { t } from '@/lib/i18n';
+import { leaveSafely } from '@/lib/unsaved-changes';
 import { cn, relative } from '@/lib/utils';
 
 export const CATEGORY_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -47,7 +48,8 @@ export function NotificationBell({ className, allHref = '/cuenta/notificaciones'
   const openNotice = async (n: Notice) => {
     onOpenChange(false);
     if (!n.read) refresh(await post('/me/notifications/read', { ids: [n.id] }).catch(() => undefined));
-    if (n.url) router.push(n.url);
+    const url = n.url;
+    if (url) leaveSafely(() => router.push(url), url);
   };
   const hide = async (n: Notice) => refresh(await post(`/me/notifications/${n.id}/hide`).catch(() => undefined));
   const row = (n: Notice) => {

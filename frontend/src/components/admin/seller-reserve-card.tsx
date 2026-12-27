@@ -10,6 +10,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Dialog } from '@/components/ui/misc';
 
 export const RESERVE_REASON: Record<string, string> = {
@@ -30,6 +31,7 @@ export function SellerReserveCard({ sellerId, onChanged }: { sellerId: string; o
   const [dlg, setDlg] = useState<'override' | 'release' | null>(null);
   const [f, setF] = useState({ mode: 'EXEMPT', percent: '', holdDays: '', note: '' });
   const [busy, setBusy] = useState(false);
+  if (queryFailed(q)) return <Card className="mt-5"><QueryError q={q} /></Card>;
   if (q.isLoading || !q.data) return null;
   const d = q.data;
   const cur = d.currency;

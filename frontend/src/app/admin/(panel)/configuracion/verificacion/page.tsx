@@ -43,7 +43,7 @@ export default function ReadinessPage() {
   });
   return (
     <>
-      <PageHeader crumbs={[{ label: t('Ajustes') }, { label: t('Configuración'), href: '/admin/configuracion' }, { label: t('Verificación de producción') }]} title={t('Verificación de producción')}
+      <PageHeader crumbs={[{ label: t('Configuración') }, { label: t('Verificación de producción') }]} title={t('Verificación de producción')}
         description={t('Comprueba que existe todo lo necesario para cobrar y pagar dinero real. Se revisa sola al arrancar el servidor y cada hora; si algo falla, recibes un aviso.')}
         actions={<Button variant="secondary" onClick={rerun} loading={busy}><RefreshCw /> {t('Comprobar de nuevo')}</Button>} />
       {q.isLoading ? <PageLoader /> : q.error || !r ? <ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} /> : (

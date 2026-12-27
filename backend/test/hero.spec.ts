@@ -98,32 +98,41 @@ describe('store hero (seller panel)', () => {
 
 describe('landing hero products', () => {
   const card = (n: number, photo = true) => ({ id: id(n), imageUrl: photo ? `/api/media/${n}` : null });
-  const setup = (byIds: any[], mostViewed: any[]) => {
+  const setup = (byIds: any[], newest: any[]) => {
     const catalog = new CatalogService({} as any, {} as any);
-    const list = jest.spyOn(catalog, 'listProducts').mockImplementation(async (q: any) => ({ items: q.ids ? byIds : mostViewed }) as any);
+    const list = jest.spyOn(catalog, 'listProducts').mockImplementation(async (q: any) => ({ items: q.ids ? byIds : newest }) as any);
     return { catalog, list };
   };
+  const chosen = (...productIds: string[]) => ({ productMode: 'CHOSEN' as const, productIds });
+  const rotation = { enabled: true, newest: 6 };
 
   it('shows exactly the products the admin listed, in the admin’s order', async () => {
     const { catalog, list } = setup([card(1), card(2), card(3)], [card(9)]);
-    const items = await catalog.landingHeroItems([id(3), id(1), id(2)]);
+    const { items } = await catalog.landingHeroItems(chosen(id(3), id(1), id(2)), rotation);
     expect(items.map((p: any) => p.id)).toEqual([id(3), id(1), id(2)]);
     expect(list).toHaveBeenCalledTimes(1);
     expect(list.mock.calls[0][0]).toMatchObject({ ids: [id(3), id(1), id(2)], pageSize: 12 });
   });
 
-  it('with an empty list, shows the most viewed products that have a photo, up to 12', async () => {
-    const viewed = [card(1, false), ...Array.from({ length: 15 }, (_, i) => card(i + 2))];
-    const { catalog, list } = setup([], viewed);
-    const items = await catalog.landingHeroItems([]);
-    expect(list.mock.calls[0][0]).toMatchObject({ sort: 'most_viewed' });
+  it('with an empty list, shows the newest products that have a photo, up to 12', async () => {
+    const newest = [card(1, false), ...Array.from({ length: 15 }, (_, i) => card(i + 2))];
+    const { catalog, list } = setup([], newest);
+    const { items } = await catalog.landingHeroItems(chosen(), rotation);
+    expect(list.mock.calls[0][0]).toMatchObject({ sort: 'newest' });
     expect(items).toHaveLength(12);
     expect(items.map((p: any) => p.id)).not.toContain(id(1));
     expect(items[0].id).toBe(id(2));
   });
 
-  it('a list whose products are all no longer for sale falls back to the most viewed', async () => {
+  it('a list whose products are all no longer for sale falls back to the newest', async () => {
     const { catalog } = setup([], [card(7)]);
-    expect((await catalog.landingHeroItems([id(4)])).map((p: any) => p.id)).toEqual([id(7)]);
+    expect((await catalog.landingHeroItems(chosen(id(4)), rotation)).items.map((p: any) => p.id)).toEqual([id(7)]);
+  });
+
+  it('keeps the admin’s list unused while the hero is on automatic', async () => {
+    const { catalog, list } = setup([card(1)], [card(7), card(8)]);
+    const { items } = await catalog.landingHeroItems({ productMode: 'AUTO', productIds: [id(1)] }, rotation);
+    expect(items.map((p: any) => p.id)).toEqual([id(7), id(8)]);
+    expect(list.mock.calls.some(([q]) => (q as any).ids)).toBe(false);
   });
 });

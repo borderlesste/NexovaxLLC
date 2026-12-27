@@ -9,13 +9,11 @@ import { t } from '@/lib/i18n';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/input';
-import { Checkbox, Dialog, Empty, ErrorBox, Spinner, Switch } from '@/components/ui/misc';
+import { Dialog, Empty, ErrorBox, Spinner, Switch } from '@/components/ui/misc';
+import { WeekHours, type HoursRange } from '@/components/week-hours';
 import { cn } from '@/lib/utils';
 
 type Reply = { id: string; title: string; body: string };
-type Range = { day: number; open: string; close: string };
-const DAYS = [1, 2, 3, 4, 5, 6, 0];
-const dayName = (d: number) => [t('Domingo'), t('Lunes'), t('Martes'), t('Miércoles'), t('Jueves'), t('Viernes'), t('Sábado')][d];
 
 function SavedReplies() {
   const { seller } = useAuth();
@@ -95,13 +93,11 @@ function AutoReply() {
   const { seller } = useAuth();
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['auto-reply', seller?.id], queryFn: () => get('/seller/auto-reply'), enabled: !!seller });
-  const [form, setForm] = useState<{ enabled: boolean; mode: 'OUTSIDE_HOURS' | 'ALWAYS'; message: string; hours: Range[] } | null>(null);
+  const [form, setForm] = useState<{ enabled: boolean; mode: 'OUTSIDE_HOURS' | 'ALWAYS'; message: string; hours: HoursRange[] } | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (q.data && !form) setForm({ enabled: q.data.enabled, mode: q.data.mode, message: q.data.message, hours: q.data.hours }); }, [q.data, form]);
   if (q.isLoading || (!form && !q.isError)) return <div className="card grid place-items-center p-10"><Spinner /></div>;
   if (q.isError || !form) return <div className="card p-6"><ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} /></div>;
-  const rangeOf = (d: number) => form.hours.find((h) => h.day === d);
-  const setDay = (d: number, r: Range | null) => setForm({ ...form, hours: [...form.hours.filter((h) => h.day !== d), ...(r ? [r] : [])] });
   const save = async () => {
     setBusy(true);
     try {
@@ -136,23 +132,7 @@ function AutoReply() {
           <div>
             <p className="text-sm font-semibold">{t('Horario de atención')}</p>
             <p className="mb-2 text-xs text-muted">{t('Zona horaria de la tienda: {a}. Ahora la tienda está {b}.', { a: q.data.timezone, b: q.data.openNow ? t('abierta') : t('cerrada') })}</p>
-            <ul className="divide-y divide-line rounded-xl border border-line">
-              {DAYS.map((d) => {
-                const r = rangeOf(d);
-                return (
-                  <li key={d} className="flex flex-wrap items-center gap-3 px-3 py-2 text-sm" data-day={d}>
-                    <Checkbox className="w-32" checked={!!r} onChange={(v) => setDay(d, v ? { day: d, open: '09:00', close: '18:00' } : null)} label={dayName(d)} />
-                    {r ? (
-                      <span className="flex items-center gap-2">
-                        <Input type="time" value={r.open} onChange={(e) => setDay(d, { ...r, open: e.target.value })} className="h-9 w-28" aria-label={t('Abre')} />
-                        <span className="text-muted">–</span>
-                        <Input type="time" value={r.close} onChange={(e) => setDay(d, { ...r, close: e.target.value })} className="h-9 w-28" aria-label={t('Cierra')} />
-                      </span>
-                    ) : <span className="text-muted">{t('Cerrado')}</span>}
-                  </li>
-                );
-              })}
-            </ul>
+            <WeekHours value={form.hours} onChange={(hours) => setForm({ ...form, hours })} />
           </div>
         )}
       </div>

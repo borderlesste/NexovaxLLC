@@ -30,6 +30,9 @@ import { inPreviousWindow, inWindow, sellerNetExpr, sellerOrderRefunds, soldSell
 import { SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
 import { TaxFormsService } from './tax-forms.service';
 import { ADJUSTMENT_BATCH, SellerBalanceService } from './seller-balance.service';
+import { HAITI_WALLETS, HaitiWallet, haitianPhone, isHaitiWallet, openHaitiWallets } from '../payments/moncash-settings';
+import type { TaxClass } from '../tax/tax-calc';
+import { ADDRESS_PICKUP_SQL, STORE_PICKUP, WAITING_PICKUP_SQL } from '../shipping/store-pickup';
 
 type EntityType = 'INDIVIDUAL' | 'SOLE_PROPRIETOR' | 'COMPANY' | 'PARTNERSHIP' | 'NONPROFIT' | 'OTHER';
 
@@ -74,7 +77,10 @@ export interface VariantInput {
   optionValues?: Record<string, string>;
   price: number | string;
   compareAtPrice?: number | string | null;
+  /** Units in all the addresses of the store. With several and no `stocks`, a difference is applied to the main one. */
   stock: number;
+  /** Units at each address; the ones left out are not touched. */
+  stocks?: { locationId: string; stock: number }[];
   weightKg?: number | null;
   lengthCm?: number | null;
   widthCm?: number | null;
@@ -84,7 +90,7 @@ export interface VariantInput {
 export interface ProductInput {
   title: string;
   categoryId: string;
-  taxClass?: 'STANDARD' | 'REDUCED' | 'EXEMPT' | null;
+  taxClass?: TaxClass | null;
   condition?: 'NEW' | 'USED' | null;
   sizeGuide?: string | null;
   brandName?: string | null;
@@ -108,11 +114,14 @@ const validTimezone = (tz?: string) => {
   }
 };
 
+/** Payouts the store itself can still cancel: finance has not approved them yet. */
+export const SELLER_CANCELLABLE_PAYOUTS = ['REQUESTED', 'APPROVAL_REQUIRED'];
+
 /** Where a store can be paid. Payouts are sent manually by finance to these destinations. */
-export const SELLER_PAYOUT_METHODS = ['BANK_ACCOUNT', 'PAYPAL', 'WISE', 'PAYONEER', 'ZELLE', 'SKRILL', 'DIGITAL_WALLET'] as const;
+export const SELLER_PAYOUT_METHODS = ['BANK_ACCOUNT', 'PAYPAL', 'WISE', 'PAYONEER', 'ZELLE', 'SKRILL', 'DIGITAL_WALLET', ...HAITI_WALLETS] as const;
 export type SellerPayoutMethod = (typeof SELLER_PAYOUT_METHODS)[number];
 const PAYOUT_METHOD_LABELS: Record<SellerPayoutMethod, string> = {
-  BANK_ACCOUNT: 'Cuenta bancaria', PAYPAL: 'PayPal', WISE: 'Wise', PAYONEER: 'Payoneer', ZELLE: 'Zelle', SKRILL: 'Skrill', DIGITAL_WALLET: 'Billetera digital',
+  BANK_ACCOUNT: 'Cuenta bancaria', PAYPAL: 'PayPal', WISE: 'Wise', PAYONEER: 'Payoneer', ZELLE: 'Zelle', SKRILL: 'Skrill', DIGITAL_WALLET: 'Billetera digital', MONCASH: 'MonCash', NATCASH: 'NatCash',
 };
 
 @Injectable()
@@ -193,6 +202,8 @@ export class SellerService {
         [id, addr!.id],
         c,
       );
+      if (!(await this.settings.get('shipping.pickup')).newStoresEnabled)
+        await this.db.exec(`update public.inventory_locations set pickup_enabled = false where seller_id = $1`, [id], c);
       await this.db.exec(
         `insert into public.user_roles (user_id, role_id, assigned_by, reason)
          select $1, r.id, $1, 'Seller onboarding' from public.roles r
@@ -328,6 +339,73 @@ export class SellerService {
     );
     if (!n) throw notFound('Dirección de despacho');
     return this.store(sellerId);
+  }
+
+  /** The addresses of the store, the main one first. `id` is the stock location; stock, orders and transfers refer to it. */
+  async locations(sellerId: string): Promise<{ id: string; label: string; main: boolean; line1: string; line2: string | null; city: string; region: string | null; postalCode: string | null; countryCode: string }[]> {
+    return this.db.many(
+      `select il.id, coalesce(a.label, il.name) as label, a.is_default as main, a.line1, a.line2, a.city, a.region, a.postal_code as "postalCode", a.country_code as "countryCode"
+         from public.inventory_locations il join public.seller_ship_from_addresses a on a.id = il.ship_from_address_id and a.status = 'ACTIVE'
+        where il.seller_id = $1 and il.status = 'ACTIVE' order by a.is_default desc, il.fulfillment_priority, a.created_at, il.id`,
+      [sellerId],
+    );
+  }
+
+  /** What the stock screens show of each address: no street. */
+  private async stockLocations(sellerId: string) {
+    return (await this.locations(sellerId)).map(({ id, label, main, city, region, countryCode }) => ({ id, label, main, city, region, countryCode }));
+  }
+
+  /**
+   * Location whose stock is about to change: the one given or the main one. The shared lock keeps it open until the
+   * transaction ends (closing an address moves its stock first).
+   */
+  async stockLocation(c: PoolClient, sellerId: string, locationId?: string | null): Promise<string> {
+    const loc = await this.db.one<{ id: string }>(
+      `select id from public.inventory_locations where seller_id = $1 and status = 'ACTIVE' and ($2::uuid is null or id = $2) order by fulfillment_priority limit 1 for share`,
+      [sellerId, locationId ?? null], c);
+    if (loc) return loc.id;
+    if (locationId) throw notFound('Dirección');
+    throw conflict('INVENTORY_LOCATION_MISSING', 'Tu tienda no tiene un almacén activo.');
+  }
+
+  /** Store pickup: whether this store hands orders over at its address, with its hours and instructions. */
+  async storePickup(sellerId: string) {
+    const [all, a] = await Promise.all([
+      this.settings.all(),
+      this.db.one(
+        `select a.line1, a.line2, a.city, a.region, a.postal_code, a.country_code, ${ADDRESS_PICKUP_SQL('a')} as enabled, l.hours, l.instructions,
+                (select count(*)::int from public.shipments sh where sh.seller_id = $1 and ${WAITING_PICKUP_SQL('sh')}) as waiting
+           from public.seller_ship_from_addresses a
+           left join lateral (select to_jsonb(il)->>'pickup_hours' as hours, to_jsonb(il)->>'pickup_instructions' as instructions
+                                from public.inventory_locations il where il.ship_from_address_id = a.id and il.status = 'ACTIVE' order by il.fulfillment_priority limit 1) l on true
+          where a.seller_id = $1 and a.status = 'ACTIVE' order by a.is_default desc, a.created_at limit 1`,
+        [sellerId],
+      ),
+    ]);
+    const rate = (all['shipping.rates'] ?? []).find((r) => r.code === STORE_PICKUP);
+    const { collectDays, reminderDays, extendDays, maxExtensions } = all['shipping.pickup'];
+    return {
+      /** The marketplace offers store pickup (it has a rate). */
+      offered: !!rate,
+      enabled: !!a && a.enabled !== false,
+      hours: a?.hours ?? '',
+      instructions: a?.instructions ?? '',
+      address: a ? { line1: a.line1, line2: a.line2, city: a.city, region: a.region, postalCode: a.postal_code, countryCode: a.country_code } : null,
+      waiting: a?.waiting ?? 0,
+      terms: { collectDays, reminderDays, extendDays, maxExtensions },
+    };
+  }
+
+  /** Orders already bought for pickup are not touched: the store still has to hand them over. */
+  async updateStorePickup(sellerId: string, input: { enabled: boolean; hours?: string; instructions?: string }) {
+    const n = await this.db.exec(
+      `update public.inventory_locations set pickup_enabled = $2, pickup_hours = $3, pickup_instructions = $4, updated_at = now()
+        where status = 'ACTIVE' and ship_from_address_id = (select id from public.seller_ship_from_addresses where seller_id = $1 and status = 'ACTIVE' order by is_default desc, created_at limit 1)`,
+      [sellerId, input.enabled, input.hours?.trim() || null, input.instructions?.trim() || null],
+    );
+    if (!n) throw notFound('Dirección de despacho');
+    return this.storePickup(sellerId);
   }
 
   /**
@@ -576,7 +654,7 @@ export class SellerService {
       [productId, sellerId],
     );
     if (!p) throw notFound('Producto');
-    const [options, variants, media, attributes, review, video] = await Promise.all([
+    const [options, variants, media, attributes, review, video, locations] = await Promise.all([
       this.db.many(
         `select o.id, o.name, coalesce(json_agg(json_build_object('id', v.id, 'label', v.label, 'swatch', v.swatch_value) order by v.sort_order)
                   filter (where v.id is not null), '[]') as values
@@ -596,6 +674,8 @@ export class SellerService {
                    and vpv.status = 'ACTIVE' order by vpv.effective_from desc limit 1) as compare_at,
                 coalesce((select sum(on_hand) from public.inventory_items ii where ii.variant_id = v.id and ii.status = 'ACTIVE'),0)::int as stock,
                 coalesce((select sum(reserved) from public.inventory_items ii where ii.variant_id = v.id and ii.status = 'ACTIVE'),0)::int as reserved,
+                (select json_agg(json_build_object('locationId', ii.location_id, 'stock', ii.on_hand, 'reserved', ii.reserved))
+                   from public.inventory_items ii where ii.variant_id = v.id and ii.status = 'ACTIVE') as stocks,
                 coalesce((select json_object_agg(o.name, ov.label) from public.variant_option_assignments a
                            join public.product_options o on o.id = a.option_id join public.product_option_values ov on ov.id = a.option_value_id
                           where a.variant_id = v.id), '{}') as option_values
@@ -610,6 +690,7 @@ export class SellerService {
       ),
       this.db.one(`select status, decision_reason, reviewed_at from public.product_moderation_reviews where product_id = $1 order by created_at desc limit 1`, [productId]),
       this.db.one(`select * from public.nx_product_videos where product_id = $1`, [productId]),
+      this.stockLocations(sellerId),
     ]);
     return {
       id: p.id,
@@ -618,6 +699,7 @@ export class SellerService {
       status: p.status,
       categoryId: p.category_id,
       taxClass: p.tax_class ?? null,
+      taxClassPending: p.tax_class_pending === true,
       condition: p.item_condition ?? null,
       sizeGuide: p.size_guide ?? null,
       brandName: p.brand_name,
@@ -626,17 +708,19 @@ export class SellerService {
       seo: { slug: p.slug, metaTitle: p.meta_title, metaDescription: p.meta_description },
       options: options.map((o: any) => ({ id: o.id, name: o.name, values: o.values })),
       variants: variants.map((v: any) => ({
-        id: v.id, sku: v.sku, status: v.status, price: v.price, compareAtPrice: v.compare_at, stock: v.stock, reserved: v.reserved,
+        id: v.id, sku: v.sku, status: v.status, price: v.price, compareAtPrice: v.compare_at, stock: v.stock, reserved: v.reserved, stocks: v.stocks ?? [],
         weightKg: v.weight, lengthCm: v.length, widthCm: v.width, heightCm: v.height, optionValues: v.option_values,
       })),
       media: media.map((m: any) => ({ id: m.id, url: mediaUrl(m.asset_id), isPrimary: m.is_primary, sortOrder: m.sort_order, variantId: m.variant_id ?? null })),
       attributes,
+      locations,
       video: toProductVideo(video),
       lastReview: review,
     };
   }
 
-  async saveProduct(user: RequestUser, sellerId: string, input: ProductInput, productId?: string) {
+  /** `stockLocationId`: address the stock of the variants belongs to, for callers that give one figure per variant (Excel). */
+  async saveProduct(user: RequestUser, sellerId: string, input: ProductInput, productId?: string, opts: { stockLocationId?: string } = {}) {
     this.validateProduct(input, { autoSku: true });
     const currency = await this.settings.currency();
     const moderation = await this.settings.get('features.mandatory_moderation');
@@ -651,7 +735,9 @@ export class SellerService {
       let product: any;
       let contentChanged = true;
       let contentBefore: string | null = null;
-      let taxClassChanged = !productId && !!input.taxClass && input.taxClass !== 'STANDARD';
+      // The tax class decides how much of the price is tax: staff approve every class the seller picks. The mark stays
+      // on the product until then, so saving it in a draft or a paused product and publishing later is reviewed too.
+      let taxClassPending = !!input.taxClass;
       if (productId) {
         product = await this.db.one(`select * from public.products where id = $1 and seller_id = $2 for update`, [productId, sellerId], c);
         if (!product) throw notFound('Producto');
@@ -659,25 +745,27 @@ export class SellerService {
         contentBefore = await this.contentFingerprint(c, product.id);
         contentChanged =
           product.title !== input.title.trim() || (product.description ?? '') !== input.description.trim() || product.category_id !== input.categoryId;
-        // The tax class decides how much of the price is tax: a change always needs staff review.
-        if (input.taxClass !== undefined && (input.taxClass ?? null) !== (product.tax_class ?? null)) taxClassChanged = true;
+        taxClassPending = product.tax_class_pending === true;
+        // Going back to the category's class needs no approval on a product that was never published.
+        if (input.taxClass !== undefined && (input.taxClass ?? null) !== (product.tax_class ?? null)) taxClassPending = !!input.taxClass || !!product.published_at;
         const slug = await this.uniqueSlug(c, input.seo?.slug || input.title, product.id);
         await this.db.exec(
           `update public.products set title = $2, slug = $3, category_id = $4, brand_id = $5, short_description = $6, description = $7, tax_class = $8,
-                  item_condition = $9, size_guide = $10, version = version + 1
+                  item_condition = $9, size_guide = $10, tax_class_pending = $11, version = version + 1
             where id = $1`,
           [product.id, input.title.trim(), slug, input.categoryId, brandId, input.shortDescription?.trim() || null, input.description.trim(),
             input.taxClass === undefined ? product.tax_class : input.taxClass,
             input.condition === undefined ? product.item_condition : input.condition,
-            input.sizeGuide === undefined ? product.size_guide : input.sizeGuide?.trim() || null],
+            input.sizeGuide === undefined ? product.size_guide : input.sizeGuide?.trim() || null,
+            taxClassPending],
           c,
         );
       } else {
         const slug = await this.uniqueSlug(c, input.seo?.slug || input.title);
         product = await this.db.one(
-          `insert into public.products (seller_id, category_id, brand_id, product_type_code, title, slug, short_description, description, status, requires_shipping, tax_class, item_condition, size_guide)
-           values ($1,$2,$3,'PHYSICAL',$4,$5,$6,$7,'DRAFT',true,$8,$9,$10) returning *`,
-          [sellerId, input.categoryId, brandId, input.title.trim(), slug, input.shortDescription?.trim() || null, input.description.trim(), input.taxClass || null, input.condition ?? null, input.sizeGuide?.trim() || null],
+          `insert into public.products (seller_id, category_id, brand_id, product_type_code, title, slug, short_description, description, status, requires_shipping, tax_class, item_condition, size_guide, tax_class_pending)
+           values ($1,$2,$3,'PHYSICAL',$4,$5,$6,$7,'DRAFT',true,$8,$9,$10,$11) returning *`,
+          [sellerId, input.categoryId, brandId, input.title.trim(), slug, input.shortDescription?.trim() || null, input.description.trim(), input.taxClass || null, input.condition ?? null, input.sizeGuide?.trim() || null, taxClassPending],
           c,
         );
         await this.db.exec(`insert into public.product_status_history (product_id, from_status, to_status, changed_by, reason) values ($1,null,'DRAFT',$2,'Producto creado')`, [product.id, user.id], c);
@@ -713,12 +801,14 @@ export class SellerService {
       }
 
       // ---- variants
-      const location = await this.db.one(
-        `select id from public.inventory_locations where seller_id = $1 and status = 'ACTIVE' order by fulfillment_priority limit 1`,
+      // The first one is the main address. Shared lock: none can be closed while this save writes its stock.
+      const locations = (await this.db.many<{ id: string; priority: number }>(
+        `select id, fulfillment_priority as priority from public.inventory_locations where seller_id = $1 and status = 'ACTIVE' order by id for share`,
         [sellerId],
         c,
-      );
-      if (!location) throw conflict('NO_INVENTORY_LOCATION', 'Configura tu almacén antes de crear productos.');
+      )).sort((a, b) => a.priority - b.priority).map((l) => l.id);
+      if (!locations.length) throw conflict('NO_INVENTORY_LOCATION', 'Configura tu almacén antes de crear productos.');
+      if (opts.stockLocationId && !locations.includes(opts.stockLocationId)) throw notFound('Dirección');
       const keptVariantIds: string[] = [];
       // Only one live default per product (uq_product_variants_default): clear it first so the
       // first variant of this save can take it, even when variants were added, removed or reordered.
@@ -808,7 +898,7 @@ export class SellerService {
           );
         }
         await this.setPrice(c, user.id, sellerId, variant.id, currency, v.price, v.compareAtPrice ?? null);
-        await this.setStock(c, user.id, sellerId, variant.id, location.id, v.stock, 'STOCK_CORRECTION', 'PRODUCT_EDITOR');
+        await this.saveStock(c, user.id, sellerId, variant.id, locations, v, opts.stockLocationId);
       }
       // archive removed variants
       const removed = await this.db.many(
@@ -883,18 +973,23 @@ export class SellerService {
         }
       }
 
+      // Texts changed → translate them in the background. Same transaction as the edit, so the job's
+      // source_hash always matches the saved texts (catalog search uses it to skip outdated translations).
+      // Before the status transitions: they return early when a live product needs no review.
+      await this.translations.enqueue(product.id, c);
+
       // ---- status transitions
       // Any customer-visible content (brand, texts, attributes, options, variants) counts; price/stock don't.
       if (contentBefore !== null && !contentChanged) contentChanged = contentBefore !== (await this.contentFingerprint(c, product.id));
       const current = (await this.db.one(`select status from public.products where id = $1`, [product.id], c))!.status;
-      const needsReview = ['ACTIVE', 'OUT_OF_STOCK'].includes(current) && ((contentChanged && moderation) || taxClassChanged);
+      const needsReview = ['ACTIVE', 'OUT_OF_STOCK'].includes(current) && ((contentChanged && moderation) || taxClassPending);
       if (input.action === 'SUBMIT') {
         if (!['DRAFT', 'REJECTED', 'PAUSED'].includes(current) && !needsReview)
           return product.id;
         const hasMedia = await this.db.one(`select 1 from public.product_media where product_id = $1 limit 1`, [product.id], c);
         if (!hasMedia) throw badRequest('PRODUCT_IMAGE_REQUIRED', 'Agrega al menos una imagen antes de publicar.');
         const sellerActive = seller.status === 'ACTIVE';
-        if (moderation || taxClassChanged) {
+        if (moderation || taxClassPending) {
           await this.transition(c, product.id, current, 'PENDING_REVIEW', user.id, 'Enviado a revisión');
           await this.db.exec(`update public.product_moderation_reviews set status = 'CANCELLED', updated_at = now() where product_id = $1 and status = 'PENDING'`, [product.id], c);
           await this.db.exec(
@@ -917,9 +1012,6 @@ export class SellerService {
           c,
         );
       }
-      // Texts changed → translate them in the background. Same transaction as the edit, so the job's
-      // source_hash always matches the saved texts (catalog search uses it to skip outdated translations).
-      await this.translations.enqueue(product.id, c);
       return product.id;
     });
     return this.getProduct(sellerId, id);
@@ -952,7 +1044,12 @@ export class SellerService {
     if (!moderation) return;
     const p = await this.db.one(`select status from public.products where id = $1 for update`, [productId], c);
     if (!p || !['ACTIVE', 'OUT_OF_STOCK'].includes(p.status)) return;
-    await this.transition(c, productId, p.status, 'PENDING_REVIEW', actor, 'Cambios de imágenes requieren revisión');
+    await this.requestReview(c, productId, p.status, actor, 'Cambios de imágenes requieren revisión');
+  }
+
+  /** Moves a product to «Pendiente de revisión» and leaves one open request in the moderation queue. */
+  private async requestReview(c: PoolClient, productId: string, from: string, actor: string | null, reason: string) {
+    await this.transition(c, productId, from, 'PENDING_REVIEW', actor, reason);
     await this.db.exec(`update public.product_moderation_reviews set status = 'CANCELLED', updated_at = now() where product_id = $1 and status = 'PENDING'`, [productId], c);
     await this.db.exec(
       `insert into public.product_moderation_reviews (product_id, submitted_product_version, status, submitted_by, submitted_at)
@@ -983,7 +1080,7 @@ export class SellerService {
 
   async setProductStatus(user: RequestUser, sellerId: string, productId: string, action: 'PAUSE' | 'RESUME' | 'ARCHIVE') {
     await this.db.tx(async (c) => {
-      const p = await this.db.one(`select status from public.products where id = $1 and seller_id = $2 for update`, [productId, sellerId], c);
+      const p = await this.db.one(`select status, tax_class_pending from public.products where id = $1 and seller_id = $2 for update`, [productId, sellerId], c);
       if (!p) throw notFound('Producto');
       // A suspended/closed store keeps its listings paused: resuming one would publish it again and
       // let the store send offers for it, and reactivation would no longer know which ones it paused.
@@ -993,6 +1090,7 @@ export class SellerService {
           throw new AppError('SELLER_NOT_ALLOWED', 'Tu tienda no puede publicar productos en este momento.', HttpStatus.FORBIDDEN);
       }
       if (action === 'PAUSE' && p.status === 'ACTIVE') await this.transition(c, productId, p.status, 'PAUSED', user.id, 'Pausado por el vendedor');
+      else if (action === 'RESUME' && p.status === 'PAUSED' && p.tax_class_pending) await this.requestReview(c, productId, p.status, user.id, 'Cambio de categoría fiscal requiere revisión');
       else if (action === 'RESUME' && p.status === 'PAUSED') await this.transition(c, productId, p.status, 'ACTIVE', user.id, 'Reanudado por el vendedor');
       else if (action === 'ARCHIVE' && p.status !== 'ARCHIVED') await this.transition(c, productId, p.status, 'ARCHIVED', user.id, 'Archivado por el vendedor');
       else throw conflict('INVALID_TRANSITION', 'No se puede aplicar esta acción al producto en su estado actual.');
@@ -1132,8 +1230,32 @@ export class SellerService {
    * Serialises stock changes of one variant at one location until the transaction ends (re-entrant
    * within it). Needed because the stock row may not exist yet, so FOR UPDATE alone can't cover it.
    */
-  private async lockStock(c: PoolClient, variantId: string, locationId: string) {
+  async lockStock(c: PoolClient, variantId: string, locationId: string) {
     await this.db.one(`select pg_advisory_xact_lock(hashtext('nexovax:stock:' || $1::text || ':' || $2::text)) as locked`, [variantId, locationId], c);
+  }
+
+  /** Stock of one variant as the product editor (or the Excel import) sends it. `locations`: the open ones, the main first. */
+  private async saveStock(c: PoolClient, actor: string, sellerId: string, variantId: string, locations: string[], v: VariantInput, at?: string) {
+    const set = (locationId: string, target: number) => this.setStock(c, actor, sellerId, variantId, locationId, target, 'STOCK_CORRECTION', 'PRODUCT_EDITOR');
+    if (at || (locations.length === 1 && !v.stocks?.length)) return set(at ?? locations[0], v.stock);
+    // Same order as `locations` in every save, so two of them can't wait for each other.
+    const held = new Map<string, number>();
+    for (const id of [...locations].sort()) await this.lockStock(c, variantId, id);
+    for (const r of await this.db.many<{ location_id: string; on_hand: number }>(
+      `select location_id, on_hand::int as on_hand from public.inventory_items where variant_id = $1 and status = 'ACTIVE' order by id for update`, [variantId], c)) held.set(r.location_id, r.on_hand);
+    if (v.stocks?.length) {
+      for (const s of v.stocks) {
+        if (!locations.includes(s.locationId)) throw notFound('Dirección');
+        // No empty row at an address that never had this variant, except the main one.
+        if (s.stock > 0 || held.has(s.locationId) || s.locationId === locations[0]) await set(s.locationId, s.stock);
+      }
+      return;
+    }
+    // Only the total was sent (an older screen): the difference goes to the main address, never the whole total again.
+    const diff = v.stock - [...held.values()].reduce((a, n) => a + n, 0);
+    const main = (held.get(locations[0]) ?? 0) + diff;
+    if (main < 0) throw conflict('STOCK_BY_LOCATION_REQUIRED', 'Tu tienda tiene varias direcciones: indica el stock de cada una.');
+    await set(locations[0], main);
   }
 
   /** Sets on-hand stock to `target` through an audited, applied inventory adjustment. */
@@ -1173,9 +1295,12 @@ export class SellerService {
   }
 
   // ------------------------------------------------------------------ inventory
-  async inventory(sellerId: string, q: { search?: string; stock?: string; categoryId?: string }) {
-    const params: unknown[] = [sellerId];
-    const where = [`v.seller_id = $1`, `v.status = 'ACTIVE'`, `p.status <> 'ARCHIVED'`];
+  /** One row per variant with the units of all its addresses (`places`), or only those of `locationId`. */
+  async inventory(sellerId: string, q: { search?: string; stock?: string; categoryId?: string; locationId?: string }) {
+    const locations = await this.stockLocations(sellerId);
+    const only = locations.find((l) => l.id === q.locationId)?.id ?? null;
+    const params: unknown[] = [sellerId, only];
+    const where = [`v.seller_id = $1`, `v.status = 'ACTIVE'`, `p.status <> 'ARCHIVED'`, `($2::uuid is null or st.places is not null)`];
     if (q.search?.trim()) {
       params.push(`%${q.search.trim()}%`);
       where.push(`(p.title ilike $${params.length} or v.sku ilike $${params.length} or coalesce(v.title,'') ilike $${params.length})`);
@@ -1186,21 +1311,21 @@ export class SellerService {
     }
     const rows = await this.db.many(
       `select v.id as variant_id, v.sku, v.title as variant_title, p.id as product_id, p.title, p.status as product_status,
-              ii.id as item_id, coalesce(ii.on_hand,0)::int as on_hand, coalesce(ii.reserved,0)::int as reserved,
-              coalesce(ii.available_to_sell,0)::int as available, coalesce(ii.low_stock_threshold,5)::int as min_stock,
-              il.name as location, il.id as location_id,
+              coalesce(st.on_hand,0)::int as on_hand, coalesce(st.reserved,0)::int as reserved,
+              coalesce(st.available,0)::int as available, coalesce(st.min_stock,5)::int as min_stock, st.places,
               (select vpv.amount::text from public.variant_price_versions vpv where vpv.variant_id = v.id and vpv.status = 'ACTIVE' order by vpv.effective_from desc limit 1) as price,
               (select pm.asset_id from public.product_media pm where pm.product_id = p.id order by pm.is_primary desc, pm.sort_order limit 1) as image_id
          from public.product_variants v join public.products p on p.id = v.product_id
-         left join public.inventory_items ii on ii.variant_id = v.id and ii.status = 'ACTIVE'
-         left join public.inventory_locations il on il.id = ii.location_id
+         left join lateral (select sum(ii.on_hand) as on_hand, sum(ii.reserved) as reserved, sum(ii.available_to_sell) as available, max(ii.low_stock_threshold) as min_stock,
+                                   json_agg(json_build_object('locationId', ii.location_id, 'onHand', ii.on_hand, 'reserved', ii.reserved, 'available', ii.available_to_sell)) as places
+                              from public.inventory_items ii where ii.variant_id = v.id and ii.status = 'ACTIVE' and ($2::uuid is null or ii.location_id = $2)) st on true
         where ${where.join(' and ')}
         order by p.title, v.sku`,
       params,
     );
+    const main = locations[0];
     let items = rows.map((r: any) => ({
       variantId: r.variant_id,
-      itemId: r.item_id,
       sku: r.sku,
       title: r.title,
       variantTitle: r.variant_title,
@@ -1210,8 +1335,10 @@ export class SellerService {
       reserved: r.reserved,
       available: r.available,
       minStock: r.min_stock,
-      location: r.location ?? 'Almacén principal',
-      locationId: r.location_id,
+      // Same order as `locations`; an address without this variant is left out.
+      places: locations.flatMap((l) => (r.places ?? []).filter((x: any) => x.locationId === l.id)) as { locationId: string; onHand: number; reserved: number; available: number }[],
+      location: (only ? locations.find((l) => l.id === only) : main)?.label ?? 'Almacén principal',
+      locationId: only ?? main?.id ?? null,
       price: r.price,
       value: r.price ? fromMinor(toMinor(r.price) * BigInt(r.on_hand)) : '0.00',
       state: r.available <= 0 ? 'OUT' : r.available <= r.min_stock ? 'LOW' : 'OK',
@@ -1227,29 +1354,46 @@ export class SellerService {
     if (q.stock === 'LOW') items = items.filter((i) => i.state === 'LOW');
     if (q.stock === 'OUT') items = items.filter((i) => i.state === 'OUT');
     if (q.stock === 'OK') items = items.filter((i) => i.state === 'OK');
-    const movements = await this.db.many(
-      `select m.id, m.movement_type, m.quantity_delta_on_hand::int as delta, m.occurred_at as created_at, v.sku, p.title, v.title as variant_title
-         from public.inventory_movements m join public.inventory_items ii on ii.id = m.inventory_item_id
-         join public.product_variants v on v.id = ii.variant_id join public.products p on p.id = v.product_id
-        where m.seller_id = $1 and m.quantity_delta_on_hand <> 0 order by m.occurred_at desc limit 12`,
-      [sellerId],
-    ).catch(() => []);
+    const movements = (await this.inventoryMovements(sellerId, 1).catch(() => null))?.items ?? [];
+    // Same SKUs as the table and the summary cards, so the last day of the chart equals the stock on
+    // screen (units of archived products or removed variants used to stay in the line forever).
     const trend = await this.db.many(
-      `select d::date as day, coalesce((select sum(m.quantity_delta_on_hand) from public.inventory_movements m
+      `select d::date as day, coalesce((select sum(m.quantity_delta_on_hand)
+                from public.inventory_movements m join public.inventory_items ii on ii.id = m.inventory_item_id and ii.status = 'ACTIVE'
+                join public.product_variants v on v.id = ii.variant_id and v.status = 'ACTIVE'
+                join public.products p on p.id = v.product_id and p.status <> 'ARCHIVED'
                 where m.seller_id = $1 and m.occurred_at::date <= d::date), 0)::int as stock
          from generate_series(current_date - 29, current_date, interval '1 day') d order by d`,
       [sellerId],
     ).catch(() => []);
-    return { summary, items, movements, trend };
+    return { summary, items, movements, trend, locations, locationId: only };
   }
 
-  async adjustStock(user: RequestUser, sellerId: string, input: { variantId: string; mode: 'SET' | 'ADD' | 'REMOVE'; quantity: number; reason?: string; minStock?: number; requestId?: string }) {
+  /** Stock movements of the store, newest first. The page is clamped to the last one; rows per page come from the admin setting. */
+  async inventoryMovements(sellerId: string, page: unknown) {
+    const pageSize = (await this.settings.get('catalog.listing')).sellerStats.movementRows;
+    const total = (await this.db.one<{ n: number }>(
+      `select count(*)::int as n from public.inventory_movements m where m.seller_id = $1 and m.quantity_delta_on_hand <> 0`, [sellerId]))?.n ?? 0;
+    const current = Math.min(Math.max(Math.trunc(Number(page)) || 1, 1), Math.max(1, Math.ceil(total / pageSize)));
+    const items = await this.db.many(
+      `select m.id, case when m.reason_code = 'TRANSFER' then 'TRANSFER' else m.movement_type end as movement_type, m.quantity_delta_on_hand::int as delta, m.occurred_at as created_at, v.sku, p.title, v.title as variant_title,
+              il.name as location
+         from public.inventory_movements m join public.inventory_items ii on ii.id = m.inventory_item_id left join public.inventory_locations il on il.id = ii.location_id
+         join public.product_variants v on v.id = ii.variant_id join public.products p on p.id = v.product_id
+        where m.seller_id = $1 and m.quantity_delta_on_hand <> 0
+        order by m.occurred_at desc, m.id desc limit $2 offset $3`,
+      [sellerId, pageSize, (current - 1) * pageSize],
+    );
+    return { items, total, page: current, pageSize };
+  }
+
+  /** At one address (the main one when none is given). `minStock` is the low-stock mark of the variant, whatever the address. */
+  async adjustStock(user: RequestUser, sellerId: string, input: { variantId: string; locationId?: string; mode: 'SET' | 'ADD' | 'REMOVE'; quantity: number; reason?: string; minStock?: number; requestId?: string }) {
     let replayed = false;
     await this.db.tx(async (c) => {
       const v = await this.db.one(`select id from public.product_variants where id = $1 and seller_id = $2`, [input.variantId, sellerId], c);
       if (!v) throw notFound('Variante');
-      const loc = await this.db.one(`select id from public.inventory_locations where seller_id = $1 and status = 'ACTIVE' order by fulfillment_priority limit 1`, [sellerId], c);
-      if (!loc) throw conflict('INVENTORY_LOCATION_MISSING', 'Tu tienda no tiene un almacén activo.');
+      const loc = { id: await this.stockLocation(c, sellerId, input.locationId) };
       // ADD/REMOVE are relative: read the stock only once nobody else can change it, or two
       // simultaneous "+1" both read 10 and both write 11. The advisory lock also covers the first
       // adjustment of a variant (no stock row yet to lock); setStock takes the same lock again.
@@ -1266,7 +1410,7 @@ export class SellerService {
       const type = input.mode === 'ADD' ? 'STOCK_IN' : input.mode === 'REMOVE' ? (input.reason === 'DAMAGE' ? 'DAMAGE' : input.reason === 'LOSS' ? 'LOSS' : 'STOCK_CORRECTION') : 'STOCK_CORRECTION';
       await this.setStock(c, user.id, sellerId, v.id, loc.id, target, type, input.reason && /^[A-Z_]+$/.test(input.reason) ? input.reason : 'MANUAL_ADJUSTMENT', undefined, input.requestId);
       if (input.minStock != null)
-        await this.db.exec(`update public.inventory_items set low_stock_threshold = $3 where variant_id = $1 and location_id = $2`, [v.id, loc.id, input.minStock], c);
+        await this.db.exec(`update public.inventory_items set low_stock_threshold = $2 where variant_id = $1`, [v.id, input.minStock], c);
     });
     return replayed ? { ok: true, replayed: true } : { ok: true };
   }
@@ -1305,7 +1449,7 @@ export class SellerService {
            from public.seller_orders so join public.orders o on o.id = so.order_id
            join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id ${sellerOrderRefunds('so')}
           where so.seller_id = $1 and so.currency_code = $3 and ${soldSellerOrder('so', 'o')}`;
-    const [kpi, prev, series, statusMix, lowStock, activity] = await Promise.all([
+    const [kpi, prev, series, statusMix, inventory, activity] = await Promise.all([
       this.db.one(`${SALES} and ${inWindow('o.placed_at', '$2')}`, [sellerId, days, currency]),
       this.db.one(`${SALES} and ${inPreviousWindow('o.placed_at', '$2')}`, [sellerId, days, currency]),
       this.db.many(
@@ -1322,21 +1466,8 @@ export class SellerService {
         `select so.fulfillment_status as status, count(*)::int as count from public.seller_orders so where so.seller_id = $1 and ${realOrder('so.order_id')} group by 1`,
         [sellerId],
       ),
-      this.inventory(sellerId, {}).then((r) => r.items.sort((a, b) => a.available - b.available).slice(0, 4)),
-      this.db.many(
-        `(select 'ORDER' as kind, 'Nuevo pedido #RD-' || o.public_number as title,
-                 'Compra por ' || coalesce(sofs.customer_total,0)::numeric(20,2)::text as detail, o.placed_at as at
-            from public.seller_orders so join public.orders o on o.id = so.order_id
-            left join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id
-           where so.seller_id = $1 and ${realOrder('o.id')} order by o.placed_at desc limit 5)
-         union all
-         (select 'PRODUCT', case h.to_status when 'ACTIVE' then 'Producto aprobado' when 'REJECTED' then 'Producto rechazado' else 'Producto en revisión' end,
-                 p.title, h.created_at
-            from public.product_status_history h join public.products p on p.id = h.product_id
-           where p.seller_id = $1 and h.to_status in ('ACTIVE','REJECTED','PENDING_REVIEW') order by h.created_at desc limit 5)
-         order by at desc limit 6`,
-        [sellerId],
-      ),
+      this.inventory(sellerId, {}),
+      this.dashboardActivity(sellerId, 1),
     ]);
     const products = await this.db.one(`select count(*) filter (where status='ACTIVE')::int as active from public.products where seller_id = $1`, [sellerId]);
     const pending = await this.db.one(
@@ -1357,9 +1488,37 @@ export class SellerService {
       },
       series,
       statusMix,
-      lowStock,
-      activity,
+      // Everything out of stock or below its minimum, the most urgent first; the page splits it.
+      lowStock: inventory.items.filter((i) => i.state !== 'OK').sort((a, b) => a.available - b.available)
+        .map(({ variantId, productId, title, variantTitle, available, state, imageUrl }) => ({ variantId, productId, title, variantTitle, available, state, imageUrl })),
+      skus: inventory.items.length,
+      activity: activity.items,
     };
+  }
+
+  /** «Actividad reciente»: orders and product reviews of the store, newest first. The page is clamped to the last one; rows per page come from the admin setting. */
+  async dashboardActivity(sellerId: string, page: unknown) {
+    const pageSize = (await this.settings.get('catalog.listing')).sellerStats.dashboardActivityRows;
+    const ORDERS = `from public.seller_orders so join public.orders o on o.id = so.order_id
+            left join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id
+           where so.seller_id = $1 and ${realOrder('o.id')}`;
+    const REVIEWS = `from public.product_status_history h join public.products p on p.id = h.product_id
+           where p.seller_id = $1 and h.to_status in ('ACTIVE','REJECTED','PENDING_REVIEW')`;
+    const total = (await this.db.one<{ n: number }>(`select ((select count(*) ${ORDERS}) + (select count(*) ${REVIEWS}))::int as n`, [sellerId]))?.n ?? 0;
+    const current = Math.min(Math.max(Math.trunc(Number(page)) || 1, 1), Math.max(1, Math.ceil(total / pageSize)));
+    const items = await this.db.many(
+      `select * from (
+         select so.id, 'ORDER' as kind, null::text as status, o.public_number::text as number, coalesce(sofs.customer_total,0)::numeric(20,2)::text as amount, so.currency_code as currency,
+                'Nuevo pedido #RD-' || o.public_number as title, 'Compra por ' || coalesce(sofs.customer_total,0)::numeric(20,2)::text as detail, o.placed_at as at
+           ${ORDERS}
+         union all
+         select h.id, 'PRODUCT', h.to_status, null, null, null,
+                case h.to_status when 'ACTIVE' then 'Producto aprobado' when 'REJECTED' then 'Producto rechazado' else 'Producto en revisión' end, p.title, h.created_at
+           ${REVIEWS}) a
+        order by at desc nulls last, id desc limit $2 offset $3`,
+      [sellerId, pageSize, (current - 1) * pageSize],
+    );
+    return { items, total, page: current, pageSize };
   }
 
   // ------------------------------------------------------------------ finance
@@ -1457,6 +1616,12 @@ export class SellerService {
         order by currency_code`,
       [sellerId, currency],
     );
+    // Withdrawals on their way: their money already left the available balance, so the page says where it is.
+    const openPayouts = await this.db.many(
+      `select id, 'PO-' || public_number as number, requested_amount::text as amount, status, requested_at as "requestedAt", approved_at as "approvedAt"
+         from public.payouts where seller_id = $1 and currency_code = $2 and status in ('REQUESTED','APPROVAL_REQUIRED','APPROVED','PROCESSING') order by requested_at`,
+      [sellerId, currency],
+    );
     // When each pending sale becomes available: delivery + the longer of the dispute window (Admin →
     // Configuración → Seguridad) and the payout policy hold; the release job moves it within 30 minutes.
     // Not delivered yet → releaseAt null. Blocked (open return, dispute or payment incident) → blocked.
@@ -1477,6 +1642,7 @@ export class SellerService {
       currency,
       otherBalances,
       pendingReleases,
+      openPayouts,
       balances: { pending: bal?.pending ?? '0.00', available: bal?.available ?? '0.00', reserve: bal?.reserve ?? '0.00', receivable: bal?.receivable ?? '0.00' },
       /** Owed money is taken from the next released sales when Admin → Configuración has it on. */
       debtAutoRecovery: (await this.settings.get('finance.seller_balance')).autoRecoverDebt,
@@ -1492,16 +1658,34 @@ export class SellerService {
   }
 
   async payoutAccounts(sellerId: string) {
-    return this.db.many(
+    const rows = await this.db.many(
       `select id, method_code as "methodCode", display_label as "label", display_last4 as "last4", country_code as "countryCode",
               status, verification_status as "verificationStatus", metadata, created_at as "createdAt"
          from public.seller_payout_accounts where seller_id = $1 and status <> 'DISABLED' order by (metadata->>'is_primary')::boolean desc nulls last, created_at`,
       [sellerId],
     );
+    // What the store has to correct comes from the audit trail; the list works without it.
+    const rejected = rows.filter((r: any) => r.verificationStatus === 'FAILED').map((r: any) => r.id);
+    if (!rejected.length) return rows;
+    const why = await this.db
+      .many(
+        `select distinct on (entity_id) entity_id, metadata->>'reason' as reason, metadata->'reasons' as reasons from public.audit_events
+          where entity_type = 'seller_payout_account' and entity_id = any($1::uuid[]) and action_code = 'PAYOUT.ACCOUNT.REJECTED'
+          order by entity_id, occurred_at desc`,
+        [rejected],
+      )
+      .catch((): any[] => []);
+    return rows.map((r: any) => {
+      const w = why.find((x: any) => x.entity_id === r.id);
+      return w ? { ...r, reason: w.reason, reasons: w.reasons } : r;
+    });
   }
 
   async addPayoutAccount(user: RequestUser, sellerId: string, input: { methodCode: SellerPayoutMethod; holderName: string; bankName?: string; accountNumber?: string; accountType?: string; routingOrSwift?: string; countryCode?: string; email?: string; currency?: string; alias?: string; isPrimary?: boolean; documentId?: string }) {
-    const currency = (input.currency ?? (await this.settings.currency())).toUpperCase();
+    const wallet = isHaitiWallet(input.methodCode);
+    if (wallet && !openHaitiWallets(await this.settings.get('payments.moncash')).includes(input.methodCode as HaitiWallet)) throw badRequest('PAYOUT_METHOD_INVALID', 'Elige cómo quieres cobrar.');
+    // MonCash and NatCash: the balance stays in the marketplace currency and the team sends its value in gourdes.
+    const currency = ((wallet ? null : input.currency) ?? (await this.settings.currency())).toUpperCase();
     const cur = await this.db.one(`select 1 from public.currencies where code = $1 and is_active`, [currency]);
     if (!cur) throw badRequest('CURRENCY_INVALID', 'Moneda no soportada.');
     const store = await this.db.one(
@@ -1509,7 +1693,7 @@ export class SellerService {
               (select country_code from public.seller_ship_from_addresses where seller_id = $1 and status = 'ACTIVE' order by is_default desc limit 1) as ship_country`,
       [sellerId],
     );
-    const country = (input.countryCode ?? store?.registration_country_code ?? store?.ship_country ?? 'US').toUpperCase();
+    const country = (wallet ? 'HT' : input.countryCode ?? store?.registration_country_code ?? store?.ship_country ?? 'US').toUpperCase();
     if (!(await this.db.one(`select 1 from public.countries where alpha2 = $1`, [country]))) throw badRequest('COUNTRY_INVALID', 'Selecciona un país válido.');
     const details: Record<string, string | undefined> = { holder_name: input.holderName.trim() };
     let label: string;
@@ -1523,6 +1707,12 @@ export class SellerService {
         routing_or_swift: input.routingOrSwift?.trim().toUpperCase() || undefined, document_id: input.documentId });
       label = input.alias?.trim() || input.bankName;
       tail = last4(input.accountNumber);
+    } else if (wallet) {
+      const phone = haitianPhone(input.email);
+      if (!phone) throw badRequest('PAYOUT_PHONE_INVALID', 'Indica el teléfono de Haití de esa cuenta (8 dígitos).');
+      details.phone = `+${phone}`;
+      tail = phone.slice(-4);
+      label = input.alias?.trim() || PAYOUT_METHOD_LABELS[input.methodCode];
     } else {
       // PayPal and wallets are paid to the account's email; Zelle also accepts a US phone number.
       const raw = (input.email ?? '').trim().toLowerCase();
@@ -1573,6 +1763,8 @@ export class SellerService {
       );
       return r!.id;
     });
+    // No withdrawal can be made until an administrator verifies it, so they hear about it at once.
+    this.mail.fire(() => this.mail.payoutAccountSubmitted(id));
     return { id };
   }
 
@@ -1649,9 +1841,17 @@ export class SellerService {
   }
 
   async cancelPayout(user: RequestUser, sellerId: string, payoutId: string) {
-    const p = await this.db.one(`select id from public.payouts where id = $1 and seller_id = $2`, [payoutId, sellerId]);
-    if (!p) throw notFound('Retiro');
-    await this.db.tx((c) => this.db.exec(`select public.cancel_payout($1,$2,'Cancelado por el vendedor',$3,now())`, [payoutId, user.id, randomUUID()], c));
+    await this.db.tx(async (c) => {
+      // Locked: an approval at the same moment is either seen here or waits for the cancellation.
+      const p = await this.db.one<{ status: string }>(`select status from public.payouts where id = $1 and seller_id = $2 for update`, [payoutId, sellerId], c);
+      if (!p) throw notFound('Retiro');
+      if (p.status === 'CANCELLED') return;
+      // Once approved the transfer may already be on its way (paid by hand or in a batch file): giving the money
+      // back to the balance could pay it twice. Only finance can stop it then (Admin → Solicitudes).
+      if (!SELLER_CANCELLABLE_PAYOUTS.includes(p.status))
+        throw conflict('PAYOUT_ALREADY_APPROVED', 'Este retiro ya está aprobado y su pago puede estar en camino, por eso no se puede cancelar desde aquí. Si necesitas detenerlo, escribe a soporte.');
+      await this.db.exec(`select public.cancel_payout($1,$2,'Cancelado por el vendedor',$3,now())`, [payoutId, user.id, randomUUID()], c);
+    });
     return { ok: true };
   }
 

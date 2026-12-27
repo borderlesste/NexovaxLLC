@@ -1,7 +1,11 @@
+import { DEFAULT_STORE_LOCATIONS, normalizeStoreLocations, StoreLocationsSettings } from '../shipping/store-locations';
+import { DEFAULT_STORE_PICKUP, normalizeStorePickup, StorePickupSettings } from '../shipping/store-pickup';
 import { DEFAULT_SECURITY_CONTROLS, normalizeSecurityControls, SecurityControls } from '../common/security-controls';
 import { DEFAULT_RECRUITMENT_KIT, normalizeRecruitmentKit, RecruitmentKit } from '../admin/recruitment-kit';
+import { CapacitySettings, DEFAULT_CAPACITY, normalizeCapacity } from '../capacity/capacity-settings';
 import { DEFAULT_SEARCH_ANALYTICS, normalizeSearchAnalytics, SearchAnalyticsSettings } from '../common/search-analytics-settings';
 import { Locale, setMailRuntime } from '../mail/mail.templates';
+import { DEFAULT_MONCASH, MoncashSettings, normalizeMoncash } from '../payments/moncash-settings';
 import { Injectable } from '@nestjs/common';
 import { DbService, Queryable } from '../db/db.service';
 import { badRequest, conflict } from '../common/errors';
@@ -11,6 +15,11 @@ import { DEFAULT_PRODUCT_AI, normalizeProductAi, ProductAiSettings } from '../ca
 import { DEFAULT_FX_RATES, FxRateSettings, normalizeFxRates } from '../fx/fx-settings';
 import { DEFAULT_RECEIPT_TAX_ID, normalizeReceiptTaxId, ReceiptTaxIdSettings } from '../orders/receipt-tax-id';
 import { DEFAULT_SELLER_BALANCE, normalizeSellerBalance, SellerBalanceSettings } from '../seller/seller-balance-settings';
+import { DEFAULT_PAYOUT_REJECTION_REASONS, normalizePayoutRejectionReasons, PayoutRejectionReason } from '../admin/payout-rejection-reasons';
+import { AffiliatePayoutSettings, DEFAULT_AFFILIATE_PAYOUTS, normalizeAffiliatePayouts } from '../promotions/affiliate-payout-settings';
+import { DEFAULT_HUB_DELIVERY, HubDeliverySettings, normalizeHubDelivery } from '../hubs/hub-delivery';
+import { DEFAULT_HUB_MONEY, hubLaunchReady, HubMoneySettings, normalizeHubMoney } from '../hubs/hub-money';
+import { DEFAULT_HUB_PROGRAM, HubProgramSettings, normalizeHubProgram } from '../hubs/hub-program';
 import { DEFAULT_TAX_FORMS, normalizeTaxForms, TaxFormsSettings } from '../seller/tax-forms-settings';
 import { CommissionInvoiceSettings, DEFAULT_COMMISSION_INVOICES, normalizeCommissionInvoices } from '../admin/commission-invoice-settings';
 import { DEFAULT_PAYOUT_BATCHES, normalizePayoutBatches, PayoutBatchSettings } from '../admin/payout-batch-settings';
@@ -57,7 +66,9 @@ export interface BankTransferSettings {
   account_number: string;
   routing_or_swift?: string | null;
   iban?: string | null;
+  /** Text for the buyer: Spanish, plus one optional field per UI language (empty = Spanish). */
   instructions: string;
+  instructionsEn?: string; instructionsFr?: string; instructionsHt?: string; instructionsPt?: string;
 }
 
 export interface HelpFaq { q: string; a: string; qEn?: string; aEn?: string; qFr?: string; aFr?: string; qHt?: string; aHt?: string; qPt?: string; aPt?: string }
@@ -189,6 +200,26 @@ export interface CatalogListingSettings {
   video: ProductVideoSettings;
   /** How the «También te puede interesar» / «Recomendado para ti» strips pick products. */
   recommendations: RecommendationSettings;
+  /** Rows per page of the lists in Vendedor → Dashboard, Estadísticas, Inventario, Ofertas relámpago and Estado de cuenta, of the buyer's /cuenta/enlaces (sharedLinkRows), latest events of an order before «Ver todo» (orderEventRows), and the finance and review lists of the admin panel (adminListRows). */
+  sellerStats: SellerStatsRows;
+}
+export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number; inventoryRows: number; movementRows: number; flashRows: number; statementRows: number; dashboardStockRows: number; dashboardActivityRows: number; sharedLinkRows: number; orderEventRows: number; adminListRows: number }
+export const SELLER_STATS_BOUNDS = { productRows: [5, 50], listRows: [3, 50], opportunityChips: [4, 60], inventoryRows: [5, 50], movementRows: [3, 50], flashRows: [5, 50], statementRows: [5, 50], dashboardStockRows: [5, 50], dashboardActivityRows: [5, 50], sharedLinkRows: [5, 50], orderEventRows: [3, 50], adminListRows: [5, 50] } as const satisfies Record<keyof SellerStatsRows, readonly [number, number]>;
+export const SELLER_STATS_DEFAULTS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12, inventoryRows: 10, movementRows: 6, flashRows: 10, statementRows: 10, dashboardStockRows: 10, dashboardActivityRows: 10, sharedLinkRows: 10, orderEventRows: 5, adminListRows: 10 };
+const SELLER_STATS_KEYS = Object.keys(SELLER_STATS_DEFAULTS) as (keyof SellerStatsRows)[];
+const sellerStatsOk = (k: keyof SellerStatsRows, n: unknown) => Number.isInteger(n) && (n as number) >= SELLER_STATS_BOUNDS[k][0] && (n as number) <= SELLER_STATS_BOUNDS[k][1];
+/** Missing or out-of-range values take the default. */
+export function normalizeSellerStats(v: any): SellerStatsRows {
+  return Object.fromEntries(SELLER_STATS_KEYS.map((k) => [k, sellerStatsOk(k, v?.[k]) ? v[k] : SELLER_STATS_DEFAULTS[k]])) as unknown as SellerStatsRows;
+}
+/** Problem with the admin's values, or null. */
+export function invalidSellerStats(v: any): string | null {
+  if (v == null) return null;
+  if (typeof v !== 'object' || Array.isArray(v)) return 'Ajustes de estadísticas del vendedor inválidos.';
+  const names: Record<keyof SellerStatsRows, string> = { productRows: 'Filas en «Por producto»', listRows: 'Filas en las demás listas', opportunityChips: 'Búsquedas en «Oportunidades»', inventoryRows: 'Filas en «Inventario»', movementRows: 'Filas en «Movimientos recientes»', flashRows: 'Filas en «Ofertas relámpago»', statementRows: 'Filas en «Estado de cuenta»', dashboardStockRows: 'Filas en «Inventario y disponibilidad»', dashboardActivityRows: 'Filas en «Actividad reciente»', sharedLinkRows: 'Filas en «Mis enlaces»', orderEventRows: 'Eventos en «Historial de eventos»', adminListRows: 'Filas en las listas del administrador' };
+  for (const k of SELLER_STATS_KEYS)
+    if (v[k] != null && !sellerStatsOk(k, v[k])) return `${names[k]}: debe ser un número entero entre ${SELLER_STATS_BOUNDS[k][0]} y ${SELLER_STATS_BOUNDS[k][1]}.`;
+  return null;
 }
 export interface RecommendationSettings {
   /** The shown products are drawn at random (weighted by score) from this many best candidates, so the strip changes between visits. */
@@ -272,7 +303,13 @@ export interface PlatformSettings {
   'marketplace.default_country': string;
   'shipping.rates': ShippingRate[];
   'shipping.shippo_enabled': boolean;
+  /** Store pickup: days to collect, reminder and extra time (Admin → Configuración → Envíos). */
+  'shipping.pickup': StorePickupSettings;
+  /** Several addresses per store, each with its own stock (Admin → Configuración → Envíos). */
+  'shipping.locations': StoreLocationsSettings;
   'payments.bank_transfer': BankTransferSettings;
+  /** MonCash at checkout and MonCash / NatCash as payout methods (Admin → Configuración → Pagos). */
+  'payments.moncash': MoncashSettings;
   'features.featured_products': boolean;
   'features.seller_registration': boolean;
   'features.mandatory_moderation': boolean;
@@ -317,6 +354,8 @@ export interface PlatformSettings {
   'security.controls': SecurityControls;
   /** Search analytics for the admin (Admin → Búsquedas): on/off, retention, ignored words, report sizes. */
   'search.analytics': SearchAnalyticsSettings;
+  /** Thresholds, alerts and plan limits of Admin → Capacidad. */
+  'platform.capacity': CapacitySettings;
   /** Seller recruitment kit (Admin → Captación): channels and links, message templates, report rules. */
   'recruitment.kit': RecruitmentKit;
   /** Store balances: automatic debt recovery and manual adjustments (Admin → Configuración → Comisiones). */
@@ -326,6 +365,15 @@ export interface PlatformSettings {
   'finance.period_close': PeriodCloseSettings;
   'finance.commission_invoices': CommissionInvoiceSettings;
   'finance.payout_batches': PayoutBatchSettings;
+  /** Smallest amount paid to an affiliate (Admin → Configuración → Comisiones → Pagos a afiliados). */
+  'finance.affiliate_payouts': AffiliatePayoutSettings;
+  /** Causes to choose from when a payout method is rejected (Admin → Configuración → Comisiones → Motivos de rechazo). */
+  'finance.payout_rejection_reasons': PayoutRejectionReason[];
+  /** Pickup points: countries open to applications, documents, starting limits, declaration text (Admin → Hubs → Ajustes). */
+  'hubs.program': HubProgramSettings;
+  'hubs.delivery': HubDeliverySettings;
+  /** Hubs: their part of the fee, days of wait, minimum payout, guarantee and launch checks. */
+  'hubs.money': HubMoneySettings;
 }
 
 const DEFAULTS: PlatformSettings = {
@@ -337,7 +385,10 @@ const DEFAULTS: PlatformSettings = {
   'marketplace.default_country': 'US',
   'shipping.rates': [],
   'shipping.shippo_enabled': true,
+  'shipping.pickup': DEFAULT_STORE_PICKUP,
+  'shipping.locations': DEFAULT_STORE_LOCATIONS,
   'payments.bank_transfer': { enabled: false, bank_name: '', account_holder: '', account_number: '', instructions: '' },
+  'payments.moncash': DEFAULT_MONCASH,
   'features.featured_products': true,
   'features.seller_registration': true,
   'features.mandatory_moderation': false,
@@ -369,7 +420,7 @@ const DEFAULTS: PlatformSettings = {
     ],
   },
   'help.commissions': {
-    body: 'La plataforma cobra una comisión por venta sobre el valor de los productos (sin envío ni impuestos), configurada por la administración y visible en tu panel de finanzas. Los fondos de cada pedido pasan a tu saldo disponible una vez entregado el pedido y cumplido el periodo de retención, siempre que no tenga una devolución o reclamo abierto; luego puedes solicitar un retiro (o programarlo) a tu cuenta verificada.',
+    body: 'La comisión se calcula sobre el valor de los productos, sin envío ni impuestos. Los fondos de cada pedido pasan a tu saldo disponible una vez entregado el pedido y cumplido el periodo de retención, siempre que no tenga una devolución o reclamo abierto; luego puedes solicitar un retiro (o programarlo) a tu cuenta verificada.',
     showRate: true,
     showPayoutMinimum: true,
   },
@@ -387,13 +438,14 @@ const DEFAULTS: PlatformSettings = {
   },
   'company.info': { legalName: '', jurisdiction: '', address: '', registrationNumber: '', taxId: '', legalRepresentative: '', phone: '', supportHours: '', footerText: '' },
   'home.layout': defaultHomeLayout(),
-  'catalog.listing': { pageSize: 12, imageFit: 'COVER', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 }, video: PRODUCT_VIDEO_DEFAULTS, recommendations: RECO_DEFAULTS },
+  'catalog.listing': { pageSize: 12, imageFit: 'COVER', imageGuide: { recommendedWidth: 1500, recommendedHeight: 1200, minWidth: 800, minHeight: 640 }, imageCompression: { enabled: true, maxSide: 2000, quality: 85 }, video: PRODUCT_VIDEO_DEFAULTS, recommendations: RECO_DEFAULTS, sellerStats: SELLER_STATS_DEFAULTS },
   'catalog.translation': DEFAULT_PRODUCT_TRANSLATION,
   'catalog.ai_assistant': DEFAULT_PRODUCT_AI,
   'fx.rates': DEFAULT_FX_RATES,
   'receipts.seller_tax_id': DEFAULT_RECEIPT_TAX_ID,
   'security.controls': DEFAULT_SECURITY_CONTROLS,
   'search.analytics': DEFAULT_SEARCH_ANALYTICS,
+  'platform.capacity': DEFAULT_CAPACITY,
   'recruitment.kit': DEFAULT_RECRUITMENT_KIT,
   'finance.seller_balance': DEFAULT_SELLER_BALANCE,
   'finance.tax_forms': DEFAULT_TAX_FORMS,
@@ -401,6 +453,11 @@ const DEFAULTS: PlatformSettings = {
   'finance.period_close': DEFAULT_PERIOD_CLOSE,
   'finance.commission_invoices': DEFAULT_COMMISSION_INVOICES,
   'finance.payout_batches': DEFAULT_PAYOUT_BATCHES,
+  'finance.affiliate_payouts': DEFAULT_AFFILIATE_PAYOUTS,
+  'finance.payout_rejection_reasons': DEFAULT_PAYOUT_REJECTION_REASONS,
+  'hubs.program': DEFAULT_HUB_PROGRAM,
+  'hubs.delivery': DEFAULT_HUB_DELIVERY,
+  'hubs.money': DEFAULT_HUB_MONEY,
 };
 
 /** Reads/writes versioned, typed platform settings (public.system_setting_values). */
@@ -438,12 +495,14 @@ export class SettingsService {
     out['catalog.listing'].imageCompression = { ...DEFAULTS['catalog.listing'].imageCompression, ...(out['catalog.listing'].imageCompression ?? {}) };
     out['catalog.listing'].recommendations = normalizeRecommendations(out['catalog.listing'].recommendations);
     out['catalog.listing'].video = normalizeProductVideo(out['catalog.listing'].video);
+    out['catalog.listing'].sellerStats = normalizeSellerStats(out['catalog.listing'].sellerStats);
     out['catalog.translation'] = normalizeProductTranslation(out['catalog.translation']);
     out['catalog.ai_assistant'] = normalizeProductAi(out['catalog.ai_assistant']);
     out['fx.rates'] = normalizeFxRates(out['fx.rates']);
     out['receipts.seller_tax_id'] = normalizeReceiptTaxId(out['receipts.seller_tax_id']);
     out['security.controls'] = normalizeSecurityControls(out['security.controls']);
     out['search.analytics'] = normalizeSearchAnalytics(out['search.analytics']);
+    out['platform.capacity'] = normalizeCapacity(out['platform.capacity']);
     out['recruitment.kit'] = normalizeRecruitmentKit(out['recruitment.kit']);
     out['finance.seller_balance'] = normalizeSellerBalance(out['finance.seller_balance']);
     out['finance.tax_forms'] = normalizeTaxForms(out['finance.tax_forms']);
@@ -451,6 +510,14 @@ export class SettingsService {
     out['finance.period_close'] = normalizePeriodClose(out['finance.period_close']);
     out['finance.commission_invoices'] = normalizeCommissionInvoices(out['finance.commission_invoices']);
     out['finance.payout_batches'] = normalizePayoutBatches(out['finance.payout_batches']);
+    out['finance.affiliate_payouts'] = normalizeAffiliatePayouts(out['finance.affiliate_payouts']);
+    out['finance.payout_rejection_reasons'] = normalizePayoutRejectionReasons(out['finance.payout_rejection_reasons']);
+    out['shipping.pickup'] = normalizeStorePickup(out['shipping.pickup']);
+    out['shipping.locations'] = normalizeStoreLocations(out['shipping.locations']);
+    out['payments.moncash'] = normalizeMoncash(out['payments.moncash']);
+    out['hubs.program'] = normalizeHubProgram(out['hubs.program']);
+    out['hubs.money'] = normalizeHubMoney(out['hubs.money']);
+    out['hubs.delivery'] = normalizeHubDelivery(out['hubs.delivery'], hubLaunchReady(out['hubs.money']));
     if (!client) {
       this.cache = { at: Date.now(), value: out };
       setMailRuntime({
