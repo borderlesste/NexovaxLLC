@@ -7,7 +7,8 @@ export type CapacityState = 'OK' | 'WATCH' | 'INCREASE' | 'FAILING' | 'OFF' | 'U
 export type ResourceCode = 'MEMORY' | 'CPU' | 'DB_CONNECTIONS' | 'EMAILS_DAY' | 'EMAILS_MONTH' | 'DB_SIZE' | 'STORAGE';
 export type Resource = { code: ResourceCode; state: CapacityState; used: number | null; limit: number | null; percent: number | null; peak: { used: number; at: string; percent: number | null } | null };
 export type Service = { code: string; state: CapacityState; reason?: string; names?: string[]; since: string | null };
-export type CapacityEvent = { id: string; at: string; kind: 'STATE' | 'START'; subject: string; from: CapacityState | null; to: CapacityState | null; reason: string | null; percent: number | null };
+/** OUTAGE: a time without measurements, `minutes` long at most. */
+export type CapacityEvent = { id: string; at: string; kind: 'STATE' | 'START' | 'OUTAGE'; subject: string; from: CapacityState | null; to: CapacityState | null; reason: string | null; percent: number | null; minutes?: number };
 export type CapacityReport = {
   checkedAt: string; ready: boolean; enabled: boolean;
   counts: { failing: number; increase: number; watch: number; ok: number };
@@ -55,6 +56,8 @@ const PANEL: Record<string, string> = {
 const STATUS_PAGE: Record<string, string> = { Stripe: 'https://status.stripe.com/', PayPal: 'https://www.paypal-status.com/', Shippo: 'https://status.goshippo.com/' };
 
 export const pct = (v: number | null | undefined) => (v === null || v === undefined ? '—' : v > 0 && v < 1 ? '< 1 %' : `${num(Math.round(v))} %`);
+/** «35 min», «3 h 20 min», «2 días». */
+export const duration = (m: number) => (m < 60 ? `${m} min` : m < 48 * 60 ? `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}` : t('{n} días', { n: Math.round(m / 1440) }));
 const GB_MB = 1024;
 /** Megabytes, or gigabytes from one up: 512 MB, 2 GB, 1.5 GB. */
 export const size = (mb: number) => (mb >= GB_MB ? `${num(Math.round((mb / GB_MB) * 10) / 10)} GB` : `${num(Math.round(mb))} MB`);

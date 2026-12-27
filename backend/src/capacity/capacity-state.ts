@@ -48,3 +48,13 @@ export function startReason(prev: { instance: string | null; version: string | n
   if (prev.instance === cur.instance) return 'RESTART';
   return cur.version && prev.version !== cur.version ? 'DEPLOY' : 'START';
 }
+
+/**
+ * The weekly summary goes out from its day and hour until the end of that day. Returns the date it belongs to
+ * («2026-12-28», what makes it go out once), or null when it is not the moment.
+ */
+export function weeklyDue(now: Date, s: Pick<CapacitySettings, 'weeklyDay' | 'weeklyHour'>, timeZone: string): string | null {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone, hourCycle: 'h23', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit' }).formatToParts(now).map((x) => [x.type, x.value]));
+  const day = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday) + 1;
+  return day === s.weeklyDay && Number(p.hour) >= s.weeklyHour ? `${p.year}-${p.month}-${p.day}` : null;
+}

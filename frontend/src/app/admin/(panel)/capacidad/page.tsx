@@ -16,7 +16,7 @@ import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { CapacityChart } from '@/components/admin/capacity/capacity-chart';
 import { CapacityAlerts, CapacityPlans } from '@/components/admin/capacity/capacity-settings';
 import {
-  amount, pct, RESOURCE, resourceAdvice, SERVICE, serviceAdvice, STATE, subjectLabel, usage, type Advice, type CapacityEvent, type CapacityReport, type CapacityState, type Resource,
+  amount, duration, pct, RESOURCE, resourceAdvice, SERVICE, serviceAdvice, STATE, subjectLabel, usage, type Advice, type CapacityEvent, type CapacityReport, type CapacityState, type Resource,
 } from '@/components/admin/capacity/capacity-labels';
 
 const ICON: Record<CapacityState, any> = { FAILING: XCircle, INCREASE: ArrowUpCircle, WATCH: Eye, OK: CheckCircle2, OFF: CircleSlash, UNKNOWN: HelpCircle };
@@ -88,6 +88,7 @@ function Attention({ state, name, advice, since, service }: { state: CapacitySta
 }
 
 function eventText(e: CapacityEvent): { title: string; detail?: string } {
+  if (e.kind === 'OUTAGE') return { title: t('Corte: el servidor o la base de datos no respondieron'), detail: t('Hasta {a}', { a: duration(e.minutes ?? 0) }) };
   if (e.kind === 'START') {
     if (e.reason === 'RESTART') return { title: t('El servidor se reinició solo'), detail: e.percent === null ? undefined : t('La memoria estaba al {n} %', { n: e.percent }) };
     return { title: e.reason === 'DEPLOY' ? t('Se publicó una versión nueva') : e.reason === 'FIRST' ? t('Empezó la medición') : t('El servidor arrancó de nuevo') };
@@ -111,7 +112,7 @@ function History({ events }: { events: CapacityEvent[] }) {
           const x = eventText(e);
           return (
             <li key={e.id} className="py-3 text-sm">
-              <p className={cn('font-semibold', (e.to === 'FAILING' || e.reason === 'RESTART') && 'text-red-700')}>{x.title}</p>
+              <p className={cn('font-semibold', (e.to === 'FAILING' || e.reason === 'RESTART' || e.kind === 'OUTAGE') && 'text-red-700')}>{x.title}</p>
               <p className="text-xs text-muted">{fmtDateTime(e.at)}{x.detail ? ` · ${x.detail}` : ''}</p>
             </li>
           );

@@ -4,25 +4,28 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { errorMessage, get, put } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { fmtDay } from '@/lib/utils';
 import { useUnsavedChanges } from '@/lib/unsaved-changes';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Field, Input } from '@/components/ui/input';
+import { Field, Input, Select } from '@/components/ui/input';
 import { Switch } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 
 const at = (o: any, path: string) => path.split('.').reduce((v, k) => v?.[k], o);
 
-/** Part of the setting platform.capacity: only its own fields are read, compared and saved. */
-function useCapacityForm(paths: string[], name: string) {
+/** Part of the setting platform.capacity: only its own fields are read, compared and saved (the ones the API already knows). */
+function useCapacityForm(all: string[], name: string) {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['admin-settings'], queryFn: () => get('/admin/settings') });
   const saved = q.data?.settings?.['platform.capacity'];
+  const has = (p: string) => at(saved, p) !== undefined;
+  const paths = all.filter(has);
   const [v, setV] = useState<Record<string, any> | null>(null);
   const [busy, setBusy] = useState(false);
   const key = paths.join();
   useEffect(() => {
-    if (saved) setV(Object.fromEntries(key.split(',').map((p) => [p, typeof at(saved, p) === 'boolean' ? at(saved, p) : String(at(saved, p) ?? '')])));
+    if (saved && key) setV(Object.fromEntries(key.split(',').map((p) => [p, typeof at(saved, p) === 'boolean' ? at(saved, p) : String(at(saved, p) ?? '')])));
   }, [saved, key]);
   const value = (x: any) => (typeof x === 'boolean' ? x : String(x).trim() === '' ? '' : Number(String(x).replace(',', '.')));
   const dirty = !!(v && saved) && paths.some((p) => value(v[p]) !== at(saved, p));
@@ -47,7 +50,7 @@ function useCapacityForm(paths: string[], name: string) {
   };
   useUnsavedChanges({ dirty, where: [name], save });
   const set = (p: string, x: any) => setV((cur) => ({ ...cur, [p]: x }));
-  return { q, v, set, dirty, busy, save };
+  return { q, v, set, dirty, busy, save, has, timeZone: q.data?.settings?.['finance.period_close']?.timeZone as string | undefined };
 }
 type Form = ReturnType<typeof useCapacityForm>;
 
@@ -56,6 +59,7 @@ function Num({ f, path, suffix, className }: { f: Form; path: string; suffix?: s
 }
 
 function Toggle({ f, path, title, hint }: { f: Form; path: string; title: string; hint?: string }) {
+  if (!f.has(path)) return null;
   return (
     <div className="flex items-start justify-between gap-4">
       <div><p className="text-sm font-semibold">{title}</p>{hint && <p className="text-xs text-muted">{hint}</p>}</div>
@@ -64,9 +68,25 @@ function Toggle({ f, path, title, hint }: { f: Form; path: string; title: string
   );
 }
 
-/** «Cuándo avisar»: the two percentages and the two alerts. */
+const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const hour = (h: number) => fmtDay(new Date(2026, 0, 1, h), { hour: 'numeric', minute: '2-digit' });
+
+/** Day and hour of the weekly e-mail, in the panel's time zone. */
+function WeeklyWhen({ f }: { f: Form }) {
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-3">
+        <Select aria-label={t('Día del resumen semanal')} value={f.v?.weeklyDay ?? ''} onChange={(e) => f.set('weeklyDay', e.target.value)}>{WEEKDAYS.map((w, i) => <option key={w} value={i + 1}>{t(w)}</option>)}</Select>
+        <Select aria-label={t('Hora del resumen semanal')} value={f.v?.weeklyHour ?? ''} onChange={(e) => f.set('weeklyHour', e.target.value)}>{Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hour(h)}</option>)}</Select>
+      </div>
+      {f.timeZone && <p className="mt-1.5 text-xs text-muted">{t('Zona horaria: {a}', { a: f.timeZone.replace(/_/g, ' ') })}</p>}
+    </div>
+  );
+}
+
+/** «Cuándo avisar»: the two percentages, the bell and one switch for each e-mail. */
 export function CapacityAlerts() {
-  const f = useCapacityForm(['watchPercent', 'increasePercent', 'bellAlerts', 'emailAlerts'], t('Cuándo avisar'));
+  const f = useCapacityForm(['watchPercent', 'increasePercent', 'bellAlerts', 'emailAlerts', 'emailIncrease', 'emailRecovered', 'emailWeekly', 'weeklyDay', 'weeklyHour'], t('Cuándo avisar'));
   return (
     <Card className="flex flex-col">
       <CardHeader title={t('Cuándo avisar')} subtitle={t('Tú decides los límites')} />
@@ -76,7 +96,15 @@ export function CapacityAlerts() {
             <label key={p} className="flex items-center justify-between gap-4 text-sm font-semibold">{label}<span className="w-24 shrink-0"><Num f={f} path={p} suffix="%" className="text-right" /></span></label>
           ))}
           <Toggle f={f} path="bellAlerts" title={t('Avisar en la campana')} hint={t('Cuando algo falla, vuelve a funcionar o necesita aumento.')} />
-          <Toggle f={f} path="emailAlerts" title={t('Avisar por correo si algo falla')} hint={t('A todos los administradores.')} />
+          <div className="border-t border-line pt-4">
+            <h4 className="text-sm font-bold">{t('Avisar por correo')}</h4>
+            <p className="text-xs text-muted">{t('A todos los administradores.')}</p>
+          </div>
+          <Toggle f={f} path="emailAlerts" title={t('Cuando algo falla')} hint={t('También si el servidor se reinicia solo.')} />
+          <Toggle f={f} path="emailIncrease" title={t('Cuando algo necesita aumento')} hint={t('Con qué hacer y cuánto cuesta. También si quedan pocos correos del día.')} />
+          <Toggle f={f} path="emailRecovered" title={t('Cuando lo que fallaba vuelve a funcionar')} />
+          <Toggle f={f} path="emailWeekly" title={t('Resumen semanal')} hint={t('Un solo correo con lo que hay que vigilar, los fallos, los reinicios y los cortes.')} />
+          {f.has('weeklyDay') && f.v.emailWeekly === true && <WeeklyWhen f={f} />}
           <Button className="mt-auto self-start" size="sm" onClick={() => f.save()} loading={f.busy} disabled={!f.dirty}>{t('Guardar')}</Button>
         </div>
       )}
@@ -85,7 +113,7 @@ export function CapacityAlerts() {
 }
 
 const LIMITS = ['limits.databaseGb', 'limits.storageGb', 'limits.emailsPerDay', 'limits.emailsPerMonth', 'next.serverMemoryMb', 'next.serverMonthlyUsd', 'next.emailsPerMonth', 'next.emailsMonthlyUsd',
-  'peakDays', 'confirmations', 'historyDays', 'growth.secondServerCpuPercent', 'growth.cacheDatabasePercent', 'limits.serverMemoryMb', 'limits.serverCpu', 'enabled'];
+  'peakDays', 'confirmations', 'historyDays', 'repeatEmails', 'growth.secondServerCpuPercent', 'growth.cacheDatabasePercent', 'limits.serverMemoryMb', 'limits.serverCpu', 'enabled'];
 
 /** What each plan includes and costs: changes when a plan does, so it stays folded. */
 export function CapacityPlans() {
@@ -122,6 +150,7 @@ export function CapacityPlans() {
               <Field label="Días que se miran hacia atrás"><Num f={f} path="peakDays" /></Field>
               <Field label="Comprobaciones seguidas antes de avisar"><Num f={f} path="confirmations" /></Field>
               <Field label="Días que se guarda el historial"><Num f={f} path="historyDays" /></Field>
+              {f.has('repeatEmails') && <Field label="Correos por el mismo aviso en un día" hint="Después, solo la campana."><Num f={f} path="repeatEmails" /></Field>}
               <div className="self-center"><Toggle f={f} path="enabled" title={t('Medir y avisar')} hint={t('Apagado, no se guarda nada nuevo.')} /></div>
             </>)}
             {group(t('Plan de crecimiento'), t('Desde qué uso conviene dar cada paso.'), <>

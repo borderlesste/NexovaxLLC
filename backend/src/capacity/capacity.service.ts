@@ -9,8 +9,9 @@ import { ShippoService } from '../shipping/shippo.service';
 import { HealthService, ServiceState, SLOW_MS, timed } from '../health.service';
 import { config } from '../config';
 import { CapacitySettings } from './capacity-settings';
-import { failingNotice, increaseNotice, LocalizedNotice, recoveredNotice, restartNotice } from './capacity-notices';
-import { CapacityState, JUDGED_BY_PEAK, nextState, percentOf, ResourceCode, RESOURCES, resourceState, ServiceCode, startReason, StoredState, Subject } from './capacity-state';
+import { DEFAULT_PERIOD_CLOSE } from '../admin/period-close-settings';
+import { failingNotice, increaseNotice, lastMailNote, LocalizedNotice, quotaNotice, recoveredNotice, restartNotice, WeeklyData, weeklySummary } from './capacity-notices';
+import { CapacityState, JUDGED_BY_PEAK, nextState, percentOf, ResourceCode, RESOURCES, resourceState, ServiceCode, startReason, StoredState, Subject, weeklyDue } from './capacity-state';
 import { ServerMeter } from './server-meter';
 
 const TICK_MS = 15_000;
@@ -27,11 +28,20 @@ const GB = 1024 * MB;
 const SLOW_WEB_MS = 8000;
 /** A failed run of a task is retried on its next turn: only repeated failures count. */
 const JOB_FAILURES = 2;
+/** Memory is saved every 5 minutes: with nothing saved for this long, the server or the database was not answering. */
+const OUTAGE_MINUTES = 15;
+const WEEK_DAYS = 7;
+/** Days of outages shown with the latest events. */
+const HISTORY_DAYS = 30;
+
+/** Which switch decides whether each kind of alert is e-mailed. */
+const MAIL_SWITCH = { failure: 'emailAlerts', recovered: 'emailRecovered', increase: 'emailIncrease' } as const;
 
 type ServiceCheck = { code: ServiceCode; state: CapacityState; reason?: string; names?: string[] };
 type Database = { databaseBytes: number; connections: number; maxConnections: number; fileBytes: number; files: number };
 type Measurement = { at: number; database: Database | null; emails: { day: number; month: number } | null; services: ServiceCheck[] };
 type Resource = { code: ResourceCode; used: number | null; limit: number | null };
+type Seen = { subject: Subject; state: CapacityState; percent: number | null; limit: number | null };
 
 /**
  * Admin → Capacidad: what fails, what is healthy and what needs more resources.
@@ -57,6 +67,9 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
   private hourlyAt = 0;
   private failedWrites = 0;
   private readonly cleanJobs = new Map<string, number>();
+  /** Already done by this process: the e-mails themselves go out once, whoever sends them. */
+  private quotaDay = '';
+  private weekDate = '';
 
   constructor(
     private readonly db: DbService,
@@ -163,7 +176,9 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
       `insert into public.nx_capacity_events (kind, subject, detail) values ('START', 'MEMORY', $1::jsonb) returning id::text as id`,
       [JSON.stringify({ reason, instance: this.instance, version, ...(memoryPercent === null ? {} : { percent: Math.round(memoryPercent) }) })],
     );
-    if (reason === 'RESTART') await this.alert(s, restartNotice(memoryPercent), `restart:${e!.id}`, true);
+    if (reason !== 'RESTART') return;
+    const times = await this.db.one<{ n: number }>(`select count(*)::int as n from public.nx_capacity_events where kind = 'START' and detail ->> 'reason' = 'RESTART' and occurred_at > now() - interval '24 hours'`);
+    await this.alert(s, restartNotice(memoryPercent), `restart:${e!.id}`, 'failure', Number(times?.n ?? 1));
   }
 
   // ---- scheduled tasks -------------------------------------------------------------------------------------------
@@ -333,14 +348,16 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
       await this.db.exec(`delete from public.nx_capacity_events where occurred_at < now() - make_interval(days => $1::int)`, [s.historyDays]);
     }
     const peaks = await this.peaks(s.peakDays);
-    const seen: { subject: Subject; state: CapacityState; percent: number | null }[] = [
+    const seen: Seen[] = [
       ...resources.map((r) => ({
         subject: r.code,
         state: resourceState(r.code, r.used, r.limit, peaks.get(r.code)?.used ?? null, s),
         percent: r.used === null ? null : percentOf(Math.max(r.used, peaks.get(r.code)?.used ?? 0), r.limit),
+        limit: r.limit,
       })),
-      ...m.services.map((x) => ({ subject: x.code, state: x.state, percent: null })),
+      ...m.services.map((x) => ({ subject: x.code, state: x.state, percent: null, limit: null })),
     ];
+    const quota = await this.quota(s, m, now);
     const stored = await this.states();
     const changes: string[] = [];
     for (const x of seen) {
@@ -354,8 +371,9 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
       );
       if (from === undefined) continue;
       changes.push(`${x.subject} ${from} > ${row.state}`);
-      await this.changed(s, x.subject, from, row.state, x.percent);
+      await this.changed(s, x, from, row.state, prev ? (now - prev.since.getTime()) / 60_000 : 0, quota);
     }
+    await this.weekly(s, m, seen, now);
     return changes.length ? `Capacity: ${changes.join(', ')}` : null;
   }
 
@@ -366,35 +384,117 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     return new Map(rows.map((r) => [r.subject, { state: r.state, since: new Date(r.since), pending: r.pending, pendingCount: Number(r.pending_count) }]));
   }
 
-  private async changed(s: CapacitySettings, subject: Subject, from: CapacityState, to: CapacityState, percent: number | null) {
+  /** `lasted`: minutes it was in the state it leaves. `quota`: the day's e-mails have just been warned about. */
+  private async changed(s: CapacitySettings, { subject, percent, limit }: Seen, from: CapacityState, to: CapacityState, lasted: number, quota: boolean) {
     const p = percent === null ? null : Math.round(percent);
     const e = await this.db.one<{ id: string }>(
       `insert into public.nx_capacity_events (kind, subject, from_state, to_state, detail) values ('STATE', $1, $2, $3, $4::jsonb) returning id::text as id`,
       [subject, from, to, JSON.stringify(p === null ? {} : { percent: p })],
     );
-    const key = `${subject}:${to}:${e!.id}`;
-    if (to === 'FAILING') {
-      Sentry.captureMessage(`Capacity: ${subject} is failing`, { level: 'error', fingerprint: ['capacity', subject] });
-      await this.alert(s, failingNotice(subject), key, true);
-    } else if (from === 'FAILING') await this.alert(s, recoveredNotice(subject), key, false);
-    else if (to === 'INCREASE') await this.alert(s, increaseNotice(subject, p ?? s.increasePercent), key, false);
+    if (to === 'FAILING') Sentry.captureMessage(`Capacity: ${subject} is failing`, { level: 'error', fingerprint: ['capacity', subject] });
+    const kind = to === 'FAILING' ? 'failure' : from === 'FAILING' ? 'recovered' : to === 'INCREASE' ? 'increase' : null;
+    if (!kind || (kind === 'increase' && subject === 'EMAILS_DAY' && quota)) return;
+    // Coming back counts as part of the failure it ends: whoever got the e-mail of the failure gets the one of its end.
+    const times = await this.db.one<{ n: number }>(
+      `select count(*)::int as n from public.nx_capacity_events where kind = 'STATE' and subject = $1 and to_state = $2 and occurred_at > now() - interval '24 hours'`,
+      [subject, kind === 'increase' ? 'INCREASE' : 'FAILING'],
+    );
+    const notice = kind === 'failure' ? failingNotice(subject) : kind === 'recovered' ? recoveredNotice(subject, lasted) : increaseNotice(subject, p ?? s.increasePercent, limit, s);
+    await this.alert(s, notice, `${subject}:${to}:${e!.id}`, kind, Number(times?.n ?? 1));
   }
 
-  /** Bell and, when something fails, e-mail to every administrator, each in their language. */
-  private async alert(s: CapacitySettings, localized: LocalizedNotice, key: string, failing: boolean) {
-    const byMail = failing && s.emailAlerts;
-    if (!s.bellAlerts && !byMail) return;
-    const admins = await this.db.many<{ id: string; locale: string | null }>(
-      `select distinct u.id, u.locale from public.users u join public.user_roles ur on ur.user_id = u.id and ur.revoked_at is null and (ur.expires_at is null or ur.expires_at > now())
+  /** Warns, once a day and at once, that the day's e-mails are running out: afterwards no e-mail could say it. */
+  private async quota(s: CapacitySettings, m: Measurement, now: number): Promise<boolean> {
+    const limit = s.limits.emailsPerDay;
+    const percent = m.emails ? percentOf(m.emails.day, limit) : null;
+    if (percent === null || percent < s.increasePercent) return false;
+    const day = new Date(now).toISOString().slice(0, 10); // the plan counts days in UTC
+    if (percent < 100 && this.quotaDay !== day) {
+      await this.alert(s, quotaNotice(m.emails!.day, limit, s), `quota:${day}`, 'increase');
+      this.quotaDay = day;
+    }
+    return true;
+  }
+
+  private admins() {
+    return this.db.many<{ id: string }>(
+      `select distinct u.id from public.users u join public.user_roles ur on ur.user_id = u.id and ur.revoked_at is null and (ur.expires_at is null or ur.expires_at > now())
          join public.roles r on r.id = ur.role_id where r.code in ('ADMIN','SUPER_ADMIN') and u.status = 'ACTIVE'`,
     );
-    for (const a of admins) {
+  }
+
+  /** Bell and e-mail, by their switches, to every administrator in their language. From `repeatEmails` times a day on, only the bell. */
+  private async alert(s: CapacitySettings, n: LocalizedNotice, key: string, kind: keyof typeof MAIL_SWITCH, times = 1) {
+    const byMail = s[MAIL_SWITCH[kind]] && times <= s.repeatEmails;
+    if (!s.bellAlerts && !byMail) return;
+    const localized = Object.fromEntries(Object.entries(n).map(([l, x]) => [l, { title: x.title, body: x.todo ? `${x.body} ${x.todo}` : x.body }])) as Record<keyof LocalizedNotice, { title: string; body: string }>;
+    const note = kind === 'failure' && times > 1 && times === s.repeatEmails ? lastMailNote(times) : undefined;
+    for (const a of await this.admins()) {
       if (s.bellAlerts)
         await this.notifications.notify(a.id, {
           category: 'ACCOUNT', eventType: 'PLATFORM_CAPACITY', title: localized.es.title, body: localized.es.body, localized, url: '/admin/capacidad', dedupeKey: `capacity:${key}`,
         });
-      if (byMail) await this.mail.capacityAdmin(a.id, localized, `capacity:${key}:${a.id}`).catch((e) => this.logger.warn(`capacity e-mail: ${e?.message ?? e}`));
+      if (byMail) await this.mail.capacityAdmin(a.id, n, `capacity:${key}:${a.id}`, note).catch((e) => this.logger.warn(`capacity e-mail: ${e?.message ?? e}`));
     }
+  }
+
+  // ---- once a week -----------------------------------------------------------------------------------------------
+
+  /** One e-mail with what is to be watched and the failures, restarts and outages of the week. It goes out even when all is well: not getting it is a sign too. */
+  private async weekly(s: CapacitySettings, m: Measurement, seen: Seen[], now: number) {
+    if (!s.emailWeekly) return;
+    const timeZone = (await this.settings.get('finance.period_close'))?.timeZone ?? DEFAULT_PERIOD_CLOSE.timeZone;
+    const date = weeklyDue(new Date(now), s, timeZone);
+    if (!date || this.weekDate === date) return;
+    if (s.limits.emailsPerDay && (m.emails?.day ?? 0) >= s.limits.emailsPerDay) return; // no e-mails left today: it waits
+    const states = await this.states();
+    const [failures, restarts, outages] = await Promise.all([
+      this.db.many<{ subject: Subject; at: Date; until: Date | null }>(
+        `select e.subject, e.occurred_at as at,
+                (select min(x.occurred_at) from public.nx_capacity_events x where x.kind = 'STATE' and x.subject = e.subject and x.from_state = 'FAILING' and x.id > e.id) as until
+           from public.nx_capacity_events e where e.kind = 'STATE' and e.to_state = 'FAILING' and e.occurred_at > now() - make_interval(days => $1::int) order by e.id desc`,
+        [WEEK_DAYS],
+      ),
+      this.db.many<{ at: Date; percent: number | null }>(
+        `select occurred_at as at, (detail ->> 'percent')::int as percent from public.nx_capacity_events
+          where kind = 'START' and detail ->> 'reason' = 'RESTART' and occurred_at > now() - make_interval(days => $1::int) order by id desc`,
+        [WEEK_DAYS],
+      ),
+      this.outages(WEEK_DAYS),
+    ]);
+    const data: WeeklyData = {
+      from: new Date(now - WEEK_DAYS * 24 * HOUR_MS), to: new Date(now), timeZone, increasePercent: s.increasePercent, next: s.next,
+      attention: seen.map((x) => ({ ...x, state: states.get(x.subject)?.state ?? x.state, service: !(RESOURCES as readonly string[]).includes(x.subject) }))
+        .filter((x) => ['FAILING', 'INCREASE', 'WATCH'].includes(x.state)),
+      failures: failures.map((f) => {
+        // Switched off while failing: there is no event, only the date of its state.
+        const st = states.get(f.subject);
+        const until = f.until ?? (st && st.state !== 'FAILING' ? st.since : null);
+        return { subject: f.subject, at: new Date(f.at), minutes: until ? (new Date(until).getTime() - new Date(f.at).getTime()) / 60_000 : null };
+      }),
+      restarts: restarts.map((r) => ({ at: new Date(r.at), percent: r.percent })),
+      outages,
+    };
+    for (const a of await this.admins()) await this.mail.capacityWeekly(a.id, (l) => weeklySummary(data, l), `capacity:week:${date}:${a.id}`).catch((e) => this.logger.warn(`capacity weekly e-mail: ${e?.message ?? e}`));
+    this.weekDate = date;
+  }
+
+  /**
+   * Times without a single measurement of any server: it was stopped, or the database did not answer. An outage lasted
+   * as much as the gap at most (up to 5 minutes less at each end). Times with the measuring switched off do not count.
+   */
+  private async outages(days: number): Promise<{ at: Date; minutes: number }[]> {
+    const rows = await this.db.many<{ at: Date; minutes: number }>(
+      `with s as (select sampled_at as at from public.nx_capacity_samples where metric = 'MEMORY' and sampled_at > now() - make_interval(days => $1::int + 1) union all select now()),
+            g as (select lag(at) over (order by at) as a, at as b from s)
+       select a as at, round(extract(epoch from b - a) / 60)::int as minutes from g
+        where b - a > make_interval(mins => $2::int) and b > now() - make_interval(days => $1::int)
+          and not exists (select 1 from public.system_setting_values v where v.setting_key = 'platform.capacity' and v.value ->> 'enabled' = 'false'
+                             and v.activated_at < g.b and coalesce(v.superseded_at, 'infinity') > g.a)
+        order by a desc limit 50`,
+      [days, OUTAGE_MINUTES],
+    );
+    return rows.map((r) => ({ at: new Date(r.at), minutes: Number(r.minutes) }));
   }
 
   // ---- the page --------------------------------------------------------------------------------------------------
@@ -435,8 +535,15 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     };
   }
 
-  private events() {
-    return this.db.many(
+  /** Latest changes, starts of the server and outages, the newest first. */
+  private async events() {
+    const [events, outages] = await Promise.all([this.recorded(), this.outages(HISTORY_DAYS)]);
+    return [...events, ...outages.map((o) => ({ id: `outage-${o.at.getTime()}`, at: o.at, kind: 'OUTAGE', subject: 'MEMORY', from: null, to: null, reason: null, percent: null, minutes: o.minutes }))]
+      .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 30);
+  }
+
+  private recorded() {
+    return this.db.many<{ id: string; at: Date; kind: string; subject: string; from: string | null; to: string | null; reason: string | null; percent: number | null }>(
       `select id::text as id, occurred_at as at, kind, subject, from_state as "from", to_state as "to", detail ->> 'reason' as reason, (detail ->> 'percent')::int as percent
          from public.nx_capacity_events order by id desc limit 30`,
     );

@@ -6,12 +6,15 @@
 import { PT } from './i18n-pt';
 export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   "Ajustes de capacidad inválidos.": ["Invalid capacity settings.", "Réglages de capacité non valides.", "Reglaj kapasite yo pa valab."],
-  "«Necesita aumento» debe empezar en un porcentaje mayor que «Vigilar».": ["“Needs an increase” must start at a higher percentage than “Watch”.", "« À augmenter » doit commencer à un pourcentage plus élevé que « À surveiller ».", "«Bezwen ogmante» dwe kòmanse nan yon pousantaj ki pi wo pase «Siveye»."],
+  "«Necesita aumento» debe empezar en un porcentaje mayor que «Vigilar».": ["“Needs an upgrade” must start at a higher percentage than “Watch”.", "« À augmenter » doit commencer à un pourcentage plus élevé que « À surveiller ».", "«Bezwen ogmante» dwe kòmanse nan yon pousantaj ki pi wo pase «Siveye»."],
   "Vigilar desde": ["Watch from", "À surveiller à partir de", "Siveye apati"],
-  "Necesita aumento desde": ["Needs an increase from", "À augmenter à partir de", "Bezwen ogmante apati"],
+  "Necesita aumento desde": ["Needs an upgrade from", "À augmenter à partir de", "Bezwen ogmante apati"],
   "Días que se miran hacia atrás": ["Days looked back", "Jours pris en compte", "Jou yo gade an aryè"],
   "Comprobaciones seguidas antes de avisar": ["Checks in a row before alerting", "Vérifications de suite avant l’alerte", "Verifikasyon youn dèyè lòt anvan avi a"],
   "Días que se guarda el historial": ["Days the history is kept", "Jours de conservation de l’historique", "Jou yo kenbe istorik la"],
+  "Día del resumen semanal": ["Day of the weekly summary", "Jour du résumé hebdomadaire", "Jou rezime chak semèn nan"],
+  "Hora del resumen semanal": ["Time of the weekly summary", "Heure du résumé hebdomadaire", "Lè rezime chak semèn nan"],
+  "Correos por el mismo aviso en un día": ["E-mails about the same alert in one day", "E-mails pour la même alerte en un jour", "Imèl pou menm avètisman an nan yon jou"],
   "Memoria del servidor": ["Server memory", "Mémoire du serveur", "Memwa sèvè a"],
   "Procesador": ["Processor", "Processeur", "Pwosesè"],
   "Espacio de la base de datos": ["Database space", "Espace de la base de données", "Espas baz done a"],

@@ -24,6 +24,7 @@ create schema storage;
 create table storage.objects (id serial, metadata jsonb);
 insert into storage.objects (metadata) values ('{"size": 1073741824}'), ('{"size": 1024}'), (null), ('{"size": "x"}');
 create table public.system_setting_definitions (key text primary key, description text, value_type text, allowed_scopes jsonb, security_class text, is_runtime_mutable boolean, is_active boolean);
+create table public.system_setting_values (setting_key text, value jsonb, activated_at timestamptz, superseded_at timestamptz);
 create table public.email_deliveries (status text, sent_at timestamptz, updated_at timestamptz default now());
 create table public.users (id uuid primary key, locale text, status text);
 create table public.roles (id int primary key, code text);
@@ -43,6 +44,7 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
   let stripeUp: boolean;
   const notified: any[] = [];
   const mailed: any[] = [];
+  const weekly: any[] = [];
   const realFetch = global.fetch;
   const saved = { resend: config.resendApiKey };
 
@@ -60,12 +62,21 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
     };
     const settings: any = { get: async (k: string) => (k === 'platform.capacity' ? s : true) };
     const c = new CapacityService(db() as any, settings, health, { enabled: false } as any, { notify: async (id: string, n: any) => void notified.push({ id, ...n }) } as any,
-      { capacityAdmin: async (id: string, n: any, key: string) => void mailed.push({ id, title: n.es.title, key }) } as any);
+      {
+        capacityAdmin: async (id: string, n: any, key: string, note?: any) => void mailed.push({ id, ...n.es, key, note: note?.[0] }),
+        capacityWeekly: async (id: string, summary: any, key: string) => void weekly.push({ id, key, ...summary('es') }),
+      } as any);
     Object.assign(c as any, { instance, meter: { memory: () => memory, cpu: () => ({ seconds: cpuSeconds, cores: 0.5, source: 'container' }) } });
     return c;
   };
   const q = async (sql: string, p: any[] = []) => (await owner.query(sql, p)).rows;
   const bells = () => notified.map((n) => n.title);
+  const mails = () => mailed.map((n) => n.title);
+  /** The hour and the day of now, in the panel's time zone: the moment of the weekly summary. */
+  const weeklyNow = () => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', weekday: 'short', hour: '2-digit' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+    return { emailWeekly: true, weeklyDay: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(p.weekday) + 1, weeklyHour: Number(p.hour) };
+  };
 
   beforeAll(async () => {
     server = await startDisposablePostgres();
@@ -75,7 +86,7 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
     await owner.query(FIXTURE);
     await owner.query(MIGRATION);
     await owner.query(MIGRATION); // running it twice changes nothing
-    await owner.query(withRoles(`grant usage on schema public to nexovax_api_runtime; grant select on public.email_deliveries, public.users, public.roles, public.user_roles to nexovax_api_runtime;`));
+    await owner.query(withRoles(`grant usage on schema public to nexovax_api_runtime; grant select on public.system_setting_values, public.email_deliveries, public.users, public.roles, public.user_roles to nexovax_api_runtime;`));
     api = new Pool({ ...server.connection, max: 4, options: withRoles('-c role=nexovax_api_runtime') });
     global.fetch = jest.fn(async () => new Response('ok', { status: 200 })) as any;
   }, 60_000);
@@ -93,12 +104,12 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
   }, 60_000);
 
   beforeEach(async () => {
-    await owner.query('truncate public.nx_capacity_samples, public.nx_capacity_states, public.nx_capacity_events, public.nx_capacity_jobs, public.email_deliveries');
-    s = structuredClone(DEFAULT_CAPACITY);
+    await owner.query('truncate public.nx_capacity_samples, public.nx_capacity_states, public.nx_capacity_events, public.nx_capacity_jobs, public.email_deliveries, public.system_setting_values');
+    s = { ...structuredClone(DEFAULT_CAPACITY), emailWeekly: false }; // its own tests switch it on
     memory = { usedMb: 254, limitMb: 512, source: 'container' };
     cpuSeconds = 0;
     stripeUp = true;
-    notified.length = mailed.length = 0;
+    notified.length = mailed.length = weekly.length = 0;
     (config as any).resendApiKey = 're_x';
     (Sentry.captureMessage as jest.Mock).mockClear();
   });
@@ -144,8 +155,8 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
     await c.check();
     expect(bells()).toEqual(['Necesita aumento: Memoria del servidor']);
     expect(notified[0]).toMatchObject({ id: '00000000-0000-4000-8000-000000000001', url: '/admin/capacidad', category: 'ACCOUNT' });
-    expect(notified[0].body).toContain('98 %');
-    expect(mailed).toEqual([]); // the e-mail is for failures
+    expect(notified[0].body).toBe('Llegó al 98 % de su límite. Pasar el servidor de 512 MB a 2 GB en Render. Cuesta US$\u00a025.00 al mes.');
+    expect(mailed).toEqual([expect.objectContaining({ title: 'Necesita aumento: Memoria del servidor', body: 'Llegó al 98 % de su límite.', todo: expect.stringContaining('Cuesta US$') })]);
     expect(await c.attention()).toEqual({ count: 1 });
     const r = await c.report();
     expect(r.resources[0]).toMatchObject({ code: 'MEMORY', state: 'INCREASE', used: 250 });
@@ -158,7 +169,7 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
     expect(bells()).toHaveLength(1);
   });
 
-  it('a service that stops: bell, e-mail and Sentry; and a bell when it is back', async () => {
+  it('a service that stops: bell, e-mail and Sentry; and the same when it is back', async () => {
     const c = create();
     await c.check();
     stripeUp = false;
@@ -172,10 +183,12 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
     expect(r.services.find((x) => x.code === 'PAYMENTS')).toMatchObject({ state: 'FAILING', reason: 'NO_ANSWER', names: ['Stripe'] });
     expect(r.services.find((x) => x.code === 'PAYMENTS')!.since).toBeTruthy();
     stripeUp = true;
+    await owner.query(`update public.nx_capacity_states set since = now() - interval '95 minutes' where subject = 'PAYMENTS'`);
     await c.check();
     await c.check();
     expect(bells()).toEqual(['Fallando: Pagos', 'Ya funciona: Pagos']);
-    expect(mailed).toHaveLength(1);
+    expect(mails()).toEqual(['Fallando: Pagos', 'Ya funciona: Pagos']);
+    expect(mailed[1].body).toContain('Duró 1 h 35 min.');
     expect((await c.report()).events.map((e: any) => [e.subject, e.from, e.to])).toEqual([['PAYMENTS', 'FAILING', 'OK'], ['PAYMENTS', 'OK', 'FAILING']]);
   });
 
@@ -194,6 +207,99 @@ withPostgres('Admin → Capacidad (PostgreSQL)', () => {
     await c.tick();
     expect(await c.check()).toBeNull();
     expect((await q('select count(*)::int as n from public.nx_capacity_samples'))[0].n).toBe(0);
+  });
+
+  it('each e-mail has its own switch, and the bell does not depend on them', async () => {
+    Object.assign(s, { emailIncrease: false, emailRecovered: false });
+    const c = create();
+    memory.usedMb = 500;
+    await c.tick();
+    stripeUp = false;
+    await c.check();
+    await c.check();
+    stripeUp = true;
+    await c.check();
+    await c.check();
+    expect(bells().sort()).toEqual(['Fallando: Pagos', 'Necesita aumento: Memoria del servidor', 'Ya funciona: Pagos']);
+    expect(mails()).toEqual(['Fallando: Pagos']);
+  });
+
+  it('something that comes and goes stops being e-mailed after a few times; the bell goes on', async () => {
+    s.confirmations = 1;
+    s.repeatEmails = 2;
+    const c = create();
+    for (let i = 0; i < 4; i++) {
+      stripeUp = false;
+      await c.check();
+      stripeUp = true;
+      await c.check();
+    }
+    expect(bells()).toHaveLength(8);
+    expect(mails()).toEqual(['Fallando: Pagos', 'Ya funciona: Pagos', 'Fallando: Pagos', 'Ya funciona: Pagos']);
+    expect(mailed.map((x) => !!x.note)).toEqual([false, false, true, false]);
+    expect(mailed[2].note).toContain('2 veces en 24 horas');
+  });
+
+  it('warns once a day, and at once, before the e-mails of the day run out', async () => {
+    const c = create();
+    await q(`insert into public.email_deliveries (status, sent_at) select 'SENT', now() from generate_series(1, 86)`);
+    for (let i = 0; i < 4; i++) await c.check();
+    expect(mails()).toEqual(['Quedan pocos correos por hoy']);
+    expect(mailed[0].body).toContain('86 de los 100');
+    expect(mailed[0].todo).toContain('Resend');
+    expect(bells()).toEqual(['Quedan pocos correos por hoy']);
+    expect((await c.report()).resources.find((x) => x.code === 'EMAILS_DAY')!.state).toBe('INCREASE');
+    // At the limit no e-mail can go out any more: that is a failure, told in the bell too.
+    await q(`insert into public.email_deliveries (status, sent_at) select 'SENT', now() from generate_series(1, 14)`);
+    await c.check();
+    await c.check();
+    expect(bells()).toEqual(['Quedan pocos correos por hoy', 'Fallando: Correos por día']);
+  });
+
+  it('the weekly summary: one e-mail with what to watch, failures, restarts and outages', async () => {
+    Object.assign(s, weeklyNow());
+    memory.usedMb = 380; // 74 %
+    await q(`insert into public.nx_capacity_states (subject, state) values ('MEMORY', 'WATCH')`);
+    await q(`insert into public.nx_capacity_events (kind, subject, from_state, to_state, occurred_at) values
+      ('STATE', 'WEB', 'OK', 'FAILING', now() - interval '9 days'), ('STATE', 'WEB', 'FAILING', 'OK', now() - interval '9 days'),
+      ('STATE', 'PAYMENTS', 'OK', 'FAILING', now() - interval '50 hours'), ('STATE', 'PAYMENTS', 'FAILING', 'OK', now() - interval '49 hours')`);
+    await q(`insert into public.nx_capacity_events (kind, subject, detail, occurred_at) values ('START', 'MEMORY', '{"reason": "RESTART", "percent": 97}', now() - interval '30 hours'), ('START', 'MEMORY', '{"reason": "DEPLOY"}', now() - interval '20 hours')`);
+    // Measurements every 5 minutes with a gap of 40 minutes, and another of 60 while measuring was switched off.
+    await q(`insert into public.nx_capacity_samples (metric, instance, used, max_value, sampled_at)
+      select 'MEMORY', 'machine-a', 380, 512, now() - make_interval(mins => m) from generate_series(0, 600, 5) m where not (m > 100 and m < 140) and not (m > 300 and m < 360)`);
+    await q(`insert into public.system_setting_values values ('platform.capacity', '{"enabled": false}', now() - interval '355 minutes', now() - interval '305 minutes'), ('platform.capacity', '{"enabled": true}', now() - interval '305 minutes', null)`);
+    const c = create();
+    await c.check();
+    await c.check();
+    expect(weekly).toHaveLength(1);
+    const w = weekly[0];
+    expect(w.id).toBe('00000000-0000-4000-8000-000000000001');
+    expect(w.key).toMatch(/^capacity:week:\d{4}-\d{2}-\d{2}:00000000-/);
+    expect(w.title).toBe('Resumen semanal: 1 por vigilar, 3 fallos o cortes');
+    expect(w.sections.map((x: any) => x.heading)).toEqual(['Para vigilar', 'Fallos de la semana', 'El servidor se reinició solo', 'Cortes']);
+    expect(w.sections[0].rows).toEqual([['Memoria del servidor', '74 %']]);
+    expect(w.sections[1].rows).toEqual([[expect.stringMatching(/^Pagos · /), '1 h']]);
+    expect(w.sections[2].rows).toEqual([[expect.any(String), 'Memoria al 97 %']]);
+    expect(w.sections[3].rows).toEqual([[expect.any(String), 'Hasta 40 min']]);
+    expect(mailed).toEqual([]);
+    // The page's history shows the same outage among the other events, by date.
+    const events: any[] = (await c.report()).events;
+    expect(events.filter((e) => e.kind === 'OUTAGE')).toEqual([expect.objectContaining({ minutes: 40, percent: null })]);
+    expect(events.map((e) => +new Date(e.at))).toEqual(events.map((e) => +new Date(e.at)).sort((a, b) => b - a));
+  });
+
+  it('the weekly summary also goes out when all is well, waits without e-mails left and can be switched off', async () => {
+    Object.assign(s, weeklyNow());
+    await q(`insert into public.email_deliveries (status, sent_at) select 'SENT', now() from generate_series(1, 100)`);
+    const c = create();
+    await c.check();
+    expect(weekly).toEqual([]);
+    await owner.query('truncate public.email_deliveries, public.nx_capacity_states, public.nx_capacity_events, public.nx_capacity_samples');
+    await c.check();
+    expect(weekly.map((w) => [w.title, w.sections])).toEqual([['Resumen semanal: todo bien', []]]);
+    s.emailWeekly = false;
+    await create().check();
+    expect(weekly).toHaveLength(1);
   });
 
   it('the processor is the average of five minutes', async () => {

@@ -6,6 +6,10 @@
  *   not by the value of the moment.
  * - `confirmations`: checks in a row (one every 5 minutes) before a change of state is recorded and announced.
  * - `historyDays`: days that measurements and events are kept.
+ * - `emailAlerts` (failures and restarts), `emailIncrease` (needs an increase, and the day's e-mails running out),
+ *   `emailRecovered` and `emailWeekly`: which e-mails the administrators get.
+ * - `weeklyDay` (1 = Monday … 7 = Sunday) and `weeklyHour`: when the weekly summary goes out, in the panel's time zone.
+ * - `repeatEmails`: e-mails about the same thing in 24 hours; from there on only the bell warns.
  * - `limits`: what the current plans include (0 = no limit). The server's own limits are read from the server;
  *   serverMemoryMb and serverCpu are used only when it does not say them.
  * - `next`: size and price of the next plan, shown in the advice.
@@ -20,6 +24,12 @@ export interface CapacitySettings {
   historyDays: number;
   bellAlerts: boolean;
   emailAlerts: boolean;
+  emailIncrease: boolean;
+  emailRecovered: boolean;
+  emailWeekly: boolean;
+  weeklyDay: number;
+  weeklyHour: number;
+  repeatEmails: number;
   limits: { serverMemoryMb: number; serverCpu: number; databaseGb: number; storageGb: number; emailsPerDay: number; emailsPerMonth: number };
   next: { serverMemoryMb: number; serverMonthlyUsd: number; emailsPerMonth: number; emailsMonthlyUsd: number };
   growth: { secondServerCpuPercent: number; cacheDatabasePercent: number };
@@ -34,6 +44,12 @@ export const DEFAULT_CAPACITY: CapacitySettings = {
   historyDays: 90,
   bellAlerts: true,
   emailAlerts: true,
+  emailIncrease: true,
+  emailRecovered: true,
+  emailWeekly: true,
+  weeklyDay: 1,
+  weeklyHour: 9,
+  repeatEmails: 3,
   limits: { serverMemoryMb: 512, serverCpu: 0.5, databaseGb: 8, storageGb: 100, emailsPerDay: 100, emailsPerMonth: 3000 },
   next: { serverMemoryMb: 2048, serverMonthlyUsd: 25, emailsPerMonth: 50_000, emailsMonthlyUsd: 20 },
   growth: { secondServerCpuPercent: 60, cacheDatabasePercent: 60 },
@@ -48,6 +64,9 @@ export const CAPACITY_RULES: Record<string, Rule> = {
   peakDays: { label: 'Días que se miran hacia atrás', min: 1, max: 30 },
   confirmations: { label: 'Comprobaciones seguidas antes de avisar', min: 1, max: 12 },
   historyDays: { label: 'Días que se guarda el historial', min: 30, max: 730 },
+  weeklyDay: { label: 'Día del resumen semanal', min: 1, max: 7 },
+  weeklyHour: { label: 'Hora del resumen semanal', min: 0, max: 23 },
+  repeatEmails: { label: 'Correos por el mismo aviso en un día', min: 1, max: 50 },
   'limits.serverMemoryMb': { label: 'Memoria del servidor', min: 128, max: 1_048_576 },
   'limits.serverCpu': { label: 'Procesador', min: 0.1, max: 256, decimals: true },
   'limits.databaseGb': { label: 'Espacio de la base de datos', min: 0, max: 100_000, decimals: true },
@@ -61,6 +80,8 @@ export const CAPACITY_RULES: Record<string, Rule> = {
   'growth.secondServerCpuPercent': { label: 'Segundo servidor con el procesador desde', min: 10, max: 100 },
   'growth.cacheDatabasePercent': { label: 'Redis con la base de datos desde', min: 10, max: 100 },
 };
+
+const SWITCHES = ['enabled', 'bellAlerts', 'emailAlerts', 'emailIncrease', 'emailRecovered', 'emailWeekly'] as const;
 
 const at = (o: any, path: string) => path.split('.').reduce((v, k) => v?.[k], o);
 const valid = (v: unknown, r: Rule): boolean => {
@@ -76,9 +97,7 @@ export function normalizeCapacity(v: unknown): CapacitySettings {
   const out: any = {
     ...d,
     limits: { ...d.limits }, next: { ...d.next }, growth: { ...d.growth },
-    enabled: o.enabled === undefined ? d.enabled : o.enabled === true,
-    bellAlerts: o.bellAlerts === undefined ? d.bellAlerts : o.bellAlerts === true,
-    emailAlerts: o.emailAlerts === undefined ? d.emailAlerts : o.emailAlerts === true,
+    ...Object.fromEntries(SWITCHES.map((k) => [k, o[k] === undefined ? d[k] : o[k] === true])),
   };
   for (const [path, rule] of Object.entries(CAPACITY_RULES)) {
     const x = at(o, path);

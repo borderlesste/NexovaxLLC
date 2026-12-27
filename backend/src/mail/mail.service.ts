@@ -6,6 +6,7 @@ import { DbService } from '../db/db.service';
 import { categoryForTemplate, NoticeInput, NotificationsService } from '../notifications/notifications.service';
 import { orderRef, paymentRef, payoutRef, refundRef, returnRef, ticketRef } from '../common/refs';
 import { HT_COUNTRIES } from '../common/ht-intl';
+import type { Five, LocalizedNotice, WeeklySummary } from '../capacity/capacity-notices';
 import { esc, intlLocale, mailDate, mailRuntime, webUrl, ItemLine, itemsTable, itemsText, layout, Locale, money, p, Rendered, rows } from './mail.templates';
 import { orderFxSnapshot } from '../fx/fx-snapshot';
 import { DEFAULT_SECURITY_CONTROLS } from '../common/security-controls';
@@ -1810,16 +1811,34 @@ export class MailService {
     });
   }
 
-  /** Admin: a part of the platform stopped working or the server restarted by itself (Admin → Capacidad). */
-  async capacityAdmin(userId: string, n: Record<Locale, { title: string; body: string }>, dedupeKey: string) {
+  /** Admin: something in Admin → Capacidad failed, came back or needs an increase. `note` is added to the e-mail only. */
+  async capacityAdmin(userId: string, n: LocalizedNotice, dedupeKey: string, note?: Five) {
     const u = await this.userContact(userId);
     if (!u) return;
     const t = tr(u.locale);
-    const { title, body } = n[u.locale] ?? n.es;
+    const { title, body, todo } = n[u.locale] ?? n.es;
+    const what = t('Qué hacer:', 'What to do:', 'Que faire :', 'Sa pou fè:', 'O que fazer:');
+    const extra = note ? t(...note) : '';
     await this.send({
       template: 'PLATFORM_CAPACITY_ADMIN', dedupeKey, to: u.email, userId, entityType: 'PLATFORM', entityId: null,
-      message: layout({ locale: u.locale, subject: title, preheader: body, title, body: p(esc(body)),
-        cta: { label: t('Ver Capacidad', 'Open Capacity', 'Voir Capacité', 'Wè Kapasite', 'Ver Capacidade'), url: `${webUrl()}/admin/capacidad` }, text: body }),
+      message: layout({ locale: u.locale, subject: title, preheader: [body, todo].filter(Boolean).join(' '), title,
+        body: p(esc(body)) + (todo ? p(`<strong>${esc(what)}</strong> ${esc(todo)}`) : '') + (extra ? p(esc(extra)) : ''),
+        cta: { label: t('Ver Capacidad', 'Open Capacity', 'Voir Capacité', 'Wè Kapasite', 'Ver Capacidade'), url: `${webUrl()}/admin/capacidad` }, text: [body, todo && `${what} ${todo}`, extra].filter(Boolean).join('\n\n') }),
+    });
+  }
+
+  /** Admin: weekly summary of Admin → Capacidad. */
+  async capacityWeekly(userId: string, summary: (l: Locale) => WeeklySummary, dedupeKey: string) {
+    const u = await this.userContact(userId);
+    if (!u) return;
+    const t = tr(u.locale);
+    const { title, intro, sections } = summary(u.locale);
+    const html = sections.map((s) => `<p style="margin:18px 0 0;font-weight:700">${esc(s.heading)}</p>${rows(s.rows.map(([k, v]) => [k, esc(v)]))}${s.notes.map((x) => p(esc(x))).join('')}`).join('');
+    const text = [intro, ...sections.map((s) => [s.heading, ...s.rows.map(([k, v]) => `- ${k}${v ? `: ${v}` : ''}`), ...s.notes].join('\n'))].join('\n\n');
+    await this.send({
+      template: 'PLATFORM_CAPACITY_WEEKLY', dedupeKey, to: u.email, userId, entityType: 'PLATFORM', entityId: null,
+      message: layout({ locale: u.locale, subject: title, preheader: intro, title, body: p(esc(intro)) + html,
+        cta: { label: t('Ver Capacidad', 'Open Capacity', 'Voir Capacité', 'Wè Kapasite', 'Ver Capacidade'), url: `${webUrl()}/admin/capacidad` }, text }),
     });
   }
 
