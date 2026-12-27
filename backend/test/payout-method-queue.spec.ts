@@ -7,6 +7,7 @@ jest.mock('../src/common/crypto', () => ({ ...jest.requireActual('../src/common/
 import { AdminController } from '../src/admin/admin.controller';
 import { AdminService } from '../src/admin/admin.service';
 import { MailService } from '../src/mail/mail.service';
+import { NotificationsService } from '../src/notifications/notifications.service';
 import { ReturnsService } from '../src/returns/returns.service';
 import { SellerService } from '../src/seller/seller.service';
 
@@ -65,6 +66,49 @@ describe('notice to the administrators', () => {
     });
     await expect(svc.addPayoutAccount({ id: 'u1' } as any, 's1', { methodCode: 'ZELLE', holderName: 'Ana', email: 'ana@x.test', countryCode: 'US' })).resolves.toEqual({ id: 'new' });
     expect(payoutAccountSubmitted).toHaveBeenCalledWith('new');
+  });
+});
+
+describe('e-mail to the store when its method is reviewed', () => {
+  const review = async (locale: string, approved: boolean, reason = '', account: any = { seller_id: 's1', method_code: 'BANK_ACCOUNT', last4: '6789' }) => {
+    const send = jest.fn(async (_i: any) => 'SENT');
+    const db = { one: async (sql: string) => (sql.includes('seller_payout_accounts') ? account : { email: 'ana@x.test', locale, name: 'Ana', store: 'Clif & Co', owner_user_id: 'u1' }) };
+    const mail = Object.assign(new MailService(db as any, {} as any), { send });
+    await mail.payoutAccountReviewed('acc', approved, reason, 'k');
+    return send.mock.calls[0]?.[0];
+  };
+
+  it('verified: tells the store it can withdraw, with a link to its methods', async () => {
+    const m = await review('es', true);
+    expect(m).toMatchObject({ template: 'PAYOUT_METHOD_VERIFIED', dedupeKey: 'k', to: 'ana@x.test', userId: 'u1', entityId: 'acc' });
+    expect(m.message.subject).toBe('Método de cobro verificado');
+    expect(m.message.text).toContain('Método: cuenta bancaria ****6789\nYa puedes solicitar retiros a este método.');
+    expect(m.message.html).toContain('/vendedor/metodos-cobro');
+  });
+
+  it('rejected: gives the reason, escaped, in the five languages', async () => {
+    const titles = { es: 'Método de cobro rechazado', en: 'Payout method rejected', fr: 'Moyen de versement refusé', ht: 'Metòd peman refize', pt: 'Método de recebimento recusado' };
+    for (const [l, title] of Object.entries(titles)) {
+      const { template, message } = await review(l, false, 'El titular <no> coincide');
+      expect([template, message.subject]).toEqual(['PAYOUT_METHOD_REJECTED', title]);
+      expect(message.html).toContain('El titular &lt;no&gt; coincide');
+    }
+  });
+
+  it('the account and the reason stay out of the subject and the preview', async () => {
+    const { message } = await review('es', false, 'El titular no coincide');
+    expect(message.subject + message.notice.preheader).not.toMatch(/6789|titular/);
+  });
+
+  it('adds no second bell notice to the one of the review', async () => {
+    const notify = jest.fn();
+    const svc: NotificationsService = Object.assign(Object.create(NotificationsService.prototype), { notify });
+    for (const x of ['PAYOUT_METHOD_VERIFIED', 'PAYOUT_METHOD_REJECTED']) await svc.fromEmail('u1', x, 'k', { title: 'x' });
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it('says nothing about a method that no longer exists', async () => {
+    expect(await review('es', true, '', null)).toBeUndefined();
   });
 });
 

@@ -28,11 +28,12 @@ function service(o: { one?: (sql: string) => any; many?: (sql: string) => any[];
   const transition = jest.fn(async (..._args: any[]) => undefined);
   const notify = jest.fn(async (..._args: any[]) => undefined);
   const setSignInBlocked = jest.fn(async (..._args: any[]) => undefined);
+  const payoutAccountReviewed = jest.fn(async (..._args: any[]) => undefined);
   const svc: AdminService = Object.assign(Object.create(AdminService.prototype), {
-    db, sellers: { transition }, notifications: { notify }, supa: { setSignInBlocked }, payoutLog: { log() {}, warn() {} },
+    db, sellers: { transition }, notifications: { notify }, supa: { setSignInBlocked }, mail: { fire: (job: any) => job(), payoutAccountReviewed }, payoutLog: { log() {}, warn() {} },
   });
   const audits = () => calls.filter((c) => c.sql.includes('record_audit_event')).map((c) => ({ actor: c.params[0], action: c.params[1], id: c.params[3], meta: JSON.parse(c.params[4]) }));
-  return { svc, calls, audits, transition, notify, setSignInBlocked };
+  return { svc, calls, audits, transition, notify, setSignInBlocked, payoutAccountReviewed };
 }
 
 describe('A1: suspending and reactivating a product', () => {
@@ -138,6 +139,7 @@ describe('payout method review', () => {
     const bad = service({ one: () => account });
     await expect(bad.svc.verifyPayoutAccount(ADMIN, 'a1', false, ' ')).rejects.toMatchObject({ code: 'REASON_REQUIRED' });
     expect(bad.calls).toHaveLength(0);
+    expect(bad.payoutAccountReviewed).not.toHaveBeenCalled();
     const { svc, notify, audits } = service({ one: () => account });
     await svc.verifyPayoutAccount(ADMIN, 'a1', false, 'El titular no coincide.');
     const msg = notify.mock.calls[0][1];
@@ -148,16 +150,19 @@ describe('payout method review', () => {
   });
 
   it('a retry tells the store nothing new, but a rejection with another reason does reach it', async () => {
-    const { svc, notify } = service({ one: () => account });
+    const { svc, notify, payoutAccountReviewed } = service({ one: () => account });
     for (const reason of ['El titular no coincide.', 'El titular no coincide', 'Falta el número de ruta']) await svc.verifyPayoutAccount(ADMIN, 'a1', false, reason);
     const keys = notify.mock.calls.map((c) => c[1].dedupeKey);
     expect(keys[0]).toBe(keys[1]);
     expect(keys[2]).not.toBe(keys[0]);
+    // The e-mail goes with the bell notice, under the same key.
+    expect(payoutAccountReviewed.mock.calls).toEqual(['El titular no coincide', 'El titular no coincide', 'Falta el número de ruta'].map((r, i) => ['a1', false, r, keys[i]]));
   });
 
   it('verifying needs no reason and is audited too', async () => {
-    const { svc, audits } = service({ one: () => account });
+    const { svc, audits, payoutAccountReviewed } = service({ one: () => account });
     await svc.verifyPayoutAccount(ADMIN, 'a1', true);
+    expect(payoutAccountReviewed).toHaveBeenCalledWith('a1', true, '', 'payout-account-a1-ok');
     expect(audits()[0]).toMatchObject({ action: 'PAYOUT.ACCOUNT.VERIFIED', actor: 'admin-1' });
     expect(validateSync(plainToInstance(VerifyPayoutAccountDto, { approve: true }))).toHaveLength(0);
   });

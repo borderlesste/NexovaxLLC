@@ -32,8 +32,8 @@ const TEMPLATE_CATEGORY: [RegExp, NotificationCategory][] = [
   [/^(SELLER_APPROVE|SELLER_REJECT|SELLER_SUSPEND|SELLER_REACTIVATE|SELLER_APPLICATION_RECEIVED|PRODUCT_)/, 'STORE'],
   [/^MESSAGE_/, 'MESSAGES'],
 ];
-/** Security mail that never becomes a bell notice (links must stay in the inbox only). */
-const NO_IN_APP = new Set(['EMAIL_VERIFICATION', 'PASSWORD_RECOVERY', 'PAYMENT_INCIDENT_ADMIN', 'PLATFORM_CAPACITY_ADMIN', 'PLATFORM_CAPACITY_WEEKLY']);
+/** Mail that never becomes a bell notice: security links stay in the inbox, and the rest write their own notice. */
+const NO_IN_APP = new Set(['EMAIL_VERIFICATION', 'PASSWORD_RECOVERY', 'PAYMENT_INCIDENT_ADMIN', 'PLATFORM_CAPACITY_ADMIN', 'PLATFORM_CAPACITY_WEEKLY', 'PAYOUT_METHOD_VERIFIED', 'PAYOUT_METHOD_REJECTED']);
 
 const LOCALES = ['es', 'en', 'fr', 'ht', 'pt'] as const;
 type Lang = (typeof LOCALES)[number];

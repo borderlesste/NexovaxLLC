@@ -618,10 +618,11 @@ export class AdminService {
       actorId: admin.id, action: approve ? 'PAYOUT.ACCOUNT.VERIFIED' : 'PAYOUT.ACCOUNT.REJECTED', entityType: 'seller_payout_account', entityId: accountId,
       meta: { sellerId: a.seller_id, reason: why || null },
     });
+    const dedupeKey = `payout-account-${accountId}-${approve ? 'ok' : `ko-${createHash('sha256').update(shown).digest('hex').slice(0, 16)}`}`;
     await this.notifications.notify(a.owner_user_id, {
       category: 'PAYMENTS', eventType: approve ? 'PAYOUT_ACCOUNT_VERIFIED' : 'PAYOUT_ACCOUNT_REJECTED', entityType: 'SELLER_PAYOUT_ACCOUNT', entityId: accountId,
       url: '/vendedor/metodos-cobro', // A retry sends nothing new; another rejection with a different reason does reach the store.
-      dedupeKey: `payout-account-${accountId}-${approve ? 'ok' : `ko-${createHash('sha256').update(shown).digest('hex').slice(0, 16)}`}`,
+      dedupeKey,
       title: approve ? `Método de cobro verificado: ${a.display_label}` : `Método de cobro rechazado: ${a.display_label}`,
       body: approve ? 'Ya puedes solicitar retiros a este método.' : `Motivo: ${shown}. Revisa los datos y agrega el método de nuevo.`,
       localized: {
@@ -631,6 +632,7 @@ export class AdminService {
         pt: { title: approve ? `Método de recebimento verificado: ${a.display_label}` : `Método de recebimento recusado: ${a.display_label}`, body: approve ? 'Você já pode solicitar saques para este método.' : `Motivo: ${shown}. Confira os dados e adicione o método novamente.` },
       },
     });
+    this.mail.fire(() => this.mail.payoutAccountReviewed(accountId, approve, shown, dedupeKey));
     return { ok: true };
   }
 
