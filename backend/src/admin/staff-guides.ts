@@ -211,7 +211,7 @@ export const GUIDES: Guide[] = [
         steps: [
           ...MOD_SELLERS.steps!,
           '"Nuevo vendedor" crea la cuenta del propietario y la tienda ya aprobada. Si el usuario no tenía cuenta, se genera una contraseña temporal: compártela de forma segura.',
-          'En el detalle de la tienda, en "Métodos de cobro", verifica o rechaza cada cuenta bancaria. Sin un método verificado la tienda no puede retirar dinero.',
+          'Cuando una tienda agrega un método de cobro recibes un aviso en la campana y por correo. En Métodos de cobro están todos los que esperan: pulsa "Ver datos", comprueba el titular y verifica o rechaza. Sin un método verificado la tienda no puede retirar dinero.',
           'El detalle también muestra ventas de 12 meses, saldo disponible y pendiente, comisión generada e historial de estado.',
         ],
         tips: undefined,

@@ -38,6 +38,13 @@ const RESEND_URL = 'https://api.resend.com/emails';
 /** User language; users who never chose one get the marketplace default language. */
 const loc = (v: unknown): Locale => (v === 'es' || v === 'en' || v === 'fr' || v === 'ht' || v === 'pt' ? v : mailRuntime.locale);
 /** Picks the Spanish or English variant. */
+/** Kinds of payout method whose name is translated (es, en, fr, ht, pt); the rest are brands. */
+const PAYOUT_METHOD_NAMES: Record<string, [string, string, string, string, string]> = {
+  BANK_ACCOUNT: ['cuenta bancaria', 'bank account', 'compte bancaire', 'kont labank', 'conta bancária'],
+  DIGITAL_WALLET: ['billetera digital', 'digital wallet', 'portefeuille numérique', 'bous dijital', 'carteira digital'],
+  ...Object.fromEntries(Object.entries({ PAYPAL: 'PayPal', WISE: 'Wise', PAYONEER: 'Payoneer', ZELLE: 'Zelle', SKRILL: 'Skrill', MONCASH: 'MonCash', NATCASH: 'NatCash' })
+    .map(([k, v]) => [k, [v, v, v, v, v]])),
+};
 /** Sent even with "Notificaciones por email" off: account access, bank details to pay, account deletion, the code to collect a package. */
 const ESSENTIAL = /^(EMAIL_VERIFICATION|PASSWORD_RECOVERY|BANK_TRANSFER_PENDING|BANK_TRANSFER_EXPIRED|ACCOUNT_DELET|SELLER_TEAM_INVITATION|SUPPORT_GUEST_REQUEST|ORDER_HUB_)/;
 /** Sender shows the marketplace name from Configuración, keeping the verified address. */
@@ -1809,6 +1816,43 @@ export class MailService {
       message: layout({ locale: u.locale, subject: n.title, preheader: n.body, title: n.title, body: p(esc(n.body)),
         cta: { label: t('Ver incidencias de pago', 'View payment incidents', 'Voir les incidents de paiement', 'Wè ensidan peman yo', 'Ver ocorrências de pagamento'), url: `${webUrl()}/admin/incidencias-pago` }, text: n.body }),
     });
+  }
+
+  /**
+   * Admin: a store saved a payout method and it waits for verification (bell and e-mail to every administrator).
+   * Only the store and the kind of method are written: the account itself is seen in the panel.
+   */
+  async payoutAccountSubmitted(accountId: string) {
+    const a = await this.db.one<{ seller_id: string; method_code: string; store: string }>(
+      `select pa.seller_id, pa.method_code, coalesce(ssp.display_name, s.slug) as store
+         from public.seller_payout_accounts pa join public.sellers s on s.id = pa.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+        where pa.id = $1 and pa.status <> 'DISABLED' and pa.verification_status = 'PENDING'`,
+      [accountId],
+    );
+    if (!a) return;
+    const admins = await this.db.many<{ id: string }>(
+      `select distinct u.id from public.users u join public.user_roles ur on ur.user_id = u.id and ur.revoked_at is null and (ur.expires_at is null or ur.expires_at > now())
+         join public.roles r on r.id = ur.role_id where r.code in ('ADMIN','SUPER_ADMIN') and u.status = 'ACTIVE'`,
+    );
+    for (const { id } of admins) {
+      const u = await this.userContact(id);
+      if (!u) continue;
+      const t = tr(u.locale);
+      const m = PAYOUT_METHOD_NAMES[a.method_code] ?? [a.method_code, a.method_code, a.method_code, a.method_code, a.method_code];
+      const title = t('Método de cobro por verificar', 'Payout method to verify', 'Moyen de versement à vérifier', 'Metòd peman pou verifye', 'Método de recebimento para verificar');
+      const line = t(
+        `${a.store} agregó un método de cobro (${m[0]}). No podrá retirar dinero a él hasta que lo verifiques.`,
+        `${a.store} added a payout method (${m[1]}). It can’t withdraw money to it until you verify it.`,
+        `${a.store} a ajouté un moyen de versement (${m[2]}). La boutique ne pourra pas y retirer d’argent tant que vous ne l’aurez pas vérifié.`,
+        `${a.store} ajoute yon metòd peman (${m[3]}). Li p ap ka retire lajan sou li toutotan ou pa verifye l.`,
+        `${a.store} adicionou um método de recebimento (${m[4]}). Não poderá sacar dinheiro para ele até que você o verifique.`,
+      );
+      await this.send({
+        template: 'PAYOUT_METHOD_PENDING_ADMIN', dedupeKey: `payout-method:${accountId}:${id}`, to: u.email, userId: id, entityType: 'SELLER_PAYOUT_ACCOUNT', entityId: accountId,
+        message: layout({ locale: u.locale, subject: `${title}: ${a.store}`, preheader: line, title, body: p(esc(line)),
+          cta: { label: t('Revisar método', 'Review method', 'Vérifier le moyen', 'Revize metòd la', 'Revisar método'), url: `${webUrl()}/admin/metodos-cobro` }, text: line }),
+      }).catch((e) => this.logger.warn(`payout method notice: ${e?.message ?? e}`));
+    }
   }
 
   /** Admin: something in Admin → Capacidad failed, came back or needs an increase. `note` is added to the e-mail only. */

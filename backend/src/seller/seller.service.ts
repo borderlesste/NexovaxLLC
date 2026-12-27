@@ -1748,6 +1748,8 @@ export class SellerService {
       );
       return r!.id;
     });
+    // No withdrawal can be made until an administrator verifies it, so they hear about it at once.
+    this.mail.fire(() => this.mail.payoutAccountSubmitted(id));
     return { id };
   }
 

@@ -14,6 +14,7 @@ const RULES = {
   'categories.edit': [],
   sellers: ['MODERATOR'],
   'sellers.create': [],
+  /** Admin → Métodos de cobro: verify or reject the stores' payout methods. Administrators only. */
   'payoutAccounts.verify': [],
   /** «Identidad verificada» documents and decisions: administrators only. */
   identity: [],
@@ -89,6 +90,7 @@ export const SECTIONS: { href: string; label: string; perm: Permission; pages?: 
   { href: '/admin/incidencias-pago', label: 'Disputas y reembolsos', perm: 'paymentIncidents' },
   { href: '/admin/pagos-moncash', label: 'Pagos de MonCash', perm: 'paymentIncidents' },
   { href: '/admin/comisiones', label: 'Comisiones y payouts', perm: 'commissions' },
+  { href: '/admin/metodos-cobro', label: 'Métodos de cobro', perm: 'payoutAccounts.verify' },
   { href: '/admin/solicitudes', label: 'Solicitudes de retiro', perm: 'payoutRequests' },
   { href: '/admin/pagados', label: 'Pagados', perm: 'paidHistory' },
   { href: '/admin/referencias-bancarias', label: 'Referencias bancarias', perm: 'bankReferences' },

@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, BadgeCheck, Check, Coins, Layers, LayoutGrid, Lock, Package, RotateCcw, Settings, Shield, ShoppingCart, Users, UserCog, DollarSign, X, Scale, FileText, Search, Megaphone, Wallet, Landmark, CircleCheckBig, FileStack, Smartphone, Warehouse, Gauge } from 'lucide-react';
+import { AlertTriangle, BadgeCheck, Check, Coins, CreditCard, Layers, LayoutGrid, Lock, Package, RotateCcw, Settings, Shield, ShoppingCart, Users, UserCog, DollarSign, X, Scale, FileText, Search, Megaphone, Wallet, Landmark, CircleCheckBig, FileStack, Smartphone, Warehouse, Gauge } from 'lucide-react';
 import { hubsOverviewQuery } from '@/components/hubs/hub-admin-section';
 import { DashboardShell } from '@/components/layout/dashboard-shell';
 import { PageLoader, Empty } from '@/components/ui/misc';
@@ -17,7 +17,7 @@ import { ROLE_SCOPE, SECTIONS, roleList, sectionFor } from '@/lib/permissions';
 const ICONS: Record<string, any> = {
   '/admin/dashboard': LayoutGrid, '/admin/productos': Package, '/admin/pedidos': ShoppingCart, '/admin/categorias': Layers,
   '/admin/identidad': BadgeCheck, '/admin/vendedores': Users, '/admin/hubs': Warehouse, '/admin/moderacion': Shield, '/admin/reportes': AlertTriangle, '/admin/devoluciones': RotateCcw,
-  '/admin/finanzas': DollarSign, '/admin/incidencias-pago': Scale, '/admin/pagos-moncash': Smartphone, '/admin/comisiones': Coins, '/admin/solicitudes': Wallet, '/admin/pagados': CircleCheckBig, '/admin/referencias-bancarias': Landmark, '/admin/pagos-lote': FileStack, '/admin/usuarios': UserCog, '/admin/busquedas': Search, '/admin/captacion': Megaphone, '/admin/capacidad': Gauge, '/admin/configuracion': Settings, '/admin/politicas': FileText,
+  '/admin/finanzas': DollarSign, '/admin/incidencias-pago': Scale, '/admin/pagos-moncash': Smartphone, '/admin/comisiones': Coins, '/admin/metodos-cobro': CreditCard, '/admin/solicitudes': Wallet, '/admin/pagados': CircleCheckBig, '/admin/referencias-bancarias': Landmark, '/admin/pagos-lote': FileStack, '/admin/usuarios': UserCog, '/admin/busquedas': Search, '/admin/captacion': Megaphone, '/admin/capacidad': Gauge, '/admin/configuracion': Settings, '/admin/politicas': FileText,
 };
 
 /** Shown while the API asks for the second factor: says why and opens the code / set-up dialog. */
@@ -105,7 +105,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     '/admin/finanzas': a?.transfers_pending || null,
     '/admin/incidencias-pago': incidents.data?.open || null,
     '/admin/pagos-moncash': moncash.data?.toReturn || null,
-    '/admin/comisiones': (a?.payout_accounts_pending ?? 0) + (a?.affiliates_payable ?? 0) || null,
+    '/admin/comisiones': a?.affiliates_payable || null,
+    '/admin/metodos-cobro': a?.payout_accounts_pending || null,
     '/admin/solicitudes': (a?.payouts_pending ?? 0) + (a?.payouts_unpaid ?? 0) || null,
     '/admin/usuarios': deletions.data?.length || null,
     '/admin/capacidad': capacity.data?.count || null,

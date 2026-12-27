@@ -77,6 +77,10 @@ const PAYOUT_STAGES = {
 };
 type PayoutStage = keyof typeof PAYOUT_STAGES;
 
+/** Tabs of Admin → Métodos de cobro and the verification status behind each one (null = any). */
+const PAYOUT_ACCOUNT_STAGES = { pending: 'PENDING', verified: 'VERIFIED', rejected: 'FAILED', all: null } as const;
+type PayoutAccountStage = keyof typeof PAYOUT_ACCOUNT_STAGES;
+
 const pct = (a: string | number, b: string | number) => (Number(b) > 0 ? Math.round(((Number(a) - Number(b)) / Number(b)) * 1000) / 10 : null);
 
 /** Products shown in the home page's featured section. */
@@ -537,6 +541,53 @@ export class AdminService {
     const r = await this.sellers.onboard(owner, input);
     await this.sellerAction(admin, r.sellerId, 'APPROVE');
     return { sellerId: r.sellerId, ownerEmail: input.ownerEmail, temporaryPassword: tempPassword ?? null };
+  }
+
+  /** Admin → Métodos de cobro: the payout methods of every store, with how many are waiting. No account numbers here. */
+  async payoutAccountsQueue(q: { status?: string; q?: string }) {
+    const status: PayoutAccountStage = q.status && Object.hasOwn(PAYOUT_ACCOUNT_STAGES, q.status) ? (q.status as PayoutAccountStage) : 'pending';
+    const search = q.q?.trim() ? `%${q.q.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
+    const [counts, rows] = await Promise.all([
+      this.db.many<{ status: string; n: number }>(
+        `select verification_status as status, count(*)::int as n from public.seller_payout_accounts where status <> 'DISABLED' group by 1`,
+      ),
+      // The one waiting longest goes first; the ones already reviewed, newest first.
+      this.db.many(
+        `select pa.id, pa.seller_id as "sellerId", coalesce(ssp.display_name, s.slug) as seller, pa.method_code as "methodCode", pa.display_label as label,
+                pa.display_last4 as last4, pa.country_code as "countryCode", pa.verification_status as "verificationStatus", pa.metadata->>'holder_name' as holder,
+                pa.metadata->>'currency' as currency, pa.created_at as "createdAt", pa.verified_at as "verifiedAt"
+           from public.seller_payout_accounts pa join public.sellers s on s.id = pa.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+          where pa.status <> 'DISABLED' and ($1::text is null or pa.verification_status = $1)
+            and ($2::text is null or coalesce(ssp.display_name, s.slug) ilike $2 or pa.metadata->>'holder_name' ilike $2 or pa.display_label ilike $2)
+          order by case when pa.verification_status = 'PENDING' then 0 else 1 end,
+                   case when pa.verification_status = 'PENDING' then pa.created_at end, pa.created_at desc
+          limit 300`,
+        [PAYOUT_ACCOUNT_STAGES[status], search],
+      ),
+    ]);
+    // Who decided and why comes from the audit trail; the list works without it.
+    const reviewed = rows.filter((r: any) => r.verificationStatus !== 'PENDING').map((r: any) => r.id);
+    const decisions = new Map<string, any>();
+    if (reviewed.length)
+      for (const d of await this.db
+        .many(
+          `select distinct on (e.entity_id) e.entity_id, e.occurred_at, e.metadata->>'reason' as reason, up.display_name as reviewer
+             from public.audit_events e left join public.user_profiles up on up.user_id = e.actor_user_id
+            where e.entity_type = 'seller_payout_account' and e.entity_id = any($1::uuid[]) and e.action_code in ('PAYOUT.ACCOUNT.VERIFIED','PAYOUT.ACCOUNT.REJECTED')
+            order by e.entity_id, e.occurred_at desc`,
+          [reviewed],
+        )
+        .catch((e: any) => (this.payoutLog.warn(`payout account decisions: ${e?.message ?? e}`), [])))
+        decisions.set(d.entity_id, d);
+    const n = (s: string) => counts.find((c) => c.status === s)?.n ?? 0;
+    return {
+      status,
+      counts: { pending: n('PENDING'), verified: n('VERIFIED'), rejected: n('FAILED') },
+      items: rows.map((r: any) => {
+        const d = decisions.get(r.id);
+        return { ...r, reviewedAt: d?.occurred_at ?? r.verifiedAt ?? null, reviewer: d?.reviewer ?? null, reason: r.verificationStatus === 'FAILED' ? d?.reason ?? null : null };
+      }),
+    };
   }
 
   async verifyPayoutAccount(admin: RequestUser, accountId: string, approve: boolean, reason?: string) {

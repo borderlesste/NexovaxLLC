@@ -339,6 +339,13 @@ export class AdminController {
     return this.admin.createSeller(user, dto);
   }
 
+  /** Admin → Métodos de cobro: payout methods of every store (pending, verified, rejected, all) with the count of each. */
+  @Roles('ADMIN')
+  @Get('payout-accounts')
+  payoutAccountsQueue(@Query('status') status?: string, @Query('q') q?: string) {
+    return this.admin.payoutAccountsQueue({ status, q: q?.slice(0, 80) });
+  }
+
   @Roles('ADMIN')
   @Get('payout-accounts/:id/details')
   payoutAccountDetails(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {

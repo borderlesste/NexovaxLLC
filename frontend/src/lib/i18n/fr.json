@@ -6362,5 +6362,16 @@
   "Correos por el mismo aviso en un día": "E-mails pour la même alerte en un jour",
   "Después, solo la campana.": "Ensuite, seulement la cloche.",
   "Corte: el servidor o la base de datos no respondieron": "Coupure : le serveur ou la base de données ne répondait pas",
-  "Hasta {a}": "Jusqu’à {a}"
+  "Hasta {a}": "Jusqu’à {a}",
+  "Por verificar": "À vérifier",
+  "Verificados": "Vérifiés",
+  "Agregado el {d}": "Ajouté le {d}",
+  "Rechazado el {d}": "Refusé le {d}",
+  "Verificado el {d}": "Vérifié le {d}",
+  "Cuentas donde las tiendas reciben su dinero. Abre los datos, comprueba el titular y verifica o rechaza: sin un método verificado la tienda no puede pedir retiros.": "Comptes sur lesquels les boutiques reçoivent leur argent. Ouvrez les données, contrôlez le titulaire, puis vérifiez ou refusez : sans moyen vérifié, la boutique ne peut pas demander de versement.",
+  "Buscar por tienda, titular o nombre de la cuenta...": "Rechercher par boutique, titulaire ou nom du compte...",
+  "Ningún método de cobro coincide con la búsqueda": "Aucun moyen de versement ne correspond à la recherche",
+  "No hay métodos de cobro por verificar": "Aucun moyen de versement à vérifier",
+  "No hay métodos de cobro": "Aucun moyen de versement",
+  "{a} métodos de cobro por verificar.": "{a} moyens de versement à vérifier."
 }

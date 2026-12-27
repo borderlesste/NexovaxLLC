@@ -6362,5 +6362,16 @@
   "Correos por el mismo aviso en un día": "Imèl pou menm avètisman an nan yon jou",
   "Después, solo la campana.": "Apre sa, se klòch la sèlman.",
   "Corte: el servidor o la base de datos no respondieron": "Koupi: sèvè a oswa baz done a pa t reponn",
-  "Hasta {a}": "Jiska {a}"
+  "Hasta {a}": "Jiska {a}",
+  "Por verificar": "Pou verifye",
+  "Verificados": "Verifye",
+  "Agregado el {d}": "Ajoute {d}",
+  "Rechazado el {d}": "Refize {d}",
+  "Verificado el {d}": "Verifye {d}",
+  "Cuentas donde las tiendas reciben su dinero. Abre los datos, comprueba el titular y verifica o rechaza: sin un método verificado la tienda no puede pedir retiros.": "Kont kote boutik yo resevwa lajan yo. Louvri done yo, tcheke titilè a, epi verifye oswa refize: san yon metòd verifye boutik la pa ka mande retrè.",
+  "Buscar por tienda, titular o nombre de la cuenta...": "Chèche pa boutik, titilè oswa non kont lan...",
+  "Ningún método de cobro coincide con la búsqueda": "Okenn metòd peman pa koresponn ak rechèch la",
+  "No hay métodos de cobro por verificar": "Pa gen metòd peman pou verifye",
+  "No hay métodos de cobro": "Pa gen metòd peman",
+  "{a} métodos de cobro por verificar.": "{a} metòd peman pou verifye."
 }
