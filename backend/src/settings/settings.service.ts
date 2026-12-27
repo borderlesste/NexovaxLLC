@@ -15,6 +15,7 @@ import { DEFAULT_PRODUCT_AI, normalizeProductAi, ProductAiSettings } from '../ca
 import { DEFAULT_FX_RATES, FxRateSettings, normalizeFxRates } from '../fx/fx-settings';
 import { DEFAULT_RECEIPT_TAX_ID, normalizeReceiptTaxId, ReceiptTaxIdSettings } from '../orders/receipt-tax-id';
 import { DEFAULT_SELLER_BALANCE, normalizeSellerBalance, SellerBalanceSettings } from '../seller/seller-balance-settings';
+import { DEFAULT_PAYOUT_REJECTION_REASONS, normalizePayoutRejectionReasons, PayoutRejectionReason } from '../admin/payout-rejection-reasons';
 import { AffiliatePayoutSettings, DEFAULT_AFFILIATE_PAYOUTS, normalizeAffiliatePayouts } from '../promotions/affiliate-payout-settings';
 import { DEFAULT_HUB_DELIVERY, HubDeliverySettings, normalizeHubDelivery } from '../hubs/hub-delivery';
 import { DEFAULT_HUB_MONEY, hubLaunchReady, HubMoneySettings, normalizeHubMoney } from '../hubs/hub-money';
@@ -366,6 +367,8 @@ export interface PlatformSettings {
   'finance.payout_batches': PayoutBatchSettings;
   /** Smallest amount paid to an affiliate (Admin → Configuración → Comisiones → Pagos a afiliados). */
   'finance.affiliate_payouts': AffiliatePayoutSettings;
+  /** Causes to choose from when a payout method is rejected (Admin → Configuración → Comisiones → Motivos de rechazo). */
+  'finance.payout_rejection_reasons': PayoutRejectionReason[];
   /** Pickup points: countries open to applications, documents, starting limits, declaration text (Admin → Hubs → Ajustes). */
   'hubs.program': HubProgramSettings;
   'hubs.delivery': HubDeliverySettings;
@@ -451,6 +454,7 @@ const DEFAULTS: PlatformSettings = {
   'finance.commission_invoices': DEFAULT_COMMISSION_INVOICES,
   'finance.payout_batches': DEFAULT_PAYOUT_BATCHES,
   'finance.affiliate_payouts': DEFAULT_AFFILIATE_PAYOUTS,
+  'finance.payout_rejection_reasons': DEFAULT_PAYOUT_REJECTION_REASONS,
   'hubs.program': DEFAULT_HUB_PROGRAM,
   'hubs.delivery': DEFAULT_HUB_DELIVERY,
   'hubs.money': DEFAULT_HUB_MONEY,
@@ -507,6 +511,7 @@ export class SettingsService {
     out['finance.commission_invoices'] = normalizeCommissionInvoices(out['finance.commission_invoices']);
     out['finance.payout_batches'] = normalizePayoutBatches(out['finance.payout_batches']);
     out['finance.affiliate_payouts'] = normalizeAffiliatePayouts(out['finance.affiliate_payouts']);
+    out['finance.payout_rejection_reasons'] = normalizePayoutRejectionReasons(out['finance.payout_rejection_reasons']);
     out['shipping.pickup'] = normalizeStorePickup(out['shipping.pickup']);
     out['shipping.locations'] = normalizeStoreLocations(out['shipping.locations']);
     out['payments.moncash'] = normalizeMoncash(out['payments.moncash']);

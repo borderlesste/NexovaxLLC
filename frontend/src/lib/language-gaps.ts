@@ -33,6 +33,7 @@ export const companyGaps = (c: Texts) => [...suffixed(c, 'supportHours', 'Horari
 export const seoGaps = (s: Texts) => [...suffixed(s, 'title', 'Título de la portada'), ...suffixed(s, 'description', 'Meta descripción')];
 /** Buyers only see the instructions while bank transfer is on. */
 export const bankTransferGaps = (b: Texts) => (b?.enabled ? suffixed(b, 'instructions', 'Instrucciones para el comprador') : []);
+export const rejectionReasonGaps = (reasons: Texts[] | undefined) => (reasons ?? []).flatMap((r, i) => byLocale(r, 'Motivo {n}', { n: i + 1 }));
 export const templateGaps = (templates: { title: string; texts: Texts }[] | undefined) =>
   (templates ?? []).flatMap((x) => byLocale(x.texts, 'Mensaje «{a}»', { a: x.title || '(sin título)' }));
 

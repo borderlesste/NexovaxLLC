@@ -5184,7 +5184,6 @@
 "Estas son las cifras guardadas al cerrar el mes.": "Estes são os valores salvos ao fechar o mês.",
 "Guardadas al cerrar el mes": "Salvos ao fechar o mês",
 "La tienda podrá pedir retiros a esta cuenta. Comprueba antes el titular y los datos.": "A loja poderá pedir saques para esta conta. Confira antes o titular e os dados.",
-"La tienda verá el motivo y tendrá que agregar el método de nuevo.": "A loja verá o motivo e terá que adicionar o método novamente.",
 "Los límites se cambian en Pagos por lote.": "Os limites são alterados em Pagamentos em lote.",
 "Los totales no cuentan las pruebas ni los retiros sin pagar o revertidos.": "Os totais não contam testes nem saques não pagos ou revertidos.",
 "No se comprueba automáticamente: revísalo antes de aprobar.": "Não é verificado automaticamente: revise antes de aprovar.",
@@ -6399,5 +6398,17 @@
   "Formulario {f}": "Formulário {f}",
   "Formulario W-9 o W-8": "Formulário W-9 ou W-8",
   "sin revisar": "não revisado",
-  "El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.": "O titular «{a}» não confere com nenhum nome informado pela loja. Verifique-o somente se você confirmou que a conta é dela."
+  "El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.": "O titular «{a}» não confere com nenhum nome informado pela loja. Verifique-o somente se você confirmou que a conta é dela.",
+  "¿Qué debe corregir la tienda?": "O que a loja precisa corrigir?",
+  "Marca uno o varios motivos. La tienda los verá en su idioma y tendrá que agregar el método de nuevo.": "Marque um ou mais motivos. A loja os verá no idioma dela e terá de adicionar o método novamente.",
+  "Motivos de rechazo de un método de cobro": "Motivos de recusa de um método de recebimento",
+  "Aparecen al rechazar un método y la tienda ve los elegidos en su idioma. Escribe qué está mal y cómo corregirlo.": "Aparecem ao recusar um método e a loja vê os escolhidos no idioma dela. Escreva o que está errado e como corrigir.",
+  "Todos los métodos": "Todos os métodos",
+  "Cuentas bancarias": "Contas bancárias",
+  "Zelle, PayPal y otras billeteras": "Zelle, PayPal e outras carteiras",
+  "Se usa en": "Usado em",
+  "Motivo {n}": "Motivo {n}",
+  "Máximo 20. Un cambio aquí no modifica los rechazos anteriores.": "Máximo de 20. Uma alteração aqui não modifica as recusas anteriores.",
+  "Qué debes corregir": "O que você precisa corrigir",
+  "Después elimina este método y agrégalo de nuevo.": "Depois, exclua este método e adicione-o novamente."
 }

@@ -7,6 +7,7 @@ import { validateSync } from 'class-validator';
 import { PublishPolicyDto } from '../src/account/policies.controller';
 import { PoliciesService } from '../src/account/policies.service';
 import { ProductSuspensionDto, UserStatusDto, VerifyPayoutAccountDto } from '../src/admin/admin.controller';
+import { DEFAULT_PAYOUT_REJECTION_REASONS } from '../src/admin/payout-rejection-reasons';
 import { AdminService } from '../src/admin/admin.service';
 
 const ADMIN: any = { id: 'admin-1', roles: ['ADMIN'] };
@@ -134,35 +135,54 @@ describe('A2: publishing a legal policy', () => {
 
 describe('payout method review', () => {
   const account = { seller_id: 's1', display_label: 'Banco ****1234', owner_user_id: 'u1' };
+  const [holder, name] = DEFAULT_PAYOUT_REJECTION_REASONS;
+  const reviewer = (list = DEFAULT_PAYOUT_REJECTION_REASONS) => {
+    const s = service({ one: () => account });
+    (s.svc as any).settings = { get: async () => list };
+    return s;
+  };
 
-  it('rejecting needs a reason, which reaches the store in its language and the audit trail', async () => {
-    const bad = service({ one: () => account });
-    await expect(bad.svc.verifyPayoutAccount(ADMIN, 'a1', false, ' ')).rejects.toMatchObject({ code: 'REASON_REQUIRED' });
-    expect(bad.calls).toHaveLength(0);
-    expect(bad.payoutAccountReviewed).not.toHaveBeenCalled();
-    const { svc, notify, audits } = service({ one: () => account });
-    await svc.verifyPayoutAccount(ADMIN, 'a1', false, 'El titular no coincide.');
-    const msg = notify.mock.calls[0][1];
-    expect(msg.body).toBe('Motivo: El titular no coincide. Revisa los datos y agrega el método de nuevo.');
-    expect(Object.keys(msg.localized).sort()).toEqual(['en', 'fr', 'ht', 'pt']);
-    for (const l of Object.values<any>(msg.localized)) expect(l.body).toContain('El titular no coincide');
-    expect(audits()).toEqual([{ actor: 'admin-1', action: 'PAYOUT.ACCOUNT.REJECTED', id: 'a1', meta: { sellerId: 's1', reason: 'El titular no coincide.' } }]);
+  it('rejecting needs causes of the list', async () => {
+    for (const ids of [undefined, [], ['OTHER'], [holder.id, 'OTHER']]) {
+      const bad = reviewer();
+      await expect(bad.svc.verifyPayoutAccount(ADMIN, 'a1', false, ids)).rejects.toMatchObject({ code: 'REASON_REQUIRED' });
+      expect(bad.calls).toHaveLength(0);
+      expect(bad.payoutAccountReviewed).not.toHaveBeenCalled();
+    }
+    expect(validateSync(plainToInstance(VerifyPayoutAccountDto, { approve: false, reasonIds: [holder.id] }), { whitelist: true })).toHaveLength(0);
+    expect(validateSync(plainToInstance(VerifyPayoutAccountDto, { approve: false, reasonIds: [1] }))).toHaveLength(1);
   });
 
-  it('a retry tells the store nothing new, but a rejection with another reason does reach it', async () => {
-    const { svc, notify, payoutAccountReviewed } = service({ one: () => account });
-    for (const reason of ['El titular no coincide.', 'El titular no coincide', 'Falta el número de ruta']) await svc.verifyPayoutAccount(ADMIN, 'a1', false, reason);
+  it('the causes reach the store in its language and stay in the audit trail as they were', async () => {
+    const { svc, notify, audits } = reviewer();
+    await svc.verifyPayoutAccount(ADMIN, 'a1', false, [name.id, holder.id]);
+    const msg = notify.mock.calls[0][1];
+    expect(msg.body).toBe(`Corrige esto y agrega el método de nuevo: ${holder.es} ${name.es}`);
+    for (const l of ['en', 'fr', 'ht', 'pt'] as const) expect(msg.localized[l].body).toContain(`${holder[l]} ${name[l]}`);
+    const texts = [holder, name].map(({ es, en, fr, ht, pt }) => ({ es, en, fr, ht, pt }));
+    expect(audits()).toEqual([{ actor: 'admin-1', action: 'PAYOUT.ACCOUNT.REJECTED', id: 'a1', meta: { sellerId: 's1', reason: `${holder.es} ${name.es}`, reasonIds: [holder.id, name.id], reasons: texts } }]);
+  });
+
+  it('a cause without translation reads in English, or else in Spanish', async () => {
+    const { svc, notify } = reviewer([{ id: 'x', kind: 'ALL', es: 'Falta el sello.', en: 'The stamp is missing.', fr: '', ht: '', pt: '' }, { id: 'y', kind: 'ALL', es: 'Falta la firma.', en: '', fr: '', ht: '', pt: '' }]);
+    await svc.verifyPayoutAccount(ADMIN, 'a1', false, ['x', 'y']);
+    expect(notify.mock.calls[0][1].localized.fr.body).toContain('The stamp is missing. Falta la firma.');
+  });
+
+  it('a retry tells the store nothing new, but a rejection with other causes does reach it', async () => {
+    const { svc, notify, payoutAccountReviewed } = reviewer();
+    for (const ids of [[holder.id, name.id], [name.id, holder.id], [name.id]]) await svc.verifyPayoutAccount(ADMIN, 'a1', false, ids);
     const keys = notify.mock.calls.map((c) => c[1].dedupeKey);
     expect(keys[0]).toBe(keys[1]);
     expect(keys[2]).not.toBe(keys[0]);
     // The e-mail goes with the bell notice, under the same key.
-    expect(payoutAccountReviewed.mock.calls).toEqual(['El titular no coincide', 'El titular no coincide', 'Falta el número de ruta'].map((r, i) => ['a1', false, r, keys[i]]));
+    expect(payoutAccountReviewed.mock.calls.map((c) => [c[0], c[1], c[2].length, c[3]])).toEqual([2, 2, 1].map((n, i) => ['a1', false, n, keys[i]]));
   });
 
   it('verifying needs no reason and is audited too', async () => {
     const { svc, audits, payoutAccountReviewed } = service({ one: () => account });
     await svc.verifyPayoutAccount(ADMIN, 'a1', true);
-    expect(payoutAccountReviewed).toHaveBeenCalledWith('a1', true, '', 'payout-account-a1-ok');
+    expect(payoutAccountReviewed).toHaveBeenCalledWith('a1', true, [], 'payout-account-a1-ok');
     expect(audits()[0]).toMatchObject({ action: 'PAYOUT.ACCOUNT.VERIFIED', actor: 'admin-1' });
     expect(validateSync(plainToInstance(VerifyPayoutAccountDto, { approve: true }))).toHaveLength(0);
   });

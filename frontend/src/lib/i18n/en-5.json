@@ -2524,7 +2524,6 @@
 "Estas son las cifras guardadas al cerrar el mes.": "These are the figures saved when the month was closed.",
 "Guardadas al cerrar el mes": "Saved when the month was closed",
 "La tienda podrá pedir retiros a esta cuenta. Comprueba antes el titular y los datos.": "The store will be able to request payouts to this account. Check the holder and the details first.",
-"La tienda verá el motivo y tendrá que agregar el método de nuevo.": "The store will see the reason and will have to add the method again.",
 "Los límites se cambian en Pagos por lote.": "Limits are changed in Batch payouts.",
 "Los totales no cuentan las pruebas ni los retiros sin pagar o revertidos.": "Totals leave out tests and payouts that were not paid or were reversed.",
 "No se comprueba automáticamente: revísalo antes de aprobar.": "Not checked automatically: review it before approving.",
@@ -3739,5 +3738,17 @@
   "Formulario {f}": "{f} form",
   "Formulario W-9 o W-8": "W-9 or W-8 form",
   "sin revisar": "not reviewed",
-  "El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.": "The holder “{a}” does not match any name the store gave. Verify it only if you have checked that the account is theirs."
+  "El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.": "The holder “{a}” does not match any name the store gave. Verify it only if you have checked that the account is theirs.",
+  "¿Qué debe corregir la tienda?": "What does the store need to fix?",
+  "Marca uno o varios motivos. La tienda los verá en su idioma y tendrá que agregar el método de nuevo.": "Tick one or more reasons. The store will see them in its language and will have to add the method again.",
+  "Motivos de rechazo de un método de cobro": "Reasons to reject a payout method",
+  "Aparecen al rechazar un método y la tienda ve los elegidos en su idioma. Escribe qué está mal y cómo corregirlo.": "They appear when a method is rejected, and the store sees the chosen ones in its language. Say what is wrong and how to fix it.",
+  "Todos los métodos": "All methods",
+  "Cuentas bancarias": "Bank accounts",
+  "Zelle, PayPal y otras billeteras": "Zelle, PayPal and other wallets",
+  "Se usa en": "Used for",
+  "Motivo {n}": "Reason {n}",
+  "Máximo 20. Un cambio aquí no modifica los rechazos anteriores.": "Maximum 20. A change here does not alter earlier rejections.",
+  "Qué debes corregir": "What you need to fix",
+  "Después elimina este método y agrégalo de nuevo.": "Then delete this method and add it again."
 }

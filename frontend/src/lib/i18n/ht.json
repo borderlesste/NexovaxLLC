@@ -5185,7 +5185,6 @@
 "Estas son las cifras guardadas al cerrar el mes.": "Se chif ki te anrejistre lè mwa a te fèmen.",
 "Guardadas al cerrar el mes": "Anrejistre lè mwa a te fèmen",
 "La tienda podrá pedir retiros a esta cuenta. Comprueba antes el titular y los datos.": "Boutik la ap ka mande retrè sou kont sa a. Tcheke mèt kont lan ak enfòmasyon yo anvan.",
-"La tienda verá el motivo y tendrá que agregar el método de nuevo.": "Boutik la ap wè rezon an epi l ap oblije ajoute metòd la ankò.",
 "Los límites se cambian en Pagos por lote.": "Ou chanje limit yo nan Peman an gwoup.",
 "Los totales no cuentan las pruebas ni los retiros sin pagar o revertidos.": "Total yo pa konte tès yo ni retrè ki pa peye oswa ki ranvèse.",
 "No se comprueba automáticamente: revísalo antes de aprobar.": "Sa pa verifye otomatikman: revize l anvan ou apwouve.",
@@ -6400,5 +6399,17 @@
   "Formulario {f}": "Fòm {f}",
   "Formulario W-9 o W-8": "Fòm W-9 oswa W-8",
   "sin revisar": "poko revize",
-  "El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.": "Titilè «{a}» pa koresponn ak okenn non boutik la bay. Verifye l sèlman si ou konfime kont lan se pou li."
+  "El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.": "Titilè «{a}» pa koresponn ak okenn non boutik la bay. Verifye l sèlman si ou konfime kont lan se pou li.",
+  "¿Qué debe corregir la tienda?": "Kisa boutik la dwe korije?",
+  "Marca uno o varios motivos. La tienda los verá en su idioma y tendrá que agregar el método de nuevo.": "Tcheke youn oswa plizyè rezon. Boutik la ap wè yo nan lang li epi l ap oblije ajoute metòd la ankò.",
+  "Motivos de rechazo de un método de cobro": "Rezon pou refize yon metòd peman",
+  "Aparecen al rechazar un método y la tienda ve los elegidos en su idioma. Escribe qué está mal y cómo corregirlo.": "Yo parèt lè w ap refize yon metòd, epi boutik la wè sa ou chwazi yo nan lang li. Ekri sa ki pa bon ak kijan pou korije l.",
+  "Todos los métodos": "Tout metòd yo",
+  "Cuentas bancarias": "Kont bank",
+  "Zelle, PayPal y otras billeteras": "Zelle, PayPal ak lòt bous",
+  "Se usa en": "Sèvi pou",
+  "Motivo {n}": "Rezon {n}",
+  "Máximo 20. Un cambio aquí no modifica los rechazos anteriores.": "Maksimòm 20. Yon chanjman isit la pa modifye refi anvan yo.",
+  "Qué debes corregir": "Sa ou dwe korije",
+  "Después elimina este método y agrégalo de nuevo.": "Apre sa, efase metòd sa a epi ajoute l ankò."
 }

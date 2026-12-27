@@ -13,6 +13,7 @@ import { DEFAULT_SECURITY_CONTROLS } from '../common/security-controls';
 import { boxCodeText, HUB_CARRIER, HUB_TIMEZONE, HubSnapshot } from '../hubs/hub-delivery';
 import { STORE_PICKUP } from '../shipping/store-pickup';
 import { SettingsService } from '../settings/settings.service';
+import { rejectionText, type RejectionText } from '../admin/payout-rejection-reasons';
 import type { OrderInvoice } from '../admin/order-invoices.service';
 
 interface SendInput {
@@ -1859,7 +1860,7 @@ export class MailService {
    * The store's payout method was verified or rejected (e-mail only: the bell notice is written with the review).
    * Names the kind of method and its last 4 characters, never the account; the subject and preview carry neither.
    */
-  async payoutAccountReviewed(accountId: string, approved: boolean, reason: string, dedupeKey: string) {
+  async payoutAccountReviewed(accountId: string, approved: boolean, reasons: RejectionText[], dedupeKey: string) {
     const a = await this.db.one<{ seller_id: string; method_code: string; last4: string | null }>(
       `select seller_id, method_code, display_last4 as last4 from public.seller_payout_accounts where id = $1`, [accountId]);
     const s = a && (await this.sellerContact(a.seller_id));
@@ -1873,17 +1874,19 @@ export class MailService {
          t('Ya puedes solicitar retiros a este método.', 'You can now request payouts to this method.', 'Vous pouvez maintenant demander des versements vers ce moyen.', 'Kounye a ou ka mande retrè sou metòd sa a.', 'Você já pode solicitar saques para este método.')]
       : [t('Método de cobro rechazado', 'Payout method rejected', 'Moyen de versement refusé', 'Metòd peman refize', 'Método de recebimento recusado'),
          t(`No pudimos verificar el método de cobro de ${s.store}.`, `We couldn’t verify the payout method of ${s.store}.`, `Nous n’avons pas pu vérifier le moyen de versement de ${s.store}.`, `Nou pa t ka verifye metòd peman ${s.store}.`, `Não conseguimos verificar o método de recebimento de ${s.store}.`),
-         t('Revisa los datos y agrega el método de nuevo. Mientras tanto no podrás retirar dinero a él.', 'Check the details and add the method again. Until then you can’t withdraw money to it.', 'Vérifiez les informations et ajoutez à nouveau le moyen. D’ici là, vous ne pourrez pas y retirer d’argent.', 'Tcheke enfòmasyon yo epi ajoute metòd la ankò. Pandan tan sa a ou p ap ka retire lajan sou li.', 'Confira os dados e adicione o método novamente. Até lá, você não poderá sacar dinheiro para ele.')];
-    const rows: [string, string][] = [[t('Método', 'Method', 'Moyen', 'Metòd', 'Método'), name]];
-    if (!approved && reason) rows.push([t('Motivo', 'Reason', 'Motif', 'Rezon', 'Motivo'), reason]);
+         t('Corrígelo y agrega el método de nuevo. Mientras tanto no podrás retirar dinero a él.', 'Fix it and add the method again. Until then you can’t withdraw money to it.', 'Corrigez cela et ajoutez à nouveau le moyen. D’ici là, vous ne pourrez pas y retirer d’argent.', 'Korije sa epi ajoute metòd la ankò. Pandan tan sa a ou p ap ka retire lajan sou li.', 'Corrija isso e adicione o método novamente. Até lá, você não poderá sacar dinheiro para ele.')];
+    const method = t('Método', 'Method', 'Moyen', 'Metòd', 'Método');
+    const fix = t('Qué debes corregir', 'What you need to fix', 'Ce que vous devez corriger', 'Sa ou dwe korije', 'O que você precisa corrigir');
+    const causes = approved ? [] : reasons.map((r) => rejectionText(r, s.locale));
     await this.send({
       template: approved ? 'PAYOUT_METHOD_VERIFIED' : 'PAYOUT_METHOD_REJECTED', dedupeKey, to: s.email, userId: s.ownerUserId, entityType: 'SELLER_PAYOUT_ACCOUNT', entityId: accountId,
       message: layout({
         locale: s.locale, subject: title, preheader: line, title,
         body: p(`${t('Hola', 'Hi', 'Bonjour', 'Bonjou', 'Olá')} ${esc(s.name)}, ${esc(line.charAt(0).toLowerCase() + line.slice(1))}`)
-          + p(rows.map(([k, v]) => `<b>${esc(k)}:</b> ${esc(v)}`).join('<br>')) + p(esc(next)),
+          + p(`<b>${esc(method)}:</b> ${esc(name)}`)
+          + (causes.length ? p(`<b>${esc(fix)}:</b>`) + `<ul style="margin:0 0 14px;padding-left:20px">${causes.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>` : '') + p(esc(next)),
         cta: { label: t('Ver mis métodos de cobro', 'View my payout methods', 'Voir mes moyens de versement', 'Wè metòd peman mwen yo', 'Ver meus métodos de recebimento'), url: `${webUrl()}/vendedor/metodos-cobro` },
-        text: [line, ...rows.map(([k, v]) => `${k}: ${v}`), next].join('\n'),
+        text: [line, `${method}: ${name}`, ...(causes.length ? [`${fix}:`, ...causes.map((c) => `- ${c}`)] : []), next].join('\n'),
       }),
     });
   }

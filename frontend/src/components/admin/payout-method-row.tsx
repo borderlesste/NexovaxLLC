@@ -5,11 +5,13 @@ import { Check, Eye, ShieldCheck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, post } from '@/lib/api';
 import { countryName, t } from '@/lib/i18n';
+import { rejectionCauses, type RejectionText } from '@/lib/payout-rejection';
 import { fmtDateTime } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PayoutDestination, PAYOUT_METHOD_NAMES } from '@/components/admin/payout-destination';
+import { PayoutRejectDialog } from '@/components/admin/payout-reject-dialog';
 import { ReasonDialog } from '@/components/admin/reason-dialog';
 
 type NameResult = 'match' | 'partial' | 'none';
@@ -35,6 +37,8 @@ export interface PayoutMethod {
   countryCode?: string | null;
   reviewedAt?: string | null;
   reviewer?: string | null;
+  /** Why it was rejected: the causes chosen, or the text typed before there was a list. */
+  reasons?: RejectionText[] | null;
   reason?: string | null;
   /** The holder compared with the names the store gave; missing when they could not be read. */
   names?: NameCheck[] | null;
@@ -66,14 +70,16 @@ function HolderNames({ holder, names }: { holder?: string | null; names: NameChe
 export function PayoutMethodRow({ method: a, onDone }: { method: PayoutMethod; onDone: () => void }) {
   const { isAdmin } = useAuth();
   const [shown, setShown] = useState(false);
-  const [approve, setApprove] = useState<boolean | null>(null);
+  const [ask, setAsk] = useState<'verify' | 'reject' | null>(null);
   const kind = t(PAYOUT_METHOD_NAMES[a.methodCode] ?? a.methodCode);
   const account = [a.label, a.last4 && `**** ${a.last4}`].filter(Boolean).join(' ');
   const compared = a.names?.filter((n) => n.result) ?? [];
   const noMatch = compared.length > 0 && compared.every((n) => n.result === 'none');
-  const verify = async (ok: boolean, why: string) => {
+  const about = [a.store?.name, account].filter(Boolean).join(' · ');
+  const causes = a.verificationStatus === 'FAILED' ? rejectionCauses(a) : [];
+  const review = async (ok: boolean, reasonIds?: string[]) => {
     try {
-      await post(`/admin/payout-accounts/${a.id}/verify`, { approve: ok, reason: why || undefined });
+      await post(`/admin/payout-accounts/${a.id}/verify`, { approve: ok, reasonIds });
       toast.success(ok ? t('Método verificado.') : t('Método rechazado.'));
       onDone();
       return true;
@@ -87,27 +93,26 @@ export function PayoutMethodRow({ method: a, onDone }: { method: PayoutMethod; o
         <p className="break-words text-xs text-muted">{[a.holder, kind, a.currency, a.store && a.countryCode ? countryName(a.countryCode) : null].filter(Boolean).join(' · ')}</p>
         {a.store && a.createdAt && <p className="text-xs text-muted">{t('Agregado el {d}', { d: fmtDateTime(a.createdAt) })}</p>}
         {a.reviewedAt && <p className="text-xs text-muted">{a.verificationStatus === 'FAILED' ? t('Rechazado el {d}', { d: fmtDateTime(a.reviewedAt) }) : t('Verificado el {d}', { d: fmtDateTime(a.reviewedAt) })}{a.reviewer ? ` · ${a.reviewer}` : ''}</p>}
-        {a.reason && <p className="break-words text-xs text-red-600">{t('Motivo: {a}', { a: a.reason })}</p>}
+        {causes.map((c) => <p key={c} className="break-words text-xs text-red-600">{t('Motivo: {a}', { a: c })}</p>)}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {isAdmin && <Button size="sm" variant="ghost" aria-expanded={shown} onClick={() => setShown(!shown)}><Eye /> {shown ? t('Ocultar datos') : t('Ver datos')}</Button>}
         {a.verificationStatus === 'VERIFIED' ? <Badge tone="green"><ShieldCheck className="size-3" /> {t('Verificado')}</Badge>
           : a.verificationStatus === 'FAILED' ? <Badge tone="red">{t('Rechazado')}</Badge>
           : isAdmin ? <>
-            <Button size="sm" onClick={() => setApprove(true)}><Check /> {t('Verificar')}</Button>
-            <Button size="sm" variant="danger" onClick={() => setApprove(false)}><X /> {t('Rechazar')}</Button>
+            <Button size="sm" onClick={() => setAsk('verify')}><Check /> {t('Verificar')}</Button>
+            <Button size="sm" variant="danger" onClick={() => setAsk('reject')}><X /> {t('Rechazar')}</Button>
           </> : <Badge tone="amber">{t('Pendiente')}</Badge>}
       </div>
       {a.names && (shown || a.verificationStatus === 'PENDING') && <HolderNames holder={a.holder} names={a.names} />}
       {shown && <div className="w-full"><PayoutDestination accountId={a.id} /></div>}
-      {approve !== null && (
-        <ReasonDialog title={approve ? t('Verificar método de cobro') : t('Rechazar método de cobro')} description={[a.store?.name, account].filter(Boolean).join(' · ')}
-          confirmLabel={approve ? t('Verificar') : t('Rechazar')} reason={approve ? 'none' : 'required'} danger={!approve}
-          onClose={() => setApprove(null)} onConfirm={(why) => verify(approve, why)}>
-          <p className="mb-3 text-sm text-muted">{approve ? t('La tienda podrá pedir retiros a esta cuenta. Comprueba antes el titular y los datos.') : t('La tienda verá el motivo y tendrá que agregar el método de nuevo.')}</p>
-          {approve && noMatch && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="alert">{t('El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.', { a: a.holder ?? '' })}</p>}
+      {ask === 'verify' && (
+        <ReasonDialog title={t('Verificar método de cobro')} description={about} confirmLabel={t('Verificar')} reason="none" danger={false} onClose={() => setAsk(null)} onConfirm={() => review(true)}>
+          <p className="mb-3 text-sm text-muted">{t('La tienda podrá pedir retiros a esta cuenta. Comprueba antes el titular y los datos.')}</p>
+          {noMatch && <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="alert">{t('El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.', { a: a.holder ?? '' })}</p>}
         </ReasonDialog>
       )}
+      {ask === 'reject' && <PayoutRejectDialog description={about} methodCode={a.methodCode} onClose={() => setAsk(null)} onConfirm={(ids) => review(false, ids)} />}
     </li>
   );
 }

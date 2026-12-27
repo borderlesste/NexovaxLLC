@@ -1658,12 +1658,27 @@ export class SellerService {
   }
 
   async payoutAccounts(sellerId: string) {
-    return this.db.many(
+    const rows = await this.db.many(
       `select id, method_code as "methodCode", display_label as "label", display_last4 as "last4", country_code as "countryCode",
               status, verification_status as "verificationStatus", metadata, created_at as "createdAt"
          from public.seller_payout_accounts where seller_id = $1 and status <> 'DISABLED' order by (metadata->>'is_primary')::boolean desc nulls last, created_at`,
       [sellerId],
     );
+    // What the store has to correct comes from the audit trail; the list works without it.
+    const rejected = rows.filter((r: any) => r.verificationStatus === 'FAILED').map((r: any) => r.id);
+    if (!rejected.length) return rows;
+    const why = await this.db
+      .many(
+        `select distinct on (entity_id) entity_id, metadata->>'reason' as reason, metadata->'reasons' as reasons from public.audit_events
+          where entity_type = 'seller_payout_account' and entity_id = any($1::uuid[]) and action_code = 'PAYOUT.ACCOUNT.REJECTED'
+          order by entity_id, occurred_at desc`,
+        [rejected],
+      )
+      .catch((): any[] => []);
+    return rows.map((r: any) => {
+      const w = why.find((x: any) => x.entity_id === r.id);
+      return w ? { ...r, reason: w.reason, reasons: w.reasons } : r;
+    });
   }
 
   async addPayoutAccount(user: RequestUser, sellerId: string, input: { methodCode: SellerPayoutMethod; holderName: string; bankName?: string; accountNumber?: string; accountType?: string; routingOrSwift?: string; countryCode?: string; email?: string; currency?: string; alias?: string; isPrimary?: boolean; documentId?: string }) {

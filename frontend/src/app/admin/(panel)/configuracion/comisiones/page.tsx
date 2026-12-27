@@ -7,6 +7,7 @@ import { Field, Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/misc';
 import { AffiliatePayoutSettingsCard } from '@/components/admin/affiliate-payout-settings';
 import { SellerBalanceSettingsCard } from '@/components/admin/seller-balance-settings';
+import { PayoutRejectionSettingsCard } from '@/components/admin/payout-rejection-settings';
 import { TaxFormsSettingsCard } from '@/components/admin/tax-forms-settings';
 import { RollingReserveSettingsCard } from '@/components/admin/rolling-reserve-settings';
 import { PeriodCloseSettingsCard } from '@/components/admin/period-close-settings';
@@ -44,6 +45,7 @@ function Commissions() {
     <TaxFormsSettingsCard value={s['finance.tax_forms']} onChange={(v) => set('finance.tax_forms', v)} />
     <PeriodCloseSettingsCard value={s['finance.period_close']} onChange={(v) => set('finance.period_close', v)} />
     <CommissionInvoiceSettingsCard value={s['finance.commission_invoices']} onChange={(v) => set('finance.commission_invoices', v)} />
+    {s['finance.payout_rejection_reasons'] && <PayoutRejectionSettingsCard value={s['finance.payout_rejection_reasons']} onChange={(v) => set('finance.payout_rejection_reasons', v)} />}
     </>
   );
 }

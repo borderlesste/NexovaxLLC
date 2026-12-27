@@ -11,6 +11,7 @@ import { IsCleanText, IsCountryCode, IsEmailAddress, IsPaymentReference, IsPerso
 import { CurrentUser, RequestUser, Roles } from '../auth/auth';
 import { badRequest } from '../common/errors';
 import { AdminService } from './admin.service';
+import { REJECTION_LIMITS } from './payout-rejection-reasons';
 import { staffGuides } from './staff-guides';
 import { requestLocale } from '../common/i18n-errors';
 import { OrdersService } from '../orders/orders.service';
@@ -34,8 +35,8 @@ export class ApproveDto {
   @IsBoolean({ message: 'Valor inválido.' }) approve: boolean;
 }
 export class VerifyPayoutAccountDto extends ApproveDto {
-  /** Required when the method is rejected (the store sees it). */
-  @IsOptional() @IsCleanText(0, 300) reason?: string;
+  /** Causes chosen in the list, required to reject (the store sees them). */
+  @IsOptional() @IsArray() @ArrayMaxSize(REJECTION_LIMITS.reasons) @IsString({ each: true }) @MaxLength(40, { each: true }) reasonIds?: string[];
 }
 
 export class UserStatusDto {
@@ -347,6 +348,12 @@ export class AdminController {
   }
 
   @Roles('ADMIN')
+  @Get('payout-accounts/rejection-reasons')
+  payoutRejectionReasons() {
+    return this.admin.payoutRejectionReasons();
+  }
+
+  @Roles('ADMIN')
   @Get('payout-accounts/:id/details')
   payoutAccountDetails(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.admin.payoutAccountDetails(user, id);
@@ -355,7 +362,7 @@ export class AdminController {
   @Roles('ADMIN')
   @Post('payout-accounts/:id/verify')
   verifyAccount(@CurrentUser() user: RequestUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: VerifyPayoutAccountDto) {
-    return this.admin.verifyPayoutAccount(user, id, dto.approve, dto.reason);
+    return this.admin.verifyPayoutAccount(user, id, dto.approve, dto.reasonIds);
   }
 
   // categories

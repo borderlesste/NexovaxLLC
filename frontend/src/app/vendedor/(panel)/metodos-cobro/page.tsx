@@ -5,6 +5,7 @@ import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { Check, Clock, Landmark, Lock, MoreHorizontal, Plus, ShieldCheck, Smartphone, Star, Trash2, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post, put } from '@/lib/api';
+import { rejectionCauses } from '@/lib/payout-rejection';
 import { cn, fmtDate, money } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -150,7 +151,13 @@ export default function PayoutMethodsPage() {
                       {a.metadata?.is_primary && <Badge>{t('Principal')}</Badge>}
                       {a.verificationStatus === 'VERIFIED' ? <Badge tone="green"><ShieldCheck className="size-3" /> {t('Verificado')}</Badge> : a.verificationStatus === 'FAILED' ? <Badge tone="red">{t('Rechazado')}</Badge> : <Badge tone="amber"><Clock className="size-3" /> {t('Pendiente')}</Badge>}
                     </div>
-                    {a.verificationStatus === 'FAILED' && <p className="mt-2 text-xs text-red-600">{t('Finanzas no pudo verificar este método. Revisa los datos, elimínalo y agrégalo de nuevo.')}</p>}
+                    {a.verificationStatus === 'FAILED' && (rejectionCauses(a).length ? (
+                      <div className="mt-2 rounded-lg bg-red-50 p-3 text-xs text-red-700" data-rejection>
+                        <p className="font-semibold">{t('Qué debes corregir')}</p>
+                        <ul className="mt-1 list-disc space-y-1 pl-4">{rejectionCauses(a).map((c) => <li key={c} className="break-words">{c}</li>)}</ul>
+                        <p className="mt-2">{t('Después elimina este método y agrégalo de nuevo.')}</p>
+                      </div>
+                    ) : <p className="mt-2 text-xs text-red-600">{t('Finanzas no pudo verificar este método. Revisa los datos, elimínalo y agrégalo de nuevo.')}</p>)}
                     <dl className="mt-3 space-y-0.5 text-xs text-muted">
                       <div>{a.methodCode === 'BANK_ACCOUNT' ? t('Cuenta') : a.metadata?.email_hint?.startsWith('***-') ? t('Teléfono') : t('Correo')}: <b className="text-ink">{a.methodCode === 'BANK_ACCOUNT' ? `**** ${a.last4}` : a.metadata?.email_hint}</b></div>
                       {a.methodCode !== 'BANK_ACCOUNT' && a.label !== walletName(a.methodCode) && <div>{t('Método')}: {walletName(a.methodCode) ?? t('Billetera digital')}</div>}

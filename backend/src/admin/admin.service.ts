@@ -7,6 +7,7 @@ import { invalidateCached } from '../common/single-flight';
 import { MARKETPLACE_CURRENCIES } from '../common/currencies';
 import { invalidSecurityControl, normalizeSecurityControls } from '../common/security-controls';
 import { invalidSellerBalance, normalizeSellerBalance } from '../seller/seller-balance-settings';
+import { chosenRejections, invalidPayoutRejectionReasons, normalizePayoutRejectionReasons, RejectionText } from './payout-rejection-reasons';
 import { invalidAffiliatePayouts, normalizeAffiliatePayouts } from '../promotions/affiliate-payout-settings';
 import { invalidHubDelivery, normalizeHubDelivery } from '../hubs/hub-delivery';
 import { hubLaunchReady, invalidHubMoney, normalizeHubMoney } from '../hubs/hub-money';
@@ -601,7 +602,7 @@ export class AdminService {
     if (reviewed.length)
       for (const d of await this.db
         .many(
-          `select distinct on (e.entity_id) e.entity_id, e.occurred_at, e.metadata->>'reason' as reason, up.display_name as reviewer
+          `select distinct on (e.entity_id) e.entity_id, e.occurred_at, e.metadata->>'reason' as reason, e.metadata->'reasons' as reasons, up.display_name as reviewer
              from public.audit_events e left join public.user_profiles up on up.user_id = e.actor_user_id
             where e.entity_type = 'seller_payout_account' and e.entity_id = any($1::uuid[]) and e.action_code in ('PAYOUT.ACCOUNT.VERIFIED','PAYOUT.ACCOUNT.REJECTED')
             order by e.entity_id, e.occurred_at desc`,
@@ -619,15 +620,19 @@ export class AdminService {
       total,
       items: rows.map((r: any, i: number) => {
         const d = decisions.get(r.id);
-        return { ...r, names: names[i] ?? null, reviewedAt: d?.occurred_at ?? r.verifiedAt ?? null, reviewer: d?.reviewer ?? null, reason: r.verificationStatus === 'FAILED' ? d?.reason ?? null : null };
+        return { ...r, names: names[i] ?? null, reviewedAt: d?.occurred_at ?? r.verifiedAt ?? null, reviewer: d?.reviewer ?? null, ...(r.verificationStatus === 'FAILED' ? { reason: d?.reason ?? null, reasons: d?.reasons ?? null } : { reason: null, reasons: null }) };
       }),
     };
   }
 
-  async verifyPayoutAccount(admin: RequestUser, accountId: string, approve: boolean, reason?: string) {
-    const why = reason?.trim() ?? '';
-    if (!approve && !why) throw badRequest('REASON_REQUIRED', 'Indica el motivo.');
-    const shown = why.replace(/[.\s]+$/, '');
+  async payoutRejectionReasons() {
+    return { reasons: await this.settings.get('finance.payout_rejection_reasons') };
+  }
+
+  /** `reasonIds`: causes ticked in the list of finance.payout_rejection_reasons; at least one to reject. */
+  async verifyPayoutAccount(admin: RequestUser, accountId: string, approve: boolean, reasonIds?: string[]) {
+    const why = approve ? null : chosenRejections(await this.settings.get('finance.payout_rejection_reasons'), reasonIds);
+    if (!approve && !why) throw badRequest('REASON_REQUIRED', 'Elige al menos un motivo de la lista. Si no la ves o cambió, recarga la página.');
     // A rejected method stays visible to the store as "Rechazado" (RESTRICTED) so it knows to replace it.
     const a = await this.db.one<{ seller_id: string; display_label: string; owner_user_id: string }>(
       `update public.seller_payout_accounts pa set status = $2, verification_status = $3, verified_at = case when $3 = 'VERIFIED' then now() end
@@ -638,25 +643,27 @@ export class AdminService {
     );
     if (!a) throw notFound('Método de cobro');
     this.payoutLog.log(`payout account ${accountId} ${approve ? 'verified' : 'rejected'} by ${admin.id}`);
+    const said = (l: keyof RejectionText) => why?.texts.map((x) => x[l]).join(' ') ?? '';
     await recordAudit(this.db, {
       actorId: admin.id, action: approve ? 'PAYOUT.ACCOUNT.VERIFIED' : 'PAYOUT.ACCOUNT.REJECTED', entityType: 'seller_payout_account', entityId: accountId,
-      meta: { sellerId: a.seller_id, reason: why || null },
+      // `reasons`: the texts as they were that day, for the store and the panel.
+      meta: { sellerId: a.seller_id, reason: said('es') || null, ...(why ? { reasonIds: why.ids, reasons: why.texts } : {}) },
     });
-    const dedupeKey = `payout-account-${accountId}-${approve ? 'ok' : `ko-${createHash('sha256').update(shown).digest('hex').slice(0, 16)}`}`;
+    const dedupeKey = `payout-account-${accountId}-${why ? `ko-${createHash('sha256').update(why.ids.join()).digest('hex').slice(0, 16)}` : 'ok'}`;
     await this.notifications.notify(a.owner_user_id, {
       category: 'PAYMENTS', eventType: approve ? 'PAYOUT_ACCOUNT_VERIFIED' : 'PAYOUT_ACCOUNT_REJECTED', entityType: 'SELLER_PAYOUT_ACCOUNT', entityId: accountId,
-      url: '/vendedor/metodos-cobro', // A retry sends nothing new; another rejection with a different reason does reach the store.
+      url: '/vendedor/metodos-cobro', // A retry sends nothing new; another rejection with other causes does reach the store.
       dedupeKey,
       title: approve ? `Método de cobro verificado: ${a.display_label}` : `Método de cobro rechazado: ${a.display_label}`,
-      body: approve ? 'Ya puedes solicitar retiros a este método.' : `Motivo: ${shown}. Revisa los datos y agrega el método de nuevo.`,
+      body: approve ? 'Ya puedes solicitar retiros a este método.' : `Corrige esto y agrega el método de nuevo: ${said('es')}`,
       localized: {
-        en: { title: approve ? `Payout method verified: ${a.display_label}` : `Payout method rejected: ${a.display_label}`, body: approve ? 'You can now request payouts to this method.' : `Reason: ${shown}. Check the details and add the method again.` },
-        fr: { title: approve ? `Moyen de versement vérifié : ${a.display_label}` : `Moyen de versement refusé : ${a.display_label}`, body: approve ? 'Vous pouvez maintenant demander des versements vers ce moyen.' : `Motif : ${shown}. Vérifiez les informations et ajoutez à nouveau le moyen.` },
-        ht: { title: approve ? `Metòd peman verifye: ${a.display_label}` : `Metòd peman refize: ${a.display_label}`, body: approve ? 'Kounye a ou ka mande retrè sou metòd sa a.' : `Rezon: ${shown}. Tcheke enfòmasyon yo epi ajoute metòd la ankò.` },
-        pt: { title: approve ? `Método de recebimento verificado: ${a.display_label}` : `Método de recebimento recusado: ${a.display_label}`, body: approve ? 'Você já pode solicitar saques para este método.' : `Motivo: ${shown}. Confira os dados e adicione o método novamente.` },
+        en: { title: approve ? `Payout method verified: ${a.display_label}` : `Payout method rejected: ${a.display_label}`, body: approve ? 'You can now request payouts to this method.' : `Fix this and add the method again: ${said('en')}` },
+        fr: { title: approve ? `Moyen de versement vérifié : ${a.display_label}` : `Moyen de versement refusé : ${a.display_label}`, body: approve ? 'Vous pouvez maintenant demander des versements vers ce moyen.' : `Corrigez ceci et ajoutez à nouveau le moyen : ${said('fr')}` },
+        ht: { title: approve ? `Metòd peman verifye: ${a.display_label}` : `Metòd peman refize: ${a.display_label}`, body: approve ? 'Kounye a ou ka mande retrè sou metòd sa a.' : `Korije sa epi ajoute metòd la ankò: ${said('ht')}` },
+        pt: { title: approve ? `Método de recebimento verificado: ${a.display_label}` : `Método de recebimento recusado: ${a.display_label}`, body: approve ? 'Você já pode solicitar saques para este método.' : `Corrija isto e adicione o método novamente: ${said('pt')}` },
       },
     });
-    this.mail.fire(() => this.mail.payoutAccountReviewed(accountId, approve, shown, dedupeKey));
+    this.mail.fire(() => this.mail.payoutAccountReviewed(accountId, approve, why?.texts ?? [], dedupeKey));
     return { ok: true };
   }
 
@@ -1481,7 +1488,7 @@ export class AdminService {
     if (s['marketplace.default_country'] != null) s['marketplace.default_country'] = await normalizeCountry(this.db, s['marketplace.default_country']);
     const known = new Set(['marketplace.name', 'marketplace.base_url', 'marketplace.support_email', 'marketplace.currency', 'marketplace.locale', 'marketplace.default_country',
       'shipping.rates', 'shipping.shippo_enabled', 'shipping.pickup', 'shipping.locations', 'payments.bank_transfer', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown',
-      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'platform.capacity', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.affiliate_payouts', 'hubs.program', 'hubs.delivery', 'hubs.money', 'payments.moncash']);
+      'help.faq', 'help.sellers', 'help.commissions', 'social.links', 'seo.defaults', 'geo.delivery', 'google.integrations', 'company.info', 'home.layout', 'catalog.listing', 'catalog.translation', 'catalog.ai_assistant', 'fx.rates', 'receipts.seller_tax_id', 'security.controls', 'search.analytics', 'platform.capacity', 'finance.seller_balance', 'finance.tax_forms', 'finance.rolling_reserve', 'finance.period_close', 'finance.commission_invoices', 'finance.payout_batches', 'finance.payout_rejection_reasons', 'finance.affiliate_payouts', 'hubs.program', 'hubs.delivery', 'hubs.money', 'payments.moncash']);
     for (const k of Object.keys(s)) if (!known.has(k)) throw badRequest('SETTING_UNKNOWN', 'Ajuste desconocido.');
     for (const k of ['shipping.shippo_enabled', 'features.featured_products', 'features.seller_registration', 'features.mandatory_moderation', 'features.email_notifications', 'features.maintenance_mode', 'features.browser_language', 'features.mfa_staff_required', 'features.mfa_seller_payouts_required', 'features.low_stock_notices', 'features.follower_new_product_notices', 'features.store_directory', 'features.seller_commission_breakdown'] as const)
       if (s[k] != null && typeof s[k] !== 'boolean') throw badRequest('SETTING_INVALID', 'Valor inválido.');
@@ -1559,6 +1566,12 @@ export class AdminService {
       const bad = invalidAffiliatePayouts(ap);
       if (bad) throw badRequest('AFFILIATE_PAYOUTS_INVALID', bad);
       s['finance.affiliate_payouts'] = normalizeAffiliatePayouts(ap);
+    }
+    const rejections = s['finance.payout_rejection_reasons'];
+    if (rejections != null) {
+      const bad = invalidPayoutRejectionReasons(rejections);
+      if (bad) throw badRequest('PAYOUT_REJECTION_REASONS_INVALID', bad);
+      s['finance.payout_rejection_reasons'] = normalizePayoutRejectionReasons(rejections);
     }
     const hp = s['hubs.program'];
     if (hp != null) {

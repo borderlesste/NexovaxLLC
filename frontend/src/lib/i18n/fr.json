@@ -5185,7 +5185,6 @@
 "Estas son las cifras guardadas al cerrar el mes.": "Voici les chiffres enregistrés à la clôture du mois.",
 "Guardadas al cerrar el mes": "Enregistrés à la clôture du mois",
 "La tienda podrá pedir retiros a esta cuenta. Comprueba antes el titular y los datos.": "La boutique pourra demander des versements vers ce compte. Vérifiez d’abord le titulaire et les informations.",
-"La tienda verá el motivo y tendrá que agregar el método de nuevo.": "La boutique verra le motif et devra ajouter à nouveau le moyen.",
 "Los límites se cambian en Pagos por lote.": "Les limites se modifient dans Versements groupés.",
 "Los totales no cuentan las pruebas ni los retiros sin pagar o revertidos.": "Les totaux ne comptent pas les tests ni les versements non payés ou annulés.",
 "No se comprueba automáticamente: revísalo antes de aprobar.": "Non vérifié automatiquement : contrôlez-le avant d’approuver.",
@@ -6400,5 +6399,17 @@
   "Formulario {f}": "Formulaire {f}",
   "Formulario W-9 o W-8": "Formulaire W-9 ou W-8",
   "sin revisar": "non vérifié",
-  "El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.": "Le titulaire « {a} » ne correspond à aucun nom fourni par la boutique. Vérifiez-le seulement si vous avez confirmé que le compte lui appartient."
+  "El titular «{a}» no coincide con ningún nombre que dio la tienda. Verifícalo solo si comprobaste que la cuenta es suya.": "Le titulaire « {a} » ne correspond à aucun nom fourni par la boutique. Vérifiez-le seulement si vous avez confirmé que le compte lui appartient.",
+  "¿Qué debe corregir la tienda?": "Que doit corriger la boutique ?",
+  "Marca uno o varios motivos. La tienda los verá en su idioma y tendrá que agregar el método de nuevo.": "Cochez un ou plusieurs motifs. La boutique les verra dans sa langue et devra ajouter à nouveau le moyen.",
+  "Motivos de rechazo de un método de cobro": "Motifs de refus d’un moyen de versement",
+  "Aparecen al rechazar un método y la tienda ve los elegidos en su idioma. Escribe qué está mal y cómo corregirlo.": "Ils apparaissent au refus d’un moyen et la boutique voit ceux choisis dans sa langue. Écrivez ce qui ne va pas et comment le corriger.",
+  "Todos los métodos": "Tous les moyens",
+  "Cuentas bancarias": "Comptes bancaires",
+  "Zelle, PayPal y otras billeteras": "Zelle, PayPal et autres portefeuilles",
+  "Se usa en": "Utilisé pour",
+  "Motivo {n}": "Motif {n}",
+  "Máximo 20. Un cambio aquí no modifica los rechazos anteriores.": "20 au maximum. Une modification ici ne change pas les refus précédents.",
+  "Qué debes corregir": "Ce que vous devez corriger",
+  "Después elimina este método y agrégalo de nuevo.": "Supprimez ensuite ce moyen et ajoutez-le à nouveau."
 }

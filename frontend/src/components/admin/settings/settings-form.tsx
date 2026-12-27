@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { errorMessage, get, put } from '@/lib/api';
 import { keepEdited, mergeEdits } from '@/lib/form-merge';
 import { t } from '@/lib/i18n';
-import { bankTransferGaps, seoGaps } from '@/lib/language-gaps';
+import { bankTransferGaps, rejectionReasonGaps, seoGaps } from '@/lib/language-gaps';
 import { pageFor } from '@/lib/permissions';
 import { useUnsavedChanges } from '@/lib/unsaved-changes';
 import { homeLayoutGaps } from '@/components/admin/home-layout-editor';
@@ -84,6 +84,7 @@ export function SettingsFormProvider({ children }: { children: React.ReactNode }
     const gaps = [
       ...('home.layout' in changed ? homeLayoutGaps(changed['home.layout'] as any) : []),
       ...('seo.defaults' in changed ? seoGaps(changed['seo.defaults'] as any) : []),
+      ...('finance.payout_rejection_reasons' in changed ? rejectionReasonGaps(changed['finance.payout_rejection_reasons'] as any) : []),
       ...('payments.bank_transfer' in changed ? bankTransferGaps(changed['payments.bank_transfer'] as any) : []),
     ];
     languages.check(gaps, () => commit(changed, done));

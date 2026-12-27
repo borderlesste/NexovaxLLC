@@ -1,4 +1,5 @@
 // Admin → Métodos de cobro (2026-12-27): administrators hear about every new payout method and review them in one queue.
+import type { RejectionText } from '../src/admin/payout-rejection-reasons';
 import 'reflect-metadata';
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}), jwtVerify: jest.fn() }));
 
@@ -70,11 +71,11 @@ describe('notice to the administrators', () => {
 });
 
 describe('e-mail to the store when its method is reviewed', () => {
-  const review = async (locale: string, approved: boolean, reason = '', account: any = { seller_id: 's1', method_code: 'BANK_ACCOUNT', last4: '6789' }) => {
+  const review = async (locale: string, approved: boolean, reasons: RejectionText[] = [], account: any = { seller_id: 's1', method_code: 'BANK_ACCOUNT', last4: '6789' }) => {
     const send = jest.fn(async (_i: any) => 'SENT');
     const db = { one: async (sql: string) => (sql.includes('seller_payout_accounts') ? account : { email: 'ana@x.test', locale, name: 'Ana', store: 'Clif & Co', owner_user_id: 'u1' }) };
     const mail = Object.assign(new MailService(db as any, {} as any), { send });
-    await mail.payoutAccountReviewed('acc', approved, reason, 'k');
+    await mail.payoutAccountReviewed('acc', approved, reasons, 'k');
     return send.mock.calls[0]?.[0];
   };
 
@@ -86,17 +87,20 @@ describe('e-mail to the store when its method is reviewed', () => {
     expect(m.message.html).toContain('/vendedor/metodos-cobro');
   });
 
-  it('rejected: gives the reason, escaped, in the five languages', async () => {
+  const cause = (x: string): RejectionText => ({ es: `${x} es`, en: `${x} en`, fr: `${x} fr`, ht: `${x} ht`, pt: `${x} pt` });
+
+  it('rejected: lists what to correct, escaped, in the language of the store', async () => {
     const titles = { es: 'Método de cobro rechazado', en: 'Payout method rejected', fr: 'Moyen de versement refusé', ht: 'Metòd peman refize', pt: 'Método de recebimento recusado' };
     for (const [l, title] of Object.entries(titles)) {
-      const { template, message } = await review(l, false, 'El titular <no> coincide');
+      const { template, message } = await review(l, false, [cause('Titular <no>'), cause('Banco')]);
       expect([template, message.subject]).toEqual(['PAYOUT_METHOD_REJECTED', title]);
-      expect(message.html).toContain('El titular &lt;no&gt; coincide');
+      expect(message.html).toContain(`<li>Titular &lt;no&gt; ${l}</li><li>Banco ${l}</li>`);
+      expect(message.text).toContain(`- Titular <no> ${l}\n- Banco ${l}`);
     }
   });
 
   it('the account and the reason stay out of the subject and the preview', async () => {
-    const { message } = await review('es', false, 'El titular no coincide');
+    const { message } = await review('es', false, [cause('El titular')]);
     expect(message.subject + message.notice.preheader).not.toMatch(/6789|titular/);
   });
 
@@ -108,7 +112,7 @@ describe('e-mail to the store when its method is reviewed', () => {
   });
 
   it('says nothing about a method that no longer exists', async () => {
-    expect(await review('es', true, '', null)).toBeUndefined();
+    expect(await review('es', true, [], null)).toBeUndefined();
   });
 });
 
@@ -143,8 +147,8 @@ describe('queue of payout methods', () => {
 
   it('shows who rejected it and why, and still lists it when the audit trail cannot be read', async () => {
     const rows = [{ id: 'r1', verificationStatus: 'FAILED', verifiedAt: null }];
-    const ok = await setup(rows, () => [{ entity_id: 'r1', occurred_at: 'D', reason: 'El titular no coincide', reviewer: 'Ana' }]).svc.payoutAccountsQueue({ status: 'rejected' });
-    expect(ok.items[0]).toMatchObject({ reviewedAt: 'D', reviewer: 'Ana', reason: 'El titular no coincide' });
+    const ok = await setup(rows, () => [{ entity_id: 'r1', occurred_at: 'D', reason: 'El titular no coincide', reasons: [{ es: 'x' }], reviewer: 'Ana' }]).svc.payoutAccountsQueue({ status: 'rejected' });
+    expect(ok.items[0]).toMatchObject({ reviewedAt: 'D', reviewer: 'Ana', reason: 'El titular no coincide', reasons: [{ es: 'x' }] });
     const down = await setup(rows, () => { throw new Error('denied'); }).svc.payoutAccountsQueue({ status: 'rejected' });
     expect(down.items[0]).toMatchObject({ id: 'r1', reviewer: null, reason: null });
   });
