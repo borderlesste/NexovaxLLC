@@ -43,7 +43,7 @@ export function AffiliatePayouts() {
     <Card className="mt-5" data-affiliate-payouts>
       <CardHeader icon={<Handshake />} title={t('Pagos a afiliados')} subtitle={t('Comisiones disponibles (ya se descontaron a cada tienda). Envía el dinero y registra la referencia.')} />
       {queryFailed(q) ? <QueryError q={q} /> : q.data?.length ? (
-        <PagedList items={q.data} pageSize={pageSize} label="afiliados" className="overflow-x-auto">{(rows) => <table className="w-full text-sm">
+        <PagedList items={q.data} pageSize={pageSize} label="afiliados" className="overflow-x-auto">{(rows) => <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
           <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Afiliado')}</th><th>{t('Cobra por')}</th><th>{t('Comisiones')}</th><th>{t('Disponible')}</th><th /></tr></thead>
           <tbody className="divide-y divide-line">
             {rows.map((a) => (

@@ -111,7 +111,7 @@ export default function BankReferencesPage() {
 
       <Card className="mt-5">
         {rows.length ? (
-          <PagedList items={rows} pageSize={pageSize} resetKey={params.toString()} label="referencias" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[1040px] text-sm" data-bank-references>
+          <PagedList items={rows} pageSize={pageSize} resetKey={params.toString()} label="referencias" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[1040px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!" data-bank-references>
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Fecha')}</th><th>{t('Tipo')}</th><th>{t('Referencia bancaria')}</th><th>{t('Contraparte')}</th><th>{t('Documento')}</th><th className="text-right">{t('Monto')}</th><th className="pl-4">{t('Estado')}</th><th className="pr-5">{t('Registrado por')}</th></tr></thead>
             <tbody className="divide-y divide-line">{shown.map((r) => {
               const docHref = documentHref(r);

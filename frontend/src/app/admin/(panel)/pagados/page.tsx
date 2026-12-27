@@ -168,7 +168,7 @@ export default function PaidHistoryPage() {
 
       <Card className="mt-5">
         {rows.length ? (
-          <PagedList items={rows} pageSize={pageSize} resetKey={params.toString()} label="pagos" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[1100px] text-sm" data-paid-history>
+          <PagedList items={rows} pageSize={pageSize} resetKey={params.toString()} label="pagos" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[1100px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!" data-paid-history>
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Fecha')}</th><th>{t('Tipo')}</th><th>{t('Pagado a')}</th><th>{t('Método')}</th><th>{t('Referencia')}</th><th>{t('Documento')}</th><th className="text-right">{t('Monto')}</th><th className="pl-4">{t('Estado')}</th><th className="pr-5">{t('Pagado por')}</th></tr></thead>
             <tbody className="divide-y divide-line">{shown.map((r) => {
               const docHref = documentHref(r);

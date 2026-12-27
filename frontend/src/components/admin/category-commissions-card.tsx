@@ -86,7 +86,7 @@ export function CategoryCommissionsCard() {
         subtitle={t('Orden de prioridad: comisión del producto › comisión propia de la tienda › categoría › general ({a}).', { a: pct(d.globalRate) })}
         action={<Button size="sm" onClick={() => edit()}><Plus /> {t('Agregar categoría')}</Button>} />
       {active.length ? (
-        <PagedList items={active} pageSize={pageSize} label="categorías" className="overflow-x-auto">{(rows) => <table className="w-full text-sm">
+        <PagedList items={active} pageSize={pageSize} label="categorías" className="overflow-x-auto">{(rows) => <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
           <thead className="text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Categoría')}</th><th>{t('Comisión')}</th><th>{t('Subcategorías')}</th><th>{t('Hasta')}</th><th>{t('Nota')}</th><th className="pr-5" /></tr></thead>
           <tbody className="divide-y divide-line">{rows.map((r) => {
             const v = r.current ?? r.scheduled!;

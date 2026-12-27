@@ -91,7 +91,7 @@ export default function PayoutRequestsPage() {
         <Segmented className="px-3" value={stage} onChange={setStage} options={STAGES.map((s) => ({ value: s, label: t(STAGE_LABEL[s]), count: s === 'all' ? undefined : st[s].count }))} />
         <div className="p-4"><Input placeholder={t('Buscar por tienda, número de retiro o referencia...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-md" /></div>
         {d.payouts.length ? (
-          <PagedList items={d.payouts} pageSize={pageSize} resetKey={`${stage}|${q}`} label="retiros" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[980px] text-sm" data-payout-requests>
+          <PagedList items={d.payouts} pageSize={pageSize} resetKey={`${stage}|${q}`} label="retiros" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[980px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!" data-payout-requests>
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Retiro')}</th><th>{t('Tienda')}</th><th>{t('Destino')}</th><th>{t('Monto')}</th><th>{t('Solicitado')}</th><th>{t('Estado')}</th><th>{t('Detalle')}</th><th /></tr></thead>
             <tbody className="divide-y divide-line">{rows.map((p: any) => (
               <tr key={p.id} className="align-top">

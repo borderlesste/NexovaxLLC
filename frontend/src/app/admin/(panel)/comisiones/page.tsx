@@ -46,7 +46,7 @@ export default function CommissionsPage() {
     a.download = 'comisiones.csv'; a.click();
   };
   const payoutTable = (rows: any[], actions: boolean) => rows.length ? (
-    <PagedList items={rows} pageSize={pageSize} label="retiros" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[760px] text-sm">
+    <PagedList items={rows} pageSize={pageSize} label="retiros" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[760px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
       <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Retiro')}</th><th>{t('Vendedor')}</th><th>{t('Destino')}</th><th>{t('Monto')}</th><th>{t('Solicitado')}</th><th>{t('Estado')}</th><th /></tr></thead>
       <tbody className="divide-y divide-line">{shown.map((p: any) => (
         <tr key={p.id}><td className="px-5 py-3 font-bold">{p.number}</td><td>{p.seller.name}</td><td className="text-muted">{p.account.label} ****{p.account.last4}</td><td className="font-semibold">{money(p.amount, p.currency)}</td>
@@ -73,7 +73,7 @@ export default function CommissionsPage() {
           <>
             <div className="flex flex-wrap items-center gap-3 p-4"><Input placeholder={t('Buscar vendedor...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" /><span className="flex items-center gap-1 text-sm text-muted"><Calendar className="size-4" /> {t('Período:')}{' '}{fmtDate(d.period.from)} – {fmtDate(d.period.to)}</span></div>
             {sellers.length ? (
-              <PagedList items={sellers} pageSize={pageSize} resetKey={search} label="vendedores" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[920px] text-sm">
+              <PagedList items={sellers} pageSize={pageSize} resetKey={search} label="vendedores" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[1040px] text-sm [&_td:not(:first-child)]:whitespace-nowrap [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
                 <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Vendedor')}</th><th>{t('Ventas de productos')}<span className="block font-normal">{t('sin envío ni impuestos, menos reembolsos')}</span></th><th>{t('Comisión')}</th><th>{t('Neto vendedor')}</th><th>{t('Saldo disponible')}</th><th>{t('En retiro')}</th><th>{t('Pendiente')}</th><th>{t('Último pago')}</th></tr></thead>
                 <tbody className="divide-y divide-line">{shown.map((s: any) => (
                   <tr key={s.id}><td className="px-5 py-3"><Link href={`/admin/vendedores/${s.id}`} className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-lg bg-brand-50 text-brand-600"><Store className="size-4" /></span><span><b>{s.name}</b><span className="block text-xs text-muted">{s.code}</span></span></Link></td>
