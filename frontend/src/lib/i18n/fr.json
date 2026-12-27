@@ -6343,5 +6343,9 @@
   "Todo en buen estado. No tienes que hacer nada.": "Tout est en bon état. Vous n’avez rien à faire.",
   "Recursos": "Ressources",
   "Servicios": "Services",
-  "Si la tienda puede trabajar ahora mismo": "Si la boutique peut fonctionner en ce moment"
+  "Si la tienda puede trabajar ahora mismo": "Si la boutique peut fonctionner en ce moment",
+  "Abrir tu tienda y publicar": "Ouvrir votre boutique et publier",
+  "NADA": "RIEN",
+  "Abrir tu tienda y publicar productos no cuesta nada, y no hay mensualidad. Solo si vendes descontamos una comisión del {rate} %.": "Ouvrir votre boutique et publier des produits ne coûte rien, et il n’y a pas d’abonnement mensuel. Nous prélevons une commission de {rate} % uniquement si vous vendez.",
+  "Abrir tu tienda y publicar productos no cuesta nada, y no hay mensualidad. Solo si vendes descontamos una comisión.": "Ouvrir votre boutique et publier des produits ne coûte rien, et il n’y a pas d’abonnement mensuel. Nous prélevons une commission uniquement si vous vendez."
 }

@@ -417,7 +417,7 @@ const DEFAULTS: PlatformSettings = {
     ],
   },
   'help.commissions': {
-    body: 'La plataforma cobra una comisión por venta sobre el valor de los productos (sin envío ni impuestos), configurada por la administración y visible en tu panel de finanzas. Los fondos de cada pedido pasan a tu saldo disponible una vez entregado el pedido y cumplido el periodo de retención, siempre que no tenga una devolución o reclamo abierto; luego puedes solicitar un retiro (o programarlo) a tu cuenta verificada.',
+    body: 'La comisión se calcula sobre el valor de los productos, sin envío ni impuestos. Los fondos de cada pedido pasan a tu saldo disponible una vez entregado el pedido y cumplido el periodo de retención, siempre que no tenga una devolución o reclamo abierto; luego puedes solicitar un retiro (o programarlo) a tu cuenta verificada.',
     showRate: true,
     showPayoutMinimum: true,
   },
