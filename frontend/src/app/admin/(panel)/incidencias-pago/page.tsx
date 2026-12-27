@@ -10,7 +10,9 @@ import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Button } from '@/components/ui/button';
 import { Field, Textarea } from '@/components/ui/input';
 import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
+import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { DisputeResponseDialog } from '@/components/admin/dispute-response';
 import { PartialRefundDialog } from '@/components/admin/partial-refund';
@@ -19,9 +21,13 @@ const KIND: Record<string, string> = { DISPUTE: 'Disputa', EXTERNAL_REFUND: 'Ree
 const OUTCOME: Record<string, string> = { WON: 'Disputa ganada', LOST: 'Disputa perdida', INQUIRY_CLOSED: 'Consulta cerrada sin cargo', ORDER_CANCELLED: 'Registrado como cancelación', REFUND_BOOKED: 'Reembolso descontado a la tienda', REVIEWED: 'Revisado' };
 const DISPUTE: Record<string, string> = { INQUIRY_OPEN: 'Consulta abierta', INQUIRY_CLOSED: 'Consulta cerrada', OPEN: 'Abierta: hay que responder', UNDER_REVIEW: 'En revisión del banco / PayPal', WON: 'Ganada', LOST: 'Perdida' };
 
+/** The API sends at most this many incidents: the open ones first, then the newest. */
+const MAX_INCIDENTS = 200;
+
 /** Admin: disputes and refunds made outside NEXOVAX. Each open one holds the store's payout for that order. */
 export default function PaymentIncidentsPage() {
   const qc = useQueryClient();
+  const pageSize = useSellerStatsRows().adminListRows;
   const [status, setStatus] = useState<'OPEN' | 'ALL'>('OPEN');
   const q = useQuery({ queryKey: ['payment-incidents', status], queryFn: () => get<any[]>(`/admin/payment-incidents?status=${status}`) });
   const [busy, setBusy] = useState<string | null>(null);
@@ -46,8 +52,9 @@ export default function PaymentIncidentsPage() {
       {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} className="card p-5" /> : !q.data?.length ? (
         <div className="card"><Empty icon={<Scale />} title={t(status === 'OPEN' ? 'No hay incidencias abiertas' : 'Aún no hay incidencias')} description={t('Aquí aparecerán las disputas y los reembolsos hechos fuera de NEXOVAX que lleguen por los webhooks de Stripe y PayPal.')} /></div>
       ) : (
-        <div className="space-y-4" data-incidents>
-          {q.data.map((i) => (
+        <div data-incidents>
+        <PagedList items={q.data} pageSize={pageSize} resetKey={status} label="incidencias" className="space-y-4">{(rows) => <>
+          {rows.map((i) => (
             <div key={i.id} className="card p-5" data-incident={i.kind} data-incident-status={i.status}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -93,6 +100,8 @@ export default function PaymentIncidentsPage() {
               )}
             </div>
           ))}
+        </>}</PagedList>
+        {q.data.length >= MAX_INCIDENTS && <p className="mt-3 text-xs text-muted">{t('Se muestran los {n} más recientes.', { n: MAX_INCIDENTS })}</p>}
         </div>
       )}
       {partial && <PartialRefundDialog incidentId={partial} onClose={() => setPartial(null)} onDone={refresh} />}

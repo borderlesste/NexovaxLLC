@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Checkbox, Empty, PageLoader } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
+import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 
@@ -71,6 +73,7 @@ const sumText = (items: { currency: string; amount: string }[]) => items.map((x)
 
 /** Admin → Pagados: history of every payment the marketplace has made (store payouts, refunds, affiliates, taxes, labels). */
 export default function PaidHistoryPage() {
+  const pageSize = useSellerStatsRows().adminListRows;
   const [type, setType] = useState<PaidType | ''>('');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
@@ -165,9 +168,9 @@ export default function PaidHistoryPage() {
 
       <Card className="mt-5">
         {rows.length ? (
-          <div className="overflow-x-auto"><table className="w-full min-w-[1100px] text-sm" data-paid-history>
+          <PagedList items={rows} pageSize={pageSize} resetKey={params.toString()} label="pagos" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[1100px] text-sm" data-paid-history>
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Fecha')}</th><th>{t('Tipo')}</th><th>{t('Pagado a')}</th><th>{t('Método')}</th><th>{t('Referencia')}</th><th>{t('Documento')}</th><th className="text-right">{t('Monto')}</th><th className="pl-4">{t('Estado')}</th><th className="pr-5">{t('Pagado por')}</th></tr></thead>
-            <tbody className="divide-y divide-line">{rows.map((r) => {
+            <tbody className="divide-y divide-line">{shown.map((r) => {
               const docHref = documentHref(r);
               const pHref = partyHref(r);
               const detail = detailOf(r);
@@ -197,7 +200,7 @@ export default function PaidHistoryPage() {
                   <td className="py-3 pr-5 text-muted">{r.paidBy ?? (r.type === 'SHIPPING_LABEL' || r.type === 'CUSTOMER_REFUND' ? t('Automático') : '—')}</td>
                 </tr>
               );
-            })}</tbody></table></div>
+            })}</tbody></table>}</PagedList>
         ) : (
           <Empty title={filtered ? t('Ningún pago coincide con los filtros') : t('Aún no hay pagos realizados')}
             description={filtered ? undefined : t('Aparecen aquí al liquidar un retiro, completar un reembolso, pagar a un afiliado, registrar un pago de impuestos o comprar una etiqueta de envío.')} />

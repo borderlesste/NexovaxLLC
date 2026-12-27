@@ -6,17 +6,20 @@ import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { GourdesToSend } from '@/lib/moncash';
 import { money } from '@/lib/utils';
+import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { payoutDestination } from '@/lib/payout-profile';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input } from '@/components/ui/input';
 import { Dialog, Empty } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 
 /** Admin: affiliates with commissions available; pay them outside the platform and record the reference. */
 export function AffiliatePayouts() {
   const qc = useQueryClient();
+  const pageSize = useSellerStatsRows().adminListRows;
   const q = useQuery({ queryKey: ['affiliate-payables'], queryFn: () => get<any[]>('/admin/affiliates/payables') });
   const [pay, setPay] = useState<any>(null);
   const [ref, setRef] = useState('');
@@ -40,10 +43,10 @@ export function AffiliatePayouts() {
     <Card className="mt-5" data-affiliate-payouts>
       <CardHeader icon={<Handshake />} title={t('Pagos a afiliados')} subtitle={t('Comisiones disponibles (ya se descontaron a cada tienda). Envía el dinero y registra la referencia.')} />
       {queryFailed(q) ? <QueryError q={q} /> : q.data?.length ? (
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <PagedList items={q.data} pageSize={pageSize} label="afiliados" className="overflow-x-auto">{(rows) => <table className="w-full text-sm">
           <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Afiliado')}</th><th>{t('Cobra por')}</th><th>{t('Comisiones')}</th><th>{t('Disponible')}</th><th /></tr></thead>
           <tbody className="divide-y divide-line">
-            {q.data.map((a) => (
+            {rows.map((a) => (
               <tr key={a.userId} data-affiliate-payable={a.email}>
                 <td className="px-5 py-3 font-semibold">{a.name}<span className="block text-xs font-normal text-muted">{a.email}</span></td>
                 <td className="text-xs">{dest(a.payoutProfile)}</td>
@@ -53,7 +56,7 @@ export function AffiliatePayouts() {
               </tr>
             ))}
           </tbody>
-        </table></div>
+        </table>}</PagedList>
       ) : <Empty title={t('No hay comisiones de afiliados por pagar')} />}
       {pay && (
         <Dialog open onOpenChange={(o) => !o && setPay(null)} title={t('Pagar a {n}', { n: pay.name })} description={t('Envía {a} a: ', { a: money(pay.available) })}

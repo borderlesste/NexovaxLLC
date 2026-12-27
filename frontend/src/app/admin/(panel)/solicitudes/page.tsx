@@ -11,7 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Empty, PageLoader, Segmented } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
 import { PayoutActions, payoutStartedBy } from '@/components/admin/payout-actions';
+import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 
@@ -23,6 +25,7 @@ const statusLabel = (s: string) => (s === 'APPROVAL_REQUIRED' || s === 'REQUESTE
 /** Admin → Solicitudes de retiro: every seller payout request, by stage, with approve / pay out / reject. */
 export default function PayoutRequestsPage() {
   const qc = useQueryClient();
+  const pageSize = useSellerStatsRows().adminListRows;
   const [stage, setStage] = useState<Stage>('pending');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
@@ -88,9 +91,9 @@ export default function PayoutRequestsPage() {
         <Segmented className="px-3" value={stage} onChange={setStage} options={STAGES.map((s) => ({ value: s, label: t(STAGE_LABEL[s]), count: s === 'all' ? undefined : st[s].count }))} />
         <div className="p-4"><Input placeholder={t('Buscar por tienda, número de retiro o referencia...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-md" /></div>
         {d.payouts.length ? (
-          <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-sm" data-payout-requests>
+          <PagedList items={d.payouts} pageSize={pageSize} resetKey={`${stage}|${q}`} label="retiros" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[980px] text-sm" data-payout-requests>
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Retiro')}</th><th>{t('Tienda')}</th><th>{t('Destino')}</th><th>{t('Monto')}</th><th>{t('Solicitado')}</th><th>{t('Estado')}</th><th>{t('Detalle')}</th><th /></tr></thead>
-            <tbody className="divide-y divide-line">{d.payouts.map((p: any) => (
+            <tbody className="divide-y divide-line">{rows.map((p: any) => (
               <tr key={p.id} className="align-top">
                 <td className="px-5 py-3 font-bold">{p.number}</td>
                 <td className="py-3"><Link href={`/admin/vendedores/${p.seller.id}`} className="font-semibold text-brand-700 hover:underline">{p.seller.name}</Link></td>
@@ -109,8 +112,9 @@ export default function PayoutRequestsPage() {
                 </td>
                 <td className="py-3 pr-5 text-right"><PayoutActions p={p} onDone={refresh} /></td>
               </tr>
-            ))}</tbody></table></div>
+            ))}</tbody></table>}</PagedList>
         ) : <Empty title={q ? t('Ningún retiro coincide con la búsqueda') : stage === 'pending' ? t('No hay retiros por aprobar') : t('No hay retiros')} />}
+        {!q && st[stage].count > d.payouts.length && <p className="border-t border-line px-5 py-3 text-xs text-muted">{t('Se muestran los {n} más recientes: usa la búsqueda para ver otros.', { n: d.payouts.length })}</p>}
       </Card>
     </>
   );

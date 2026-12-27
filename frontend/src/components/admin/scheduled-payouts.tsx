@@ -4,18 +4,21 @@ import { useState } from 'react';
 import { CalendarClock, Play } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
+import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { fmtDateTime, money } from '@/lib/utils';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Empty } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { resultLabel, scheduleLabel } from '@/components/seller/auto-payout';
 
 /** Finance: automatic payouts configured by sellers, with the amount they would request today. */
 export function ScheduledPayouts({ onRun }: { onRun?: () => void }) {
   const qc = useQueryClient();
+  const pageSize = useSellerStatsRows().adminListRows;
   const q = useQuery({ queryKey: ['scheduled-payouts'], queryFn: () => get<any[]>('/admin/payouts/scheduled') });
   const [busy, setBusy] = useState<string | null>(null);
   const run = async (sellerId: string) => {
@@ -37,13 +40,12 @@ export function ScheduledPayouts({ onRun }: { onRun?: () => void }) {
       {queryFailed(q) ? <QueryError q={q} /> : !q.data?.length ? (
         <Empty title={t('Ningún vendedor tiene retiros automáticos')} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
+        <PagedList items={q.data} pageSize={pageSize} label="vendedores" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-surface text-left text-xs font-semibold uppercase tracking-wide text-muted">
               <tr><th className="px-5 py-3">{t('Tienda')}</th><th>{t('Frecuencia')}</th><th>{t('Próximo retiro')}</th><th>{t('Cuenta')}</th><th className="text-right">{t('Disponible hoy')}</th><th>{t('Último resultado')}</th><th className="pr-5" /></tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {q.data.map((r) => (
+              {rows.map((r) => (
                 <tr key={r.sellerId + r.currency}>
                   <td className="px-5 py-3 font-semibold">{r.store}</td>
                   <td>{scheduleLabel(r)}</td>
@@ -55,8 +57,7 @@ export function ScheduledPayouts({ onRun }: { onRun?: () => void }) {
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </table>}</PagedList>
       )}
     </Card>
   );

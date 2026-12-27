@@ -47,3 +47,9 @@ export function PagedArea({ pager, label, className, children }: { pager: Omit<R
     </>
   );
 }
+
+/** A list already in memory, shown one page at a time: the children receive the rows of the page. */
+export function PagedList<T>({ items, pageSize, resetKey, label, className, children }: { items: readonly T[]; pageSize: number; resetKey?: string; label: string; className?: string; children: (rows: T[]) => React.ReactNode }) {
+  const pager = usePager(items, pageSize, resetKey);
+  return <PagedArea pager={pager} label={label} className={className}>{children(pager.rows)}</PagedArea>;
+}

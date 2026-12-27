@@ -3719,7 +3719,16 @@
   "Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.": "We’ll let you know when it’s ready, and then you can request the withdrawal. Your money stays in your balance.",
   "en verificación, todavía no puedes usarlo": "being verified, you can’t use it yet",
   "Listas del panel del administrador": "Admin panel lists",
-  "Cuántas filas muestra Admin → Métodos de cobro antes de pasar de página.": "How many rows Admin → Payout methods shows before moving to another page.",
-  "Filas en «Métodos de cobro»": "Rows in “Payout methods”",
-  "métodos de cobro": "payout methods"
+  "métodos de cobro": "payout methods",
+  "Cuántas filas muestran Verificación de identidad, Devoluciones, Disputas y reembolsos, Comisiones y payouts, Métodos de cobro, Solicitudes de retiro, Referencias bancarias y Pagados antes de pasar de página.": "How many rows Identity verification, Returns, Disputes & refunds, Commissions & payouts, Payout methods, Payout requests, Bank references and Paid show before moving to another page.",
+  "Filas en las listas del administrador": "Rows in the administrator lists",
+  "Se muestran los {n} más recientes.": "Showing the {n} most recent.",
+  "Se muestran los {n} más recientes: usa la búsqueda para ver otros.": "Showing the {n} most recent: use the search to see others.",
+  "retiros": "withdrawals",
+  "pagos": "payments",
+  "incidencias": "incidents",
+  "solicitudes": "requests",
+  "referencias": "references",
+  "cambios": "changes",
+  "afiliados": "affiliates"
 }

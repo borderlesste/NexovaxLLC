@@ -552,7 +552,7 @@ export class AdminService {
             and ($2::text is null or coalesce(ssp.display_name, s.slug) ilike $2 or pa.metadata->>'holder_name' ilike $2 or pa.display_label ilike $2)`;
     const filter = [PAYOUT_ACCOUNT_STAGES[status], search];
     const [pageSize, counts, [found]] = await Promise.all([
-      this.settings.get('catalog.listing').then((l) => l.sellerStats.payoutMethodRows),
+      this.settings.get('catalog.listing').then((l) => l.sellerStats.adminListRows),
       this.db.many<{ status: string; n: number }>(
         `select verification_status as status, count(*)::int as n from public.seller_payout_accounts where status <> 'DISABLED' group by 1`,
       ),
@@ -837,7 +837,7 @@ export class AdminService {
       ),
       this.currentCommission(),
     ]);
-    const [payouts, held] = await Promise.all([this.payouts({}), this.reserveHeldBySeller(currency)]);
+    const [payouts, held] = await Promise.all([this.payouts({ limit: 300 }), this.reserveHeldBySeller(currency)]);
     // Part of the available balance may be held by the rolling reserve: the store cannot withdraw it yet.
     const heldTotal = [...held.values()].reduce((a, b) => a + toMinor(b), 0n);
     return {

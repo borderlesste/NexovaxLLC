@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { FolderTree, Pencil, Plus, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { t } from '@/lib/i18n';
+import { useSellerStatsRows } from '@/lib/config';
 import { del, errorMessage, get, put } from '@/lib/api';
 import { fmtDate } from '@/lib/utils';
 import { Card, CardHeader } from '@/components/ui/card';
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox, Dialog, Empty } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
 import { Field, Input, Select } from '@/components/ui/input';
 
 type Version = { id: string; rate: number; from: string; until: string | null; note: string | null; by: string | null; state: 'CURRENT' | 'SCHEDULED' | 'ENDED' | 'REPLACED' };
@@ -29,6 +31,7 @@ const FROM: Record<Cat['rateFrom'], string> = { CATEGORY: 'su propia comisión',
  */
 export function CategoryCommissionsCard() {
   const q = useQuery<Data>({ queryKey: ['admin-category-commissions'], queryFn: () => get('/admin/category-commissions') });
+  const pageSize = useSellerStatsRows().adminListRows;
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ categoryId: '', rate: '', until: '', note: '', includeDescendants: true });
   const [filter, setFilter] = useState('');
@@ -83,9 +86,9 @@ export function CategoryCommissionsCard() {
         subtitle={t('Orden de prioridad: comisión del producto › comisión propia de la tienda › categoría › general ({a}).', { a: pct(d.globalRate) })}
         action={<Button size="sm" onClick={() => edit()}><Plus /> {t('Agregar categoría')}</Button>} />
       {active.length ? (
-        <div className="overflow-x-auto"><table className="w-full text-sm">
+        <PagedList items={active} pageSize={pageSize} label="categorías" className="overflow-x-auto">{(rows) => <table className="w-full text-sm">
           <thead className="text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Categoría')}</th><th>{t('Comisión')}</th><th>{t('Subcategorías')}</th><th>{t('Hasta')}</th><th>{t('Nota')}</th><th className="pr-5" /></tr></thead>
-          <tbody className="divide-y divide-line">{active.map((r) => {
+          <tbody className="divide-y divide-line">{rows.map((r) => {
             const v = r.current ?? r.scheduled!;
             return (
               <tr key={r.categoryId}>
@@ -100,15 +103,15 @@ export function CategoryCommissionsCard() {
                 </span></td>
               </tr>
             );
-          })}</tbody></table></div>
+          })}</tbody></table>}</PagedList>
       ) : <Empty title={t('Todas las categorías pagan la comisión general')} description={t('Agrega una categoría para cobrarle una comisión distinta.')} />}
       {d.rules.some((r) => r.history.length) && (
         <details className="border-t border-line px-5 py-3 text-sm">
           <summary className="cursor-pointer text-xs font-semibold text-muted">{t('Historial de cambios')}</summary>
-          <table className="mt-2 w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th className="py-1">{t('Categoría')}</th><th>{t('Comisión')}</th><th>{t('Desde')}</th><th>{t('Hasta')}</th><th>{t('Por')}</th><th>{t('Estado')}</th></tr></thead>
-            <tbody className="divide-y divide-line">{d.rules.flatMap((r) => r.history.map((h) => (
-              <tr key={h.id}><td className="py-1">{r.path}</td><td>{pct(h.rate)}</td><td className="text-muted">{fmtDate(h.from)}</td><td className="text-muted">{h.until ? fmtDate(h.until) : '—'}</td><td className="text-muted">{h.by ?? '—'}</td><td><Badge tone={STATE[h.state][1]}>{t(STATE[h.state][0])}</Badge></td></tr>
-            )))}</tbody></table>
+          <PagedList items={d.rules.flatMap((r) => r.history.map((h) => ({ ...h, path: r.path })))} pageSize={pageSize} label="cambios" className="overflow-x-auto">{(rows) => <table className="mt-2 w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th className="py-1">{t('Categoría')}</th><th>{t('Comisión')}</th><th>{t('Desde')}</th><th>{t('Hasta')}</th><th>{t('Por')}</th><th>{t('Estado')}</th></tr></thead>
+            <tbody className="divide-y divide-line">{rows.map((h) => (
+              <tr key={h.id}><td className="py-1">{h.path}</td><td>{pct(h.rate)}</td><td className="text-muted">{fmtDate(h.from)}</td><td className="text-muted">{h.until ? fmtDate(h.until) : '—'}</td><td className="text-muted">{h.by ?? '—'}</td><td><Badge tone={STATE[h.state][1]}>{t(STATE[h.state][0])}</Badge></td></tr>
+            ))}</tbody></table>}</PagedList>
         </details>
       )}
       <Dialog open={open} onOpenChange={setOpen} title={t('Comisión de la categoría')} description={t('Se aplica a las ventas desde ahora. Al llegar la fecha de fin, la categoría vuelve sola a la comisión superior o general.')}

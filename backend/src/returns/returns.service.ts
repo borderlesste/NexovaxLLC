@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { DbService } from '../db/db.service';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { clampPage } from '../common/paging';
+import { SettingsService } from '../settings/settings.service';
 import { isStaff, RequestUser, sellerCan } from '../auth/auth';
 import { orderRef, refundRef, returnRef } from '../common/refs';
 import { mediaUrl } from '../catalog/catalog.sql';
@@ -64,6 +65,7 @@ export class ReturnsService {
     private readonly policies: ReturnPolicyService,
     private readonly shipping: ShippingService,
     private readonly stripeTax: StripeTaxService,
+    private readonly settings: SettingsService,
   ) {}
 
   // ------------------------------------------------------------------ policy & eligibility
@@ -469,6 +471,7 @@ export class ReturnsService {
       where.push(`rr.status = $${params.length}`);
     }
     const page = clampPage(q.page);
+    const pageSize = scope.as === 'staff' ? (await this.settings.get('catalog.listing')).sellerStats.adminListRows : 20;
     const rows = await this.db.many(
       `select rr.id, rr.public_number, rr.status, rr.requested_at, rr.updated_at, rr.currency_code, o.id as order_id, o.public_number as order_number,
               coalesce(ssp.display_name, s.slug) as store, coalesce(nullif(up.display_name,''), u.email::text) as customer,
@@ -480,7 +483,7 @@ export class ReturnsService {
          join public.sellers s on s.id = rr.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          join public.users u on u.id = rr.customer_id left join public.user_profiles up on up.user_id = u.id
         ${where.length ? 'where ' + where.join(' and ') : ''}
-        order by rr.requested_at desc limit 20 offset ${(page - 1) * 20}`,
+        order by rr.requested_at desc limit ${pageSize} offset ${(page - 1) * pageSize}`,
       params,
     );
     const counts =
@@ -504,6 +507,7 @@ export class ReturnsService {
       total: rows[0] ? Number(rows[0].total) : 0,
       counts,
       page,
+      pageSize,
     };
   }
 

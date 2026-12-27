@@ -6380,7 +6380,16 @@
   "Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.": "N ap fè w konnen lè li pare, epi w ap ka mande peman an. Lajan ou rete nan balans ou.",
   "en verificación, todavía no puedes usarlo": "y ap verifye l, ou poko ka sèvi ak li",
   "Listas del panel del administrador": "Lis nan panèl administratè a",
-  "Cuántas filas muestra Admin → Métodos de cobro antes de pasar de página.": "Konbyen liy Admin → Metòd peman montre anvan ou chanje paj.",
-  "Filas en «Métodos de cobro»": "Liy nan «Metòd peman»",
-  "métodos de cobro": "metòd peman"
+  "métodos de cobro": "metòd peman",
+  "Cuántas filas muestran Verificación de identidad, Devoluciones, Disputas y reembolsos, Comisiones y payouts, Métodos de cobro, Solicitudes de retiro, Referencias bancarias y Pagados antes de pasar de página.": "Konbyen liy Verifikasyon idantite, Retou, Diskisyon ak ranbousman, Komisyon ak peman, Metòd peman, Demann retrè, Referans bankè ak Peye montre anvan ou chanje paj.",
+  "Filas en las listas del administrador": "Liy nan lis administratè a",
+  "Se muestran los {n} más recientes.": "Nou montre {n} ki pi resan yo.",
+  "Se muestran los {n} más recientes: usa la búsqueda para ver otros.": "Nou montre {n} ki pi resan yo: sèvi ak rechèch la pou wè lòt yo.",
+  "retiros": "retrè",
+  "pagos": "peman",
+  "incidencias": "ensidan",
+  "solicitudes": "demann",
+  "referencias": "referans",
+  "cambios": "chanjman",
+  "afiliados": "afilye"
 }

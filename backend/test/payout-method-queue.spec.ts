@@ -7,6 +7,7 @@ jest.mock('../src/common/crypto', () => ({ ...jest.requireActual('../src/common/
 import { AdminController } from '../src/admin/admin.controller';
 import { AdminService } from '../src/admin/admin.service';
 import { MailService } from '../src/mail/mail.service';
+import { ReturnsService } from '../src/returns/returns.service';
 import { SellerService } from '../src/seller/seller.service';
 
 describe('notice to the administrators', () => {
@@ -78,7 +79,7 @@ describe('queue of payout methods', () => {
         return sql.includes('group by 1') ? [{ status: 'PENDING', n: 2 }, { status: 'FAILED', n: 1 }] : rows;
       }),
     };
-    const svc: AdminService = Object.assign(Object.create(AdminService.prototype), { db, settings: { get: async () => ({ sellerStats: { payoutMethodRows: 10 } }) }, payoutLog: { log() {}, warn() {} } });
+    const svc: AdminService = Object.assign(Object.create(AdminService.prototype), { db, settings: { get: async () => ({ sellerStats: { adminListRows: 10 } }) }, payoutLog: { log() {}, warn() {} } });
     return { svc, calls, list: () => calls.find((c) => c.sql.includes('limit $3'))!.params };
   };
 
@@ -125,5 +126,21 @@ describe('queue of payout methods', () => {
   it('is for administrators only', () => {
     const roles = Reflect.getMetadataKeys(AdminController.prototype.payoutAccountsQueue).map((k) => Reflect.getMetadata(k, AdminController.prototype.payoutAccountsQueue));
     expect(roles).toContainEqual(['ADMIN']);
+  });
+});
+
+describe('returns list for staff', () => {
+  it('takes the rows per page of the admin lists; stores and buyers keep 20', async () => {
+    const ask = async (scope: any) => {
+      const sqls: string[] = [];
+      const svc: ReturnsService = Object.assign(Object.create(ReturnsService.prototype), {
+        db: { many: async (sql: string) => (sqls.push(sql), []), one: async () => ({}) }, settings: { get: async () => ({ sellerStats: { adminListRows: 15 } }) },
+      });
+      const r = await svc.list({ id: 'u' } as any, scope, { page: 3 });
+      return [r.pageSize, sqls[0].match(/limit \d+ offset \d+/)![0]];
+    };
+    expect(await ask({ as: 'staff' })).toEqual([15, 'limit 15 offset 30']);
+    expect(await ask({ as: 'customer' })).toEqual([20, 'limit 20 offset 40']);
+    expect(await ask({ as: 'seller', sellerId: 's' })).toEqual([20, 'limit 20 offset 40']);
   });
 });

@@ -2,9 +2,9 @@
 import { useQuery } from '@tanstack/react-query';
 import { get } from './api';
 
-export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number; inventoryRows: number; movementRows: number; flashRows: number; statementRows: number; dashboardStockRows: number; dashboardActivityRows: number; sharedLinkRows: number; orderEventRows: number; payoutMethodRows: number }
+export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number; inventoryRows: number; movementRows: number; flashRows: number; statementRows: number; dashboardStockRows: number; dashboardActivityRows: number; sharedLinkRows: number; orderEventRows: number; adminListRows: number }
 /** Used until the API sends the values of Admin → Configuración → General → Catálogo. */
-export const SELLER_STATS_ROWS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12, inventoryRows: 10, movementRows: 6, flashRows: 10, statementRows: 10, dashboardStockRows: 10, dashboardActivityRows: 10, sharedLinkRows: 10, orderEventRows: 5, payoutMethodRows: 10 };
+export const SELLER_STATS_ROWS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12, inventoryRows: 10, movementRows: 6, flashRows: 10, statementRows: 10, dashboardStockRows: 10, dashboardActivityRows: 10, sharedLinkRows: 10, orderEventRows: 5, adminListRows: 10 };
 
 export interface PublicConfig {
   name: string;

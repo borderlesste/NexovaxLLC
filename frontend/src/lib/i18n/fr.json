@@ -6380,7 +6380,16 @@
   "Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.": "Nous vous préviendrons dès qu’il sera prêt et vous pourrez alors demander le versement. Votre argent reste sur votre solde.",
   "en verificación, todavía no puedes usarlo": "en cours de vérification, pas encore utilisable",
   "Listas del panel del administrador": "Listes du panneau d’administration",
-  "Cuántas filas muestra Admin → Métodos de cobro antes de pasar de página.": "Nombre de lignes affichées par Admin → Moyens de versement avant de changer de page.",
-  "Filas en «Métodos de cobro»": "Lignes dans « Moyens de versement »",
-  "métodos de cobro": "moyens de versement"
+  "métodos de cobro": "moyens de versement",
+  "Cuántas filas muestran Verificación de identidad, Devoluciones, Disputas y reembolsos, Comisiones y payouts, Métodos de cobro, Solicitudes de retiro, Referencias bancarias y Pagados antes de pasar de página.": "Nombre de lignes affichées par Vérification d’identité, Retours, Litiges et remboursements, Commissions et versements, Moyens de versement, Demandes de versement, Références bancaires et Paiements effectués avant de changer de page.",
+  "Filas en las listas del administrador": "Lignes dans les listes de l’administrateur",
+  "Se muestran los {n} más recientes.": "Les {n} plus récents sont affichés.",
+  "Se muestran los {n} más recientes: usa la búsqueda para ver otros.": "Les {n} plus récents sont affichés : utilisez la recherche pour voir les autres.",
+  "retiros": "retraits",
+  "pagos": "paiements",
+  "incidencias": "incidents",
+  "solicitudes": "demandes",
+  "referencias": "références",
+  "cambios": "modifications",
+  "afiliados": "affiliés"
 }

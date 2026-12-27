@@ -199,12 +199,12 @@ export interface CatalogListingSettings {
   video: ProductVideoSettings;
   /** How the «También te puede interesar» / «Recomendado para ti» strips pick products. */
   recommendations: RecommendationSettings;
-  /** Rows per page of the lists in Vendedor → Dashboard, Estadísticas, Inventario, Ofertas relámpago and Estado de cuenta, of the buyer's /cuenta/enlaces (sharedLinkRows), latest events of an order before «Ver todo» (orderEventRows), and Admin → Métodos de cobro (payoutMethodRows). */
+  /** Rows per page of the lists in Vendedor → Dashboard, Estadísticas, Inventario, Ofertas relámpago and Estado de cuenta, of the buyer's /cuenta/enlaces (sharedLinkRows), latest events of an order before «Ver todo» (orderEventRows), and the finance and review lists of the admin panel (adminListRows). */
   sellerStats: SellerStatsRows;
 }
-export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number; inventoryRows: number; movementRows: number; flashRows: number; statementRows: number; dashboardStockRows: number; dashboardActivityRows: number; sharedLinkRows: number; orderEventRows: number; payoutMethodRows: number }
-export const SELLER_STATS_BOUNDS = { productRows: [5, 50], listRows: [3, 50], opportunityChips: [4, 60], inventoryRows: [5, 50], movementRows: [3, 50], flashRows: [5, 50], statementRows: [5, 50], dashboardStockRows: [5, 50], dashboardActivityRows: [5, 50], sharedLinkRows: [5, 50], orderEventRows: [3, 50], payoutMethodRows: [5, 50] } as const satisfies Record<keyof SellerStatsRows, readonly [number, number]>;
-export const SELLER_STATS_DEFAULTS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12, inventoryRows: 10, movementRows: 6, flashRows: 10, statementRows: 10, dashboardStockRows: 10, dashboardActivityRows: 10, sharedLinkRows: 10, orderEventRows: 5, payoutMethodRows: 10 };
+export interface SellerStatsRows { productRows: number; listRows: number; opportunityChips: number; inventoryRows: number; movementRows: number; flashRows: number; statementRows: number; dashboardStockRows: number; dashboardActivityRows: number; sharedLinkRows: number; orderEventRows: number; adminListRows: number }
+export const SELLER_STATS_BOUNDS = { productRows: [5, 50], listRows: [3, 50], opportunityChips: [4, 60], inventoryRows: [5, 50], movementRows: [3, 50], flashRows: [5, 50], statementRows: [5, 50], dashboardStockRows: [5, 50], dashboardActivityRows: [5, 50], sharedLinkRows: [5, 50], orderEventRows: [3, 50], adminListRows: [5, 50] } as const satisfies Record<keyof SellerStatsRows, readonly [number, number]>;
+export const SELLER_STATS_DEFAULTS: SellerStatsRows = { productRows: 10, listRows: 5, opportunityChips: 12, inventoryRows: 10, movementRows: 6, flashRows: 10, statementRows: 10, dashboardStockRows: 10, dashboardActivityRows: 10, sharedLinkRows: 10, orderEventRows: 5, adminListRows: 10 };
 const SELLER_STATS_KEYS = Object.keys(SELLER_STATS_DEFAULTS) as (keyof SellerStatsRows)[];
 const sellerStatsOk = (k: keyof SellerStatsRows, n: unknown) => Number.isInteger(n) && (n as number) >= SELLER_STATS_BOUNDS[k][0] && (n as number) <= SELLER_STATS_BOUNDS[k][1];
 /** Missing or out-of-range values take the default. */
@@ -215,7 +215,7 @@ export function normalizeSellerStats(v: any): SellerStatsRows {
 export function invalidSellerStats(v: any): string | null {
   if (v == null) return null;
   if (typeof v !== 'object' || Array.isArray(v)) return 'Ajustes de estadísticas del vendedor inválidos.';
-  const names: Record<keyof SellerStatsRows, string> = { productRows: 'Filas en «Por producto»', listRows: 'Filas en las demás listas', opportunityChips: 'Búsquedas en «Oportunidades»', inventoryRows: 'Filas en «Inventario»', movementRows: 'Filas en «Movimientos recientes»', flashRows: 'Filas en «Ofertas relámpago»', statementRows: 'Filas en «Estado de cuenta»', dashboardStockRows: 'Filas en «Inventario y disponibilidad»', dashboardActivityRows: 'Filas en «Actividad reciente»', sharedLinkRows: 'Filas en «Mis enlaces»', orderEventRows: 'Eventos en «Historial de eventos»', payoutMethodRows: 'Filas en «Métodos de cobro»' };
+  const names: Record<keyof SellerStatsRows, string> = { productRows: 'Filas en «Por producto»', listRows: 'Filas en las demás listas', opportunityChips: 'Búsquedas en «Oportunidades»', inventoryRows: 'Filas en «Inventario»', movementRows: 'Filas en «Movimientos recientes»', flashRows: 'Filas en «Ofertas relámpago»', statementRows: 'Filas en «Estado de cuenta»', dashboardStockRows: 'Filas en «Inventario y disponibilidad»', dashboardActivityRows: 'Filas en «Actividad reciente»', sharedLinkRows: 'Filas en «Mis enlaces»', orderEventRows: 'Eventos en «Historial de eventos»', adminListRows: 'Filas en las listas del administrador' };
   for (const k of SELLER_STATS_KEYS)
     if (v[k] != null && !sellerStatsOk(k, v[k])) return `${names[k]}: debe ser un número entero entre ${SELLER_STATS_BOUNDS[k][0]} y ${SELLER_STATS_BOUNDS[k][1]}.`;
   return null;

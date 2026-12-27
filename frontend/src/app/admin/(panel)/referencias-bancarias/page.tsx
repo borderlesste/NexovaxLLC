@@ -13,6 +13,8 @@ import { Input, Select } from '@/components/ui/input';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Empty, PageLoader } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
+import { PagedList } from '@/components/ui/paged-list';
+import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 import { countedAmount, referenceTotals } from '@/lib/bank-reference-totals';
@@ -51,6 +53,7 @@ const totals = (rows: Row[]) => referenceTotals(rows).map(([c, v]) => money(v, c
 
 /** Admin → Referencias bancarias: every bank reference recorded by the team, money in and out. */
 export default function BankReferencesPage() {
+  const pageSize = useSellerStatsRows().adminListRows;
   const [type, setType] = useState('');
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
@@ -108,9 +111,9 @@ export default function BankReferencesPage() {
 
       <Card className="mt-5">
         {rows.length ? (
-          <div className="overflow-x-auto"><table className="w-full min-w-[1040px] text-sm" data-bank-references>
+          <PagedList items={rows} pageSize={pageSize} resetKey={params.toString()} label="referencias" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[1040px] text-sm" data-bank-references>
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Fecha')}</th><th>{t('Tipo')}</th><th>{t('Referencia bancaria')}</th><th>{t('Contraparte')}</th><th>{t('Documento')}</th><th className="text-right">{t('Monto')}</th><th className="pl-4">{t('Estado')}</th><th className="pr-5">{t('Registrado por')}</th></tr></thead>
-            <tbody className="divide-y divide-line">{rows.map((r) => {
+            <tbody className="divide-y divide-line">{shown.map((r) => {
               const docHref = documentHref(r);
               const pHref = partyHref(r);
               return (
@@ -132,7 +135,7 @@ export default function BankReferencesPage() {
                   <td className="py-3 pr-5 text-muted">{r.recordedBy ?? '—'}</td>
                 </tr>
               );
-            })}</tbody></table></div>
+            })}</tbody></table>}</PagedList>
         ) : (
           <Empty title={type || q || from || to ? t('Ninguna referencia coincide con los filtros') : t('Aún no hay referencias bancarias')}
             description={type || q || from || to ? undefined : t('Aparecen aquí al liquidar un retiro, cerrar un pago por lote, pagar a un afiliado, registrar un pago de impuestos, confirmar una transferencia de un cliente o registrar el pago de una deuda de tienda.')} />

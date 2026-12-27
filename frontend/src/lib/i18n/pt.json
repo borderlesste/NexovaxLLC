@@ -6379,7 +6379,16 @@
   "Te avisaremos cuando esté listo y entonces podrás solicitar el retiro. Tu dinero sigue en tu saldo.": "Avisaremos quando estiver pronto e então você poderá solicitar o saque. Seu dinheiro continua no seu saldo.",
   "en verificación, todavía no puedes usarlo": "em verificação, você ainda não pode usá-lo",
   "Listas del panel del administrador": "Listas do painel do administrador",
-  "Cuántas filas muestra Admin → Métodos de cobro antes de pasar de página.": "Quantas linhas Admin → Métodos de recebimento mostra antes de mudar de página.",
-  "Filas en «Métodos de cobro»": "Linhas em «Métodos de recebimento»",
-  "métodos de cobro": "métodos de recebimento"
+  "métodos de cobro": "métodos de recebimento",
+  "Cuántas filas muestran Verificación de identidad, Devoluciones, Disputas y reembolsos, Comisiones y payouts, Métodos de cobro, Solicitudes de retiro, Referencias bancarias y Pagados antes de pasar de página.": "Quantas linhas Verificação de identidade, Devoluções, Disputas e reembolsos, Comissões e repasses, Métodos de recebimento, Solicitações de saque, Referências bancárias e Pagos mostram antes de mudar de página.",
+  "Filas en las listas del administrador": "Linhas nas listas do administrador",
+  "Se muestran los {n} más recientes.": "Mostrando os {n} mais recentes.",
+  "Se muestran los {n} más recientes: usa la búsqueda para ver otros.": "Mostrando os {n} mais recentes: use a busca para ver outros.",
+  "retiros": "saques",
+  "pagos": "pagamentos",
+  "incidencias": "ocorrências",
+  "solicitudes": "solicitações",
+  "referencias": "referências",
+  "cambios": "alterações",
+  "afiliados": "afiliados"
 }
