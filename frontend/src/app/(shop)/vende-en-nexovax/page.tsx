@@ -66,11 +66,11 @@ export default async function SellOnNexovaxPage() {
       <section id="comisiones" className="card mt-6 scroll-mt-24 p-6" data-sell-costs>
         <h2 className="text-2xl font-extrabold">{t('Cuánto cuesta vender')}</h2>
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-brand-50 px-4 py-3" data-sell-start-free><p className="text-xs text-muted">{t('Abrir tu tienda y publicar')}</p><p className="text-2xl font-extrabold text-brand-700">{t('NADA')}</p></div>
+          <div className="rounded-xl bg-brand-50 px-4 py-3" data-sell-start-free><p className="text-xs text-muted">{t('¿Cuánto cuesta vender en NEXOVAX?')}</p><p className="text-2xl font-extrabold text-brand-700">{t('NADA')}</p><p className="text-xs text-muted">{t('Solo pagas si vendes')}</p></div>
           {c?.payoutMinimum != null && <div className="rounded-xl bg-brand-50 px-4 py-3"><p className="text-xs text-muted">{t('Retiro mínimo')}</p><p className="text-2xl font-extrabold text-brand-700">{fmt(c.payoutMinimum, c.currency)}</p></div>}
           {c?.holdDays != null && <div className="rounded-xl bg-brand-50 px-4 py-3"><p className="text-xs text-muted">{t('Retención tras la entrega')}</p><p className="text-2xl font-extrabold text-brand-700">{c.holdDays === 0 ? t('Sin retención') : t('{n} días', { n: c.holdDays })}</p></div>}
         </div>
-        {/* «NADA» is only the cost of starting: the commission charged on each sale is always stated right below it. */}
+        {/* «NADA» is the cost until a sale is made: the commission charged on each sale is always stated right below it. */}
         <p className="mt-4 font-semibold" data-sell-commission>
           {c?.rate != null
             ? t('Abrir tu tienda y publicar productos no cuesta nada, y no hay mensualidad. Solo si vendes descontamos una comisión del {rate} %.', { rate: (c.rate * 100).toLocaleString(numLocale, { maximumFractionDigits: 2 }) })
