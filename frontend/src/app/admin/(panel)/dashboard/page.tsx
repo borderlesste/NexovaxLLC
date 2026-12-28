@@ -26,6 +26,12 @@ function download(name: string, rows: any[][]) {
   a.click();
 }
 
+/** «· antes US$ 8.72»: the previous figure itself, because over a tiny base the percentage alone says little. */
+function before(change: number | null, previous: any, show: (v: any) => string) {
+  if (previous == null) return t('vs. período anterior');
+  return `${change != null ? '· ' : ''}${t('antes {a}', { a: show(previous) })}`;
+}
+
 export default function AdminDashboard() {
   const [days, setDays] = useState(30);
   const q = useQuery({ queryKey: ['admin-dashboard', days], queryFn: () => get(`/admin/dashboard?days=${days}`) });
@@ -58,8 +64,8 @@ export default function AdminDashboard() {
           <Button onClick={() => download(`informe-${days}d.csv`, full ? [[t('Día'), t('Ventas'), t('Pedidos')], ...d.series.map((s: any) => [s.day, s.sales, s.orders])] : [[t('Día'), t('Pedidos')], ...d.series.map((s: any) => [s.day, s.orders])])}><Download /> {t('Exportar informe')}</Button></>} />
       {full && <ReadinessBanner />}
       <div className={`grid gap-4 sm:grid-cols-2 ${full ? 'xl:grid-cols-4' : 'xl:grid-cols-3'}`}>
-        {full && <StatCard label={t('Ventas totales')} value={money(d.kpis.sales, d.currency)} icon={<CreditCard />} change={d.kpis.salesChange} hint={t('vs. período anterior')} />}
-        <StatCard label={t('Pedidos realizados')} value={d.kpis.orders.toLocaleString(getIntlLocale())} icon={<ShoppingCart />} change={d.kpis.ordersChange} hint={t('vs. período anterior')} />
+        {full && <StatCard label={t('Ventas totales')} value={money(d.kpis.sales, d.currency)} icon={<CreditCard />} change={d.kpis.salesChange} hint={before(d.kpis.salesChange, d.kpis.previousSales, (v) => money(v, d.currency))} />}
+        <StatCard label={t('Pedidos realizados')} value={d.kpis.orders.toLocaleString(getIntlLocale())} icon={<ShoppingCart />} change={d.kpis.ordersChange} hint={before(d.kpis.ordersChange, d.kpis.previousOrders, (v) => v.toLocaleString(getIntlLocale()))} />
         <StatCard label={t('Vendedores activos')} value={d.kpis.activeSellers} icon={<Users />} hint={t('de {a} registrados', { a: d.kpis.totalSellers })} />
         <StatCard label={t('Productos publicados')} value={d.kpis.activeProducts.toLocaleString(getIntlLocale())} icon={<Package />} hint={t('de {a} en catálogo', { a: d.kpis.totalProducts })} />
       </div>

@@ -234,3 +234,23 @@ describe('list of stores', () => {
     expect(await list(MODERATOR)).toMatchObject({ name: 'Tienda', products: 2, sales: null, ownCommission: null });
   });
 });
+
+describe('dashboard: the previous period next to the percentage', () => {
+  const dashboard = async (user: any, previous: { sales: string; orders: number }) => {
+    const { svc } = service({
+      one: (sql) =>
+        sql.includes('current_date - ($1::int * 2 - 1)') ? previous : sql.includes('as sales, count(*)::int as orders') ? { sales: '290.08', orders: 3 } : { active: 12, total: 12 },
+    });
+    Object.assign(svc, { settings: { currency: async () => 'USD', get: async () => ({ minimumAmount: 0 }) }, hubs: { pendingCount: async () => 0 }, hubDelivery: { attentionCount: async () => 0 } });
+    return (await svc.dashboard(user, 30)).kpis;
+  };
+
+  it('sends the previous figures, also when there was nothing to compare with', async () => {
+    expect(await dashboard(ADMIN, { sales: '8.72', orders: 1 })).toMatchObject({ sales: '290.08', salesChange: 3226.6, previousSales: '8.72', orders: 3, ordersChange: 200, previousOrders: 1 });
+    expect(await dashboard(ADMIN, { sales: '0', orders: 0 })).toMatchObject({ salesChange: null, previousSales: '0', ordersChange: null, previousOrders: 0 });
+  });
+
+  it('a moderator gets no sales figure, current or previous', async () => {
+    expect(await dashboard(MODERATOR, { sales: '8.72', orders: 1 })).toMatchObject({ sales: null, salesChange: null, previousSales: null, previousOrders: 1 });
+  });
+});

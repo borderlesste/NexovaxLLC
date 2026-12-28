@@ -175,8 +175,10 @@ export class AdminService {
       kpis: {
         sales: admin ? cur!.sales : null,
         salesChange: admin ? pct(cur!.sales, prev!.sales) : null,
+        previousSales: admin ? prev!.sales : null,
         orders: cur!.orders,
         ordersChange: pct(cur!.orders, prev!.orders),
+        previousOrders: prev!.orders,
         activeSellers: sellers!.active,
         totalSellers: sellers!.total,
         activeProducts: products!.active,
