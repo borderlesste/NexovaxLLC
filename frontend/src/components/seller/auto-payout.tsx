@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { CalendarClock } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, put } from '@/lib/api';
@@ -10,7 +10,8 @@ import { fmtDateTime, money } from '@/lib/utils';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
-import { Switch } from '@/components/ui/misc';
+import { Spinner, Switch } from '@/components/ui/misc';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 
 const WEEKDAYS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 export const RESULT: Record<string, string> = {
@@ -27,8 +28,9 @@ export const scheduleLabel = (s: { frequency: string; weekday?: number | null; m
   s.frequency === 'MONTHLY' ? t('Cada mes, el día {d}', { d: s.monthday ?? 1 }) : s.frequency === 'BIWEEKLY' ? t('Cada 2 semanas, los {d}', { d: t(WEEKDAYS[(s.weekday ?? 1) - 1]).toLowerCase() }) : t('Cada semana, los {d}', { d: t(WEEKDAYS[(s.weekday ?? 1) - 1]).toLowerCase() });
 
 /** Seller: automatic payouts (weekly / every two weeks / monthly) to a verified payout account. */
-export function AutoPayoutCard({ accounts }: { accounts: any[] }) {
+export function AutoPayoutCard({ accounts: accountsQ }: { accounts: UseQueryResult<any[]> }) {
   const qc = useQueryClient();
+  const accounts = accountsQ.data ?? [];
   const q = useQuery({ queryKey: ['payout-schedule'], queryFn: () => get('/seller/payouts/schedule') });
   const d = q.data;
   const usable = accounts.filter((a) => a.status === 'ACTIVE' && a.verificationStatus === 'VERIFIED' && (a.metadata?.currency ?? d?.currency) === d?.currency);
@@ -64,14 +66,22 @@ export function AutoPayoutCard({ accounts }: { accounts: any[] }) {
       setBusy(false);
     }
   };
-  if (!d) return null;
+  const header = { icon: <CalendarClock />, title: t('Retiros automáticos'), subtitle: t('Retiramos tu saldo disponible según la frecuencia que elijas. Finanzas lo aprueba como cualquier retiro.') };
+  // Without the schedule or the accounts nothing can be said about them, least of all that the store has no account.
+  if (!d || !accountsQ.data) {
+    const failed = [q, accountsQ].find(queryFailed);
+    return (
+      <Card className="mt-5" data-auto-payout>
+        <CardHeader {...header} />
+        {failed ? <QueryError q={{ ...failed, refetch: () => [q, accountsQ].filter(queryFailed).forEach((x) => void x.refetch()) }} /> : <div className="grid place-items-center py-10"><Spinner /></div>}
+      </Card>
+    );
+  }
   const s = d.schedule;
   return (
     <Card className="mt-5" data-auto-payout>
       <CardHeader
-        icon={<CalendarClock />}
-        title={t('Retiros automáticos')}
-        subtitle={t('Retiramos tu saldo disponible según la frecuencia que elijas. Finanzas lo aprueba como cualquier retiro.')}
+        {...header}
         action={<label className="flex items-center gap-2 text-sm font-semibold">{f.enabled ? t('Activado') : t('Desactivado')} <Switch checked={f.enabled} disabled={busy || !usable.length} onCheckedChange={(v) => { const n = { ...f, enabled: v }; setF(n); save(n); }} /></label>}
       />
       <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">

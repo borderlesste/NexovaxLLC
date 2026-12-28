@@ -4,7 +4,7 @@ import { t } from '@/lib/i18n';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { AlertTriangle, Box, Building2, ChevronRight, Clock, Coins, FileText, Landmark, Percent, Plus, ShieldCheck, ShoppingCart, SlidersHorizontal, Undo2, Wallet, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
@@ -15,7 +15,7 @@ import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
-import { Dialog, Empty, PageLoader, Pills } from '@/components/ui/misc';
+import { Dialog, Empty, PageLoader, Pills, Spinner } from '@/components/ui/misc';
 import { AreaTrend } from '@/components/charts/charts';
 import { AutoPayoutCard } from '@/components/seller/auto-payout';
 
@@ -81,12 +81,14 @@ export default function SellerFinancePage() {
     ? t('Ahora puedes retirar {a} y el mínimo por retiro es {b}: podrás solicitar otro cuando llegues a esa cantidad.', { a: money(canWithdraw, d.currency), b: money(minimum, d.currency) })
     : t('Ahora no tienes saldo para retirar.');
   const verified = (accounts.data ?? []).filter((a: any) => a.verificationStatus === 'VERIFIED' && a.status === 'ACTIVE' && (a.metadata?.currency ?? cur) === cur);
+  // The chosen account, or the first one that can be used: the list may arrive after the window opened (retry).
+  const accountId = verified.find((a: any) => a.id === f.accountId)?.id ?? verified[0]?.id ?? '';
   // Just added, not usable yet: shown so it does not look lost.
   const reviewing = (accounts.data ?? []).filter((a: any) => a.verificationStatus === 'PENDING' && (a.metadata?.currency ?? cur) === cur);
   const request = async () => {
     setBusy(true);
     try {
-      await post('/seller/payouts', { accountId: f.accountId || verified[0]?.id, amount: Number(f.amount), currency: cur, idempotencyKey: idem });
+      await post('/seller/payouts', { accountId, amount: Number(f.amount), currency: cur, idempotencyKey: idem });
       toast.success(t('Solicitud de retiro enviada.'));
       setOpen(false);
       setIdem(uid());
@@ -223,10 +225,10 @@ export default function SellerFinancePage() {
           ) : <Empty title={t('Sin movimientos aún')} />}
         </Card>
       </div>
-      <AutoPayoutCard accounts={accounts.data ?? []} />
+      <AutoPayoutCard accounts={accounts} />
       <Card className="mt-5">
         <CardHeader title={t('Mis retiros')} subtitle={d.payoutPolicy ? t('Mínimo por retiro: {a} · Aprobación {b}', { a: money(d.payoutPolicy.minimum, d.currency), b: d.payoutPolicy.approvalMode === 'MANUAL' ? t('manual por finanzas') : t('automática') }) : undefined} action={<Link href="/vendedor/metodos-cobro" className="text-sm font-semibold text-brand-700">{t('Métodos de cobro →')}</Link>} />
-        {payouts.data?.length ? (
+        {!payouts.data ? <Unknown q={payouts} /> : payouts.data.length ? (
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Retiro')}</th><th>{t('Destino')}</th><th>{t('Monto')}</th><th>{t('Solicitado')}</th><th>{t('Estado')}</th><th /></tr></thead>
             <tbody className="divide-y divide-line">
               {payouts.data.map((p: any) => (
@@ -258,10 +260,10 @@ export default function SellerFinancePage() {
         <p className="text-sm text-ink">{t('Los {a} vuelven a tu saldo disponible y finanzas no te enviará esta transferencia. Si después quieres cobrarlos, tendrás que solicitar un retiro nuevo y esperar otra vez la aprobación.', { a: toCancel ? money(toCancel.amount, toCancel.currency) : '' })}</p>
       </Dialog>
       <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setPayCurrency(null); }} title={t('Solicitar retiro')} description={withdrawable !== available ? `${t('Saldo disponible')}: ${money(available, cur)} · ${t('Puedes retirar ahora: {a}.', { a: money(withdrawable, cur) })}` : `${t('Saldo disponible')}: ${money(available, cur)}`}
-        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>{t('Cancelar')}</Button><Button onClick={request} loading={busy} disabled={!f.accountId || !(Number(f.amount) > 0)}>{t('Solicitar')}</Button></>}>
-        {verified.length ? (
+        footer={<><Button variant="secondary" onClick={() => setOpen(false)}>{t('Cancelar')}</Button><Button onClick={request} loading={busy} disabled={!accountId || !(Number(f.amount) > 0)}>{t('Solicitar')}</Button></>}>
+        {!accounts.data ? <Unknown q={accounts} /> : verified.length ? (
           <div className="grid gap-4">
-            <Field label={t('Cuenta de destino')} required><Select value={f.accountId} onChange={(e) => setF({ ...f, accountId: e.target.value })}>{verified.map((a: any) => <option key={a.id} value={a.id}>{a.label} ****{a.last4} · {a.metadata?.currency}</option>)}</Select></Field>
+            <Field label={t('Cuenta de destino')} required><Select value={accountId} onChange={(e) => setF({ ...f, accountId: e.target.value })}>{verified.map((a: any) => <option key={a.id} value={a.id}>{a.label} ****{a.last4} · {a.metadata?.currency}</option>)}</Select></Field>
             <ReviewingMethods list={reviewing} />
             <Link href="/vendedor/metodos-cobro" className="-mt-1 flex items-center gap-3 rounded-xl border border-dashed border-brand-400 bg-brand-50/50 p-3 transition hover:bg-brand-50" data-add-method>
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-brand-600 ring-1 ring-brand-200"><Plus className="size-4" /></span>
@@ -283,6 +285,11 @@ export default function SellerFinancePage() {
       </Dialog>
     </>
   );
+}
+
+/** The list has not arrived (loading or failed): never say that there is nothing. */
+function Unknown({ q }: { q: UseQueryResult }) {
+  return queryFailed(q) ? <QueryError q={q} /> : <div className="grid place-items-center py-10"><Spinner /></div>;
 }
 
 /** Payout methods waiting for the marketplace team to verify them. */
