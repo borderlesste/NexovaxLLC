@@ -1,13 +1,14 @@
 'use client';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, CheckCheck, Mail, Smartphone, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { del, errorMessage, get, post, put } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { cn, fmtDateTime, relative } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { PagedArea, usePagedQuery } from '@/components/ui/paged-list';
 import { Empty, PageLoader, Pills, Switch } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { CATEGORY_ICON, CATEGORY_TONE, type Notice } from '@/components/notifications/notification-bell';
@@ -40,14 +41,12 @@ function Inbox() {
   const router = useRouter();
   const [category, setCategory] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const q = useInfiniteQuery({
-    queryKey: ['notifications', 'page', category, unreadOnly],
-    initialPageParam: '',
-    queryFn: ({ pageParam }) => get<{ items: Notice[]; hasMore: boolean; unread: number }>(`/me/notifications?limit=20${category ? `&category=${category}` : ''}${unreadOnly ? '&unread=true' : ''}${pageParam ? `&before=${encodeURIComponent(pageParam)}` : ''}`),
-    getNextPageParam: (last) => (last.hasMore ? last.items[last.items.length - 1]?.createdAt : undefined),
+  const { q, pager } = usePagedQuery(['notifications', 'page', category, unreadOnly], async (page) => {
+    const r = await get<{ items: Notice[]; unread: number; total?: number; page?: number; pageSize?: number }>(`/me/notifications?page=${page}${category ? `&category=${category}` : ''}${unreadOnly ? '&unread=true' : ''}`);
+    return { ...r, total: r.total ?? r.items.length };
   });
-  const items = q.data?.pages.flatMap((p) => p.items) ?? [];
-  const unread = q.data?.pages[0]?.unread ?? 0;
+  const items = q.data?.items ?? [];
+  const unread = q.data?.unread ?? 0;
   const done = (r?: { unread: number }) => {
     if (r) qc.setQueryData(['notifications-count'], { unread: r.unread });
     qc.invalidateQueries({ queryKey: ['notifications'] });
@@ -70,9 +69,10 @@ function Inbox() {
       </div>
       <div className="card mt-4">
         {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : !items.length ? (
-          <Empty icon={<Bell />} title={t('No tienes notificaciones')} description={t('Aquí verás los avisos de tus compras, ventas y mensajes.')} />
+          category || unreadOnly ? <Empty icon={<Bell />} title={t('No hay notificaciones en este filtro')} />
+            : <Empty icon={<Bell />} title={t('No tienes notificaciones')} description={t('Aquí verás los avisos de tus compras, ventas y mensajes.')} />
         ) : (
-          <ul className="divide-y divide-line" data-notification-list>
+          <PagedArea always pager={pager} label="notificaciones" className={cn('transition-opacity', q.isPlaceholderData && 'opacity-60')}><ul className="divide-y divide-line" data-notification-list>
             {items.map((n) => {
               const Icon = CATEGORY_ICON[n.category] ?? Bell;
               return (
@@ -90,9 +90,8 @@ function Inbox() {
                 </li>
               );
             })}
-          </ul>
+          </ul></PagedArea>
         )}
-        {q.hasNextPage && <div className="border-t border-line p-3 text-center"><Button variant="ghost" onClick={() => q.fetchNextPage()} loading={q.isFetchingNextPage}>{t('Cargar más')}</Button></div>}
       </div>
     </div>
   );

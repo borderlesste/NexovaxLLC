@@ -94,7 +94,7 @@ export function useToggleFavorite() {
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['me'] });
       qc.invalidateQueries({ queryKey: ['favorites'] });
-      toast.success(r.favorite ? 'Agregado a favoritos.' : t('Eliminado de favoritos.'));
+      toast.success(r.favorite ? t('Agregado a favoritos.') : t('Eliminado de favoritos.'));
     },
     onError: (e) => toast.error(errorMessage(e)),
   });

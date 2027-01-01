@@ -10,13 +10,16 @@ import { payoutMethodLabel } from '@/lib/payout-profile';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Empty } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
+import { useSellerStatsRows } from '@/lib/config';
 
 /** What each package left to the Hub. `admin`: links to the package. */
 export function HubEarnings({ rows, currency, admin }: { rows: HubEarning[]; currency: string; admin?: boolean }) {
+  const size = useSellerStatsRows();
   if (!rows.length) return <Empty icon={<Wallet />} title={t('Todavía no hay ganancias')} description={t('Aparecen cuando se entrega un paquete.')} />;
   return (
-    <ul className="max-h-[480px] divide-y divide-line overflow-y-auto" data-hub-earnings>
-      {rows.map((e) => {
+    <PagedList always items={rows} pageSize={admin ? size.adminListRows : size.accountListRows} label="ganancias">{(page) => <ul className="divide-y divide-line" data-hub-earnings>
+      {page.map((e) => {
         const [label, tone] = hubEarningState(e.state);
         const detail = e.state === 'BLOCKED' ? hubClaimLabel(e.claim) : e.state === 'HELD' ? t('Se libera el {d}', { d: fmtDate(e.availableAt) }) : '';
         return (
@@ -30,16 +33,17 @@ export function HubEarnings({ rows, currency, admin }: { rows: HubEarning[]; cur
           </li>
         );
       })}
-    </ul>
+    </ul>}</PagedList>
   );
 }
 
 /** Payments and debts. */
-export function HubMovements({ rows, currency }: { rows: HubMovement[]; currency: string }) {
+export function HubMovements({ rows, currency, admin }: { rows: HubMovement[]; currency: string; admin?: boolean }) {
+  const size = useSellerStatsRows();
   if (!rows.length) return <Empty icon={<Wallet />} title={t('Todavía no hay pagos')} />;
   return (
-    <ul className="max-h-[480px] divide-y divide-line overflow-y-auto" data-hub-movements>
-      {rows.map((m) => (
+    <PagedList always items={rows} pageSize={admin ? size.adminListRows : size.accountListRows} label="movimientos">{(page) => <ul className="divide-y divide-line" data-hub-movements>
+      {page.map((m) => (
         <li key={m.id} className="flex items-start gap-3 px-5 py-3 text-sm" data-hub-movement={m.kind}>
           <div className="min-w-0 flex-1">
             <p className="font-semibold">{hubMovementLabel(m.kind)}{m.boxCode && <span className="font-mono font-normal text-muted"> · {m.boxCode}</span>}</p>
@@ -49,7 +53,7 @@ export function HubMovements({ rows, currency }: { rows: HubMovement[]; currency
           <p className={cn('shrink-0 font-bold', HUB_DEBT_KINDS.includes(m.kind) && 'text-red-600')}>{money(m.amount, currency)}</p>
         </li>
       ))}
-    </ul>
+    </ul>}</PagedList>
   );
 }
 

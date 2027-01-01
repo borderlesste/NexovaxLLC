@@ -129,7 +129,7 @@ export class OrdersService {
     if (scope.kind === 'customer') where.push(`o.customer_id = ${add(scope.userId)}`);
     if (scope.kind === 'seller') where.push(`so.seller_id = ${add(scope.sellerId)}`);
     if (scope.kind === 'admin' && q.sellerId) where.push(`so.seller_id = ${add(q.sellerId)}`);
-    if (q.status) where.push(statusFilter(q.status, add));
+    if (q.status) where.push(scope.kind === 'customer' ? buyerStatusFilter(q.status, add) : statusFilter(q.status, add));
     if (q.search?.trim()) {
       // People type the number as they see it: «NX-1001», «#NX-1001» or the old «RD-1001».
       const t = add(likeText(q.search));
@@ -138,11 +138,11 @@ export class OrdersService {
     }
     if (q.from) where.push(`o.placed_at >= ${add(q.from)}`);
     if (q.to) where.push(`o.placed_at < ${add(q.to)}`);
-    const rowsSet = scope.kind !== 'customer' && this.settings ? (await this.settings.get('catalog.listing')).sellerStats : null;
-    const fallback = (scope.kind === 'admin' ? rowsSet?.adminListRows : rowsSet?.sellerListRows) ?? 20;
+    const rowsSet = this.settings ? (await this.settings.get('catalog.listing'))?.sellerStats : null;
+    const fallback = (scope.kind === 'admin' ? rowsSet?.adminListRows : scope.kind === 'seller' ? rowsSet?.sellerListRows : rowsSet?.accountListRows) ?? 20;
     const pageSize = clampPageSize(q.pageSize, fallback, 100);
     const showCommission = await this.seesCommission(scope);
-    // One row per seller order (customer view groups them back by order).
+    // One row per seller order.
     const { rows, ...paging } = await readPage(q.page, pageSize, (offset) => this.db.many(
       `select so.id as seller_order_id, so.public_number as seller_order_number, so.lifecycle_status, so.fulfillment_status,
               o.id as order_id, o.public_number as order_number, o.placed_at, o.payment_status, o.lifecycle_status as order_lifecycle,
@@ -156,9 +156,10 @@ export class OrdersService {
               (select count(*) from public.order_items oi where oi.seller_order_id = so.id)::int as item_lines,
               (select coalesce(sum(oi.quantity),0) from public.order_items oi where oi.seller_order_id = so.id)::int as units,
               (select ois.product_title from public.order_items oi join public.order_item_snapshots ois on ois.order_item_id = oi.id
-                 where oi.seller_order_id = so.id order by oi.created_at limit 1) as first_title,
-              (select pm.asset_id from public.order_items oi join public.product_media pm on pm.product_id = oi.product_id
-                 where oi.seller_order_id = so.id order by pm.is_primary desc, pm.sort_order limit 1) as image_id,
+                 where oi.seller_order_id = so.id order by oi.created_at, oi.id limit 1) as first_title,
+              (select pm.asset_id from public.order_items oi join public.product_media pm on pm.product_id = oi.product_id and pm.media_role in ('COVER','GALLERY')
+                 where oi.seller_order_id = so.id order by oi.created_at, oi.id, pm.is_primary desc, pm.sort_order, pm.created_at limit 1) as image_id,
+              (select coalesce(sum(f.refund_amount),0)::text from public.refunds f where f.seller_order_id = so.id and f.status = 'COMPLETED') as refunded,
               ${ORDER_STATUS_SQL} as display_status,
               count(*) over() as total_count
          from public.seller_orders so
@@ -187,6 +188,7 @@ export class OrdersService {
         customer: { id: r.customer_id, name: r.customer_name, email: scope.kind === 'customer' ? r.customer_email : maskEmail(r.customer_email, scope.kind) },
         seller: { id: r.seller_id, slug: r.seller_slug, name: r.seller_name },
         total: r.total,
+        refunded: r.refunded,
         subtotal: r.subtotal,
         shipping: r.shipping,
         tax: r.tax,
@@ -1220,6 +1222,15 @@ export class OrdersService {
 
 /** Tabs with a status of their own; any other value is looked up in the life cycle of the order. */
 const ORDER_STATUSES = ['PENDING_PAYMENT', 'PAID', 'PREPARING', 'SHIPPED', 'DELIVERED', 'CANCEL_REQUESTED', 'CANCELLING', 'CANCELLED'];
+
+/** Tabs of «Mis pedidos»: every status of a seller order belongs to one of them, so no purchase is only in «Todos». */
+const BUYER_TABS: Record<string, string[]> = {
+  PENDING_PAYMENT: ['PENDING_PAYMENT'], PAID: ['PAID'], PREPARING: ['PREPARING'], SHIPPED: ['SHIPPED'],
+  DELIVERED: ['DELIVERED', 'PARTIALLY_RETURNED', 'RETURNED'], CANCELLED: ['CANCELLED', 'CANCEL_REQUESTED', 'CANCELLING'],
+};
+function buyerStatusFilter(status: string, add: (v: unknown) => string) {
+  return BUYER_TABS[status] ? `${ORDER_STATUS_SQL} = any(${add(BUYER_TABS[status])}::text[])` : statusFilter(status, add);
+}
 
 function statusFilter(status: string, add: (v: unknown) => string) {
   const s = status === 'TO_PREPARE' ? 'PAID' : status;

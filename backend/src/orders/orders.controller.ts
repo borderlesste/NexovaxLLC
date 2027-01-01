@@ -24,7 +24,7 @@ export class OrdersController {
 
   @Get()
   async list(@CurrentUser() user: RequestUser, @Query() q: Record<string, string>) {
-    return this.orders.list({ kind: 'customer', userId: user.id }, { status: q.status, page: Number(q.page) || 1, pageSize: Number(q.pageSize) || 20 });
+    return this.orders.list({ kind: 'customer', userId: user.id }, { status: q.status, page: Number(q.page) || 1, pageSize: Number(q.pageSize) || undefined });
   }
 
   /** Receipt-only data (seller tax IDs allowed for printing); the order owner only. */

@@ -33,7 +33,7 @@ create table public.products (id uuid primary key, slug text, title text, status
 create table public.product_variants (id uuid, product_id uuid, sku text, is_default boolean);
 create table public.variant_price_versions (variant_id uuid, amount numeric, status text, currency_code text);
 create table public.inventory_items (variant_id uuid, on_hand int);
-create table public.product_media (product_id uuid, asset_id uuid, is_primary boolean, sort_order int);
+create table public.product_media (product_id uuid, asset_id uuid, media_role text default 'GALLERY', created_at timestamptz default now(), is_primary boolean, sort_order int);
 create table public.product_moderation_reviews (product_id uuid, status text, submitted_at timestamptz, reviewed_at timestamptz);
 create table public.nx_featured_products (product_id uuid);
 create table public.orders (id uuid primary key, public_number bigint, customer_id uuid, placed_at timestamptz default '2026-01-01', payment_status text default 'PAID', lifecycle_status text default 'PROCESSING',

@@ -70,7 +70,7 @@ export function ReturnsList({ role }: { role: ReturnRole }) {
   const c = q.data?.counts;
   const tabs =
     role === 'customer'
-      ? [{ value: '', label: t('Todas') }, { value: 'OPEN', label: t('En curso') }, { value: 'CLOSED', label: t('Reembolsadas') }, { value: 'REJECTED', label: t('Rechazadas') }]
+      ? [{ value: '', label: t('Todas') }, { value: 'OPEN', label: t('En curso') }, { value: 'CLOSED', label: t('Cerradas') }, { value: 'REJECTED', label: t('Rechazadas') }, { value: 'CANCELLED', label: t('Canceladas') }]
       : [
           { value: 'ACTION', label: role === 'seller' ? t('Por atender') : t('Por reembolsar'), count: role === 'seller' ? (c ? c.to_review + c.in_transit + c.to_inspect : undefined) : c?.refund_pending },
           { value: 'REQUESTED', label: t('Por revisar'), count: c?.to_review },
@@ -85,9 +85,9 @@ export function ReturnsList({ role }: { role: ReturnRole }) {
     <Card className="overflow-hidden">
       <Segmented value={status} onChange={setStatus} options={tabs} className="px-3" />
       {q.isLoading ? <PageLoader /> : q.error ? <ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} /> : !q.data?.items.length ? (
-        <Empty icon={<RotateCcw />} title={t('No hay devoluciones')} description={role === 'customer' ? t('Puedes solicitar una devolución desde el detalle de un pedido entregado.') : role === 'seller' ? t('Aquí aparecerán las solicitudes de devolución de tus clientes.') : t('Aquí aparecerán las solicitudes de devolución de los clientes.')} />
+        <Empty icon={<RotateCcw />} title={t('No hay devoluciones')} description={status && role === 'customer' ? undefined : role === 'customer' ? t('Puedes solicitar una devolución desde el detalle de un pedido entregado.') : role === 'seller' ? t('Aquí aparecerán las solicitudes de devolución de tus clientes.') : t('Aquí aparecerán las solicitudes de devolución de los clientes.')} />
       ) : (
-        <PagedArea always={role !== 'customer'} pager={pager} label="devoluciones" className={cn('transition-opacity', q.isPlaceholderData && 'opacity-60')}><ul className="divide-y divide-line" data-returns-list>
+        <PagedArea always pager={pager} label="devoluciones" className={cn('transition-opacity', q.isPlaceholderData && 'opacity-60')}><ul className="divide-y divide-line" data-returns-list>
           {q.data.items.map((r: any) => (
             <li key={r.id}>
               <Link href={`${RETURN_HREF[role]}/${r.id}`} className="flex flex-wrap items-center gap-4 px-5 py-4 hover:bg-surface sm:flex-nowrap">

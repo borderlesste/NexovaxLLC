@@ -480,8 +480,8 @@ export class ReturnsService {
       params.push(q.status);
       where.push(`rr.status = $${params.length}`);
     }
-    const rowsSet = scope.as === 'customer' ? null : (await this.settings.get('catalog.listing')).sellerStats;
-    const pageSize = (scope.as === 'staff' ? rowsSet?.adminListRows : rowsSet?.sellerListRows) ?? 20;
+    const rowsSet = (await this.settings.get('catalog.listing'))?.sellerStats;
+    const pageSize = (scope.as === 'staff' ? rowsSet?.adminListRows : scope.as === 'seller' ? rowsSet?.sellerListRows : rowsSet?.accountListRows) ?? 20;
     const { rows, ...paging } = await readPage(q.page, pageSize, (offset) => this.db.many(
       `select rr.id, rr.public_number, rr.status, rr.requested_at, rr.updated_at, rr.currency_code, o.id as order_id, o.public_number as order_number,
               coalesce(ssp.display_name, s.slug) as store, coalesce(nullif(up.display_name,''), u.email::text) as customer,

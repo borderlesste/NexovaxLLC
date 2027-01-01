@@ -6,10 +6,11 @@ import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-
 import { CreditCard, Lock, Plus, ShieldCheck, Star, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { del, errorMessage, get, post } from '@/lib/api';
-import { usePublicConfig } from '@/lib/config';
+import { usePublicConfig, useSellerStatsRows } from '@/lib/config';
 import { getStripeLocale, t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { PagedList } from '@/components/ui/paged-list';
 import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 
@@ -20,6 +21,7 @@ const BRAND: Record<string, string> = { visa: 'Visa', mastercard: 'Mastercard', 
 export default function SavedCardsPage() {
   const qc = useQueryClient();
   const cfg = usePublicConfig();
+  const pageSize = useSellerStatsRows().accountListRows;
   const q = useQuery({ queryKey: ['cards'], queryFn: () => get<{ enabled: boolean; cards: SavedCard[] }>('/me/cards') });
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<SavedCard | null>(null);
@@ -59,8 +61,7 @@ export default function SavedCardsPage() {
       ) : !cards.length ? (
         <div className="card mt-6"><Empty icon={<CreditCard />} title={t('No tienes tarjetas guardadas')} description={t('Agrega una aquí o marca «Guardar esta tarjeta» al pagar.')} action={stripePromise && <Button onClick={() => setAdding(true)}><Plus /> {t('Agregar tarjeta')}</Button>} /></div>
       ) : (
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2" data-cards>
-          {cards.map((c) => (
+        <div className="mt-6" data-cards><PagedList always items={cards} pageSize={pageSize} label="tarjetas" className="grid grid-cols-1 gap-4 pb-4 sm:grid-cols-2">{(page) => page.map((c) => (
             <div key={c.id} className={cn('card p-5', c.isDefault && 'ring-2 ring-brand-200')} data-card={c.last4}>
               <div className="flex items-start justify-between">
                 <div className="flex items-center gap-3">
@@ -77,8 +78,7 @@ export default function SavedCardsPage() {
                 <Button size="sm" variant="ghost" className="text-red-600" onClick={() => setRemoving(c)}><Trash2 /> {t('Eliminar')}</Button>
               </div>
             </div>
-          ))}
-        </div>
+          ))}</PagedList></div>
       )}
       <p className="mt-6 flex items-center gap-2 text-xs text-muted"><ShieldCheck className="size-4 text-brand-600" /> {t('Las tarjetas se guardan en Stripe. NEXOVAX solo conoce la marca, los últimos 4 dígitos y la fecha de vencimiento.')}</p>
 

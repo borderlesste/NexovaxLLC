@@ -503,6 +503,7 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   "Eventos en «Historial de eventos»": ["Events in “Event history”", "Événements dans « Historique des événements »", "Evènman nan «Istorik evènman»"],
   "Filas en las listas del vendedor": ["Rows in the seller lists", "Lignes dans les listes du vendeur", "Liy nan lis vandè a"],
   "Filas en las listas del administrador": ["Rows in the administrator lists", "Lignes dans les listes de l’administrateur", "Liy nan lis administratè a"],
+  "Filas en las listas de la cuenta": ["Rows in the account lists", "Lignes dans les listes du compte", "Liy nan lis kont lan"],
   "Filas en «Mis enlaces»": ["Rows in “My links”", "Lignes dans « Mes liens »", "Liy nan «Lyen mwen yo»"],
   "Búsquedas en «Oportunidades»": ["Searches in “Opportunities”", "Recherches dans « Opportunités »", "Rechèch nan «Okazyon»"],
   "Ajustes de recomendaciones inválidos.": ["Invalid recommendation settings.", "Paramètres de recommandations invalides.", "Reglaj rekòmandasyon yo pa valab."],

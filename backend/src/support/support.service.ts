@@ -207,7 +207,7 @@ export class SupportService {
     const rows = await this.db.many(
       `select t.id, t.public_number, t.status, t.subject, t.priority_code, t.created_at, t.updated_at, c.name as category
          from public.support_tickets t join public.support_ticket_categories c on c.id = t.category_id
-        where t.requester_user_id = $1 order by t.created_at desc limit 50`,
+        where t.requester_user_id = $1 order by t.created_at desc, t.id limit 500`,
       [user.id],
     );
     return rows.map((r: any) => ({ id: r.id, code: ticketRef(r.public_number), status: r.status, statusLabel: STATUS_LABEL[r.status], subject: r.subject, priority: r.priority_code, category: r.category, createdAt: r.created_at, updatedAt: r.updated_at }));
@@ -428,7 +428,9 @@ export class SupportService {
     await this.db.tx(async (c) => {
       const msg = await this.db.one(`select public.send_conversation_message($1,$2,$3,null,$4,'{}'::jsonb) as id`, [t.conversation_id, user.id, text, randomUUID()], c);
       await this.messaging.attach(c, t.conversation_id, msg!.id, assets);
-      if (t.status === 'PENDING_CUSTOMER') await this.db.exec(`select public.transition_support_ticket($1,'IN_PROGRESS',$2,'Respuesta del usuario')`, [ticketId, user.id], c);
+      // Whoever writes after «Resuelto» still has the problem: the report goes back to the team's inbox.
+      const next = t.status === 'PENDING_CUSTOMER' ? 'IN_PROGRESS' : t.status === 'RESOLVED' ? 'OPEN' : null;
+      if (next) await this.db.exec(`select public.transition_support_ticket($1,$2,$3,'Respuesta del usuario')`, [ticketId, next, user.id], c);
     });
     return this.customerDetail(user, ticketId);
   }

@@ -278,7 +278,8 @@ export class AffiliatesService {
                 (select d.percentage_rate::text from public.business_rule_versions v join public.referral_rule_definitions d on d.rule_version_id = v.id
                   where v.rule_group_id = nsp.rule_group_id and v.status = 'ACTIVE' order by v.version_number desc limit 1) as rate,
                 (select count(*)::int from public.referral_attributions ra where ra.referral_code_id = rc.id) as visitors,
-                (select count(distinct x.order_id)::int from public.referral_commissions x where x.referrer_id = rc.owner_user_id and x.referral_program_id = rc.program_id) as orders
+                (select count(distinct x.order_id)::int from public.referral_commissions x where x.referrer_id = rc.owner_user_id and x.referral_program_id = rc.program_id and x.status <> 'CANCELLED'
+                    and x.final_amount > coalesce((select sum(rv.reversal_amount) from public.referral_commission_reversals rv where rv.referral_commission_id = x.id),0)) as orders
            from public.referral_codes rc join public.nx_seller_affiliate_programs nsp on nsp.program_id = rc.program_id
            join public.referral_programs p on p.id = rc.program_id join public.sellers s on s.id = nsp.seller_id
            left join public.seller_store_profiles ssp on ssp.seller_id = s.id
@@ -295,7 +296,7 @@ export class AffiliatesService {
            left join public.seller_store_profiles ssp on ssp.seller_id = s.id
            left join public.order_item_snapshots ois on ois.order_item_id = rc.order_item_id
            left join public.referral_availability_records ar on ar.referral_commission_id = rc.id
-          where rc.referrer_id = $1 order by rc.created_at desc limit 200`,
+          where rc.referrer_id = $1 order by rc.created_at desc, rc.id limit 1000`,
         [user.id],
       ),
       this.balances(user.id),
@@ -307,7 +308,7 @@ export class AffiliatesService {
       earnings: earnings.map((e: any) => ({
         id: e.id, amount: e.amount, reversed: e.reversed, currency: e.currency_code, createdAt: e.created_at, availableAt: e.available_at, paidAt: e.paid_at,
         order: orderRef(e.order_number), store: e.store, product: e.product_title,
-        status: Number(e.reversed) >= Number(e.amount) ? 'REVERSED' : e.status,
+        status: e.status === 'CANCELLED' || Number(e.reversed) >= Number(e.amount) ? 'REVERSED' : e.status,
       })),
       balances,
       // Below it the commissions are kept adding up; null = no minimum.

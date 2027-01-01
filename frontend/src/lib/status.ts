@@ -50,6 +50,7 @@ const MAP: Record<string, [string, Tone]> = {
   LABEL_CREATED: ['Etiqueta creada', 'violet'],
   READY_TO_SHIP: ['Listo para enviar', 'violet'],
   RETURNED: ['Devuelto', 'red'],
+  PARTIALLY_RETURNED: ['Devolución parcial', 'amber'],
   FAILURE: ['Entrega fallida', 'red'],
   UNKNOWN: ['En actualización', 'gray'],
   OUT_FOR_DELIVERY: ['Salió a entrega', 'blue'],

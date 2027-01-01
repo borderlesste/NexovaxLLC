@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { badRequest } from '../common/errors';
 import { SettingsService } from '../settings/settings.service';
+import { clampPageSize, MAX_PAGE, readPage } from '../common/paging';
 
 export type NotificationCategory = 'ORDERS' | 'MESSAGES' | 'RETURNS' | 'PAYMENTS' | 'SUPPORT' | 'STORE' | 'PRODUCT_ALERTS' | 'ACCOUNT';
 export type Channel = 'IN_APP' | 'EMAIL';
@@ -149,8 +150,9 @@ export class NotificationsService {
    * `view` (bell only): NEW = unread notices; EARLIER = read ones the person did not remove from the bell
    * and that were read less than `security.controls.notificationBellArchiveDays` ago (older ones are archived:
    * they stay in the full history, not in the bell). Without `view` it is the full history.
+   * With `page` the answer is one page of it and the total (Mi cuenta → Notificaciones).
    */
-  async list(userId: string, q: { unread?: boolean; category?: string; before?: string; limit?: number; locale?: string; view?: 'NEW' | 'EARLIER' }) {
+  async list(userId: string, q: { unread?: boolean; category?: string; before?: string; limit?: number; locale?: string; view?: 'NEW' | 'EARLIER'; page?: number }) {
     const limit = Math.min(Math.max(q.limit ?? 20, 1), 50);
     const params: unknown[] = [userId];
     let where = `user_id = $1 and status in ('VISIBLE','READ')`;
@@ -169,19 +171,26 @@ export class NotificationsService {
       params.push(q.before);
       where += ` and visible_at < $${params.length}::timestamptz`;
     }
-    const rows = await this.db.many(
-      `select id, category_code as category, event_type as "eventType", title, body, payload->>'url' as url, payload->'i18n' as i18n, status, visible_at as "createdAt", read_at as "readAt"
-         from public.notifications where ${where} order by visible_at desc, id desc limit ${limit + 1}`,
+    const read = (rowsToRead: number, offset = 0) => this.db.many(
+      `select id, category_code as category, event_type as "eventType", title, body, payload->>'url' as url, payload->'i18n' as i18n, status, visible_at as "createdAt", read_at as "readAt"${q.page ? ', count(*) over() as total' : ''}
+         from public.notifications where ${where} order by visible_at desc, id desc limit ${rowsToRead} offset ${offset}`,
       params,
     );
     // Shown in the language the person is using now (notices saved before translations were kept stay as written).
     const lang = q.locale && LOCALES.includes(q.locale as Lang) ? (q.locale as Lang) : null;
     const shown = (r: any) => {
-      const { i18n, ...rest } = r;
+      const { i18n, total: _total, ...rest } = r;
       const v = lang && i18n?.[lang];
       return v?.title ? { ...rest, title: v.title, body: v.body ?? rest.body } : rest;
     };
-    return { items: rows.slice(0, limit).map((r: any) => ({ ...shown(r), read: r.status === 'READ' })), hasMore: rows.length > limit, unread: await this.unreadCount(userId) };
+    const items = (rows: any[]) => rows.map((r) => ({ ...shown(r), read: r.status === 'READ' }));
+    if (q.page) {
+      const pageSize = clampPageSize(q.limit, (await this.settings.get('catalog.listing'))?.sellerStats?.accountListRows ?? 20, 50);
+      const { rows, ...paging } = await readPage(q.page, pageSize, (offset) => read(pageSize, offset), { max: MAX_PAGE });
+      return { items: items(rows), ...paging, hasMore: paging.page * pageSize < paging.total, unread: await this.unreadCount(userId) };
+    }
+    const rows = await read(limit + 1);
+    return { items: items(rows.slice(0, limit)), hasMore: rows.length > limit, unread: await this.unreadCount(userId) };
   }
 
   async unreadCount(userId: string) {

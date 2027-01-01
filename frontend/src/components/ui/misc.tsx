@@ -151,6 +151,7 @@ const ONE: Record<string, string> = {
   productos: 'producto', pedidos: 'pedido', usuarios: 'usuario', mensajes: 'mensaje', reportes: 'reporte', 'categorías': 'categoría', pagos: 'pago', facturas: 'factura',
   vendedores: 'vendedor', retiros: 'retiro', solicitudes: 'solicitud', incidencias: 'incidencia', referencias: 'referencia', 'métodos de cobro': 'método de cobro', devoluciones: 'devolución',
   afiliados: 'afiliado', cambios: 'cambio', prospectos: 'prospecto', tareas: 'tarea', tiendas: 'tienda', paquetes: 'paquete', Hubs: 'Hub', lotes: 'lote', ofertas: 'oferta', formularios: 'formulario', transferencias: 'transferencia', cobros: 'cobro',
+  enlaces: 'enlace', reservas: 'reserva', comisiones: 'comisión', notificaciones: 'notificación', avisos: 'aviso', tarjetas: 'tarjeta', direcciones: 'dirección', ganancias: 'ganancia',
   variantes: 'variante', movimientos: 'movimiento', novedades: 'novedad', sugerencias: 'sugerencia', 'búsquedas': 'búsqueda', cupones: 'cupón', personas: 'persona', invitaciones: 'invitación', ventas: 'venta',
 };
 

@@ -6,9 +6,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { PagedList } from '@/components/ui/paged-list';
 import { Dialog, Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
 import { del, errorMessage, get } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { preorderLabels, type PreorderReservation } from '@/lib/preorders';
 import { fmtDateTime } from '@/lib/utils';
@@ -17,6 +19,7 @@ export default function ReservationsPage() {
   const { session } = useAuth();
   const qc = useQueryClient();
   const labels = preorderLabels();
+  const pageSize = useSellerStatsRows().accountListRows;
   const [selected, setSelected] = useState<PreorderReservation | null>(null);
   const q = useQuery({
     queryKey: ['my-preorders', session?.user.id],
@@ -44,8 +47,8 @@ export default function ReservationsPage() {
           action={<Button asChild><Link href="/catalogo">{t('Explorar productos')}</Link></Button>} /></div>
       )}
       {!!q.data?.items.length && (
-        <ul className="card divide-y divide-line">
-          {q.data.items.map((item) => (
+        <div className="card"><PagedList always items={q.data.items} pageSize={pageSize} label="reservas">{(page) => <ul className="divide-y divide-line">
+          {page.map((item) => (
             <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <Link className="break-words font-semibold hover:text-brand-700" href={`/producto/${item.productSlug}`}>{item.productTitle}</Link>
@@ -60,7 +63,7 @@ export default function ReservationsPage() {
               )}
             </li>
           ))}
-        </ul>
+        </ul>}</PagedList></div>
       )}
       <Dialog open={!!selected} onOpenChange={(open) => { if (!open && !cancel.isPending) setSelected(null); }} title={labels.cancel}
         description={labels.cancelHint}

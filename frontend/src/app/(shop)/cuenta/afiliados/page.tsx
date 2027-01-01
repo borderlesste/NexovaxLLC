@@ -4,10 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Handshake, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { get } from '@/lib/api';
+import { useSellerStatsRows } from '@/lib/config';
 import { fmtDate, money } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { PagedList } from '@/components/ui/paged-list';
 import { Empty, PageLoader } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { PayoutProfileForm } from '@/components/account/payout-profile-form';
@@ -19,6 +21,7 @@ const STATUS: Record<string, [string, 'amber' | 'green' | 'blue' | 'gray']> = {
 
 export default function AffiliatePage() {
   const qc = useQueryClient();
+  const pageSize = useSellerStatsRows().accountListRows;
   const q = useQuery({ queryKey: ['my-affiliates'], queryFn: () => get<any>('/me/affiliates') });
   if (queryFailed(q)) return <QueryError q={q} />;
   if (q.isLoading || !q.data) return <PageLoader />;
@@ -39,8 +42,8 @@ export default function AffiliatePage() {
       <div className="card mt-6">
         <div className="border-b border-line p-5"><p className="flex items-center gap-2 font-bold"><Handshake className="size-5 text-brand-600" /> {t('Mis enlaces')}</p><p className="text-sm text-muted">{t('Obtén un enlace desde la página de cualquier producto con programa de afiliados.')}</p></div>
         {d.links.length ? (
-          <ul className="divide-y divide-line">
-            {d.links.map((l: any) => (
+          <PagedList always items={d.links as any[]} pageSize={pageSize} label="enlaces">{(page) => <ul className="divide-y divide-line">
+            {page.map((l) => (
               <li key={l.code} className="flex flex-wrap items-center gap-3 px-5 py-4 text-sm" data-aff-link>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold"><Link href={`/tienda/${l.slug}`} className="hover:text-brand-700">{l.store}</Link> {!l.active && <Badge tone="gray">{t('Pausado')}</Badge>}</p>
@@ -50,18 +53,17 @@ export default function AffiliatePage() {
                 <Button size="sm" variant="outline" onClick={() => copy(affiliateUrl(`/tienda/${l.slug}`, l.code))}><Copy /> {t('Copiar enlace')}</Button>
               </li>
             ))}
-          </ul>
+          </ul>}</PagedList>
         ) : <Empty icon={<Handshake />} title={t('Aún no tienes enlaces')} description={t('Busca productos con «Gana recomendando» y genera tu enlace.')} />}
       </div>
 
       <div className="card mt-6">
         <div className="border-b border-line p-5 font-bold">{t('Comisiones')}</div>
         {d.earnings.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-aff-earnings>
+          <PagedList always items={d.earnings as any[]} pageSize={pageSize} label="comisiones" className="overflow-x-auto">{(page) => <table className="w-full min-w-[620px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!" data-aff-earnings>
               <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Fecha')}</th><th>{t('Tienda')}</th><th>{t('Producto')}</th><th>{t('Comisión')}</th><th>{t('Estado')}</th></tr></thead>
               <tbody className="divide-y divide-line">
-                {d.earnings.map((e: any) => (
+                {page.map((e) => (
                   <tr key={e.id}>
                     <td className="px-5 py-3 text-muted">{fmtDate(e.createdAt)}</td>
                     <td>{e.store}</td>
@@ -71,8 +73,7 @@ export default function AffiliatePage() {
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+            </table>}</PagedList>
         ) : <Empty icon={<Wallet />} title={t('Todavía no tienes comisiones')} />}
       </div>
 

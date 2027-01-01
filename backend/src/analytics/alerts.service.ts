@@ -171,13 +171,17 @@ export class AlertsService {
   async list(userId: string, productId?: string) {
     const rows = await this.db.many(
       `select a.id, a.product_id, a.variant_id, a.status, a.created_at, a.notified_at, p.slug, p.title, v.title as variant_title,
-              ${STOCK_SQL('p.id', 'a.variant_id')}::int as stock
+              ${STOCK_SQL('p.id', 'a.variant_id')}::int as stock,
+              p.status in ('ACTIVE','OUT_OF_STOCK') and exists (select 1 from public.sellers s where s.id = p.seller_id and s.status = 'ACTIVE') as available
          from public.nx_product_alerts a join public.products p on p.id = a.product_id left join public.product_variants v on v.id = a.variant_id
         where a.user_id = $1 and ($2::uuid is null or a.product_id = $2) and (a.status = 'ACTIVE' or a.notified_at > now() - interval '30 days')
-        order by a.created_at desc limit 100`,
+          -- Asked again after the last notice: only the one still waiting.
+          and (a.status = 'ACTIVE' or not exists (select 1 from public.nx_product_alerts n where n.user_id = a.user_id and n.product_id = a.product_id
+                                                   and n.variant_id is not distinct from a.variant_id and n.created_at > a.created_at and (n.status = 'ACTIVE' or n.notified_at is not null)))
+        order by a.created_at desc, a.id limit 500`,
       [userId, productId ?? null],
     );
-    return rows.map((r: any) => ({ id: r.id, productId: r.product_id, variantId: r.variant_id, status: r.status, createdAt: r.created_at, notifiedAt: r.notified_at, slug: r.slug, title: r.title, variant: r.variant_title, stock: r.stock }));
+    return rows.map((r: any) => ({ id: r.id, productId: r.product_id, variantId: r.variant_id, status: r.status, createdAt: r.created_at, notifiedAt: r.notified_at, slug: r.slug, title: r.title, variant: r.variant_title, stock: r.stock, available: r.available }));
   }
 
   async create(userId: string, productId: string, variantId?: string | null) {

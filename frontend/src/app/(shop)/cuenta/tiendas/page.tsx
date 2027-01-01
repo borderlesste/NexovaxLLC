@@ -1,18 +1,37 @@
 'use client';
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
-import { Store, Users } from 'lucide-react';
-import { get } from '@/lib/api';
+import { useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Store, Users, X } from 'lucide-react';
+import { toast } from 'sonner';
+import { errorMessage, get, post } from '@/lib/api';
 import { Button } from '@/components/ui/button';
+import { PagedList } from '@/components/ui/paged-list';
 import { Empty, PageLoader } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { t } from '@/lib/i18n';
-import { usePublicConfig } from '@/lib/config';
+import { usePublicConfig, useSellerStatsRows } from '@/lib/config';
 
 export default function FollowedStoresPage() {
   const q = useQuery({ queryKey: ['following'], queryFn: () => get('/me/following') });
   // Without the public store directory, the way to find stores is through their products.
   const storeDirectory = usePublicConfig()?.storeDirectory === true;
+  const qc = useQueryClient();
+  const pageSize = useSellerStatsRows().accountListRows;
+  const [busy, setBusy] = useState<string | null>(null);
+  const unfollow = async (s: any) => {
+    setBusy(s.id);
+    try {
+      const r = await post<{ following: boolean }>(`/me/following/${s.id}`);
+      toast.success(r.following ? t('Ahora sigues esta tienda.') : t('Dejaste de seguir la tienda.'));
+      void qc.invalidateQueries({ queryKey: ['store', s.slug] });
+      await qc.invalidateQueries({ queryKey: ['following'] });
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
   if (q.isLoading) return <PageLoader />;
   return (
     <div>
@@ -21,14 +40,20 @@ export default function FollowedStoresPage() {
       {queryFailed(q) ? <div className="card mt-6"><QueryError q={q} /></div> : !q.data?.length ? (
         <div className="card mt-6"><Empty icon={<Users />} title={t('No sigues ninguna tienda')} action={<Button asChild>{storeDirectory ? <Link href="/vendedores">{t('Descubrir tiendas')}</Link> : <Link href="/catalogo">{t('Explorar productos')}</Link>}</Button>} /></div>
       ) : (
-        <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {q.data.map((s: any) => (
-            <Link key={s.id} href={`/tienda/${s.slug}`} className="card flex items-center gap-4 p-5 hover:shadow-lg">
+        <div className="card mt-6"><PagedList always items={q.data as any[]} pageSize={pageSize} label="tiendas" className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">{(page) => page.map((s) => {
+          const body = (
+            <>
               <div className="grid size-14 place-items-center overflow-hidden rounded-xl bg-brand-50">{s.logoUrl ? <img src={s.logoUrl} alt="" className="size-full object-cover" /> : <Store className="size-6 text-brand-600" />}</div>
-              <div className="min-w-0"><p className="font-bold">{s.name}</p><p className="truncate text-sm text-muted">{s.shortDescription}</p></div>
-            </Link>
-          ))}
-        </div>
+              <div className="min-w-0"><p className="break-words font-bold">{s.name}</p><p className="truncate text-sm text-muted">{s.active === false ? t('No disponible') : s.shortDescription}</p></div>
+            </>
+          );
+          return (
+            <div key={s.id} className="flex items-center gap-2 self-start rounded-xl border border-line pr-3 transition hover:shadow-lg" data-followed-store={s.slug}>
+              {s.active === false ? <div className="flex min-w-0 flex-1 items-center gap-4 p-4 opacity-60">{body}</div> : <Link href={`/tienda/${s.slug}`} className="flex min-w-0 flex-1 items-center gap-4 p-4">{body}</Link>}
+              <Button size="sm" variant="ghost" loading={busy === s.id} onClick={() => unfollow(s)} title={t('Dejar de seguir')} aria-label={`${t('Dejar de seguir')}: ${s.name}`}><X /></Button>
+            </div>
+          );
+        })}</PagedList></div>
       )}
     </div>
   );

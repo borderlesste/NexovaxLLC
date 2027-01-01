@@ -925,6 +925,7 @@ export const PT: Record<string, string> = {
   "Eventos en «Historial de eventos»": "Eventos em «Histórico de eventos»",
   "Filas en las listas del vendedor": "Linhas nas listas do vendedor",
   "Filas en las listas del administrador": "Linhas nas listas do administrador",
+  "Filas en las listas de la cuenta": "Linhas nas listas da conta",
   "Filas en «Mis enlaces»": "Linhas em «Meus links»",
   "Búsquedas en «Oportunidades»": "Buscas em «Oportunidades»",
   "Ajustes de recomendaciones inválidos.": "Ajustes de recomendações inválidos.",

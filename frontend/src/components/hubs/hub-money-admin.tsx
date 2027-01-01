@@ -156,7 +156,7 @@ export function HubMoneyPanel({ hub, own }: { hub: { id: string; name: string };
       )}
       <div className="border-t border-line">
         <div><p className="flex items-center gap-2 border-b border-line px-5 py-3 text-sm font-bold"><Wallet className="size-4 text-brand-600" /> {t('Ganancias por paquete')}</p><HubEarnings rows={d.earnings} currency={b.currency} admin /></div>
-        <div className="border-t border-line"><p className="flex items-center gap-2 border-b border-line px-5 py-3 text-sm font-bold"><Receipt className="size-4 text-brand-600" /> {t('Pagos y descuentos')}</p><HubMovements rows={d.movements} currency={b.currency} /></div>
+        <div className="border-t border-line"><p className="flex items-center gap-2 border-b border-line px-5 py-3 text-sm font-bold"><Receipt className="size-4 text-brand-600" /> {t('Pagos y descuentos')}</p><HubMovements rows={d.movements} currency={b.currency} admin /></div>
       </div>
       {paying && <PayDialog hub={row} onClose={() => setPaying(false)} />}
       <Dialog open={!!debt} onOpenChange={(o) => !o && setDebt(null)} title={debt === 'DEBT_WAIVER' ? t('Perdonar la deuda') : t('Registrar que pagó su deuda')}

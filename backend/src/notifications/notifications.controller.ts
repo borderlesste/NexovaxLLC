@@ -29,13 +29,14 @@ export class NotificationsController {
   constructor(private readonly svc: NotificationsService) {}
 
   @Get()
-  list(@CurrentUser() u: RequestUser, @Req() req: any, @Query('unread') unread?: string, @Query('category') category?: string, @Query('before') before?: string, @Query('limit') limit?: string, @Query('view') view?: string) {
+  list(@CurrentUser() u: RequestUser, @Req() req: any, @Query('unread') unread?: string, @Query('category') category?: string, @Query('before') before?: string, @Query('limit') limit?: string, @Query('view') view?: string, @Query('page') page?: string) {
     return this.svc.list(u.id, {
       view: view === 'new' ? 'NEW' : view === 'earlier' ? 'EARLIER' : undefined,
       unread: unread === 'true',
       category: CATS.includes(category ?? '') ? category : undefined,
       before: before && !isNaN(Date.parse(before)) ? before : undefined,
-      limit: limit ? Number(limit) || 20 : 20,
+      limit: Number(limit) || undefined,
+      page: page ? Number(page) || 1 : undefined,
       locale: requestLocale(req),
     });
   }

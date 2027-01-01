@@ -224,12 +224,12 @@ export class HubMoneyService {
       this.db.many(
         `select e.package_id, k.box_code, k.status, e.hub_amount::text as amount, e.fee::text as fee, e.available_at, e.created_at, ${this.state('e')} as state,
                 public.nx_hub_open_claim(e.seller_order_id, e.available_at) as claim
-           from public.nx_hub_earnings e join public.nx_hub_packages k on k.id = e.package_id where e.hub_id = $1 order by e.created_at desc limit 200`,
+           from public.nx_hub_earnings e join public.nx_hub_packages k on k.id = e.package_id where e.hub_id = $1 order by e.created_at desc, e.package_id limit 1000`,
         [hubId],
       ),
       this.db.many(
         `select m.*, k.box_code, coalesce(nullif(p.display_name, ''), u.email::text) as by from public.nx_hub_movements m left join public.nx_hub_packages k on k.id = m.package_id
-           left join public.users u on u.id = m.created_by left join public.user_profiles p on p.user_id = u.id where m.hub_id = $1 order by m.created_at desc, m.public_number desc limit 200`,
+           left join public.users u on u.id = m.created_by left join public.user_profiles p on p.user_id = u.id where m.hub_id = $1 order by m.created_at desc, m.public_number desc limit 1000`,
         [hubId],
       ),
     ]);

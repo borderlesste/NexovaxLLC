@@ -16,13 +16,16 @@ import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { ProductImage } from '@/components/shop/product-card';
 
-type Filter = 'ALL' | 'SALES' | 'NONE';
+type Filter = 'ALL' | 'SALES' | 'NONE' | 'FEW';
+
+/** Each link is in one filter. Without `salesKnown` (few people used it) the API doesn't say whether it sold. */
+const kindOf = (l: any): Filter => (l.orders > 0 ? 'SALES' : l.salesKnown === false ? 'FEW' : 'NONE');
 
 export default function SharedLinksPage() {
   const q = useQuery({ queryKey: ['my-shares'], queryFn: () => get<any>('/me/shares') });
   const [filter, setFilter] = useState<Filter>('ALL');
   const links = useMemo(
-    () => (q.data?.links ?? []).filter((l: any) => filter === 'ALL' || (filter === 'SALES' ? l.orders > 0 : l.orders === 0)),
+    () => (q.data?.links ?? []).filter((l: any) => filter === 'ALL' || kindOf(l) === filter),
     [q.data, filter],
   );
   const pager = usePager<any>(links, useSellerStatsRows().sharedLinkRows, filter);
@@ -51,10 +54,12 @@ export default function SharedLinksPage() {
             { value: 'ALL', label: t('Todos') },
             { value: 'SALES', label: t('Con venta') },
             { value: 'NONE', label: t('Sin venta') },
+            ...(d.minVisitors ? [{ value: 'FEW' as const, label: t('Pocos compradores') }] : []),
           ]} />
         </div>
+        {!!d.minVisitors && <p className="border-b border-line px-5 py-3 text-xs text-muted" data-shares-privacy>{t('Para proteger a los compradores, las ventas de un enlace aparecen cuando al menos {n} compradores con cuenta llegaron por él.', { n: d.minVisitors })}</p>}
         {links.length ? (
-          <PagedArea pager={pager} label="enlaces">
+          <PagedArea always pager={pager} label="enlaces">
             <ul className="divide-y divide-line">
               {pager.rows.map((l: any) => (
                 <li key={l.code} className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4 max-sm:items-start" data-share-row>
@@ -64,11 +69,11 @@ export default function SharedLinksPage() {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Link href={`/producto/${l.product.slug}`} className="min-w-0 font-semibold break-words hover:text-brand-700 sm:truncate">{l.product.title}</Link>
-                      {l.orders > 0 ? <Badge tone="green">{t('Con venta')}</Badge> : <Badge tone="gray">{t('Sin venta')}</Badge>}
+                      {kindOf(l) === 'SALES' ? <Badge tone="green">{t('Con venta')}</Badge> : kindOf(l) === 'NONE' ? <Badge tone="gray">{t('Sin venta')}</Badge> : null}
                       {!l.product.active && <Badge tone="amber">{t('No disponible')}</Badge>}
                     </div>
                     <p className="mt-1 text-xs text-muted">
-                      {t('Compartido el {a}', { a: fmtDate(l.lastSharedAt) })} · {l.clicks} {t('visitas')} · {l.visitors} {t('compradores interesados')}
+                      {t('Compartido el {a}', { a: fmtDate(l.lastSharedAt) })} · {l.clicks} {l.clicks === 1 ? t('visita') : t('visitas')} · {l.visitors} {l.visitors === 1 ? t('comprador interesado') : t('compradores interesados')}
                     </p>
                     {l.orders > 0 && (
                       <p className="mt-1 text-sm font-semibold text-emerald-700">

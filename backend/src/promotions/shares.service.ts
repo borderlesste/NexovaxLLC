@@ -4,6 +4,7 @@ import { DbService } from '../db/db.service';
 import { conflict, notFound } from '../common/errors';
 import { RequestUser } from '../auth/auth';
 import { mediaUrl } from '../catalog/catalog.sql';
+import { soldSellerOrder } from '../common/sales-sql';
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => Array.from(randomBytes(8), (b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
@@ -73,7 +74,15 @@ export class SharesService {
          from public.nx_share_links l join public.products p on p.id = l.product_id
          join unnest($1::text[], $3::text[]) as x(code, slug) on x.code = l.code and x.slug = p.slug
         where l.user_id <> $2
-       on conflict (link_id, customer_id) do update set attributed_at = now(), expires_at = excluded.expires_at
+       -- Coming back gives more days but keeps the first day while the link still counted or already sold:
+       -- moving it would leave what the buyer bought before this visit out of the window, and the sale would vanish.
+       on conflict (link_id, customer_id) do update set expires_at = excluded.expires_at,
+         attributed_at = case when nx_share_attributions.expires_at >= now() or exists (
+             select 1 from public.orders o join public.order_items oi on oi.order_id = o.id
+               join public.nx_share_links sl on sl.id = nx_share_attributions.link_id and sl.product_id = oi.product_id
+              where o.customer_id = nx_share_attributions.customer_id and o.paid_at is not null
+                and o.placed_at between nx_share_attributions.attributed_at and nx_share_attributions.expires_at)
+           then nx_share_attributions.attributed_at else now() end
        returning link_id`,
       [list, user.id, list.map((c) => pairs.get(c)!), SHARE_WINDOW_DAYS],
     );
@@ -88,42 +97,47 @@ export class SharesService {
               (select pm.asset_id from public.product_media pm where pm.product_id = p.id and pm.media_role in ('COVER','GALLERY')
                 order by pm.is_primary desc, pm.sort_order, pm.created_at limit 1) as image_id,
               (select count(*)::int from public.nx_share_attributions a where a.link_id = l.id) as visitors,
-              s.orders, s.units, s.amount, s.currency, s.last_sale_at
+              s.order_ids, s.units, s.currency
          from public.nx_share_links l join public.products p on p.id = l.product_id
          left join lateral (
-           select count(distinct o.id)::int as orders,
-                  coalesce(sum(oi.quantity - oi.cancelled_quantity - oi.refunded_quantity),0)::int as units,
-                  coalesce(sum(f.product_net_amount),0)::text as amount, max(o.currency_code) as currency, max(o.paid_at) as last_sale_at
+           select array_agg(distinct o.id::text) as order_ids,
+                  coalesce(sum(oi.quantity - oi.cancelled_quantity - oi.refunded_quantity),0)::int as units, max(o.currency_code) as currency
              from public.nx_share_attributions a
-             join public.orders o on o.customer_id = a.customer_id and o.paid_at is not null and o.cancelled_at is null
-                                 and o.placed_at >= a.attributed_at and o.placed_at <= a.expires_at
-             join public.order_items oi on oi.order_id = o.id and oi.product_id = l.product_id and oi.quantity > oi.cancelled_quantity
-             left join public.order_item_financial_snapshots f on f.order_item_id = oi.id
-            where a.link_id = l.id
+             join public.orders o on o.customer_id = a.customer_id and o.placed_at >= a.attributed_at and o.placed_at <= a.expires_at
+             join public.order_items oi on oi.order_id = o.id and oi.product_id = l.product_id and oi.quantity > oi.cancelled_quantity + oi.refunded_quantity
+             join public.seller_orders so on so.id = oi.seller_order_id
+            where a.link_id = l.id and ${soldSellerOrder('so', 'o')}
          ) s on true
         where l.user_id = $1
-        order by l.last_shared_at desc
-        limit 200`,
+        order by l.last_shared_at desc, l.id
+        limit 1000`,
       [user.id],
     );
-    const links = rows.map((r: any) => ({
+    // An order with two shared products belongs to two links but is one order.
+    const sold = new Set<string>();
+    const links = rows.map((r: any) => {
+      // Few people used the link: its sales stay unsaid, whether there are any or not.
+      const enough = r.visitors >= SHARE_MIN_COHORT;
+      const orders: string[] = enough ? r.order_ids ?? [] : [];
+      orders.forEach((id) => sold.add(id));
+      return {
       code: r.code,
       product: { id: r.product_id, slug: r.slug, title: r.title, active: r.status === 'ACTIVE', imageUrl: r.image_id ? mediaUrl(r.image_id) : null },
       createdAt: r.created_at, lastSharedAt: r.last_shared_at, lastClickAt: r.last_click_at,
       clicks: r.clicks, visitors: r.visitors,
       // Sales are shown only for links several people used, and without exact amounts or times, so a
       // link sent to one person never reveals what that person bought.
-      ...(r.visitors >= SHARE_MIN_COHORT
-        ? { orders: r.orders ?? 0, units: r.units ?? 0, amount: null, currency: r.currency, lastSaleAt: null }
-        : { orders: 0, units: 0, amount: null, currency: r.currency, lastSaleAt: null, hidden: (r.orders ?? 0) > 0 }),
-    }));
+      salesKnown: enough, orders: orders.length, units: enough ? r.units ?? 0 : 0, amount: null, currency: enough ? r.currency : null, lastSaleAt: null,
+      };
+    });
     return {
       windowDays: SHARE_WINDOW_DAYS,
+      minVisitors: SHARE_MIN_COHORT,
       totals: {
         links: links.length,
         clicks: links.reduce((s, l) => s + l.clicks, 0),
         withSales: links.filter((l) => l.orders > 0).length,
-        orders: links.reduce((s, l) => s + l.orders, 0),
+        orders: sold.size,
       },
       links,
     };

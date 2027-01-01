@@ -393,12 +393,13 @@ export class AccountService {
   async favorites(userId: string, currency: string) {
     const { PRODUCT_CARD_SELECT, PRODUCT_CARD_JOINS, mapProductCard } = await import('../catalog/catalog.sql');
     const rows = await this.db.many(
-      `select ${PRODUCT_CARD_SELECT('$2')} from public.customer_favorites f
+      `select ${PRODUCT_CARD_SELECT('$2')}, s.status as seller_status from public.customer_favorites f
          join public.products p on p.id = f.product_id ${PRODUCT_CARD_JOINS('$2')}
-        where f.user_id = $1 order by f.created_at desc`,
+        where f.user_id = $1 order by f.created_at desc, f.product_id`,
       [userId, currency],
     );
-    return rows.map(mapProductCard);
+    // Same rule as the product page: without it the page answers «not found».
+    return rows.map((r: any) => ({ ...mapProductCard(r), available: ['ACTIVE', 'OUT_OF_STOCK'].includes(r.status) && r.seller_status === 'ACTIVE' }));
   }
 
   async toggleFollow(userId: string, sellerId: string) {
@@ -413,10 +414,11 @@ export class AccountService {
   async followedStores(userId: string) {
     return this.db.many(
       `select s.id, s.slug, coalesce(ssp.display_name, s.slug) as name, ssp.short_description as "shortDescription",
-              case when ssp.logo_asset_id is null then null else '/api/media/' || ssp.logo_asset_id end as "logoUrl"
+              case when ssp.logo_asset_id is null then null else '/api/media/' || ssp.logo_asset_id end as "logoUrl",
+              s.status = 'ACTIVE' as active
          from public.seller_followers f join public.sellers s on s.id = f.seller_id
          left join public.seller_store_profiles ssp on ssp.seller_id = s.id
-        where f.user_id = $1 order by f.created_at desc`,
+        where f.user_id = $1 order by f.created_at desc, s.id`,
       [userId],
     );
   }

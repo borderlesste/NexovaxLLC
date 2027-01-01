@@ -132,7 +132,7 @@ export class HubPackagesService {
     const [rows, load, receiving] = await Promise.all([
       this.db.many(
         `${PACKAGE} where k.hub_id = $1 and (k.status in ('SENT','AT_HUB','TO_RETURN') or k.status in ('DELIVERED','RETURNED') and k.closed_at > now() - interval '30 days')
-          order by coalesce(k.closed_at, k.pickup_deadline, k.sent_at) limit 500`,
+          order by k.closed_at desc nulls first, coalesce(k.pickup_deadline, k.sent_at), k.id limit 1000`,
         [h.id],
       ),
       this.delivery.load(h.id),
@@ -145,7 +145,7 @@ export class HubPackagesService {
       receiving: receiving.some((x) => x.id === h.id),
       load: { packages: load.packages, value: load.value },
       coming: of('SENT'), stored: of('AT_HUB'), returning: of('TO_RETURN'),
-      done: of('DELIVERED', 'RETURNED').reverse().slice(0, 50),
+      done: of('DELIVERED', 'RETURNED'),
     };
   }
 

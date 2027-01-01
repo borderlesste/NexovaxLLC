@@ -6,6 +6,7 @@ import { AlertTriangle, ChevronLeft, ChevronRight, History, KeyRound, Lock, Pack
 import { toast } from 'sonner';
 import { ApiError, errorMessage, get, post, put, upload } from '@/lib/api';
 import { t } from '@/lib/i18n';
+import { useSellerStatsRows } from '@/lib/config';
 import { cn, fmtDateTime, money, num } from '@/lib/utils';
 import { HUB_SIZES, hubDay, hubPackageStatus, hubSizeHint, hubSizeLabel, type HubSize } from '@/lib/hubs';
 import { HubDataForm } from '@/components/hubs/hub-data-form';
@@ -14,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field, Input, Textarea } from '@/components/ui/input';
+import { PagedList } from '@/components/ui/paged-list';
 import { Checkbox, Dialog, Empty, ErrorBox, PageLoader, Segmented } from '@/components/ui/misc';
 
 type Item = { id: string; boxCode: string; orderNumber: string; status: string; size: HubSize; recipient: string; store: string; sentAt: string; receivedAt: string; deadline: string; closedAt: string; locked: boolean; damaged: boolean };
@@ -174,10 +176,11 @@ function ReturnDialog({ item, onClose, onDone, onChanged }: { item: Item; onClos
 }
 
 function Rows({ items, country, onOpen, empty }: { items: Item[]; country: string; onOpen: (i: Item) => void; empty: string }) {
+  const pageSize = useSellerStatsRows().accountListRows;
   if (!items.length) return <Empty icon={<PackageOpen />} title={empty} />;
   return (
-    <ul className="divide-y divide-line">
-      {items.map((i) => {
+    <PagedList always items={items} pageSize={pageSize} label="paquetes">{(page) => <ul className="divide-y divide-line">
+      {page.map((i) => {
         const [label, tone] = hubPackageStatus(i.status);
         const open = ['SENT', 'AT_HUB', 'TO_RETURN'].includes(i.status);
         const when = i.closedAt ? fmtDateTime(i.closedAt) : i.status === 'AT_HUB' ? t('Hasta el {d}', { d: hubDay(i.deadline, country) }) : i.status === 'SENT' ? t('Enviado el {d}', { d: fmtDateTime(i.sentAt) }) : t('Recibido el {d}', { d: fmtDateTime(i.receivedAt) });
@@ -201,7 +204,7 @@ function Rows({ items, country, onOpen, empty }: { items: Item[]; country: strin
           </li>
         );
       })}
-    </ul>
+    </ul>}</PagedList>
   );
 }
 
@@ -280,10 +283,10 @@ export default function MyHubPackagesPage() {
           { value: 'done', label: <span className="inline-flex items-center gap-1.5"><History className="size-4" /> {t('Historial')}</span> },
           { value: 'data', label: t('Mi punto') },
         ]} />
-        {tab === 'coming' && <Rows items={coming} country={hub.countryCode} onOpen={setItem} empty={t('No hay paquetes en camino')} />}
-        {tab === 'stored' && <Rows items={stored} country={hub.countryCode} onOpen={setItem} empty={t('No hay paquetes esperando')} />}
-        {tab === 'returning' && <Rows items={returning} country={hub.countryCode} onOpen={setItem} empty={t('No hay paquetes por devolver')} />}
-        {tab === 'done' && <Rows items={done} country={hub.countryCode} onOpen={setItem} empty={t('Sin movimientos en los últimos 30 días')} />}
+        {tab === 'coming' && <Rows key="coming" items={coming} country={hub.countryCode} onOpen={setItem} empty={t('No hay paquetes en camino')} />}
+        {tab === 'stored' && <Rows key="stored" items={stored} country={hub.countryCode} onOpen={setItem} empty={t('No hay paquetes esperando')} />}
+        {tab === 'returning' && <Rows key="returning" items={returning} country={hub.countryCode} onOpen={setItem} empty={t('No hay paquetes por devolver')} />}
+        {tab === 'done' && <Rows key="done" items={done} country={hub.countryCode} onOpen={setItem} empty={t('Sin movimientos en los últimos 30 días')} />}
         {tab === 'data' && (
           <div className="space-y-4 p-5">
             <p className="text-sm text-muted">{t('Los compradores y las tiendas ven estos datos. Para cambiar el nombre, el responsable o la dirección, escríbenos desde Mis reportes.')}</p>
