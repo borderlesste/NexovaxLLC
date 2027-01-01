@@ -6451,5 +6451,7 @@
   "Cada pedido tiene la suya cuando el comprador paga.": "Chaque commande a la sienne quand l’acheteur paie.",
   "Emisión por mes": "Émission par mois",
   "Se emiten solas cada mes, o a mano en «Emisión por mes».": "Elles sont émises automatiquement chaque mois, ou à la main dans « Émission par mois ».",
-  "Si lo desactivas, emítelas a mano en Facturación.": "Si vous la désactivez, émettez-les à la main dans Facturation."
+  "Si lo desactivas, emítelas a mano en Facturación.": "Si vous la désactivez, émettez-les à la main dans Facturation.",
+  "factura": "facture",
+  "vendedor": "vendeur"
 }

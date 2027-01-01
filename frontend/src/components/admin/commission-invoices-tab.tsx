@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, CalendarCheck, FileText, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
+import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { cn, money } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -12,7 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Field, Select, Textarea } from '@/components/ui/input';
 import { Dialog, Empty, PageLoader, Switch } from '@/components/ui/misc';
-import { PagedArea } from '@/components/ui/paged-list';
+import { PagedArea, PagedList } from '@/components/ui/paged-list';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { monthLabel } from '@/components/finance/commission-invoice';
 import { InvoiceFilters, invoiceDay, type InvoiceSearchState } from './invoice-search';
@@ -77,7 +78,7 @@ function IssuedInvoices({ search }: { search: InvoiceSearchState }) {
       <CardHeader icon={<FileText />} title={t('Facturas de comisión')} subtitle={t('Una al mes por tienda, con las comisiones cobradas menos las devueltas por reembolsos.')} />
       <InvoiceFilters search={search} placeholder={t('Tienda o número de factura')} dateHint={t('Las fechas son las de emisión de la factura.')} />
       {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : d?.items.length ? (
-        <PagedArea label="facturas" className={cn('overflow-x-auto border-t border-line transition-opacity', q.isPlaceholderData && 'opacity-60')}
+        <PagedArea always label={d.total === 1 ? 'factura' : 'facturas'} className={cn('overflow-x-auto border-t border-line transition-opacity', q.isPlaceholderData && 'opacity-60')}
           pager={{ page: d.page, pages: Math.max(1, Math.ceil(d.total / d.pageSize)), pageSize: d.pageSize, total: d.total, resetKey: query, setPage: (p) => search.set({ page: p }) }}>
           <table className="w-full min-w-[980px] text-sm [&_:is(th,td):last-child]:pr-5! [&_:is(th,td):not(:first-child)]:px-3">
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Factura')}</th><th>{t('Tienda')}</th><th>{t('Periodo')}</th><th>{t('Emitida')}</th><th>{t('Estado')}</th><th className="text-right">{t('Total')}</th><th /></tr></thead>
@@ -117,6 +118,7 @@ function MonthIssuing({ invoiceHref }: { invoiceHref: InvoiceSearchState['invoic
   const months = lastMonths(12);
   const [month, setMonth] = useState(months[0]);
   const q = useQuery({ queryKey: [KEY, 'month', month], queryFn: () => get(`/admin/commission-invoices/month/${month}`) });
+  const pageSize = useSellerStatsRows().adminListRows;
   const [busy, setBusy] = useState(false);
   const d = q.data;
   const pending = (d?.stores ?? []).filter((s: any) => !s.invoice && Number(s.subtotal) > 0).length;
@@ -141,9 +143,9 @@ function MonthIssuing({ invoiceHref }: { invoiceHref: InvoiceSearchState['invoic
           <Button onClick={issue} loading={busy} disabled={!d?.ended || pending === 0}><Send /> {t('Emitir facturas pendientes ({n})', { n: pending })}</Button>
         </div>} />
       {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : d.stores.length ? (
-        <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm [&_:is(th,td):last-child]:pr-5! [&_:is(th,td):not(:first-child)]:px-3">
+        <PagedList<any> items={d.stores} pageSize={pageSize} resetKey={month} always label={d.stores.length === 1 ? 'vendedor' : 'vendedores'} className="overflow-x-auto">{(rows) => <table className="w-full min-w-[640px] text-sm [&_:is(th,td):last-child]:pr-5! [&_:is(th,td):not(:first-child)]:px-3">
           <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Tienda')}</th><th>{t('Movimientos')}</th><th className="text-right">{t('Comisión neta')}</th><th>{t('Factura')}</th></tr></thead>
-          <tbody className="divide-y divide-line">{d.stores.map((s: any) => (
+          <tbody className="divide-y divide-line">{rows.map((s) => (
             <tr key={`${s.sellerId}-${s.currency}`}>
               <td className="px-5 py-3 font-semibold"><Link className="hover:underline" href={`/admin/vendedores/${s.sellerId}`}>{s.store}</Link></td>
               <td className="text-muted">{s.lines}</td>
@@ -151,7 +153,7 @@ function MonthIssuing({ invoiceHref }: { invoiceHref: InvoiceSearchState['invoic
               <td>{s.invoice ? <Link className="font-mono text-brand-700 hover:underline" href={invoiceHref(`/admin/facturacion/${s.invoice.id}`)}>{s.invoice.number}</Link>
                 : Number(s.subtotal) > 0 ? <span className="text-xs text-amber-700">{t('Pendiente')}</span> : <span className="text-xs text-muted">{t('Sin factura (neto 0)')}</span>}</td>
             </tr>
-          ))}</tbody></table></div>
+          ))}</tbody></table>}</PagedList>
       ) : <Empty title={t('Ninguna tienda pagó comisión este mes.')} />}
       {d && !d.ended && <p className="px-5 pb-5 text-xs text-muted">{t('El mes aún no termina: las facturas se emiten después.')}</p>}
     </Card>

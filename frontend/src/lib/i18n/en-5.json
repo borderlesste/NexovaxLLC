@@ -3789,5 +3789,7 @@
   "Cada pedido tiene la suya cuando el comprador paga.": "Each order gets one when the buyer pays.",
   "Emisión por mes": "Issuing by month",
   "Se emiten solas cada mes, o a mano en «Emisión por mes».": "They are issued automatically each month, or by hand in “Issuing by month”.",
-  "Si lo desactivas, emítelas a mano en Facturación.": "If you turn it off, issue them by hand in Invoicing."
+  "Si lo desactivas, emítelas a mano en Facturación.": "If you turn it off, issue them by hand in Invoicing.",
+  "factura": "invoice",
+  "vendedor": "seller"
 }

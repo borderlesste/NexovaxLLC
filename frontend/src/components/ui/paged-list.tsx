@@ -13,9 +13,9 @@ export function usePager<T>(items: readonly T[], pageSize: number, resetKey = ''
 /**
  * Rows of one page plus its pager, for lists inside a card. The area keeps the height of the tallest page
  * already seen, so the buttons don't move while paging; it starts over when the list, page size or width change.
- * A list that fits in one page shows no pager. In a `flex flex-col` card the pager sits at the bottom.
+ * A list that fits in one page shows no pager, unless `always`. In a `flex flex-col` card the pager sits at the bottom.
  */
-export function PagedArea({ pager, label, className, children }: { pager: Omit<ReturnType<typeof usePager>, 'rows'>; label: string; className?: string; children: React.ReactNode }) {
+export function PagedArea({ pager, label, always, className, children }: { pager: Omit<ReturnType<typeof usePager>, 'rows'>; label: string; always?: boolean; className?: string; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const key = `${pager.resetKey}|${pager.pageSize}|${pager.total}`;
   const [held, setHeld] = useState({ key, height: 0 });
@@ -39,9 +39,9 @@ export function PagedArea({ pager, label, className, children }: { pager: Omit<R
   return (
     <>
       <div ref={box} className={className} style={paged && held.key === key && held.height ? { minHeight: held.height } : undefined}>{children}</div>
-      {paged && (
+      {(always || paged) && (
         <div className="@container mt-auto border-t border-line print:hidden" data-pager={label}>
-          <Pagination compact page={pager.page} pageSize={pager.pageSize} total={pager.total} onPage={go} label={label} />
+          <Pagination compact always={always} page={pager.page} pageSize={pager.pageSize} total={pager.total} onPage={go} label={label} />
         </div>
       )}
     </>
@@ -49,7 +49,7 @@ export function PagedArea({ pager, label, className, children }: { pager: Omit<R
 }
 
 /** A list already in memory, shown one page at a time: the children receive the rows of the page. */
-export function PagedList<T>({ items, pageSize, resetKey, label, className, children }: { items: readonly T[]; pageSize: number; resetKey?: string; label: string; className?: string; children: (rows: T[]) => React.ReactNode }) {
+export function PagedList<T>({ items, pageSize, resetKey, label, always, className, children }: { items: readonly T[]; pageSize: number; resetKey?: string; label: string; always?: boolean; className?: string; children: (rows: T[]) => React.ReactNode }) {
   const pager = usePager(items, pageSize, resetKey);
-  return <PagedArea pager={pager} label={label} className={className}>{children(pager.rows)}</PagedArea>;
+  return <PagedArea pager={pager} label={label} always={always} className={className}>{children(pager.rows)}</PagedArea>;
 }

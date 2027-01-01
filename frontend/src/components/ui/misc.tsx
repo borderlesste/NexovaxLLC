@@ -150,7 +150,7 @@ export function Switch({ checked, onCheckedChange, disabled }: { checked: boolea
  * Page navigation. With `href`, each page is a real link (crawlable, shareable, opens in a new tab)
  * instead of a button; `onPage` is then optional.
  */
-export function Pagination({ page, pageSize, total, onPage, href, label = 'resultados', compact }: { page: number; pageSize: number; total: number; onPage?: (p: number) => void; href?: (p: number) => string; label?: string; /** Inside a card marked `@container`: narrow cards show arrows and «2 / 8» instead of words and numbers. */ compact?: boolean }) {
+export function Pagination({ page, pageSize, total, onPage, href, label = 'resultados', compact, always }: { page: number; pageSize: number; total: number; onPage?: (p: number) => void; href?: (p: number) => string; label?: string; /** Inside a card marked `@container`: narrow cards show arrows and «2 / 8» instead of words and numbers. */ compact?: boolean; /** Buttons also when everything fits in one page. */ always?: boolean }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : Math.min((page - 1) * pageSize + 1, total);
   const to = Math.min(page * pageSize, total);
@@ -173,7 +173,7 @@ export function Pagination({ page, pageSize, total, onPage, href, label = 'resul
       <span>
         {t('Mostrando')} <b className="text-ink">{from}–{to}</b> {t('de')} <b className="text-ink">{total.toLocaleString(getIntlLocale())}</b> {t(label)}
       </span>
-      {pages > 1 && (
+      {(always || pages > 1) && (
         <div className="flex items-center gap-1">
           {step(page - 1, 'prev', <><ChevronLeft /> <span className={compact ? '@max-lg:sr-only' : undefined}>{t('Anterior')}</span></>)}
           {compact && <span className="px-1 font-semibold text-ink @sm:hidden">{page} / {pages}</span>}

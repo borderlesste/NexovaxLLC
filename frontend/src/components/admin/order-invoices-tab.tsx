@@ -44,7 +44,7 @@ export function OrderInvoicesTab({ search }: { search: InvoiceSearchState }) {
         <Checkbox checked={search.filters.test} onChange={(test) => search.set({ test })} label={t('Incluir pedidos de prueba')} />
       </InvoiceFilters>
       {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : d?.items.length ? (
-        <PagedArea label="facturas" className={cn('overflow-x-auto border-t border-line transition-opacity', q.isPlaceholderData && 'opacity-60')}
+        <PagedArea always label={d.total === 1 ? 'factura' : 'facturas'} className={cn('overflow-x-auto border-t border-line transition-opacity', q.isPlaceholderData && 'opacity-60')}
           pager={{ page: d.page, pages: Math.max(1, Math.ceil(d.total / d.pageSize)), pageSize: d.pageSize, total: d.total, resetKey: query, setPage: (p) => search.set({ page: p }) }}>
           <table className="w-full min-w-[820px] text-sm [&_:is(th,td):last-child]:pr-5! [&_:is(th,td):not(:first-child)]:px-3">
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Factura')}</th><th>{t('Pedido')}</th><th>{t('Tienda')}</th><th>{t('Pagado')}</th><th>{t('Estado')}</th><th className="text-right">{t('Comisión neta')}</th><th className="text-right">{t('Total')}</th><th /></tr></thead>

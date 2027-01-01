@@ -6451,5 +6451,7 @@
   "Cada pedido tiene la suya cuando el comprador paga.": "Chak kòmand gen pa li lè achtè a peye.",
   "Emisión por mes": "Emisyon pa mwa",
   "Se emiten solas cada mes, o a mano en «Emisión por mes».": "Yo soti otomatikman chak mwa, oswa alamen nan «Emisyon pa mwa».",
-  "Si lo desactivas, emítelas a mano en Facturación.": "Si ou dezaktive l, emèt yo alamen nan Fakti yo."
+  "Si lo desactivas, emítelas a mano en Facturación.": "Si ou dezaktive l, emèt yo alamen nan Fakti yo.",
+  "factura": "fakti",
+  "vendedor": "machann"
 }
