@@ -64,7 +64,7 @@ function Products() {
           <Empty icon={<Box />} title={t('No hay productos')} description={t('Crea tu primer producto para empezar a vender.')} action={<div className="flex flex-wrap justify-center gap-2"><Button asChild><Link href="/vendedor/productos/nuevo">{t('Crear producto')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/productos/importar"><Upload /> {t('Importar desde Excel')}</Link></Button></div>} />
         )) : (
           <PagedArea always pager={pager} label="productos" className={cn('overflow-x-auto transition-opacity', q.isPlaceholderData && 'opacity-60')}>
-            <table className="w-full min-w-[820px] text-sm">
+            <table className="w-full min-w-[820px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Producto')}</th><th>{t('Categoría')}</th><th>{t('Precio')}</th><th>{t('Stock')}</th><th>{t('Variantes')}</th><th>{t('Estado')}</th><th>{t('Actualizado')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">
                 {q.data.items.map((p: any) => (

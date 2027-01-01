@@ -79,7 +79,7 @@ export default function CouponsPage() {
           <Empty icon={<TicketPercent />} title={t('Aún no tienes cupones')} description={t('Comparte un código con tus clientes para darles un descuento en tu tienda.')} />
         ) : (
           <PagedArea always pager={pager} label="cupones" className="overflow-x-auto">
-            <table className="w-full text-sm" data-coupons-table>
+            <table className="w-full min-w-[820px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5! [&_td]:py-3" data-coupons-table>
               <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Código')}</th><th>{t('Descuento')}</th><th>{t('Condiciones')}</th><th>{t('Vigencia')}</th><th>{t('Usos')}</th><th>{t('Estado')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">
                 {pager.rows.map((c) => (
