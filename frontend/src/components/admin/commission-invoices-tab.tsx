@@ -82,7 +82,7 @@ function IssuedInvoices({ search }: { search: InvoiceSearchState }) {
           <table className="w-full min-w-[980px] text-sm [&_:is(th,td):last-child]:pr-5! [&_:is(th,td):not(:first-child)]:px-3">
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Factura')}</th><th>{t('Tienda')}</th><th>{t('Periodo')}</th><th>{t('Emitida')}</th><th>{t('Estado')}</th><th className="text-right">{t('Total')}</th><th /></tr></thead>
             <tbody className="divide-y divide-line">{d.items.map((i) => {
-              const href = search.invoiceHref(`/admin/finanzas/facturas/${i.id}`);
+              const href = search.invoiceHref(`/admin/facturacion/${i.id}`);
               return (
                 <tr key={i.id}>
                   <td className="whitespace-nowrap px-5 py-3"><Link className="font-mono font-semibold text-brand-700 hover:underline" href={href}>{i.number}</Link></td>
@@ -148,7 +148,7 @@ function MonthIssuing({ invoiceHref }: { invoiceHref: InvoiceSearchState['invoic
               <td className="px-5 py-3 font-semibold"><Link className="hover:underline" href={`/admin/vendedores/${s.sellerId}`}>{s.store}</Link></td>
               <td className="text-muted">{s.lines}</td>
               <td className="text-right tabular-nums">{money(s.subtotal, s.currency)}</td>
-              <td>{s.invoice ? <Link className="font-mono text-brand-700 hover:underline" href={invoiceHref(`/admin/finanzas/facturas/${s.invoice.id}`)}>{s.invoice.number}</Link>
+              <td>{s.invoice ? <Link className="font-mono text-brand-700 hover:underline" href={invoiceHref(`/admin/facturacion/${s.invoice.id}`)}>{s.invoice.number}</Link>
                 : Number(s.subtotal) > 0 ? <span className="text-xs text-amber-700">{t('Pendiente')}</span> : <span className="text-xs text-muted">{t('Sin factura (neto 0)')}</span>}</td>
             </tr>
           ))}</tbody></table></div>

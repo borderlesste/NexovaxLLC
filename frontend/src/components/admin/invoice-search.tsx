@@ -23,7 +23,7 @@ const toParams = (f: Filters) => {
 };
 
 /**
- * Filters of Admin → Finanzas → Facturación. Both tabs share them, and they live in the address, so reloading or
+ * Filters of Admin → Facturación. Both tabs share them, and they live in the address, so reloading or
  * coming back from an invoice shows the same list.
  */
 export function useInvoiceSearch() {
@@ -59,7 +59,7 @@ export function useInvoiceSearch() {
 /** Address of the list an invoice was opened from (see `invoiceHref`); without one, `fallback`. */
 export function useInvoiceListHref(fallback: string) {
   const back = useSearchParams().get('volver');
-  return back ? `/admin/finanzas/facturas?${new URLSearchParams(back)}` : fallback;
+  return back ? `/admin/facturacion?${new URLSearchParams(back)}` : fallback;
 }
 
 /** Day of an invoice in the accounting time zone: the one the date filters are cut with. */

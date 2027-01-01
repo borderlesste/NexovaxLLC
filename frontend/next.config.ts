@@ -17,6 +17,10 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${API}/api/:path*` }];
   },
+  // «Facturación» left Finanzas for its own place in the admin menu: saved links keep working.
+  async redirects() {
+    return [{ source: '/admin/finanzas/facturas/:path*', destination: '/admin/facturacion/:path*', permanent: false }];
+  },
   images: { unoptimized: true },
   // Lint runs as its own CI step (pnpm lint); builds on Vercel stay as fast as before.
   eslint: { ignoreDuringBuilds: true },

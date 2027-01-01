@@ -59,7 +59,7 @@ export class OrderInvoicesService {
   }
 
   /**
-   * Admin → Finanzas → Facturación → Pedidos: the invoices of every paid store order by store, number (the invoice's or
+   * Admin → Facturación → Pedidos: the invoices of every paid store order by store, number (the invoice's or
    * the order's) and payment date. Orders paid with test money are left out unless asked for.
    */
   async search(q: InvoiceSearch & { includeTest?: boolean }) {

@@ -87,6 +87,7 @@ export const SECTIONS: { href: string; label: string; perm: Permission; pages?: 
   { href: '/admin/reportes', label: 'Reportes y soporte', perm: 'tickets' },
   { href: '/admin/devoluciones', label: 'Devoluciones', perm: 'returns' },
   { href: '/admin/finanzas', label: 'Finanzas', perm: 'finance' },
+  { href: '/admin/facturacion', label: 'Facturación', perm: 'finance' },
   { href: '/admin/incidencias-pago', label: 'Disputas y reembolsos', perm: 'paymentIncidents' },
   { href: '/admin/pagos-moncash', label: 'Pagos de MonCash', perm: 'paymentIncidents' },
   { href: '/admin/comisiones', label: 'Comisiones y payouts', perm: 'commissions' },

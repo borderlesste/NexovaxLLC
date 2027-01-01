@@ -49,7 +49,7 @@ export function OrderInvoicesTab({ search }: { search: InvoiceSearchState }) {
           <table className="w-full min-w-[820px] text-sm [&_:is(th,td):last-child]:pr-5! [&_:is(th,td):not(:first-child)]:px-3">
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Factura')}</th><th>{t('Pedido')}</th><th>{t('Tienda')}</th><th>{t('Pagado')}</th><th>{t('Estado')}</th><th className="text-right">{t('Comisión neta')}</th><th className="text-right">{t('Total')}</th><th /></tr></thead>
             <tbody className="divide-y divide-line">{d.items.map((i) => {
-              const href = search.invoiceHref(`/admin/finanzas/facturas/pedido/${i.id}`);
+              const href = search.invoiceHref(`/admin/facturacion/pedido/${i.id}`);
               return (
                 <tr key={i.id}>
                   <td className="whitespace-nowrap px-5 py-3"><Link className="font-mono font-semibold text-brand-700 hover:underline" href={href}>{i.number}</Link>

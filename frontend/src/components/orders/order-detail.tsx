@@ -159,7 +159,7 @@ export function OrderDetailView({ order, role, onChanged }: { order: any; role: 
                 )}
                 {/* The invoice shows the commission: administrators always; a store only while the breakdown switch is on (the others open the ones sent to them in Finanzas → Facturas). */}
                 {order.paidAt && (role === 'admin' ? can('finance') : role === 'seller' && so.totals.commission !== undefined && sellerCan('FINANCE')) && (
-                  <Button size="sm" variant="outline" asChild><Link href={`/${role === 'admin' ? 'admin' : 'vendedor'}/finanzas/facturas/pedido/${so.id}`} data-order-invoice-link><FileText /> {t('Factura')}</Link></Button>
+                  <Button size="sm" variant="outline" asChild><Link href={`${role === 'admin' ? '/admin/facturacion' : '/vendedor/finanzas/facturas'}/pedido/${so.id}`} data-order-invoice-link><FileText /> {t('Factura')}</Link></Button>
                 )}
                 {role === 'customer' && <Button size="sm" variant="outline" onClick={() => contactSeller(so)}><MessageSquare /> {t('Contactar vendedor')}</Button>}
                 {role === 'customer' && so.items.some((i: any) => i.delivered > 0) && (

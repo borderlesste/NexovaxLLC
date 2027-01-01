@@ -15,7 +15,7 @@ export type InvoiceLine = { kind: 'COMMISSION' | 'COMMISSION_REFUND' | 'ADJUSTME
 type Raw = { seller_id: string; currency: string; kind: InvoiceLine['kind']; ref: string | null; reason: string | null; at: Date; amount: string };
 
 /**
- * Monthly commission invoice for each store (Admin → Finanzas → Facturación, Vendedor → Finanzas).
+ * Monthly commission invoice for each store (Admin → Facturación, Vendedor → Finanzas).
  *
  * Lines come from the ledger, in the month cut with the accounting-close time zone:
  * - COMMISSION: credits to PLATFORM_COMMISSION_REVENUE of each seller order (the commission charged on a sale).
@@ -247,7 +247,7 @@ export class CommissionInvoicesService {
       .catch((e) => this.migration(e));
   }
 
-  /** Admin → Finanzas → Facturación → Comisiones: the invoices of every month by store, number and issue date. */
+  /** Admin → Facturación → Comisiones: the invoices of every month by store, number and issue date. */
   async search(q: InvoiceSearch) {
     const f = invoiceFilters(q);
     const [pageSize, tz] = await Promise.all([
@@ -289,7 +289,7 @@ export class CommissionInvoicesService {
     return r;
   }
 
-  /** Admin → Finanzas → Facturación → Comisiones → «Enviar al vendedor»: e-mails the invoice again to the store owner. */
+  /** Admin → Facturación → Comisiones → «Enviar al vendedor»: e-mails the invoice again to the store owner. */
   async sendToSeller(admin: RequestUser, id: string) {
     const inv = await this.db.one<{ status: string }>(`select status from public.nx_commission_invoices where id = $1`, [id]);
     if (!inv) throw notFound('Factura');

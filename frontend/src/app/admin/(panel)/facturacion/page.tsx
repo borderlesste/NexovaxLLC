@@ -8,14 +8,14 @@ import { useInvoiceSearch, type InvoiceTab } from '@/components/admin/invoice-se
 import { OrderInvoicesTab } from '@/components/admin/order-invoices-tab';
 
 /**
- * Admin → Finanzas → Facturación: the single place to find an invoice. «Comisiones» has the monthly ones each store
+ * Admin → Facturación: the single place to find an invoice. «Comisiones» has the monthly ones each store
  * receives (issue, send, void); «Pedidos» the detail of each paid sale.
  */
 function Billing() {
   const search = useInvoiceSearch();
   return (
     <>
-      <PageHeader crumbs={[{ label: t('Panel de administración') }, { label: t('Finanzas'), href: '/admin/finanzas' }, { label: t('Facturación') }]} title={t('Facturación')}
+      <PageHeader crumbs={[{ label: t('Panel de administración') }, { label: t('Facturación') }]} title={t('Facturación')}
         description={t('Todas las facturas en un solo lugar: búscalas por tienda, número o fecha. Aquí no se cobra ni se paga nada.')} />
       <Tabs value={search.filters.tab} onValueChange={(tab) => search.set({ tab: tab as InvoiceTab })}>
         <TabsList><TabsTrigger value="comisiones">{t('Comisiones')}</TabsTrigger><TabsTrigger value="pedidos">{t('Pedidos')}</TabsTrigger></TabsList>

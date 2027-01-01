@@ -7,7 +7,7 @@ import { CommissionInvoiceView } from '@/components/finance/commission-invoice';
 
 function Invoice() {
   const { id } = useParams<{ id: string }>();
-  const backHref = useInvoiceListHref('/admin/finanzas/facturas');
+  const backHref = useInvoiceListHref('/admin/facturacion');
   return <CommissionInvoiceView path={`/admin/commission-invoices/${id}`} backHref={backHref} backLabel={t('Facturación')} sendPath={`/admin/commission-invoices/${id}/send`} />;
 }
 

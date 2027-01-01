@@ -1437,7 +1437,7 @@ export class MailService {
     );
     const r = await this.send({
       template: 'PAYOUT_COMMISSION_INVOICE',
-      // A resend from Admin → Finanzas → Facturas de comisión is a new e-mail, not a duplicate of the first one.
+      // A resend from Admin → Facturación is a new e-mail, not a duplicate of the first one.
       dedupeKey: opts.resend ? `commission-invoice:${invoiceId}:resend:${randomUUID()}` : `commission-invoice:${invoiceId}`,
       to: s.email,
       userId: s.ownerUserId,

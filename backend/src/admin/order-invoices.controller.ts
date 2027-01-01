@@ -4,7 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, RequestUser, requireSeller, Roles } from '../auth/auth';
 import { OrderInvoicesService } from './order-invoices.service';
 
-/** Invoice of one store order with the commission breakdown (Admin → Finanzas → Facturación → Pedidos, and Admin → Pedidos → pedido → Factura). `id` is the store order. */
+/** Invoice of one store order with the commission breakdown (Admin → Facturación → Pedidos, and Admin → Pedidos → pedido → Factura). `id` is the store order. */
 @ApiTags('admin')
 @Controller('admin/order-invoices')
 export class AdminOrderInvoicesController {

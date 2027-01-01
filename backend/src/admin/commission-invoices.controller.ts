@@ -17,7 +17,7 @@ class VoidInvoiceDto {
   @IsOptional() @IsBoolean() reissue?: boolean;
 }
 
-/** Monthly commission invoices of the stores (Admin → Finanzas → Facturación → Comisiones). */
+/** Monthly commission invoices of the stores (Admin → Facturación → Comisiones). */
 @ApiTags('admin')
 @Controller('admin/commission-invoices')
 export class AdminCommissionInvoicesController {

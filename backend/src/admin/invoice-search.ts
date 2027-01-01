@@ -1,6 +1,6 @@
 import { clampPage } from '../common/paging';
 
-/** Filters of Admin → Finanzas → Facturación, the same in its two tabs. Days are `YYYY-MM-DD`, both included. */
+/** Filters of Admin → Facturación, the same in its two tabs. Days are `YYYY-MM-DD`, both included. */
 export interface InvoiceSearch {
   q?: string;
   from?: string;
