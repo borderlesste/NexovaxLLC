@@ -16,6 +16,9 @@
  *   serverMemoryMb and serverCpu are used only when it does not say them.
  * - `next`: size and price of the next plan, shown in the advice.
  * - `growth`: thresholds of the growth plan (second server, shared cache).
+ * - `causes`: from when a peak is put down to an attack (requests refused in 5 minutes), to a robot (its share of the
+ *   requests) or to many visits (times the usual, and at least so many requests a minute).
+ * - `photoCacheMb`: memory each server may use to keep photos ready, so they are not prepared again for every visitor.
  */
 export interface CapacitySettings {
   enabled: boolean;
@@ -36,6 +39,8 @@ export interface CapacitySettings {
   limits: { serverMemoryMb: number; serverCpu: number; databaseGb: number; storageGb: number; emailsPerDay: number; emailsPerMonth: number };
   next: { serverMemoryMb: number; serverMonthlyUsd: number; emailsPerMonth: number; emailsMonthlyUsd: number };
   growth: { secondServerCpuPercent: number; cacheDatabasePercent: number };
+  causes: { attackRefused: number; robotPercent: number; busyTimes: number; busyPerMinute: number };
+  photoCacheMb: number;
 }
 
 export const DEFAULT_CAPACITY: CapacitySettings = {
@@ -57,6 +62,8 @@ export const DEFAULT_CAPACITY: CapacitySettings = {
   limits: { serverMemoryMb: 512, serverCpu: 0.5, databaseGb: 8, storageGb: 100, emailsPerDay: 100, emailsPerMonth: 3000 },
   next: { serverMemoryMb: 2048, serverMonthlyUsd: 25, emailsPerMonth: 50_000, emailsMonthlyUsd: 20 },
   growth: { secondServerCpuPercent: 60, cacheDatabasePercent: 60 },
+  causes: { attackRefused: 100, robotPercent: 50, busyTimes: 3, busyPerMinute: 30 },
+  photoCacheMb: 48,
 };
 
 type Rule = { label: string; min: number; max: number; decimals?: boolean };
@@ -84,6 +91,11 @@ export const CAPACITY_RULES: Record<string, Rule> = {
   'next.emailsMonthlyUsd': { label: 'Precio del siguiente plan de correos', min: 0, max: 100_000, decimals: true },
   'growth.secondServerCpuPercent': { label: 'Segundo servidor con el procesador desde', min: 10, max: 100 },
   'growth.cacheDatabasePercent': { label: 'Redis con la base de datos desde', min: 10, max: 100 },
+  'causes.attackRefused': { label: 'Posible ataque desde', min: 10, max: 1_000_000 },
+  'causes.robotPercent': { label: 'Un robot desde', min: 10, max: 100 },
+  'causes.busyTimes': { label: 'Muchas visitas desde', min: 1.5, max: 100, decimals: true },
+  'causes.busyPerMinute': { label: 'Peticiones por minuto como mínimo', min: 1, max: 1_000_000 },
+  photoCacheMb: { label: 'Memoria para fotos ya preparadas', min: 8, max: 4096 },
 };
 
 const SWITCHES = ['enabled', 'bellAlerts', 'emailAlerts', 'emailIncrease', 'emailRecovered', 'emailWeekly'] as const;
@@ -101,7 +113,7 @@ export function normalizeCapacity(v: unknown): CapacitySettings {
   const d = DEFAULT_CAPACITY;
   const out: any = {
     ...d,
-    limits: { ...d.limits }, next: { ...d.next }, growth: { ...d.growth },
+    limits: { ...d.limits }, next: { ...d.next }, growth: { ...d.growth }, causes: { ...d.causes },
     ...Object.fromEntries(SWITCHES.map((k) => [k, o[k] === undefined ? d[k] : o[k] === true])),
   };
   for (const [path, rule] of Object.entries(CAPACITY_RULES)) {

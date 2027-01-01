@@ -40,14 +40,22 @@ export class ApiStatusError extends Error {
   }
 }
 
+/**
+ * Who is opening the page (browser or robot), so that Admin → Capacidad can tell visitors from robots: to the API every
+ * call made here looks like ours. Always sent, even empty: that is how the API knows that it comes from this server.
+ */
+const VISITOR_AGENT = 'x-nx-visitor-agent';
+/** Header values are plain ASCII, and the start is enough to know who it is. */
+const agentValue = (v: string | null | undefined) => (v ?? '').replace(/[^\x20-\x7e]/g, '').slice(0, 300);
+
 /** GET + JSON over node:http(s), so we control which connection a call uses (fetch keeps its own pool). */
-function getJson<T>(path: string, headers: Record<string, string>, timeoutMs: number): Promise<T> {
+function getJson<T>(path: string, headers: Record<string, string>, timeoutMs: number, visitor?: string | null): Promise<T> {
   const { agent: a, idleMs } = apiAgent();
   const started = Date.now();
   return new Promise<T>((resolve, reject) => {
     const req = (API_IS_HTTPS ? https : http).get(
       `${API}/api${path}`,
-      { headers: { accept: 'application/json', ...headers }, agent: a, signal: AbortSignal.timeout(timeoutMs) },
+      { headers: { accept: 'application/json', ...headers, [VISITOR_AGENT]: agentValue(visitor) }, agent: a, signal: AbortSignal.timeout(timeoutMs) },
       (res) => {
         if (res.statusCode !== 200) {
           res.resume();
@@ -96,8 +104,8 @@ function isDropped(e: unknown): boolean {
  * (reset on a reused connection). A timeout is not retried: the page must not wait twice.
  * Throws on any failure or non-200 answer, so a cache never stores a failed answer.
  */
-export function apiJson<T>(path: string, headers: Record<string, string>, timeoutMs: number): Promise<T> {
-  const call = fetchApiJson<T>(path, headers, timeoutMs);
+export function apiJson<T>(path: string, headers: Record<string, string>, timeoutMs: number, visitor?: string | null): Promise<T> {
+  const call = fetchApiJson<T>(path, headers, timeoutMs, visitor);
   // A stale cache entry is refreshed in the background, sometimes after Next has already handed its pending
   // work to Vercel. Vercel then pauses the function with this call still open; on the next visit its time
   // limit has long passed and it fails at once ("TimeoutError" in under 0.5 s). Keep the function awake
@@ -110,10 +118,10 @@ export function apiJson<T>(path: string, headers: Record<string, string>, timeou
   return call;
 }
 
-async function fetchApiJson<T>(path: string, headers: Record<string, string>, timeoutMs: number): Promise<T> {
+async function fetchApiJson<T>(path: string, headers: Record<string, string>, timeoutMs: number, visitor?: string | null): Promise<T> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return await getJson<T>(path, headers, timeoutMs);
+      return await getJson<T>(path, headers, timeoutMs, visitor);
     } catch (e) {
       if (attempt >= 2 || isTimeout(e) || !isDropped(e)) throw e;
       await new Promise((r) => setTimeout(r, 250));
@@ -126,9 +134,10 @@ async function fetchApiJson<T>(path: string, headers: Record<string, string>, ti
  * AbortSignal when it refreshes a stale entry in the background, so a hanging API held that refresh for
  * 300 s and logged "fetch failed". unstable_cache runs our function instead, with its time limit intact;
  * when a refresh fails, the previous answer stays in the cache.
+ * `visitor` (user agent) is not part of the key: the answer is the same for everybody.
  */
-export function cachedApiJson<T>(path: string, headers: Record<string, string>, revalidate: number, timeoutMs: number): Promise<T> {
-  if (revalidate <= 0) return apiJson<T>(path, headers, timeoutMs);
+export function cachedApiJson<T>(path: string, headers: Record<string, string>, revalidate: number, timeoutMs: number, visitor?: string | null): Promise<T> {
+  if (revalidate <= 0) return apiJson<T>(path, headers, timeoutMs, visitor);
   const key = ['api-json', path, JSON.stringify(headers)];
-  return unstable_cache(() => apiJson<T>(path, headers, timeoutMs), key, { revalidate })();
+  return unstable_cache(() => apiJson<T>(path, headers, timeoutMs, visitor), key, { revalidate })();
 }

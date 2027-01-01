@@ -1,7 +1,8 @@
-import { Controller, Get, Header, Post, Query } from '@nestjs/common';
+import { Controller, Get, Header, Post, Query, Req } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { Roles } from '../auth/auth';
+import { requestLocale } from '../common/i18n-errors';
 import { CapacityService, isResource } from './capacity.service';
 
 /** Admin → Capacidad: what fails, what is healthy and what needs more resources. */
@@ -14,16 +15,16 @@ export class CapacityController {
   @Roles('ADMIN')
   @Header('Cache-Control', 'private, no-store')
   @Get()
-  get() {
-    return this.capacity.report();
+  get(@Req() req: any) {
+    return this.capacity.report(false, requestLocale(req));
   }
 
   /** Checks everything again now. */
   @Roles('ADMIN')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('run')
-  run() {
-    return this.capacity.report(true);
+  run(@Req() req: any) {
+    return this.capacity.report(true, requestLocale(req));
   }
 
   /** How many things fail or need an increase (number in the menu). */

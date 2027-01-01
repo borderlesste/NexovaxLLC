@@ -1659,7 +1659,7 @@ export class AdminService {
       const o = cap as any;
       const bad = invalidCapacity(o);
       if (bad) throw badRequest('CAPACITY_INVALID', bad);
-      const merged = { ...cur, ...o, limits: { ...cur.limits, ...o.limits }, next: { ...cur.next, ...o.next }, growth: { ...cur.growth, ...o.growth } };
+      const merged = { ...cur, ...o, limits: { ...cur.limits, ...o.limits }, next: { ...cur.next, ...o.next }, growth: { ...cur.growth, ...o.growth }, causes: { ...cur.causes, ...o.causes } };
       const badTogether = invalidCapacity(merged);
       if (badTogether) throw badRequest('CAPACITY_INVALID', badTogether);
       s['platform.capacity'] = normalizeCapacity(merged);

@@ -6,7 +6,7 @@ import { DbService } from '../db/db.service';
 import { categoryForTemplate, NoticeInput, NotificationsService } from '../notifications/notifications.service';
 import { orderRef, paymentRef, payoutRef, refundRef, returnRef, ticketRef } from '../common/refs';
 import { HT_COUNTRIES } from '../common/ht-intl';
-import type { Five, LocalizedNotice, WeeklySummary } from '../capacity/capacity-notices';
+import { TODO, WHY, type Five, type LocalizedNotice, type WeeklySummary } from '../capacity/capacity-notices';
 import { esc, intlLocale, mailDate, mailRuntime, webUrl, ItemLine, itemsTable, itemsText, layout, Locale, money, p, Rendered, rows } from './mail.templates';
 import { orderFxSnapshot } from '../fx/fx-snapshot';
 import { DEFAULT_SECURITY_CONTROLS } from '../common/security-controls';
@@ -1896,14 +1896,14 @@ export class MailService {
     const u = await this.userContact(userId);
     if (!u) return;
     const t = tr(u.locale);
-    const { title, body, todo } = n[u.locale] ?? n.es;
-    const what = t('Qué hacer:', 'What to do:', 'Que faire :', 'Sa pou fè:', 'O que fazer:');
+    const { title, body, why, todo } = n[u.locale] ?? n.es;
+    const [reason, what] = [t(...WHY), t(...TODO)];
     const extra = note ? t(...note) : '';
     await this.send({
       template: 'PLATFORM_CAPACITY_ADMIN', dedupeKey, to: u.email, userId, entityType: 'PLATFORM', entityId: null,
-      message: layout({ locale: u.locale, subject: title, preheader: [body, todo].filter(Boolean).join(' '), title,
-        body: p(esc(body)) + (todo ? p(`<strong>${esc(what)}</strong> ${esc(todo)}`) : '') + (extra ? p(esc(extra)) : ''),
-        cta: { label: t('Ver Capacidad', 'Open Capacity', 'Voir Capacité', 'Wè Kapasite', 'Ver Capacidade'), url: `${webUrl()}/admin/capacidad` }, text: [body, todo && `${what} ${todo}`, extra].filter(Boolean).join('\n\n') }),
+      message: layout({ locale: u.locale, subject: title, preheader: [body, why, todo].filter(Boolean).join(' '), title,
+        body: p(esc(body)) + (why ? p(`<strong>${esc(reason)}</strong> ${esc(why)}`) : '') + (todo ? p(`<strong>${esc(what)}</strong> ${esc(todo)}`) : '') + (extra ? p(esc(extra)) : ''),
+        cta: { label: t('Ver Capacidad', 'Open Capacity', 'Voir Capacité', 'Wè Kapasite', 'Ver Capacidade'), url: `${webUrl()}/admin/capacidad` }, text: [body, why && `${reason} ${why}`, todo && `${what} ${todo}`, extra].filter(Boolean).join('\n\n') }),
     });
   }
 

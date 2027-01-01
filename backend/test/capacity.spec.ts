@@ -7,6 +7,10 @@ import { duration, failingNotice, increaseNotice, LAST_MAIL_NOTE, quotaNotice, r
 import { nextState, RESOURCES, resourceState, SERVICES, startReason, StoredState, weeklyDue } from '../src/capacity/capacity-state';
 import { MailService } from '../src/mail/mail.service';
 import { ServerMeter } from '../src/capacity/server-meter';
+import { type Cause, explain, findCause, mailGroup, type PeakFacts, type PeakTraffic } from '../src/capacity/capacity-causes';
+import { robotName, TrafficCounter } from '../src/capacity/capacity-traffic';
+import { config } from '../src/config';
+import { PhotoCache } from '../src/media/photo-cache';
 import { HealthController } from '../src/health.controller';
 import { localizeMessage } from '../src/common/i18n-errors';
 
@@ -242,5 +246,140 @@ describe('public status of the services', () => {
     expect(await c.services()).toEqual({ status: 'OPERATIONAL', checkedAt: 'x', services: report.services });
     await c.services();
     expect(check).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('why something is at its limit', () => {
+  const calm: PeakTraffic = { perMinute: 4, usual: 4, robotPercent: 10, robot: null, refused: 0, visitors: 3 };
+  const facts = (x: Partial<PeakFacts> = {}): PeakFacts => ({ traffic: calm, task: null, run: null, ...x });
+  const C = DEFAULT_CAPACITY.causes;
+  const code = (f: PeakFacts, subject: any = 'CPU') => findCause(subject, f, C).code;
+
+  it('says demand, robot or attack only when the figures reach the ones of the settings', () => {
+    expect(code(facts())).toBe('UNKNOWN');
+    expect(code(facts({ traffic: { ...calm, perMinute: 29 } }))).toBe('UNKNOWN'); // seven times the usual, but still very few
+    expect(code(facts({ traffic: { ...calm, perMinute: 40 } }))).toBe('VISITS');
+    expect(code(facts({ traffic: { ...calm, perMinute: 40, usual: 20 } }))).toBe('UNKNOWN'); // twice the usual is not «many»
+    expect(code(facts({ traffic: { ...calm, perMinute: 40, usual: null } }))).toBe('UNKNOWN'); // nothing to compare it with yet
+    expect(code(facts({ traffic: { ...calm, perMinute: 40, robotPercent: 60 } }))).toBe('ROBOT');
+    expect(code(facts({ traffic: { ...calm, perMinute: 400, robotPercent: 60, refused: 100 } }))).toBe('ATTACK');
+    expect(code(facts({ task: { name: 'x', seconds: 30 } }))).toBe('TASK');
+  });
+
+  it('a server that fills little by little is not demand; a sudden climb or a busy one is not that', () => {
+    const run = { minutes: 57 * 60, startMb: 124, beforeMb: 474, peakMb: 511, cpuPercent: 10 };
+    expect(code(facts({ run }), 'MEMORY')).toBe('FILLING');
+    expect(code(facts({ run: { ...run, beforeMb: 200 } }), 'MEMORY')).toBe('UNKNOWN');
+    expect(code(facts({ run: { ...run, cpuPercent: 60 } }), 'MEMORY')).toBe('UNKNOWN');
+    expect(code(facts({ run: { ...run, minutes: 30 } }), 'MEMORY')).toBe('UNKNOWN');
+    expect(code(facts({ run: { ...run, beforeMb: null } }), 'MEMORY')).toBe('UNKNOWN');
+  });
+
+  it('every cause is explained in the five languages, fits in the bell and never says «undefined»', () => {
+    const t: PeakTraffic = { perMinute: 1200, usual: 30, robotPercent: 97.2, robot: 'a'.repeat(30), refused: 34_000, visitors: 4500 };
+    const run = { minutes: 57 * 60, startMb: 124, beforeMb: 474, peakMb: 511, cpuPercent: 10 };
+    const causes: Cause[] = [
+      ...(['ATTACK', 'ROBOT', 'VISITS'] as const).map((c) => ({ code: c, traffic: t })), { code: 'ROBOT', traffic: { ...t, robot: null } }, { code: 'STARTUP' },
+      { code: 'TASK', task: { name: 'releaseAbandonedPayments', seconds: 45 }, normal: true },
+      ...([null, 'ATTACK', 'ROBOT', 'VISITS'] as const).map((push): Cause => ({ code: 'FILLING', run, push, traffic: t })),
+      ...(['ORDERS', 'ACCOUNTS', 'ALERTS', 'ADMIN', 'OTHER'] as const).map((group): Cause => ({ code: 'MAILS', group, count: 70, total: 90 })),
+      { code: 'GROWTH', fromGb: 1.2, toGb: 7.4, days: 30 }, { code: 'GROWTH', fromGb: null, toGb: 7.4, days: 0 },
+      { code: 'UNKNOWN', traffic: null, normal: false }, { code: 'UNKNOWN', traffic: { ...t, usual: null }, normal: false }, { code: 'UNKNOWN', traffic: calm, normal: true },
+    ];
+    const plan = { next: DEFAULT_CAPACITY.next, serverMb: 512 };
+    for (const c of causes)
+      for (const now of [{ arenas: false, since: null }, { arenas: true, since: null }, { arenas: true, since: { minutes: 200, percent: 45 } }, { arenas: true, since: null, crashed: true }, { arenas: false, since: null, over: true }]) {
+        const x = explain(c.code === 'GROWTH' ? 'STORAGE' : 'MEMORY', c, plan, now);
+        const n = increaseNotice('MEMORY', 100, plan, x);
+        for (const l of ['es', 'en', 'fr', 'ht', 'pt'] as const) {
+          const body = `${n[l].body} ${n[l].why} ${n[l].todo}`;
+          expect(body).not.toMatch(/undefined|null|NaN|  /);
+          expect([c.code, l, body.length <= 600 || body]).toEqual([c.code, l, true]); // the bell keeps 600 characters
+        }
+        expect(new Set(x.why).size).toBe(5);
+        expect(new Set(x.todo).size).toBe(5);
+        expect(n.es.title).toBe(x.more ? 'Necesita aumento: Memoria del servidor' : 'Al límite: Memoria del servidor');
+      }
+  });
+
+  it('an attack that is over is not told as if it were going on', () => {
+    const c: Cause = { code: 'ATTACK', traffic: { ...calm, refused: 300 } };
+    const plan = { next: DEFAULT_CAPACITY.next, serverMb: 512 };
+    expect(explain('CPU', c, plan, { arenas: true, since: null, over: true }).todo[0]).toMatch(/^Ya pasó\. Si vuelve a ocurrir: En Vercel/);
+  });
+
+  it('the e-mail has the reason before what to do', async () => {
+    const sent: any[] = [];
+    const mail: any = Object.assign(Object.create(MailService.prototype), { userContact: async () => ({ email: 'a@example.com', name: 'A', locale: 'es' }), send: async (x: any) => void sent.push(x) });
+    const plan = { next: DEFAULT_CAPACITY.next, serverMb: 512 };
+    await mail.capacityAdmin('u', increaseNotice('MEMORY', 91, plan, explain('MEMORY', { code: 'VISITS', traffic: { ...calm, perMinute: 90, visitors: 40 } }, plan, { arenas: true, since: null })), 'k');
+    expect(sent[0].message.subject).toBe('Necesita aumento: Memoria del servidor');
+    expect(sent[0].message.html).toContain('<strong>Por qué:</strong> Hay mucha demanda: 90 peticiones por minuto');
+    expect(sent[0].message.text).toMatch(/Por qué: Hay mucha demanda.*\n\nQué hacer: Pasar el servidor/);
+  });
+
+  it('e-mails by kind', () => {
+    expect(['ORDER_SHIPPED', 'SELLER_NEW_ORDER', 'PAYOUT_SCHEDULED', 'REFUND_COMPLETED_SELLER', 'PASSWORD_RECOVERY', 'WELCOME', 'PLATFORM_CAPACITY_WEEKLY', 'PAYMENT_INCIDENT_ADMIN', 'PRODUCT_LOW_STOCK', 'SUPPORT_REPLY'].map(mailGroup))
+      .toEqual(['ORDERS', 'ORDERS', 'ORDERS', 'ORDERS', 'ACCOUNTS', 'ACCOUNTS', 'ADMIN', 'ADMIN', 'ALERTS', 'OTHER']);
+  });
+});
+
+describe('who is asking', () => {
+  const secret = config.proxySharedSecret;
+  afterEach(() => void ((config as any).proxySharedSecret = secret));
+  const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+  it('knows robots by the name they give, and never takes a person for one', () => {
+    expect(robotName('tphotobot/0.1 (+https://crawler.estidraft.com/bot)')).toBe('tphotobot');
+    expect(robotName('Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)')).toBe('bingbot');
+    expect(robotName('Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/120 Safari/537.36')).toBe('Googlebot');
+    expect(robotName('facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)')).toBe('facebookexternalhit');
+    expect(robotName('curl/8.5.0')).toBe('curl');
+    for (const person of [PHONE, 'Mozilla/5.0 (Linux; Android 13; CUBOT NOTE 50) AppleWebKit/537.36 Chrome/120.0 Mobile Safari/537.36', '', undefined, null]) expect(robotName(person)).toBeNull();
+    expect(robotName(`<script>${'x'.repeat(500)}bot`)).toBeNull(); // only the start is read
+    expect(robotName('<b>evil-bot</b>')).toMatch(/^[\w-]{1,30}$/);
+  });
+
+  it('counts what matters and forgets the addresses', () => {
+    (config as any).proxySharedSecret = 'x'.repeat(32);
+    const c = new TrafficCounter();
+    const hit = (headers: any, status = 200, url = '/api/products?x=1', clientIp = '203.0.113.1', method = 'GET') => c.count({ originalUrl: url, method, headers, clientIp }, status);
+    hit({ 'user-agent': PHONE });
+    hit({ 'user-agent': PHONE }, 200, '/api/products', '203.0.113.2');
+    hit({ 'user-agent': PHONE }, 429, '/api/products', '203.0.113.2');
+    hit({ 'user-agent': 'tphotobot/0.1' }, 200, '/api/media/1', '203.0.113.3');
+    hit({ 'x-nx-visitor-agent': 'tphotobot/0.1' }, 200, '/api/products/a', '10.0.0.1'); // a page that the robot opened
+    hit({ 'x-nx-visitor-agent': '' }, 429, '/api/config/public', '10.0.0.1'); // our web server: not somebody insisting
+    for (const url of ['/api/health', '/api/health/live', '/api/admin/capacity']) hit({ 'user-agent': PHONE }, 200, url, '203.0.113.7');
+    hit({ 'user-agent': PHONE }, 204, '/api/products', '203.0.113.7', 'OPTIONS');
+    hit({ 'x-nx-visitor-agent': 'NexovaX-Capacity/1.0' });
+    expect(c.take()).toEqual({ requests: 6, robots: 2, robot: 'tphotobot', robotRequests: 2, refused: 1, visitors: 2 });
+    expect(c.take()).toEqual({ requests: 0, robots: 0, robot: null, robotRequests: 0, refused: 0, visitors: 0 });
+    // Without the secret every visitor comes with the address of our web server: nothing to count.
+    (config as any).proxySharedSecret = '';
+    hit({ 'user-agent': PHONE });
+    expect(c.take()).toMatchObject({ requests: 1, visitors: 0 });
+  });
+});
+
+describe('photos kept ready', () => {
+  const photo = (kb: number) => ({ buf: Buffer.alloc(kb * 1024), type: 'image/webp' });
+  it('the same photo counts once, so it keeps as many as fit', () => {
+    const c = new PhotoCache(MB);
+    for (let i = 0; i < 50; i++) c.set('a', photo(100)); // before, each one added up and the memory ended up «full» with one photo
+    expect(c.bytes).toBe(100 * 1024);
+    for (const k of ['b', 'c', 'd']) c.set(k, photo(100));
+    expect(['a', 'b', 'c', 'd'].every((k) => !!c.get(k))).toBe(true);
+  });
+  it('the least used leave first, and at once when the limit goes down', () => {
+    const c = new PhotoCache(MB);
+    for (const k of ['a', 'b', 'c']) c.set(k, photo(300));
+    c.get('a');
+    c.set('d', photo(300));
+    expect(['a', 'b', 'c', 'd'].map((k) => !!c.get(k))).toEqual([true, false, true, true]);
+    c.limit(0.5);
+    expect(c.bytes).toBe(300 * 1024);
+    c.set('huge', photo(2000)); // bigger than everything that fits: not kept
+    expect(c.bytes).toBe(0);
   });
 });

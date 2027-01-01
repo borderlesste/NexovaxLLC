@@ -1,4 +1,5 @@
 import 'server-only';
+import { headers } from 'next/headers';
 import { getServerLocale } from './i18n/server';
 import { ApiStatusError, cachedApiJson } from './server-fetch';
 
@@ -17,7 +18,8 @@ export async function serverFind<T = any>(path: string, revalidate = 30): Promis
   if (climbs(path)) return null;
   try {
     const locale = await getServerLocale();
-    return await cachedApiJson<T>(path, { 'x-locale': locale }, revalidate, SERVER_API_TIMEOUT_MS);
+    const visitor = (await headers()).get('user-agent');
+    return await cachedApiJson<T>(path, { 'x-locale': locale }, revalidate, SERVER_API_TIMEOUT_MS, visitor);
   } catch (e) {
     if (e instanceof ApiStatusError && e.status === 404) return null;
     throw e;

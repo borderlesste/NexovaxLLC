@@ -16,7 +16,7 @@ import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { CapacityChart } from '@/components/admin/capacity/capacity-chart';
 import { CapacityAlerts, CapacityPlans } from '@/components/admin/capacity/capacity-settings';
 import {
-  amount, duration, pct, RESOURCE, resourceAdvice, SERVICE, serviceAdvice, STATE, subjectLabel, usage, type Advice, type CapacityEvent, type CapacityReport, type CapacityState, type Resource,
+  amount, causeLabel, duration, notUse, pct, RESOURCE, resourceAdvice, SERVICE, serviceAdvice, STATE, subjectLabel, usage, type Advice, type CapacityEvent, type CapacityReport, type CapacityState, type Resource,
 } from '@/components/admin/capacity/capacity-labels';
 
 const ICON: Record<CapacityState, any> = { FAILING: XCircle, INCREASE: ArrowUpCircle, WATCH: Eye, OK: CheckCircle2, OFF: CircleSlash, UNKNOWN: HelpCircle };
@@ -28,9 +28,10 @@ const BAR: Record<CapacityState, [track: string, fill: string]> = {
 };
 const URGENCY: CapacityState[] = ['FAILING', 'INCREASE', 'WATCH'];
 
-function StateBadge({ state, service }: { state: CapacityState; service?: boolean }) {
+/** `calm`: at its limit, but paying for more is not the answer. */
+function StateBadge({ state, service, calm }: { state: CapacityState; service?: boolean; calm?: boolean }) {
   const Icon = ICON[state];
-  return <Badge tone={STATE[state].tone} className={state === 'FAILING' ? 'bg-red-600 text-white ring-red-600' : undefined}><Icon className="size-3.5" />{t(service ? STATE[state].service : STATE[state].label)}</Badge>;
+  return <Badge tone={STATE[state].tone} className={state === 'FAILING' ? 'bg-red-600 text-white ring-red-600' : undefined}><Icon className="size-3.5" />{calm ? t('Al límite') : t(service ? STATE[state].service : STATE[state].label)}</Badge>;
 }
 
 function Meter({ percent, state }: { percent: number | null; state: CapacityState }) {
@@ -54,7 +55,7 @@ function ResourceItem({ r, days }: { r: Resource; days: number }) {
       <div className="flex items-center justify-between gap-3 sm:mb-3">
         <span className="hidden size-10 place-items-center rounded-xl bg-brand-50 text-brand-600 sm:grid"><L.icon className="size-5" /></span>
         <p className="text-sm font-semibold sm:hidden">{t(L.label)}</p>
-        <StateBadge state={r.state} />
+        <StateBadge state={r.state} calm={notUse(r)} />
       </div>
       <p className="hidden text-sm font-semibold sm:block">{t(L.label)}</p>
       <p className="text-xl font-extrabold tracking-tight sm:text-2xl">{r.limit === null && r.used !== null ? amount(r.code, r.used) : pct(f.percent)} <span className="text-xs font-medium tracking-normal text-muted sm:block">{f.what}</span></p>
@@ -67,15 +68,16 @@ function ResourceItem({ r, days }: { r: Resource; days: number }) {
 /** Some languages write the hour as «04:19 p.m.»: at the end of a sentence that leaves two dots. */
 const oneDot = (s: string) => s.replace(/\.\.(?=\s|$)/g, '.');
 
-function Attention({ state, name, advice, since, service }: { state: CapacityState; name: string; advice: Advice; since?: string | null; service?: boolean }) {
+function Attention({ state, name, advice, since, service, calm }: { state: CapacityState; name: string; advice: Advice; since?: string | null; service?: boolean; calm?: boolean }) {
   const Icon = ICON[state];
   const external = advice.link?.href.startsWith('http');
   return (
     <li className={cn('flex flex-wrap items-start gap-x-4 gap-y-3 px-5 py-4 sm:flex-nowrap', state === 'FAILING' && 'bg-red-50/60')}>
       <span className={cn('grid size-10 shrink-0 place-items-center rounded-xl', SOFT[state])}><Icon className="size-5" /></span>
       <div className="min-w-0 flex-1 text-sm">
-        <p className="mb-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px] font-bold">{name}<StateBadge state={state} service={service} /></p>
+        <p className="mb-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[15px] font-bold">{name}<StateBadge state={state} service={service} calm={calm} /></p>
         <p className="text-slate-600">{oneDot(`${advice.text}${since ? ` ${t('Desde el {d}.', { d: fmtDateTime(since) })}` : ''}`)}</p>
+        {advice.why && <p className="mt-1"><b>{t('Por qué:')}</b> {advice.why}</p>}
         <p className="mt-1"><b>{t('Qué hacer:')}</b> {advice.todo}</p>
       </div>
       {advice.link && state !== 'WATCH' && (
@@ -88,13 +90,14 @@ function Attention({ state, name, advice, since, service }: { state: CapacitySta
 }
 
 function eventText(e: CapacityEvent): { title: string; detail?: string } {
+  const why = e.cause ? t('Motivo: {a}', { a: causeLabel(e.cause) }) : '';
   if (e.kind === 'OUTAGE') return { title: t('Corte: el servidor o la base de datos no respondieron'), detail: t('Hasta {a}', { a: duration(e.minutes ?? 0) }) };
   if (e.kind === 'START') {
-    if (e.reason === 'RESTART') return { title: t('El servidor se reinició solo'), detail: e.percent === null ? undefined : t('La memoria estaba al {n} %', { n: e.percent }) };
+    if (e.reason === 'RESTART') return { title: t('El servidor se reinició solo'), detail: [e.percent === null ? '' : t('La memoria estaba al {n} %', { n: e.percent }), why].filter(Boolean).join(' · ') || undefined };
     return { title: e.reason === 'DEPLOY' ? t('Se publicó una versión nueva') : e.reason === 'FIRST' ? t('Empezó la medición') : t('El servidor arrancó de nuevo') };
   }
   const a = subjectLabel(e.subject);
-  const detail = e.percent === null ? undefined : t('Uso más alto: {n} %', { n: e.percent });
+  const detail = [e.percent === null ? '' : t('Uso más alto: {n} %', { n: e.percent }), why].filter(Boolean).join(' · ') || undefined;
   if (e.to === 'FAILING') return { title: t('{a}: empezó a fallar', { a }), detail };
   if (e.from === 'FAILING') return { title: t('{a}: volvió a funcionar', { a }) };
   const s = STATE[e.to ?? 'OK'];
@@ -126,7 +129,7 @@ function History({ events }: { events: CapacityEvent[] }) {
 function Growth({ c }: { c: CapacityReport }) {
   const g = c.growth;
   const steps = [
-    { title: t('Más memoria'), now: g.memory, when: t('Cuando la memoria llegue al {n} %', { n: c.thresholds.increasePercent }) },
+    { title: t('Más memoria'), now: g.memory, when: c.resources.some((r) => r.code === 'MEMORY' && notUse(r)) ? t('Todavía no: primero haz lo que dice «Qué necesita atención».') : t('Cuando la memoria llegue al {n} %', { n: c.thresholds.increasePercent }) },
     { title: t('Segundo servidor'), now: g.secondServer, when: `${t('Con el procesador sobre {n} % de media en un día.', { n: g.secondServerCpuPercent })}${g.cpuDayPercent === null ? '' : ` ${t('Hoy va en {a}.', { a: pct(g.cpuDayPercent) })}`}` },
     { title: 'Redis', now: g.cache, when: t('Con dos servidores y las conexiones de la base de datos sobre {n} %', { n: g.cacheDatabasePercent }) },
   ];
@@ -164,10 +167,11 @@ export default function CapacityPage() {
     }
   };
   const attention = !c ? [] : [
-    ...c.services.map((s) => ({ key: s.code, state: s.state, name: subjectLabel(s.code), advice: () => serviceAdvice(s), since: s.since, service: true })),
-    ...c.resources.map((r) => ({ key: r.code, state: r.state, name: subjectLabel(r.code), advice: () => resourceAdvice(r, c), since: null, service: false })),
+    ...c.services.map((s) => ({ key: s.code, state: s.state, name: subjectLabel(s.code), advice: () => serviceAdvice(s, c), since: s.since, service: true, calm: false })),
+    ...c.resources.map((r) => ({ key: r.code, state: r.state, name: subjectLabel(r.code), advice: () => resourceAdvice(r, c), since: null, service: false, calm: notUse(r) })),
   ].filter((x) => URGENCY.includes(x.state)).sort((a, b) => URGENCY.indexOf(a.state) - URGENCY.indexOf(b.state));
-  const tiles: [CapacityState, number, string][] = !c ? [] : [['FAILING', c.counts.failing, t('Fallando')], ['INCREASE', c.counts.increase, t('Necesita aumento')], ['WATCH', c.counts.watch, t('Vigilar')], ['OK', c.counts.ok, t('En buen estado')]];
+  const full = (c?.resources ?? []).filter((r) => r.state === 'INCREASE');
+  const tiles: [CapacityState, number, string][] = !c ? [] : [['FAILING', c.counts.failing, t('Fallando')], ['INCREASE', c.counts.increase, full.length && full.every(notUse) ? t('Al límite') : t('Necesita aumento')], ['WATCH', c.counts.watch, t('Vigilar')], ['OK', c.counts.ok, t('En buen estado')]];
   return (
     <>
       <PageHeader crumbs={[{ label: t('Administración') }, { label: t('Capacidad') }]} title={t('Capacidad')} description={t('Qué falla, qué está bien y qué necesita más recursos.')}
@@ -190,7 +194,7 @@ export default function CapacityPage() {
 
           <Card className="mt-5 overflow-hidden">
             <CardHeader title={t('Qué necesita atención')} subtitle={attention.length ? t('Lo más urgente primero') : undefined} />
-            {attention.length ? <ul className="divide-y divide-line">{attention.map((x) => <Attention key={x.key} state={x.state} name={x.name} advice={x.advice()} since={x.since} service={x.service} />)}</ul> : (
+            {attention.length ? <ul className="divide-y divide-line">{attention.map((x) => <Attention key={x.key} state={x.state} name={x.name} advice={x.advice()} since={x.since} service={x.service} calm={x.calm} />)}</ul> : (
               <p className="flex items-center gap-3 p-5 text-sm"><CheckCircle2 className="size-6 shrink-0 text-emerald-600" />{t('Todo en buen estado. No tienes que hacer nada.')}</p>
             )}
           </Card>

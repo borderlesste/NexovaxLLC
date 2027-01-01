@@ -113,7 +113,8 @@ export function CapacityAlerts() {
 }
 
 const LIMITS = ['limits.databaseGb', 'limits.storageGb', 'limits.emailsPerDay', 'limits.emailsPerMonth', 'next.serverMemoryMb', 'next.serverMonthlyUsd', 'next.emailsPerMonth', 'next.emailsMonthlyUsd',
-  'peakDays', 'confirmations', 'historyDays', 'repeatEmails', 'outageMinutes', 'growth.secondServerCpuPercent', 'growth.cacheDatabasePercent', 'limits.serverMemoryMb', 'limits.serverCpu', 'enabled'];
+  'peakDays', 'confirmations', 'historyDays', 'repeatEmails', 'outageMinutes', 'growth.secondServerCpuPercent', 'growth.cacheDatabasePercent', 'limits.serverMemoryMb', 'limits.serverCpu', 'photoCacheMb',
+  'causes.attackRefused', 'causes.robotPercent', 'causes.busyTimes', 'causes.busyPerMinute', 'enabled'];
 
 /** What each plan includes and costs: changes when a plan does, so it stays folded. */
 export function CapacityPlans() {
@@ -154,6 +155,12 @@ export function CapacityPlans() {
               {f.has('outageMinutes') && <Field label="Minutos sin respuesta para contar un corte" hint="Publicar una versión nueva no cuenta."><Num f={f} path="outageMinutes" /></Field>}
               <div className="self-center"><Toggle f={f} path="enabled" title={t('Medir y avisar')} hint={t('Apagado, no se guarda nada nuevo.')} /></div>
             </>)}
+            {f.has('causes.attackRefused') && group(t('Motivos'), t('Desde cuándo se dice que lo alto viene de un ataque, de un robot o de muchas visitas.'), <>
+              <Field label="Posible ataque desde" hint="Peticiones frenadas en 5 minutos."><Num f={f} path="causes.attackRefused" /></Field>
+              <Field label="Un robot desde" hint="Parte de las peticiones que hacen los robots."><Num f={f} path="causes.robotPercent" suffix="%" /></Field>
+              <Field label="Muchas visitas desde" hint="Veces lo normal: 3 es el triple."><Num f={f} path="causes.busyTimes" /></Field>
+              <Field label="Peticiones por minuto como mínimo" hint="Con menos no se culpa a las visitas ni a un robot."><Num f={f} path="causes.busyPerMinute" /></Field>
+            </>)}
             {group(t('Plan de crecimiento'), t('Desde qué uso conviene dar cada paso.'), <>
               <Field label="Segundo servidor con el procesador desde"><Num f={f} path="growth.secondServerCpuPercent" suffix="%" /></Field>
               <Field label="Redis con la base de datos desde"><Num f={f} path="growth.cacheDatabasePercent" suffix="%" /></Field>
@@ -161,6 +168,7 @@ export function CapacityPlans() {
             {group(t('Tamaño del servidor'), t('Normalmente se lee del propio servidor. Estos valores se usan solo si no se puede.'), <>
               <Field label="Memoria del servidor"><Num f={f} path="limits.serverMemoryMb" suffix="MB" /></Field>
               <Field label="Procesador" hint="(núcleos)"><Num f={f} path="limits.serverCpu" /></Field>
+              {f.has('photoCacheMb') && <Field label="Memoria para fotos ya preparadas" hint="Siempre se usa. Con más, las fotos abren antes y queda menos memoria libre."><Num f={f} path="photoCacheMb" suffix="MB" /></Field>}
             </>)}
             <div><Button onClick={() => f.save()} loading={f.busy} disabled={!f.dirty}>{t('Guardar cambios')}</Button></div>
           </div>

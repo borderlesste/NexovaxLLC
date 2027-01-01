@@ -5,14 +5,18 @@ import { DbService } from '../db/db.service';
 import { SettingsService } from '../settings/settings.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { MailService } from '../mail/mail.service';
+import type { Locale } from '../mail/mail.templates';
 import { ShippoService } from '../shipping/shippo.service';
 import { HealthService, ServiceState, SLOW_MS, timed } from '../health.service';
 import { config } from '../config';
 import { CapacitySettings } from './capacity-settings';
 import { DEFAULT_PERIOD_CLOSE } from '../admin/period-close-settings';
-import { failingNotice, increaseNotice, LAST_MAIL_NOTE, LocalizedNotice, quotaNotice, recoveredNotice, restartNotice, WeeklyData, weeklySummary } from './capacity-notices';
+import { type Cause, causeRecord, explain, findCause, mailGroup, type MailGroup, type PeakFacts } from './capacity-causes';
+import { type Explained, failingNotice, failureReason, increaseNotice, LAST_MAIL_NOTE, LocalizedNotice, pick, quotaNotice, recoveredNotice, restartNotice, WeeklyData, weeklySummary } from './capacity-notices';
 import { CapacityState, JUDGED_BY_PEAK, nextState, percentOf, ResourceCode, RESOURCES, resourceState, ServiceCode, startReason, StoredState, Subject, weeklyDue } from './capacity-state';
+import { TrafficCounter } from './capacity-traffic';
 import { ServerMeter } from './server-meter';
+import { photoCache } from '../media/photo-cache';
 
 const TICK_MS = 15_000;
 const SAMPLE_MS = 5 * 60_000;
@@ -31,6 +35,12 @@ const JOB_FAILURES = 2;
 /** A sign of life once a minute (every fourth tick, which can come a little early). */
 const BEAT_MS = 55_000;
 const WEEK_DAYS = 7;
+/** A task that takes this long can be what filled the server. */
+const LONG_TASK_SECONDS = 20;
+/** Around a peak: what was going on from 20 minutes before until the sample that holds it. */
+const AROUND = { before: 20, after: 6 };
+/** Groups of 5 minutes with visits counted (a day) before saying what is usual. */
+const USUAL_SLOTS = 288;
 
 /** Which switch decides whether each kind of alert is e-mailed. */
 const MAIL_SWITCH = { failure: 'emailAlerts', recovered: 'emailRecovered', increase: 'emailIncrease' } as const;
@@ -39,7 +49,9 @@ type ServiceCheck = { code: ServiceCode; state: CapacityState; reason?: string; 
 type Database = { databaseBytes: number; connections: number; maxConnections: number; fileBytes: number; files: number };
 type Measurement = { at: number; database: Database | null; emails: { day: number; month: number } | null; services: ServiceCheck[] };
 type Resource = { code: ResourceCode; used: number | null; limit: number | null };
-type Seen = { subject: Subject; state: CapacityState; percent: number | null };
+/** `instance`: the server that had it; null = it is the value of now of this one. */
+type Peak = { used: number; at: string; instance: string | null };
+type Seen = { subject: Subject; state: CapacityState; percent: number | null; resource?: Resource; service?: ServiceCheck };
 
 /**
  * Admin → Capacidad: what fails, what is healthy and what needs more resources.
@@ -67,6 +79,11 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
   private beatAt = 0;
   private beating = false;
   private readonly cleanJobs = new Map<string, number>();
+  /** Who asks this server for things (main.ts puts it in front of every request). */
+  readonly traffic = new TrafficCounter();
+  private longTask: { name: string; seconds: number } | null = null;
+  /** Highest memory since this process started. */
+  private ownPeakMb = 0;
   /** Already done by this process: the e-mails themselves go out once, whoever sends them. */
   private quotaDay = '';
   private weekDate = '';
@@ -114,6 +131,8 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     const c = this.meter.cpu();
     this.ticks = [...this.ticks.slice(-4), { at: now, seconds: c.seconds }];
     this.window.peakMb = Math.max(this.window.peakMb, m.usedMb);
+    this.ownPeakMb = Math.max(this.ownPeakMb, m.usedMb);
+    photoCache.limit(s.photoCacheMb);
     if (!s.enabled) return;
     await this.beat(s, now);
     const limit = m.limitMb ?? s.limits.serverMemoryMb;
@@ -128,6 +147,7 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     try {
       await this.save('MEMORY', peakMb, limit);
       this.savedPeakMb = peakMb;
+      await this.saveReasons();
       if (due) {
         await this.save('CPU', busy, cores);
         this.window = { at: now, seconds: c.seconds, peakMb: m.usedMb };
@@ -139,6 +159,22 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
       if (++this.failedWrites === 4) Sentry.captureMessage('Capacity: the database is not answering', { level: 'error', fingerprint: ['capacity', 'DATABASE'] });
       throw e;
     }
+  }
+
+  /**
+   * What was going on, next to each sample of the memory: with this a peak can be explained afterwards, also after a
+   * crash. Totals only: no addresses, no pages, nobody's data.
+   */
+  private async saveReasons() {
+    const t = this.traffic.take();
+    const task = this.longTask;
+    this.longTask = null;
+    await this.save('TRAFFIC', t.requests, null);
+    if (t.robots) await this.save('TRAFFIC_ROBOTS', t.robots, null);
+    if (t.robot) await this.save(`ROBOT:${t.robot}`, t.robotRequests, null);
+    if (t.refused) await this.save('TRAFFIC_REFUSED', t.refused, null);
+    if (t.visitors) await this.save('VISITORS', t.visitors, null);
+    if (task) await this.save(`TASK:${task.name}`.slice(0, 40), task.seconds, null);
   }
 
   /**
@@ -168,7 +204,8 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     }
   }
 
-  private save(metric: ResourceCode, used: number, max: number | null, instance = this.instance) {
+  /** `metric`: a resource, or one of the reasons (`saveReasons`). */
+  private save(metric: string, used: number, max: number | null, instance = this.instance) {
     return this.db.exec(`insert into public.nx_capacity_samples (metric, instance, used, max_value) values ($1, $2, $3, $4) on conflict do nothing`, [metric, instance, used, max && max > 0 ? max : null]);
   }
 
@@ -193,28 +230,33 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     );
     const reason = startReason(prev, { instance: this.instance, version });
     let memoryPercent: number | null = null;
+    let why: Cause | null = null;
     if (reason === 'RESTART') {
-      const m = await this.db.one<{ used: number; max_value: number | null }>(
-        `select used, max_value from public.nx_capacity_samples where metric = 'MEMORY' and instance = $1 and sampled_at < now() - interval '15 seconds' order by sampled_at desc limit 1`,
+      const m = await this.db.one<{ used: number; max_value: number | null; at: Date }>(
+        `select used, max_value, sampled_at as at from public.nx_capacity_samples where metric = 'MEMORY' and instance = $1 and sampled_at < now() - interval '15 seconds' order by sampled_at desc limit 1`,
         [this.instance],
       );
       memoryPercent = m ? percentOf(Number(m.used), Number(m.max_value)) : null;
+      // With free memory it was not the memory that stopped it: nothing to explain.
+      if (m && (memoryPercent ?? 0) >= s.increasePercent)
+        why = await this.cause(s, { code: 'MEMORY', used: Number(m.used), limit: Number(m.max_value) }, { used: Number(m.used), at: new Date(m.at).toISOString(), instance: this.instance });
     }
     const e = await this.db.one<{ id: string }>(
       `insert into public.nx_capacity_events (kind, subject, detail) values ('START', 'MEMORY', $1::jsonb) returning id::text as id`,
-      [JSON.stringify({ reason, instance: this.instance, version, ...(memoryPercent === null ? {} : { percent: Math.round(memoryPercent) }) })],
+      [JSON.stringify({ reason, instance: this.instance, version, ...(memoryPercent === null ? {} : { percent: Math.round(memoryPercent) }), ...(why ? { cause: causeRecord(why) } : {}) })],
     );
     if (reason !== 'RESTART') return;
     const times = await this.db.one<{ n: number }>(`select count(*)::int as n from public.nx_capacity_events where kind = 'START' and detail ->> 'reason' = 'RESTART' and occurred_at > now() - interval '24 hours'`);
-    await this.alert(s, restartNotice(memoryPercent), `restart:${e!.id}`, 'failure', Number(times?.n ?? 1));
+    await this.alert(s, restartNotice(memoryPercent, why && this.explained(s, 'MEMORY', why, undefined, true)), `restart:${e!.id}`, 'failure', Number(times?.n ?? 1));
   }
 
   // ---- scheduled tasks -------------------------------------------------------------------------------------------
 
-  /** Called after each scheduled task (jobs.service.ts): keeps the ones that fail again and again. Never throws. */
-  async jobDone(job: string, error?: unknown) {
+  /** Called after each scheduled task (jobs.service.ts): keeps the longest one and the ones that fail again and again. Never throws. */
+  async jobDone(job: string, error?: unknown, ms = 0) {
     try {
       const now = Date.now();
+      if (ms >= LONG_TASK_SECONDS * 1000 && ms / 1000 > (this.longTask?.seconds ?? 0)) this.longTask = { name: job, seconds: Math.round(ms / 1000) };
       if (error === undefined && now - (this.cleanJobs.get(job) ?? 0) < 30 * 60_000) return;
       if (!(await this.ready())) return;
       if (error === undefined) {
@@ -353,13 +395,120 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     return { next: s.next, serverMb: this.meter.memory().limitMb ?? s.limits.serverMemoryMb };
   }
 
-  private async peaks(days: number): Promise<Map<string, { used: number; at: string }>> {
-    const rows = await this.db.many<{ metric: string; used: number; at: Date }>(
-      `select distinct on (metric) metric, used, sampled_at as at from public.nx_capacity_samples
+  private async peaks(days: number): Promise<Map<string, Peak>> {
+    const rows = await this.db.many<{ metric: string; used: number; at: Date; instance: string }>(
+      `select distinct on (metric) metric, used, sampled_at as at, instance from public.nx_capacity_samples
         where metric = any($1) and sampled_at > now() - make_interval(days => $2::int) order by metric, used desc, sampled_at desc`,
       [JUDGED_BY_PEAK as unknown as string[], days],
     );
-    return new Map(rows.map((r) => [r.metric, { used: Number(r.used), at: new Date(r.at).toISOString() }]));
+    return new Map(rows.map((r) => [r.metric, { used: Number(r.used), at: new Date(r.at).toISOString(), instance: r.instance }]));
+  }
+
+  // ---- why -------------------------------------------------------------------------------------------------------
+
+  /** Why a resource got to its highest value (capacity-causes.ts). Null when it could not be looked up: then nothing is said. */
+  private async cause(s: CapacitySettings, r: Resource, peak: Peak | null): Promise<Cause | null> {
+    try {
+      if (r.code === 'EMAILS_DAY' || r.code === 'EMAILS_MONTH') return await this.mailsCause(r.code, peak);
+      if (r.code === 'DB_SIZE' || r.code === 'STORAGE') return await this.growthCause(r);
+      if (!peak) return null;
+      return findCause(r.code, { ...(await this.around(s, peak.at)), run: r.code === 'DB_CONNECTIONS' ? null : await this.run(s, peak) }, s.causes);
+    } catch (e: any) {
+      this.logger.warn(`capacity cause of ${r.code}: ${e?.message ?? e}`);
+      return null;
+    }
+  }
+
+  /** The busiest 5 minutes around a moment, compared with the usual ones, and the longest task. */
+  private async around(s: CapacitySettings, at: string): Promise<Pick<PeakFacts, 'traffic' | 'task'>> {
+    const rows = await this.db.many<{ slot: number; metric: string; used: number }>(
+      `select floor(extract(epoch from sampled_at) / 300)::int as slot, metric, sum(used)::float8 as used from public.nx_capacity_samples
+        where sampled_at between $1::timestamptz - make_interval(mins => $2::int) and $1::timestamptz + make_interval(mins => $3::int)
+          and (metric in ('TRAFFIC', 'TRAFFIC_ROBOTS', 'TRAFFIC_REFUSED', 'VISITORS') or metric like 'ROBOT:%' or metric like 'TASK:%')
+        group by 1, 2 order by 3 desc`,
+      [at, AROUND.before, AROUND.after],
+    );
+    const task = rows.find((x) => x.metric.startsWith('TASK:'));
+    const busiest = rows.find((x) => x.metric === 'TRAFFIC');
+    if (!busiest) return { traffic: null, task: task ? { name: task.metric.slice(5), seconds: Number(task.used) } : null };
+    const usual = await this.db.one<{ n: number; slots: number }>(
+      `select percentile_cont(0.5) within group (order by n) as n, count(*)::int as slots
+         from (select sum(used)::float8 as n from public.nx_capacity_samples
+                where metric = 'TRAFFIC' and sampled_at > now() - make_interval(days => $2::int)
+                  and sampled_at not between $1::timestamptz - interval '30 minutes' and $1::timestamptz + interval '30 minutes'
+                group by floor(extract(epoch from sampled_at) / 300)) x`,
+      [at, s.peakDays],
+    );
+    const inSlot = (metric: string) => Number(rows.find((x) => x.slot === busiest.slot && x.metric === metric)?.used ?? 0);
+    const requests = Number(busiest.used);
+    return {
+      traffic: {
+        perMinute: requests / 5,
+        usual: Number(usual?.slots ?? 0) >= USUAL_SLOTS ? Number(usual!.n) / 5 : null,
+        robotPercent: requests ? (inSlot('TRAFFIC_ROBOTS') / requests) * 100 : 0,
+        robot: rows.find((x) => x.slot === busiest.slot && x.metric.startsWith('ROBOT:'))?.metric.slice(6) ?? null,
+        refused: Number(rows.find((x) => x.metric === 'TRAFFIC_REFUSED')?.used ?? 0),
+        visitors: inSlot('VISITORS'),
+      },
+      task: task ? { name: task.metric.slice(5), seconds: Number(task.used) } : null,
+    };
+  }
+
+  /** The life of the server that had the peak, from its start until then. */
+  private async run(s: CapacitySettings, peak: Peak): Promise<PeakFacts['run']> {
+    const r = await this.db.one<{ minutes: number | null; start_mb: number | null; before_mb: number | null; cpu: number | null }>(
+      `with p as (select $2::timestamptz as at),
+            b as (select coalesce((select max(e.occurred_at) from public.nx_capacity_events e, p where e.kind = 'START' and e.detail ->> 'reason' <> 'OUTAGE' and e.detail ->> 'instance' = $1 and e.occurred_at <= p.at),
+                                  (select min(x.sampled_at) from public.nx_capacity_samples x where x.metric = 'MEMORY' and x.instance = $1)) as at),
+            x as (select s.metric, s.sampled_at, s.used, s.max_value from public.nx_capacity_samples s, b, p
+                   where s.instance = $1 and s.metric in ('MEMORY', 'CPU') and s.sampled_at between b.at and p.at)
+       select (extract(epoch from p.at - b.at) / 60)::float8 as minutes,
+              (select min(used) from x where metric = 'MEMORY' and sampled_at <= b.at + interval '30 minutes') as start_mb,
+              (select max(used) from x where metric = 'MEMORY' and sampled_at between p.at - interval '90 minutes' and p.at - interval '30 minutes') as before_mb,
+              (select (100 * avg(used / coalesce(nullif(max_value, 0), $3::float8)))::float8 from x where metric = 'CPU') as cpu
+         from p, b`,
+      [peak.instance ?? this.instance, peak.at, s.limits.serverCpu],
+    );
+    if (!r || r.minutes === null) return null;
+    const n = (v: number | null) => (v === null ? null : Number(v));
+    return { minutes: Number(r.minutes), startMb: n(r.start_mb), beforeMb: n(r.before_mb), peakMb: peak.used, cpuPercent: n(r.cpu) };
+  }
+
+  /** What kind of e-mails spent the day or the month (both counted in UTC, as the plan does). */
+  private async mailsCause(code: 'EMAILS_DAY' | 'EMAILS_MONTH', peak: Peak | null): Promise<Cause | null> {
+    const unit = code === 'EMAILS_DAY' ? 'day' : 'month';
+    const rows = await this.db.many<{ template: string; n: number }>(
+      `select template_code as template, count(*)::int as n from public.email_deliveries
+        where status = 'SENT' and sent_at >= date_trunc($1, $2::timestamptz at time zone 'utc') at time zone 'utc'
+          and sent_at < (date_trunc($1, $2::timestamptz at time zone 'utc') + ('1 ' || $1)::interval) at time zone 'utc' group by 1`,
+      [unit, code === 'EMAILS_DAY' && peak ? peak.at : new Date().toISOString()],
+    );
+    const groups = new Map<MailGroup, number>();
+    for (const r of rows) groups.set(mailGroup(r.template), (groups.get(mailGroup(r.template)) ?? 0) + Number(r.n));
+    const [top] = [...groups].sort((a, b) => b[1] - a[1]);
+    return top ? { code: 'MAILS', group: top[0], count: top[1], total: [...groups.values()].reduce((a, b) => a + b, 0) } : null;
+  }
+
+  private async growthCause(r: Resource): Promise<Cause | null> {
+    const old = await this.db.one<{ used: number; days: number }>(
+      `select used, round(extract(epoch from now() - sampled_at) / 86400)::int as days from public.nx_capacity_samples
+        where metric = $1 and sampled_at between now() - interval '30 days' and now() - interval '1 day' order by sampled_at limit 1`,
+      [r.code],
+    );
+    return { code: 'GROWTH', fromGb: old && Number(old.used) < r.used! ? Number(old.used) : null, toGb: r.used!, days: Number(old?.days ?? 0) };
+  }
+
+  /** The cause in words, with what to do about it now. */
+  private explained(s: CapacitySettings, subject: ResourceCode, c: Cause, peakAt?: string, crashed = false): Explained {
+    const limit = this.meter.memory().limitMb ?? s.limits.serverMemoryMb;
+    const percent = percentOf(this.ownPeakMb, limit) ?? 0;
+    const before = !!peakAt && new Date(peakAt).getTime() < this.startedAt && percent < s.watchPercent;
+    return explain(subject, c, this.plan(s), {
+      arenas: !!process.env.MALLOC_ARENA_MAX,
+      crashed,
+      over: !!peakAt && Date.now() - new Date(peakAt).getTime() > HOUR_MS,
+      since: before ? { minutes: (Date.now() - this.startedAt) / 60_000, percent } : null,
+    });
   }
 
   // ---- every 5 minutes -------------------------------------------------------------------------------------------
@@ -386,8 +535,9 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
         subject: r.code,
         state: resourceState(r.code, r.used, r.limit, peaks.get(r.code)?.used ?? null, s),
         percent: r.used === null ? null : percentOf(Math.max(r.used, peaks.get(r.code)?.used ?? 0), r.limit),
+        resource: r,
       })),
-      ...m.services.map((x) => ({ subject: x.code, state: x.state, percent: null })),
+      ...m.services.map((x) => ({ subject: x.code, state: x.state, percent: null, service: x })),
     ];
     const quota = await this.quota(s, m, now);
     const stored = await this.states();
@@ -403,9 +553,9 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
       );
       if (from === undefined) continue;
       changes.push(`${x.subject} ${from} > ${row.state}`);
-      await this.changed(s, x, from, row.state, prev ? (now - prev.since.getTime()) / 60_000 : 0, quota);
+      await this.changed(s, x, from, row.state, prev ? (now - prev.since.getTime()) / 60_000 : 0, quota, peaks);
     }
-    await this.weekly(s, m, seen, now);
+    await this.weekly(s, m, seen, now, peaks);
     return changes.length ? `Capacity: ${changes.join(', ')}` : null;
   }
 
@@ -417,11 +567,14 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** `lasted`: minutes it was in the state it leaves. `quota`: the day's e-mails have just been warned about. */
-  private async changed(s: CapacitySettings, { subject, percent }: Seen, from: CapacityState, to: CapacityState, lasted: number, quota: boolean) {
+  private async changed(s: CapacitySettings, { subject, percent, resource, service }: Seen, from: CapacityState, to: CapacityState, lasted: number, quota: boolean, peaks: Map<string, Peak>) {
     const p = percent === null ? null : Math.round(percent);
+    const peak = resource ? this.highest(resource, peaks) : null;
+    const why = resource && ['WATCH', 'INCREASE', 'FAILING'].includes(to) ? await this.cause(s, resource, peak) : null;
+    const x = why && this.explained(s, resource!.code, why, peak?.at);
     const e = await this.db.one<{ id: string }>(
       `insert into public.nx_capacity_events (kind, subject, from_state, to_state, detail) values ('STATE', $1, $2, $3, $4::jsonb) returning id::text as id`,
-      [subject, from, to, JSON.stringify(p === null ? {} : { percent: p })],
+      [subject, from, to, JSON.stringify({ ...(p === null ? {} : { percent: p }), ...(why ? { cause: causeRecord(why) } : {}) })],
     );
     if (to === 'FAILING') Sentry.captureMessage(`Capacity: ${subject} is failing`, { level: 'error', fingerprint: ['capacity', subject] });
     // It no longer fails but still needs an increase: the e-mail of the recovery says both; without that one, the one of the increase goes out.
@@ -433,7 +586,8 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
           and ((to_state = 'INCREASE' and $2::boolean) or (to_state = 'FAILING' and $3::boolean) or (from_state = 'FAILING' and $4::boolean))`,
       [subject, kind === 'increase', kind !== 'increase' && s.emailAlerts, kind !== 'increase' && s.emailRecovered],
     );
-    const notice = kind === 'failure' ? failingNotice(subject) : kind === 'recovered' ? recoveredNotice(subject, lasted, to, p, this.plan(s)) : increaseNotice(subject, p ?? s.increasePercent, this.plan(s));
+    const notice = kind === 'failure' ? failingNotice(subject, x?.why ?? failureReason(service?.reason, service?.names))
+      : kind === 'recovered' ? recoveredNotice(subject, lasted, to, p, this.plan(s), x) : increaseNotice(subject, p ?? s.increasePercent, this.plan(s), x);
     await this.alert(s, notice, `${subject}:${to}:${e!.id}`, kind, Number(times?.n ?? 1));
   }
 
@@ -444,7 +598,8 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
     if (percent === null || percent < s.increasePercent) return false;
     const day = new Date(now).toISOString().slice(0, 10); // the plan counts days in UTC
     if (percent < 100 && this.quotaDay !== day) {
-      await this.alert(s, quotaNotice(m.emails!.day, limit, this.plan(s)), `quota:${day}`, 'increase');
+      const why = await this.cause(s, { code: 'EMAILS_DAY', used: m.emails!.day, limit }, null);
+      await this.alert(s, quotaNotice(m.emails!.day, limit, this.plan(s), why && this.explained(s, 'EMAILS_DAY', why)), `quota:${day}`, 'increase');
       this.quotaDay = day;
     }
     return true;
@@ -461,7 +616,7 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
   private async alert(s: CapacitySettings, n: LocalizedNotice, key: string, kind: keyof typeof MAIL_SWITCH, times = 1) {
     const byMail = s[MAIL_SWITCH[kind]] && times <= s.repeatEmails;
     if (!s.bellAlerts && !byMail) return;
-    const localized = Object.fromEntries(Object.entries(n).map(([l, x]) => [l, { title: x.title, body: x.todo ? `${x.body} ${x.todo}` : x.body }])) as Record<keyof LocalizedNotice, { title: string; body: string }>;
+    const localized = Object.fromEntries(Object.entries(n).map(([l, x]) => [l, { title: x.title, body: [x.body, x.why, x.todo].filter(Boolean).join(' ') }])) as Record<keyof LocalizedNotice, { title: string; body: string }>;
     const note = kind !== 'increase' && times === s.repeatEmails ? LAST_MAIL_NOTE : undefined;
     for (const a of await this.admins()) {
       if (s.bellAlerts)
@@ -475,7 +630,7 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
   // ---- once a week -----------------------------------------------------------------------------------------------
 
   /** One e-mail with what is to be watched and the failures, restarts and outages of the week. It goes out even when all is well: not getting it is a sign too. */
-  private async weekly(s: CapacitySettings, m: Measurement, seen: Seen[], now: number) {
+  private async weekly(s: CapacitySettings, m: Measurement, seen: Seen[], now: number, peaks: Map<string, Peak>) {
     if (!s.emailWeekly) return;
     const timeZone = (await this.settings.get('finance.period_close'))?.timeZone ?? DEFAULT_PERIOD_CLOSE.timeZone;
     const date = weeklyDue(new Date(now), s, timeZone);
@@ -496,10 +651,17 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
       ),
       this.outages(WEEK_DAYS),
     ]);
+    const attention: WeeklyData['attention'] = [];
+    for (const x of seen) {
+      const state = states.get(x.subject)?.state ?? x.state;
+      if (!['FAILING', 'INCREASE', 'WATCH'].includes(state)) continue;
+      const peak = x.resource ? this.highest(x.resource, peaks) : null;
+      const why = x.resource && state === 'INCREASE' ? await this.cause(s, x.resource, peak) : null;
+      attention.push({ subject: x.subject, percent: x.percent, state, service: !x.resource, explained: why && this.explained(s, x.resource!.code, why, peak?.at) });
+    }
     const data: WeeklyData = {
       from: new Date(now - WEEK_DAYS * 24 * HOUR_MS), to: new Date(now), timeZone, increasePercent: s.increasePercent, ...this.plan(s),
-      attention: seen.map((x) => ({ ...x, state: states.get(x.subject)?.state ?? x.state, service: !(RESOURCES as readonly string[]).includes(x.subject) }))
-        .filter((x) => ['FAILING', 'INCREASE', 'WATCH'].includes(x.state)),
+      attention,
       failures: failures.map((f) => {
         // Switched off while failing: there is no event, only the date of its state.
         const st = states.get(f.subject);
@@ -526,23 +688,33 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
 
   // ---- the page --------------------------------------------------------------------------------------------------
 
-  async report(force = false) {
+  /** Highest value of the last days. The one of now can be it: it is not saved until the next sample. */
+  private highest(r: Resource, peaks: Map<string, Peak>): Peak | null {
+    if (!JUDGED_BY_PEAK.includes(r.code) || r.used === null) return null;
+    const past = peaks.get(r.code);
+    return past && past.used > r.used ? past : { used: r.used, at: new Date().toISOString(), instance: null };
+  }
+
+  async report(force = false, locale: Locale = 'es') {
     const m = !force && this.last && Date.now() - this.last.at < FRESH_MS ? this.last : await this.measure();
     const s = await this.settings.get('platform.capacity');
     const ready = await this.ready();
     const [peaks, states, events, usage] = ready
       ? await Promise.all([this.peaks(s.peakDays), this.states(), this.events(), this.usage(s.peakDays)])
-      : [new Map<string, { used: number; at: string }>(), new Map<string, StoredState>(), [], null];
-    const resources = this.resources(m, s).map((r) => {
-      const past = peaks.get(r.code) ?? null;
-      // The value of now can be the highest one: it is not saved until the next sample.
-      const peak = !JUDGED_BY_PEAK.includes(r.code) || r.used === null ? null : past && past.used > r.used ? past : { used: r.used, at: new Date().toISOString() };
+      : [new Map<string, Peak>(), new Map<string, StoredState>(), [], null];
+    const resources: (Resource & { state: CapacityState; percent: number | null; peak: { used: number; at: string; percent: number | null } | null; cause: { code: string; text: string; todo: string; more: boolean } | null })[] = [];
+    for (const r of this.resources(m, s)) {
+      const peak = this.highest(r, peaks);
       const state = resourceState(r.code, r.used, r.limit, peak?.used ?? null, s);
-      return {
+      const why = ready && ['FAILING', 'INCREASE', 'WATCH'].includes(state) ? await this.cause(s, r, peak) : null;
+      const x = why && this.explained(s, r.code, why, peak?.at);
+      resources.push({
         code: r.code, state, used: r.used, limit: r.limit, percent: r.used === null ? null : percentOf(r.used, r.limit),
-        peak: peak ? { ...peak, percent: percentOf(peak.used, r.limit) } : null,
-      };
-    });
+        peak: peak ? { used: peak.used, at: peak.at, percent: percentOf(peak.used, r.limit) } : null,
+        // `more`: a bigger plan is the answer; otherwise paying more does not fix it.
+        cause: why && x ? { code: why.code, text: pick(x.why, locale), todo: pick(x.todo, locale), more: x.more } : null,
+      });
+    }
     const services = m.services.map((x) => {
       const st = states.get(x.code);
       return { ...x, since: st && st.state === x.state && x.state !== 'OK' ? st.since.toISOString() : null };
@@ -564,9 +736,9 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
 
   /** Latest changes, starts of the server and outages, the newest first. */
   private events() {
-    return this.db.many<{ id: string; at: Date; kind: string; subject: string; from: string | null; to: string | null; reason: string | null; percent: number | null; minutes: number | null }>(
+    return this.db.many<{ id: string; at: Date; kind: string; subject: string; from: string | null; to: string | null; reason: string | null; percent: number | null; minutes: number | null; cause: { code: string; name?: string } | null }>(
       `select id::text as id, occurred_at as at, case when detail ->> 'reason' = 'OUTAGE' then 'OUTAGE' else kind end as kind, subject, from_state as "from", to_state as "to",
-              detail ->> 'reason' as reason, (detail ->> 'percent')::int as percent, (detail ->> 'minutes')::int as minutes
+              detail ->> 'reason' as reason, (detail ->> 'percent')::int as percent, (detail ->> 'minutes')::int as minutes, detail -> 'cause' as cause
          from public.nx_capacity_events order by occurred_at desc, id desc limit 30`,
     );
   }
@@ -584,12 +756,12 @@ export class CapacityService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** What to buy first, and only when the figures ask for it. */
-  private growth(s: CapacitySettings, resources: { code: ResourceCode; state: CapacityState; limit: number | null; percent: number | null; peak: { percent: number | null } | null }[], usage: { cpu_day: number | null; servers: number } | null) {
+  private growth(s: CapacitySettings, resources: { code: ResourceCode; state: CapacityState; limit: number | null; percent: number | null; peak: { percent: number | null } | null; cause: { more: boolean } | null }[], usage: { cpu_day: number | null; servers: number } | null) {
     const of = (c: ResourceCode) => resources.find((r) => r.code === c)!;
     const cpuDay = usage?.cpu_day == null ? null : percentOf(Number(usage.cpu_day), of('CPU').limit);
     const secondServer = cpuDay !== null && cpuDay >= s.growth.secondServerCpuPercent;
     const cache = (usage?.servers ?? 1) >= 2 && (of('DB_CONNECTIONS').peak?.percent ?? 0) >= s.growth.cacheDatabasePercent;
-    return { memory: of('MEMORY').state === 'INCREASE', secondServer, cache, cpuDayPercent: cpuDay, ...s.growth };
+    return { memory: of('MEMORY').state === 'INCREASE' && of('MEMORY').cause?.more !== false, secondServer, cache, cpuDayPercent: cpuDay, ...s.growth };
   }
 
   /** Number for the menu: what fails or needs an increase, as last recorded. Reads one small table. */

@@ -7,36 +7,19 @@ import { DbService } from '../db/db.service';
 import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import { forbidden, notFound } from '../common/errors';
 import { config } from '../config';
+import { photoCache } from './photo-cache';
+
+/**
+ * sharp keeps its latest operations in memory (up to 50 MB) in case the same one is asked for again. Here every photo
+ * is a different one and the finished copies are already kept in `photoCache`, so that memory was never given back.
+ */
+sharp.cache(false);
 
 /** Widths the web can ask for (`?w=`): resized copies of public images, so a 270 px card doesn't download a 1448 px photo. */
 export const MEDIA_WIDTHS = [96, 160, 320, 480, 640, 960, 1280] as const;
 const RESIZABLE = /^image\/(jpeg|png|webp|avif)$/;
 /** Lifetime of the signed URL a product video redirects to (longer than any redirect reuse). */
 const VIDEO_URL_TTL_SECONDS = 3600;
-
-/** Small in-memory LRU for hot catalog images. */
-class Lru {
-  private map = new Map<string, { buf: Buffer; type: string }>();
-  private bytes = 0;
-  constructor(private readonly maxBytes: number) {}
-  get(k: string) {
-    const v = this.map.get(k);
-    if (v) {
-      this.map.delete(k);
-      this.map.set(k, v);
-    }
-    return v;
-  }
-  set(k: string, v: { buf: Buffer; type: string }) {
-    this.map.set(k, v);
-    this.bytes += v.buf.length;
-    while (this.bytes > this.maxBytes && this.map.size) {
-      const [first, val] = this.map.entries().next().value!;
-      this.map.delete(first);
-      this.bytes -= val.buf.length;
-    }
-  }
-}
 
 /** Bounded concurrency: at most `max` jobs run at once; the rest wait in line (or are refused when the line is full). */
 class Gate {
@@ -61,7 +44,7 @@ class Gate {
 @ApiTags('media')
 @Controller('media')
 export class MediaController {
-  private cache = new Lru(96 * 1024 * 1024);
+  private cache = photoCache;
   /** Same file or same resized copy requested by many visitors at once: one download / one resize. */
   private inflight = new Map<string, Promise<{ buf: Buffer; type: string }>>();
   private downloads = new Gate(8, 200);

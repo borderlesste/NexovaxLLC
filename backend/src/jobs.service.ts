@@ -160,9 +160,11 @@ export class JobsService {
     let token: string | null = null;
     let renewal: NodeJS.Timeout | undefined;
     let renewing: Promise<void> = Promise.resolve();
+    let started = Date.now();
     try {
       token = await this.db.claim(key, staleMinutes);
       if (!token) return;
+      started = Date.now();
       renewal = setInterval(() => {
         renewing = renewing.then(async () => {
           if (owned.lost) return;
@@ -177,10 +179,10 @@ export class JobsService {
       renewal.unref();
       const summary = await job(owned);
       if (summary) this.logger.log(summary);
-      await this.capacity?.jobDone(name);
+      await this.capacity?.jobDone(name, undefined, Date.now() - started);
     } catch (e: any) {
       this.logger.warn(`${name}: ${e?.message ?? e}`);
-      await this.capacity?.jobDone(name, e ?? 'error');
+      await this.capacity?.jobDone(name, e ?? 'error', Date.now() - started);
     } finally {
       clearInterval(renewal);
       await renewing;

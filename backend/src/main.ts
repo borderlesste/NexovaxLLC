@@ -10,12 +10,15 @@ import { LocalizedExceptionFilter } from './common/i18n-errors';
 import { CatalogLocaleInterceptor, ProductTranslationInterceptor } from './common/i18n-catalog';
 import { ProductTranslationsService } from './catalog/product-translations.service';
 import { clientIpMiddleware } from './common/client-ip';
+import { CapacityService } from './capacity/capacity.service';
 
 async function bootstrap() {
   assertConfig();
   const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
   // First middleware: the visitor's real IP for rate limits (ours and Supabase Auth's) and logs.
   app.use(clientIpMiddleware);
+  // Who is asking, to be able to say why the server is busy (Admin → Capacidad). Totals only, in memory.
+  app.use(app.get(CapacityService).traffic.middleware);
   app.useLogger(app.get(Logger));
   app.setGlobalPrefix('api');
   app.enableCors({ origin: config.corsOrigins, credentials: true });

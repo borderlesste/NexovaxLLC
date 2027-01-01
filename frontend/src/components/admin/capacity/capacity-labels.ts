@@ -5,10 +5,12 @@ import { fmtDate, fmtDateTime, money, num } from '@/lib/utils';
 
 export type CapacityState = 'OK' | 'WATCH' | 'INCREASE' | 'FAILING' | 'OFF' | 'UNKNOWN';
 export type ResourceCode = 'MEMORY' | 'CPU' | 'DB_CONNECTIONS' | 'EMAILS_DAY' | 'EMAILS_MONTH' | 'DB_SIZE' | 'STORAGE';
-export type Resource = { code: ResourceCode; state: CapacityState; used: number | null; limit: number | null; percent: number | null; peak: { used: number; at: string; percent: number | null } | null };
+export type Resource = { code: ResourceCode; state: CapacityState; used: number | null; limit: number | null; percent: number | null; peak: { used: number; at: string; percent: number | null } | null; cause?: Cause | null };
+/** Why it got so high, in the panel's language (the API looks it up). `more`: a bigger plan is the answer; otherwise paying more does not fix it. */
+export type Cause = { code: string; text: string; todo: string; more: boolean };
 export type Service = { code: string; state: CapacityState; reason?: string; names?: string[]; since: string | null };
 /** OUTAGE: a time without measurements, `minutes` long at most. */
-export type CapacityEvent = { id: string; at: string; kind: 'STATE' | 'START' | 'OUTAGE'; subject: string; from: CapacityState | null; to: CapacityState | null; reason: string | null; percent: number | null; minutes?: number };
+export type CapacityEvent = { id: string; at: string; kind: 'STATE' | 'START' | 'OUTAGE'; subject: string; from: CapacityState | null; to: CapacityState | null; reason: string | null; percent: number | null; minutes?: number; cause?: { code: string; name?: string } | null };
 export type CapacityReport = {
   checkedAt: string; ready: boolean; enabled: boolean;
   counts: { failing: number; increase: number; watch: number; ok: number };
@@ -27,6 +29,24 @@ export const STATE: Record<CapacityState, { label: string; service: string; tone
   OFF: { label: 'Sin configurar', service: 'Sin configurar', tone: 'gray' },
   UNKNOWN: { label: 'Sin datos', service: 'Sin datos', tone: 'gray' },
 };
+
+/** At its limit, but a bigger plan would not fix what fills it. */
+export const notUse = (r: Resource) => r.state === 'INCREASE' && r.cause?.more === false;
+
+/** The reason in two words, for the history. */
+export function causeLabel(c: { code: string; name?: string }): string {
+  switch (c.code) {
+    case 'ATTACK': return t('posible ataque');
+    case 'ROBOT': return c.name ? t('un robot ({a})', { a: c.name }) : t('un robot');
+    case 'VISITS': return t('muchas visitas');
+    case 'TASK': return t('una tarea automática ({a})', { a: c.name ?? '' });
+    case 'STARTUP': return t('el arranque del servidor');
+    case 'FILLING': return t('memoria que el servidor no suelta');
+    case 'MAILS': return t('los correos enviados');
+    case 'GROWTH': return t('crece con el uso');
+    default: return t('no se pudo saber');
+  }
+}
 
 export const RESOURCE: Record<ResourceCode, { label: string; short: string; icon: any; provider: string }> = {
   MEMORY: { label: 'Memoria del servidor', short: 'Memoria', icon: MemoryStick, provider: 'Render' },
@@ -73,12 +93,20 @@ export function usage(r: Resource): string {
   return t('{a} de {b}', { a: / [MG]B/.test(unit) && a.endsWith(unit) ? a.slice(0, -3) : a, b });
 }
 
-export type Advice = { text: string; todo: string; link?: { href: string; label: string } };
+/** `why`: the reason, when it is known apart from `text`. */
+export type Advice = { text: string; why?: string; todo: string; link?: { href: string; label: string } };
 const open = (provider: string) => ({ href: PANEL[provider], label: t('Abrir {a}', { a: provider }) });
 const usd = (v: number) => money(v, 'USD');
 
-/** Why a resource is on the list and what to do about it, in plain words. */
+/** Why a resource is on the list and what to do about it, in plain words. An older API does not say the reason. */
 export function resourceAdvice(r: Resource, c: CapacityReport): Advice {
+  const a = usageAdvice(r, c);
+  if (!r.cause) return a;
+  const link = r.cause.code === 'ATTACK' || r.cause.code === 'ROBOT' ? open('Vercel') : r.cause.code === 'STARTUP' ? undefined : a.link;
+  return r.state === 'INCREASE' ? { text: a.text, why: r.cause.text, todo: r.cause.todo, link } : { ...a, why: r.cause.text };
+}
+
+function usageAdvice(r: Resource, c: CapacityReport): Advice {
   const link = open(RESOURCE[r.code].provider);
   const watching = r.state === 'WATCH' ? t('Nada por ahora. Te avisaremos si llega al {n} %.', { n: c.thresholds.increasePercent }) : null;
   const p = pct(r.peak?.percent ?? r.percent);
@@ -113,14 +141,20 @@ export function resourceAdvice(r: Resource, c: CapacityReport): Advice {
   }
 }
 
-export function serviceAdvice(s: Service): Advice {
+export function serviceAdvice(s: Service, c: CapacityReport): Advice {
   const names = (s.names ?? []).join(', ');
   const status = s.names?.[0] && STATUS_PAGE[s.names[0]] ? { href: STATUS_PAGE[s.names[0]], label: t('Ver estado de {a}', { a: s.names[0] }) } : undefined;
   const back = t('Te avisamos por la campana cuando vuelva.');
   switch (`${s.code}:${s.reason ?? ''}`) {
     case 'WEB:NO_ANSWER': return { text: t('La página de la tienda no responde.'), todo: `${t('Revisar en Vercel la última publicación.')} ${back}`, link: open('Vercel') };
     case 'WEB:ERROR': return { text: t('La página de la tienda da error al abrirse.'), todo: `${t('Revisar en Vercel la última publicación.')} ${back}`, link: open('Vercel') };
-    case 'WEB:SLOW': return { text: t('La portada tarda demasiado en abrir.'), todo: t('Mirar la memoria y el procesador del servidor: si están altos, esa es la causa.'), link: open('Render') };
+    case 'WEB:SLOW': {
+      const text = t('La portada tarda demasiado en abrir.');
+      const busy = c.resources.filter((r) => (r.code === 'MEMORY' || r.code === 'CPU') && (r.percent ?? 0) >= c.thresholds.watchPercent);
+      return busy.length
+        ? { text, why: t('El servidor va justo ahora mismo: {a}.', { a: busy.map((r) => `${t(RESOURCE[r.code].short).toLowerCase()} ${pct(r.percent)}`).join(', ') }), todo: t('Mira en esta página el motivo de ese uso y qué hacer.') }
+        : { text, why: t('No es el servidor: su memoria y su procesador están bien ahora mismo.'), todo: t('Si sigue así, revisar en Vercel y en Supabase si tienen un problema.'), link: open('Vercel') };
+    }
     case 'PAYMENTS:NO_ANSWER': return { text: t('{a} no responde. Los compradores no pueden pagar por ahí; el resto de la tienda funciona.', { a: names }), todo: `${t('Revisar el estado de {a}.', { a: names })} ${back}`, link: status };
     case 'PAYMENTS:WEBHOOKS': return { text: t('Alguna confirmación de pago de la última hora falló.'), todo: t('Revisar si hay pedidos pagados que sigan pendientes.'), link: { href: '/admin/pedidos', label: t('Ver pedidos') } };
     case 'DATABASE:NO_ANSWER': return { text: t('La base de datos no responde: la tienda no puede trabajar.'), todo: `${t('Revisar el estado del proyecto en Supabase.')} ${back}`, link: open('Supabase') };

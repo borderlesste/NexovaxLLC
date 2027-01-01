@@ -29,6 +29,10 @@ services:
         value: "22"
       - key: LOG_LEVEL
         value: info
+      # Without it the system keeps, for each thread, the memory of every photo already prepared, and the server fills up
+      # little by little until it restarts (measured after preparing the same 800 photos: 328 MB without it, 231 MB with it).
+      - key: MALLOC_ARENA_MAX
+        value: "2"
       # Visitor IP behind Render's Cloudflare edge (X-Forwarded-For is client-forgeable on Render).
       - key: CLIENT_IP_HEADER
         value: cf-connecting-ip
