@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
@@ -12,7 +12,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Input } from '@/components/ui/input';
-import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { Dialog, Empty, PageLoader, Spinner } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { ProductImage } from '@/components/shop/product-card';
@@ -31,6 +31,7 @@ function ProductSelect({ value, pinned, onChange }: { value: any; pinned?: any; 
   const q = useQuery({
     queryKey: ['seller-products-flash', search],
     queryFn: () => get<any>(`/seller/products?status=ACTIVE&pageSize=50&search=${encodeURIComponent(search)}`),
+    placeholderData: keepPreviousData,
   });
   const items: any[] = q.data?.items ?? [];
   const shown = pinned && !search.trim() ? [pinned, ...items.filter((p) => p.id !== pinned.id)] : items;
@@ -45,6 +46,8 @@ function ProductSelect({ value, pinned, onChange }: { value: any; pinned?: any; 
             {p.price && <span className="text-xs text-muted">{money(p.price)}</span>}
           </button>
         ))}
+        {queryFailed(q) ? <QueryError q={q} /> : q.isLoading && <div className="grid place-items-center py-6"><Spinner /></div>}
+        {q.data?.total > items.length && <p className="p-2 text-xs text-muted">{t('Se muestran {n} de {m}: usa el buscador para encontrar los demás.', { n: items.length, m: q.data.total })}</p>}
         {q.data && !shown.length && <p className="p-3 text-sm text-muted">{t('No hay productos publicados que coincidan.')}</p>}
       </div>
     </div>
@@ -127,7 +130,7 @@ export default function FlashDealsPage() {
         {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.items?.length ? (
           <Empty icon={<Zap />} title={t('Aún no tienes ofertas relámpago')} description={t('Elige un producto, el descuento y cuándo termina.')} />
         ) : (
-          <PagedArea pager={pager} label="ofertas" className="overflow-x-auto">
+          <PagedArea always pager={pager} label="ofertas" className="overflow-x-auto">
             <table className="w-full text-sm" data-flash-table>
               <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Producto')}</th><th className="px-3">{t('Descuento')}</th><th className="px-3">{t('Precio')}</th><th className="px-3">{t('Vigencia')}</th><th className="px-3">{t('Estado')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">

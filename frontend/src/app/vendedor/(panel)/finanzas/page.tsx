@@ -8,7 +8,8 @@ import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tan
 import { AlertTriangle, Box, Building2, ChevronRight, Clock, Coins, FileText, Landmark, Percent, Plus, ShieldCheck, ShoppingCart, SlidersHorizontal, Undo2, Wallet, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
-import { sellerWithdrawal } from '@/lib/seller-withdrawal';
+import { useSellerStatsRows } from '@/lib/config';
+import { payoutDestination, sellerWithdrawal } from '@/lib/seller-withdrawal';
 import { cn, fmtDate, fmtDateTime, money, uid } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, Empty, PageLoader, Pills, Spinner } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
 import { AreaTrend } from '@/components/charts/charts';
 import { AutoPayoutCard } from '@/components/seller/auto-payout';
 
@@ -29,6 +31,7 @@ const PAYOUT_STEP: Record<string, string> = {
 
 export default function SellerFinancePage() {
   const qc = useQueryClient();
+  const rows = useSellerStatsRows();
   const [days, setDays] = useState(30);
   const [metric, setMetric] = useState<'sales' | 'profit'>('sales');
   const q = useQuery({ queryKey: ['seller-finance', days], queryFn: () => get(`/seller/finance?days=${days}`) });
@@ -190,12 +193,12 @@ export default function SellerFinancePage() {
         <Card className="mt-5 p-5 text-sm" data-pending-releases>
           <p className="font-semibold">{t('Dinero por liberar')}</p>
           <p className="text-xs text-muted">{t('Cada venta pasa a tu saldo disponible en la fecha indicada (puede tardar hasta 30 minutos más). Te avisaremos cuando puedas solicitarlo.')}</p>
-          <ul className="mt-2 divide-y divide-line">{pendingReleases.map((r) => (
+          <div className="-mx-5 -mb-5 mt-2"><PagedList always items={pendingReleases} pageSize={rows.listRows} label="ventas">{(page) => <ul className="divide-y divide-line px-5">{page.map((r) => (
             <li key={r.orderId} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>{t('Pedido {a}', { a: r.orderNumber })} · <b>{money(r.amount, d.currency)}</b></span>
               <span className="text-muted">{r.blocked ? t('En revisión: hay una devolución, disputa o incidencia abierta') : r.releaseAt ? t('Se libera el {a}', { a: fmtDateTime(r.releaseAt) }) : t('Se libera después de la entrega')}</span>
             </li>
-          ))}</ul>
+          ))}</ul>}</PagedList></div>
         </Card>
       )}
       {breakdown && !!categoryRates.data?.length && !d.ownCommission && (
@@ -212,16 +215,16 @@ export default function SellerFinancePage() {
           <CardHeader title={t('Evolución de ventas')} action={<Pills value={metric} onChange={setMetric} options={[{ value: 'sales', label: t('Ventas') }, { value: 'profit', label: t('Ganancia') }]} />} />
           <div className="p-4"><AreaTrend data={d.series} yKey={metric} /></div>
         </Card>
-        <Card>
+        <Card className="flex min-w-0 flex-col">
           <CardHeader title={t('Movimientos recientes')} action={<Link href="/vendedor/finanzas/estado-de-cuenta" className="text-sm font-semibold text-brand-700">{t('Ver todo →')}</Link>} />
           {d.movements.length ? (
-            <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Fecha')}</th><th>{t('Concepto')}</th><th className="pr-5 text-right">{t('Monto')}</th></tr></thead>
+            <PagedList always items={d.movements as any[]} pageSize={rows.sellerListRows} resetKey={d.currency} label="movimientos" className="overflow-x-auto">{(page) => <table className="w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Fecha')}</th><th>{t('Concepto')}</th><th className="pr-5 text-right">{t('Monto')}</th></tr></thead>
               <tbody className="divide-y divide-line">
-                {d.movements.map((m: any, i: number) => { const I = ICON[m.kind] ?? Coins; return (
+                {page.map((m: any, i: number) => { const I = ICON[m.kind] ?? Coins; return (
                   <tr key={i}><td className="px-5 py-2.5 text-muted">{fmtDate(m.at)}</td><td><span className="flex items-center gap-2"><I className="size-4 text-brand-600" /> {concept(m)}</span></td>
                     <td className={`pr-5 text-right font-semibold ${Number(m.amount) >= 0 ? 'text-emerald-700' : 'text-red-600'}`}>{Number(m.amount) >= 0 ? '+ ' : '- '}{money(Math.abs(Number(m.amount)), m.currency ?? d.currency)}</td></tr>
                 ); })}
-              </tbody></table></div>
+              </tbody></table>}</PagedList>
           ) : <Empty title={t('Sin movimientos aún')} />}
         </Card>
       </div>
@@ -229,14 +232,14 @@ export default function SellerFinancePage() {
       <Card className="mt-5">
         <CardHeader title={t('Mis retiros')} subtitle={d.payoutPolicy ? t('Mínimo por retiro: {a} · Aprobación {b}', { a: money(d.payoutPolicy.minimum, d.currency), b: d.payoutPolicy.approvalMode === 'MANUAL' ? t('manual por finanzas') : t('automática') }) : undefined} action={<Link href="/vendedor/metodos-cobro" className="text-sm font-semibold text-brand-700">{t('Métodos de cobro →')}</Link>} />
         {!payouts.data ? <Unknown q={payouts} /> : payouts.data.length ? (
-          <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Retiro')}</th><th>{t('Destino')}</th><th>{t('Monto')}</th><th>{t('Solicitado')}</th><th>{t('Estado')}</th><th /></tr></thead>
+          <PagedList always items={payouts.data as any[]} pageSize={rows.sellerListRows} label="retiros" className="overflow-x-auto">{(page) => <table className="w-full text-sm"><thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Retiro')}</th><th>{t('Destino')}</th><th>{t('Monto')}</th><th>{t('Solicitado')}</th><th>{t('Estado')}</th><th /></tr></thead>
             <tbody className="divide-y divide-line">
-              {payouts.data.map((p: any) => (
-                <tr key={p.id}><td className="px-5 py-3 font-bold">{p.number}</td><td className="text-muted"><span className="flex items-center gap-1"><Building2 className="size-4" /> {p.accountLabel} ****{p.accountLast4}</span></td>
+              {page.map((p: any) => (
+                <tr key={p.id}><td className="px-5 py-3 font-bold">{p.number}</td><td className="text-muted"><span className="flex items-center gap-1"><Building2 className="size-4" /> {payoutDestination(p.accountLabel, p.accountLast4)}</span></td>
                   <td className="font-semibold">{money(p.amount, p.currency)}</td><td className="text-muted">{fmtDate(p.requestedAt)}</td><td><StatusBadge status={p.status} /></td>
                   <td className="pr-5 text-right">{['REQUESTED', 'APPROVAL_REQUIRED'].includes(p.status) && <Button size="sm" variant="ghost" onClick={() => setToCancel(p)}><X /> {t('Cancelar')}</Button>}</td></tr>
               ))}
-            </tbody></table></div>
+            </tbody></table>}</PagedList>
         ) : <Empty icon={<Landmark />} title={t('No has solicitado retiros')} />}
       </Card>
       {(d.otherBalances ?? []).length > 0 && (
@@ -249,7 +252,7 @@ export default function SellerFinancePage() {
                 <p className="text-xs text-muted">{b.currency}</p>
                 <p className="font-bold">{money(b.available, b.currency)} <span className="text-xs font-normal text-muted">{t('disponible')}</span></p>
                 {Number(b.pending) > 0 && <p className="text-xs text-muted">{t('Pendiente')}: {money(b.pending, b.currency)}</p>}
-                {Number(b.available) > 0 && <Button size="sm" variant="outline" className="mt-2" onClick={() => { setPayCurrency(b.currency); setOpen(true); }}>{t('Retirar')}</Button>}
+                {Number(b.available) > 0 && <Button size="sm" variant="outline" className="mt-2" onClick={() => { setPayCurrency(b.currency); setF({ accountId: '', amount: String(b.available) }); setOpen(true); }}>{t('Retirar')}</Button>}
               </div>
             ))}
           </div>
@@ -263,7 +266,7 @@ export default function SellerFinancePage() {
         footer={<><Button variant="secondary" onClick={() => setOpen(false)}>{t('Cancelar')}</Button><Button onClick={request} loading={busy} disabled={!accountId || !(Number(f.amount) > 0)}>{t('Solicitar')}</Button></>}>
         {!accounts.data ? <Unknown q={accounts} /> : verified.length ? (
           <div className="grid gap-4">
-            <Field label={t('Cuenta de destino')} required><Select value={accountId} onChange={(e) => setF({ ...f, accountId: e.target.value })}>{verified.map((a: any) => <option key={a.id} value={a.id}>{a.label} ****{a.last4} · {a.metadata?.currency}</option>)}</Select></Field>
+            <Field label={t('Cuenta de destino')} required><Select value={accountId} onChange={(e) => setF({ ...f, accountId: e.target.value })}>{verified.map((a: any) => <option key={a.id} value={a.id}>{payoutDestination(a.label, a.last4)} · {a.metadata?.currency}</option>)}</Select></Field>
             <ReviewingMethods list={reviewing} />
             <Link href="/vendedor/metodos-cobro" className="-mt-1 flex items-center gap-3 rounded-xl border border-dashed border-brand-400 bg-brand-50/50 p-3 transition hover:bg-brand-50" data-add-method>
               <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white text-brand-600 ring-1 ring-brand-200"><Plus className="size-4" /></span>
@@ -271,7 +274,7 @@ export default function SellerFinancePage() {
               <ChevronRight className="size-4 shrink-0 text-brand-600" />
             </Link>
             <Field label={`${t('Monto')} (${cur})`} required><Input rule="money" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/[^\d.]/g, '') })} /></Field>
-            {d.payoutPolicy && <p className="text-xs text-muted">{t('Monto mínimo:')}{' '}{money(d.payoutPolicy.minimum, d.currency)}{t('. El equipo de finanzas aprobará y ejecutará la transferencia.')}</p>}
+            {d.payoutPolicy && cur === d.currency && <p className="text-xs text-muted">{t('Monto mínimo:')}{' '}{money(d.payoutPolicy.minimum, d.currency)}{t('. El equipo de finanzas aprobará y ejecutará la transferencia.')}</p>}
           </div>
         ) : reviewing.length ? (
           <div className="grid gap-4">

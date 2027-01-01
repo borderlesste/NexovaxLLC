@@ -50,3 +50,9 @@ export function sellerWithdrawal(d: Finance): SellerWithdrawal {
     canRequest,
   };
 }
+
+/** Withdrawals still on their way; the others are paid or went back to the balance. */
+export const OPEN_PAYOUT = Object.keys(STEP);
+
+/** Where a withdrawal goes. Wallets paid by e-mail have no last digits. */
+export const payoutDestination = (label?: string | null, last4?: string | null) => [label, last4 && `****${last4}`].filter(Boolean).join(' ');

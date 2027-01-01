@@ -5,6 +5,7 @@ import { Copy, Pencil, Plus, TicketPercent, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { del, errorMessage, get, post, put } from '@/lib/api';
 import { fmtDate, money } from '@/lib/utils';
+import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card } from '@/components/ui/card';
@@ -13,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Field, Input, Select } from '@/components/ui/input';
 import { Dialog, Empty, PageLoader, Switch } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
+import { PagedArea, usePager } from '@/components/ui/paged-list';
 import { ProductPicker } from '@/components/seller/product-picker';
 
 const STATE: Record<string, [string, 'green' | 'amber' | 'gray' | 'red' | 'blue']> = {
@@ -26,6 +28,10 @@ export default function CouponsPage() {
   const q = useQuery({ queryKey: ['seller-coupons'], queryFn: () => get<any[]>('/seller/coupons') });
   const [dlg, setDlg] = useState<null | { id?: string; f: typeof EMPTY }>(null);
   const [busy, setBusy] = useState(false);
+  // «Solo algunos productos» with none chosen: saving it would put the coupon on every product.
+  const [noProducts, setNoProducts] = useState(false);
+  // A new coupon goes on top: back to page 1 to see it.
+  const pager = usePager<any>(q.data ?? [], useSellerStatsRows().sellerListRows, q.data?.[0]?.id);
   const refresh = () => qc.invalidateQueries({ queryKey: ['seller-coupons'] });
   // Coming from Statistics → "Crear cupón": open a new coupon for that product.
   useEffect(() => {
@@ -72,16 +78,16 @@ export default function CouponsPage() {
         {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.length ? (
           <Empty icon={<TicketPercent />} title={t('Aún no tienes cupones')} description={t('Comparte un código con tus clientes para darles un descuento en tu tienda.')} />
         ) : (
-          <div className="overflow-x-auto">
+          <PagedArea always pager={pager} label="cupones" className="overflow-x-auto">
             <table className="w-full text-sm" data-coupons-table>
               <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Código')}</th><th>{t('Descuento')}</th><th>{t('Condiciones')}</th><th>{t('Vigencia')}</th><th>{t('Usos')}</th><th>{t('Estado')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">
-                {q.data.map((c) => (
+                {pager.rows.map((c) => (
                   <tr key={c.id} data-coupon-row={c.code}>
                     <td className="px-5 py-3"><button className="inline-flex items-center gap-1.5 font-mono font-bold" onClick={() => navigator.clipboard.writeText(c.code).then(() => toast.success(t('Copiado.')))}>{c.code} <Copy className="size-3.5 text-muted" /></button></td>
                     <td className="font-semibold">{c.type === 'PERCENT' ? `${c.value} %` : money(c.value)}{c.maxDiscount ? <span className="block text-xs font-normal text-muted">{t('Máx. {a}', { a: money(c.maxDiscount) })}</span> : null}</td>
                     <td className="text-xs text-muted">{c.minSubtotal ? t('Compra mínima {a}', { a: money(c.minSubtotal) }) : t('Sin compra mínima')}<br />{c.productIds.length ? t('{n} producto(s)', { n: c.productIds.length }) : t('Todos los productos')}</td>
-                    <td className="text-xs text-muted">{c.startsAt ? fmtDate(c.startsAt) : t('Desde hoy')} → {c.endsAt ? fmtDate(c.endsAt) : t('Sin vencimiento')}</td>
+                    <td className="text-xs text-muted">{fmtDate(c.startsAt ?? c.createdAt)} → {c.endsAt ? fmtDate(c.endsAt) : t('Sin vencimiento')}</td>
                     <td className="text-xs">{c.uses}{c.maxRedemptions ? ` / ${c.maxRedemptions}` : ''}<span className="block text-muted">{t('Descontado: {a}', { a: money(c.discounted) })}</span></td>
                     <td><Badge tone={STATE[c.state]?.[1] ?? 'gray'}>{t(STATE[c.state]?.[0] ?? c.state)}</Badge></td>
                     <td className="pr-5">
@@ -95,13 +101,13 @@ export default function CouponsPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </PagedArea>
         )}
       </Card>
       {dlg && f && (
         <Dialog open onOpenChange={(o) => !o && setDlg(null)} size="lg" title={dlg.id ? t('Editar cupón') : t('Nuevo cupón')}
           description={t('Los clientes escriben el código al pagar. Aplica solo a productos de tu tienda.')}
-          footer={<><Button variant="secondary" onClick={() => setDlg(null)}>{t('Cancelar')}</Button><Button loading={busy} disabled={!f.code.trim() || !f.value} onClick={save} data-coupon-save>{dlg.id ? t('Guardar cambios') : t('Crear cupón')}</Button></>}>
+          footer={<><Button variant="secondary" onClick={() => setDlg(null)}>{t('Cancelar')}</Button><Button loading={busy} disabled={!f.code.trim() || !f.value || noProducts} onClick={save} data-coupon-save>{dlg.id ? t('Guardar cambios') : t('Crear cupón')}</Button></>}>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2" data-coupon-form>
             <Field label={t('Código')} required hint={dlg.id ? t('El código no se puede cambiar.') : t('3 a 24 caracteres: letras, números, guion o guion bajo.')}>
               <Input value={f.code} disabled={!!dlg.id} maxLength={24} onChange={(e) => set({ code: e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, '') })} placeholder="VERANO10" data-coupon-code />
@@ -126,7 +132,7 @@ export default function CouponsPage() {
             <Field label={t('Usos por cliente')}><Input type="number" min={1} step="1" value={f.perCustomer} onChange={(e) => set({ perCustomer: e.target.value })} /></Field>
             <div className="sm:col-span-2">
               <p className="mb-2 text-sm font-semibold">{t('Productos')}</p>
-              <ProductPicker value={f.productIds} onChange={(ids) => set({ productIds: ids })} />
+              <ProductPicker value={f.productIds} onChange={(ids) => set({ productIds: ids })} onIncomplete={setNoProducts} />
             </div>
             <label className="flex items-center gap-2 text-sm sm:col-span-2"><Switch checked={f.active} onCheckedChange={(v) => set({ active: v })} /> {t('Cupón activo')}</label>
           </div>

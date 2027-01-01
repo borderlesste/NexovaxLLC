@@ -2,7 +2,7 @@ import { currentClientIp } from '../common/client-ip';
 import { Injectable, Logger } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { NotificationsService } from '../notifications/notifications.service';
-import { realOrder } from '../common/live-orders';
+import { itemRefunded, soldSellerOrder } from '../common/sales-sql';
 
 export type ClientEvent = { type: 'VIEW'; productId: string; dwellMs?: number; source?: string };
 export type ServerEventType = 'ADD_TO_CART' | 'FAVORITE' | 'UNFAVORITE';
@@ -121,17 +121,19 @@ export class AnalyticsService {
       await this.aggregate(0).catch((e) => this.logger.warn(`aggregate: ${e.message}`));
     }
     const period = [days];
-    const [rows, series, totals] = await Promise.all([
+    // Same rule as Dashboard and Finanzas (paid, not cancelled nor fully refunded, net of refunds), over the same days as the chart.
+    const PAID_DAY = `(o.paid_at at time zone 'UTC')::date`;
+    const [rows, series, totals, sold] = await Promise.all([
       this.db.many(
         `with st as (
            select product_id, sum(views)::int as views, sum(unique_visitors)::int as visitors, sum(add_to_cart)::int as cart,
                   greatest(sum(favorites) - sum(unfavorites), 0)::int as fav_added, sum(dwell_ms_total)::bigint as dwell_total, sum(dwell_samples)::int as dwell_n
              from public.nx_product_daily_stats where seller_id = $1 and day > current_date - $2::int group by product_id),
          sales as (
-           select oi.product_id, count(distinct so.order_id)::int as orders, sum(oi.quantity)::int as units, sum(f.product_net_amount)::text as revenue
+           select oi.product_id, count(distinct so.order_id)::int as orders, sum(oi.quantity)::int as units, sum(f.product_net_amount - ${itemRefunded('oi.id')})::text as revenue
              from public.order_items oi join public.seller_orders so on so.id = oi.seller_order_id join public.orders o on o.id = so.order_id
              join public.order_item_financial_snapshots f on f.order_item_id = oi.id
-            where so.seller_id = $1 and o.paid_at > now() - make_interval(days => $2::int) and so.lifecycle_status <> 'CANCELLED' and ${realOrder('o.id')}
+            where so.seller_id = $1 and ${PAID_DAY} > current_date - $2::int and ${soldSellerOrder('so', 'o')}
             group by oi.product_id)
          select p.id, p.slug, p.title, p.status, p.published_at, p.created_at,
                 coalesce(st.views,0) as views, coalesce(st.visitors,0) as visitors, coalesce(st.cart,0) as cart, coalesce(st.fav_added,0) as fav_added,
@@ -157,7 +159,7 @@ export class AnalyticsService {
                 coalesce((select sum(views) from public.nx_product_daily_stats s where s.seller_id = $1 and s.day = d::date),0)::int as views,
                 coalesce((select sum(add_to_cart) from public.nx_product_daily_stats s where s.seller_id = $1 and s.day = d::date),0)::int as cart,
                 coalesce((select count(distinct so.order_id) from public.seller_orders so join public.orders o on o.id = so.order_id
-                           where so.seller_id = $1 and so.lifecycle_status <> 'CANCELLED' and (o.paid_at at time zone 'UTC')::date = d::date and ${realOrder('o.id')}),0)::int as orders
+                           where so.seller_id = $1 and ${PAID_DAY} = d::date and ${soldSellerOrder('so', 'o')}),0)::int as orders
            from generate_series(current_date - ($2::int - 1), current_date, interval '1 day') d order by d`,
         [sellerId, ...period],
       ),
@@ -165,6 +167,14 @@ export class AnalyticsService {
         `select coalesce(sum(views),0)::int as views, coalesce(sum(unique_visitors),0)::int as visitors, coalesce(sum(add_to_cart),0)::int as cart,
                 greatest(coalesce(sum(favorites),0) - coalesce(sum(unfavorites),0), 0)::int as fav_added
            from public.nx_product_daily_stats where seller_id = $1 and day > current_date - $2::int`,
+        [sellerId, ...period],
+      ),
+      // Counted apart: an order with two products is one order, and what was sold of a product since archived still counts.
+      this.db.one(
+        `select count(distinct so.order_id)::int as orders, coalesce(sum(oi.quantity),0)::int as units, coalesce(sum(f.product_net_amount - ${itemRefunded('oi.id')}),0)::numeric(18,2)::text as revenue
+           from public.order_items oi join public.seller_orders so on so.id = oi.seller_order_id join public.orders o on o.id = so.order_id
+           join public.order_item_financial_snapshots f on f.order_item_id = oi.id
+          where so.seller_id = $1 and ${PAID_DAY} > current_date - $2::int and ${soldSellerOrder('so', 'o')}`,
         [sellerId, ...period],
       ),
     ]);
@@ -178,14 +188,13 @@ export class AnalyticsService {
         suggestions: suggest(r, conversion, days),
       };
     });
-    const orders = products.reduce((a: number, p: any) => a + p.orders, 0);
+    const orders = sold!.orders;
     return {
       days,
       summary: {
         views: totals!.views, visitors: totals!.visitors, addToCart: totals!.cart, favoritesAdded: totals!.fav_added,
         favorites: products.reduce((a: number, p: any) => a + p.favorites, 0),
-        orders, units: products.reduce((a: number, p: any) => a + p.units, 0),
-        revenue: products.reduce((a: number, p: any) => a + Number(p.revenue), 0).toFixed(2),
+        orders, units: sold!.units, revenue: sold!.revenue,
         conversion: totals!.visitors > 0 ? Math.round((orders / totals!.visitors) * 1000) / 10 : null,
       },
       series,

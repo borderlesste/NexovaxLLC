@@ -72,6 +72,12 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
   const [range, setRange] = useState(() => monthRange(thisMonth()));
   const q = useQuery({ queryKey: ['seller-statement', endpoint, range.from, range.to], queryFn: () => get(`${endpoint}?from=${range.from}&to=${range.to}`) });
   const pickMonth = (ym: string) => { if (!/^\d{4}-\d{2}$/.test(ym)) return; setMonth(ym); setRange(monthRange(ym)); };
+  // Other days than a whole month: the month field is left empty, or it would name a month that is not the one shown.
+  const pickDays = (r: { from: string; to: string }) => {
+    const ym = r.from.slice(0, 7), whole = monthRange(ym);
+    setMonth(r.from === whole.from && r.to === whole.to ? ym : '');
+    setRange(r);
+  };
   const d = q.data;
   const pager = usePager<any>(d?.rows ?? [], useSellerStatsRows().statementRows, `${endpoint}|${range.from}|${range.to}`);
   const firstRow = (pager.page - 1) * pager.pageSize;
@@ -119,10 +125,10 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
             <Input type="month" className="mt-1 w-40" value={month} max={thisMonth()} onChange={(e) => pickMonth(e.target.value)} />
           </label>
           <label className="text-xs font-semibold text-muted">{t('Desde')}
-            <Input type="date" className="mt-1 w-40" value={range.from} max={range.to} onChange={(e) => e.target.value && setRange({ ...range, from: e.target.value })} />
+            <Input type="date" className="mt-1 w-40" value={range.from} max={range.to} onChange={(e) => e.target.value && pickDays({ ...range, from: e.target.value })} />
           </label>
           <label className="text-xs font-semibold text-muted">{t('Hasta')}
-            <Input type="date" className="mt-1 w-40" value={range.to} min={range.from} max={iso(new Date())} onChange={(e) => e.target.value && setRange({ ...range, to: e.target.value })} />
+            <Input type="date" className="mt-1 w-40" value={range.to} min={range.from} max={iso(new Date())} onChange={(e) => e.target.value && pickDays({ ...range, to: e.target.value })} />
           </label>
           <Button variant="secondary" size="sm" onClick={() => { setMonth(''); setRange({ from: '2020-01-01', to: iso(new Date()) }); }}><History /> {t('Todo el historial')}</Button>
           <Button variant="secondary" size="sm" onClick={exportCsv} disabled={!d}><Download /> CSV</Button>
@@ -164,7 +170,7 @@ export function SellerStatement({ endpoint, backHref, backLabel }: { endpoint: s
 
           {d.rows.length ? (
             <div className="py-4">
-              <PagedArea pager={pager} label="movimientos" className="overflow-x-auto">
+              <PagedArea always pager={pager} label="movimientos" className="overflow-x-auto">
               <table className="w-full min-w-[640px]">
                 <thead><tr className="text-left text-xs uppercase text-muted">
                   <th className="py-1.5 font-semibold">{t('Fecha')}</th><th className="py-1.5 pl-3 font-semibold">{t('Concepto')}</th>

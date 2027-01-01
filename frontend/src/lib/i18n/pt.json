@@ -6491,5 +6491,19 @@
   "Aquí aparecerán las solicitudes de devolución de los clientes.": "As solicitações de devolução dos clientes aparecerão aqui.",
   "Equipo de finanzas": "Equipe financeira",
   "Equipo de moderación": "Equipe de moderação",
-  "Equipo de soporte": "Equipe de suporte"
+  "Equipo de soporte": "Equipe de suporte",
+  "Cuántas filas muestra cada lista del panel del vendedor antes de pasar de página. «Filas en las listas del vendedor» vale para Productos, Pedidos, Devoluciones, Cupones, Equipo, Facturas y los movimientos y retiros de Finanzas.": "Quantas linhas cada lista do painel do vendedor mostra antes de passar de página. «Linhas nas listas do vendedor» vale para Produtos, Pedidos, Devoluções, Cupons, Equipe, Faturas e os movimentos e saques de Finanças.",
+  "Elige al menos un producto o marca «Todos mis productos».": "Escolha pelo menos um produto ou marque «Todos os meus produtos».",
+  "Se muestran {n} de {m}: usa el buscador para encontrar los demás.": "Mostrando {n} de {m}: use a busca para encontrar os demais.",
+  "cupones": "cupons",
+  "cupón": "cupom",
+  "invitaciones": "convites",
+  "invitación": "convite",
+  "variante": "variante",
+  "movimiento": "movimento",
+  "novedad": "novidade",
+  "sugerencia": "sugestão",
+  "búsqueda": "busca",
+  "venta": "venda",
+  "Filas en las listas del vendedor": "Linhas nas listas do vendedor"
 }

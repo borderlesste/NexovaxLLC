@@ -111,8 +111,8 @@ function Inventory() {
             <Button size="sm" variant="outline" onClick={showAll}><X /> {t('Ver todo el inventario')}</Button>
           </div>
         )}
-        {!items.length ? <Empty icon={<Box />} title={t('Sin productos en inventario')} /> : (
-          <PagedArea pager={pager} label="variantes" className={cn('overflow-x-auto transition-opacity', q.isPlaceholderData && 'opacity-60')}>
+        {!items.length ? (search.trim() || stock || place || product ? <Empty icon={<Search />} title={t('No hay productos con estos filtros')} action={<Button size="sm" variant="outline" onClick={() => { setSearch(''); setStock(''); setPlace(''); showAll(); }}>{t('Limpiar filtros')}</Button>} /> : <Empty icon={<Box />} title={t('Sin productos en inventario')} />) : (
+          <PagedArea always pager={pager} label="variantes" className={cn('overflow-x-auto transition-opacity', q.isPlaceholderData && 'opacity-60')}>
             <table className="w-full min-w-[920px] text-sm [&_:is(th,td):not(:first-child)]:px-2.5 [&_:is(th,td):last-child]:pr-5!" data-inventory-table>
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Producto / Variante')}</th><th>{t('SKU')}</th><th>{t('Stock actual')}</th><th>{t('Reservado')}</th><th>{t('Stock mínimo')}</th><th>{t('Estado')}</th><th>{t('Ubicación')}</th><th className="text-right">{t('Acciones')}</th></tr></thead>
               <tbody className="divide-y divide-line">

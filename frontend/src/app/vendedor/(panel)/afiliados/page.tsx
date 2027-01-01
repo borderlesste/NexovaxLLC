@@ -17,13 +17,15 @@ import { ProductPicker } from '@/components/seller/product-picker';
 export default function SellerAffiliatesPage() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['seller-affiliates'], queryFn: () => get<any>('/seller/affiliates') });
-  const [f, setF] = useState({ enabled: false, ratePercent: '5', windowDays: '30', productIds: [] as string[] });
+  // Filled once, when the program arrives: a later refresh of the figures must not undo what is being typed.
+  const [f, setF] = useState<null | { enabled: boolean; ratePercent: string; windowDays: string; productIds: string[] }>(null);
+  const [noProducts, setNoProducts] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (q.data) setF({ enabled: q.data.enabled, ratePercent: String(q.data.ratePercent), windowDays: String(q.data.windowDays), productIds: q.data.productIds });
+    if (q.data) setF((cur) => cur ?? { enabled: q.data.enabled, ratePercent: String(q.data.ratePercent), windowDays: String(q.data.windowDays), productIds: q.data.productIds });
   }, [q.data]);
   if (queryFailed(q)) return <QueryError q={q} />;
-  if (q.isLoading || !q.data) return <PageLoader />;
+  if (q.isLoading || !q.data || !f) return <PageLoader />;
   const s = q.data.stats;
   const save = async () => {
     setBusy(true);
@@ -62,9 +64,9 @@ export default function SellerAffiliatesPage() {
             </div>
             <div>
               <p className="mb-2 text-sm font-semibold">{t('Productos incluidos')}</p>
-              <ProductPicker value={f.productIds} onChange={(ids) => setF({ ...f, productIds: ids })} />
+              <ProductPicker value={f.productIds} onChange={(ids) => setF({ ...f, productIds: ids })} onIncomplete={setNoProducts} />
             </div>
-            <div className="flex justify-end"><Button loading={busy} onClick={save} data-affiliate-save>{t('Guardar programa')}</Button></div>
+            <div className="flex justify-end"><Button loading={busy} disabled={noProducts} onClick={save} data-affiliate-save>{t('Guardar programa')}</Button></div>
           </div>
         </Card>
         <Card className="h-fit">

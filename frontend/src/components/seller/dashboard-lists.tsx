@@ -28,7 +28,7 @@ export function StockWatch({ items, skus = 0 }: { items: StockAlert[]; skus?: nu
     <Card className={cn('flex min-w-0 flex-col', pager.pages < 2 && 'self-start')} data-stock-watch>
       <CardHeader title={t('Inventario y disponibilidad')} subtitle={t('Productos que requieren seguimiento')} action={<Link href="/vendedor/inventario" className="shrink-0 text-sm font-semibold text-brand-700">{t('Ver inventario →')}</Link>} />
       {items.length ? (
-        <PagedArea pager={pager} label="variantes">
+        <PagedArea always pager={pager} label="variantes">
           <ul className="divide-y divide-line">
             {pager.rows.map((i) => (
               <li key={i.variantId} className="flex items-center gap-3 px-5 py-3">
@@ -60,7 +60,7 @@ const REVIEW: Record<string, [string, typeof Check]> = {
 /** What a row says. Rows of an API without the separate fields keep the text it sent. */
 function describe(a: Activity): { title: string; detail: string; Icon: typeof Check } {
   if (a.kind === 'ORDER')
-    return { title: a.number ? t('Nuevo pedido #{a}', { a: `RD-${a.number}` }) : a.title, detail: a.amount ? t('Compra por {a}', { a: money(a.amount, a.currency ?? undefined) }) : a.detail, Icon: ShoppingCart };
+    return { title: a.number ? t('Nuevo pedido #{a}', { a: `NX-${a.number}` }) : a.title, detail: a.amount ? t('Compra por {a}', { a: money(a.amount, a.currency ?? undefined) }) : a.detail, Icon: ShoppingCart };
   const [title, Icon] = REVIEW[a.status ?? ''] ?? [a.title, a.title.includes('rechazado') ? AlertTriangle : Check];
   return { title: t(title), detail: a.detail, Icon };
 }
@@ -83,7 +83,7 @@ export function RecentActivity({ latest }: { latest: Activity[] }) {
       {!view ? (
         q.isError ? <div className="p-5"><ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} /></div> : <div className="grid flex-1 place-items-center p-10"><Spinner /></div>
       ) : !view.total ? <Empty icon={<TrendingUp />} title={t('Sin actividad todavía')} /> : (
-        <PagedArea label="novedades" pager={{ page: view.page, pages, pageSize: view.pageSize, total: view.total, resetKey: '', setPage }}>
+        <PagedArea always label="novedades" pager={{ page: view.page, pages, pageSize: view.pageSize, total: view.total, resetKey: '', setPage }}>
           <ul className={cn('divide-y divide-line transition-opacity', q.isPlaceholderData && 'opacity-60')}>
             {view.items.map((a, i) => {
               const { title, detail, Icon } = describe(a);

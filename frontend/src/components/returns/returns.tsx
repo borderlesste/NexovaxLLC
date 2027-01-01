@@ -87,7 +87,7 @@ export function ReturnsList({ role }: { role: ReturnRole }) {
       {q.isLoading ? <PageLoader /> : q.error ? <ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} /> : !q.data?.items.length ? (
         <Empty icon={<RotateCcw />} title={t('No hay devoluciones')} description={role === 'customer' ? t('Puedes solicitar una devolución desde el detalle de un pedido entregado.') : role === 'seller' ? t('Aquí aparecerán las solicitudes de devolución de tus clientes.') : t('Aquí aparecerán las solicitudes de devolución de los clientes.')} />
       ) : (
-        <PagedArea always={role === 'staff'} pager={pager} label="devoluciones" className={cn('transition-opacity', q.isPlaceholderData && 'opacity-60')}><ul className="divide-y divide-line" data-returns-list>
+        <PagedArea always={role !== 'customer'} pager={pager} label="devoluciones" className={cn('transition-opacity', q.isPlaceholderData && 'opacity-60')}><ul className="divide-y divide-line" data-returns-list>
           {q.data.items.map((r: any) => (
             <li key={r.id}>
               <Link href={`${RETURN_HREF[role]}/${r.id}`} className="flex flex-wrap items-center gap-4 px-5 py-4 hover:bg-surface sm:flex-nowrap">

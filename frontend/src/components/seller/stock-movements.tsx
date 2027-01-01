@@ -47,7 +47,7 @@ export function StockMovements({ latest, byPlace }: { latest: Movement[]; byPlac
       {!view ? (
         q.isError ? <div className="p-5"><ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} /></div> : <div className="grid flex-1 place-items-center p-10"><Spinner /></div>
       ) : !view.total ? <Empty title={t('Sin movimientos')} /> : (
-        <PagedArea label="movimientos" pager={{ page: view.page, pages: Math.max(1, Math.ceil(view.total / view.pageSize)), pageSize: view.pageSize, total: view.total, resetKey: '', setPage }}>
+        <PagedArea always label="movimientos" pager={{ page: view.page, pages: Math.max(1, Math.ceil(view.total / view.pageSize)), pageSize: view.pageSize, total: view.total, resetKey: '', setPage }}>
           <table className={cn('w-full text-sm transition-opacity', q.isPlaceholderData && 'opacity-60')}>
             <thead className="bg-surface text-left text-xs text-muted">
               <tr><th className="py-2 pl-5">{t('Movimiento')}</th><th className="px-3">{t('Producto / Variante')}</th><th className="pr-5 text-right @md:pr-3">{t('Cantidad')}</th><th className="hidden pr-5 @md:table-cell">{t('Fecha')}</th></tr>

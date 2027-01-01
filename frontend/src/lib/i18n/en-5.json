@@ -3830,5 +3830,19 @@
   "Aquí aparecerán las solicitudes de devolución de los clientes.": "Customers' return requests will appear here.",
   "Equipo de finanzas": "Finance team",
   "Equipo de moderación": "Moderation team",
-  "Equipo de soporte": "Support team"
+  "Equipo de soporte": "Support team",
+  "Cuántas filas muestra cada lista del panel del vendedor antes de pasar de página. «Filas en las listas del vendedor» vale para Productos, Pedidos, Devoluciones, Cupones, Equipo, Facturas y los movimientos y retiros de Finanzas.": "How many rows each list of the seller panel shows before moving to another page. “Rows in the seller lists” applies to Products, Orders, Returns, Coupons, Team, Invoices and the movements and withdrawals in Finance.",
+  "Elige al menos un producto o marca «Todos mis productos».": "Choose at least one product or select “All my products”.",
+  "Se muestran {n} de {m}: usa el buscador para encontrar los demás.": "Showing {n} of {m}: use the search box to find the others.",
+  "cupones": "coupons",
+  "cupón": "coupon",
+  "invitaciones": "invitations",
+  "invitación": "invitation",
+  "variante": "variant",
+  "movimiento": "movement",
+  "novedad": "update",
+  "sugerencia": "suggestion",
+  "búsqueda": "search",
+  "venta": "sale",
+  "Filas en las listas del vendedor": "Rows in the seller lists"
 }

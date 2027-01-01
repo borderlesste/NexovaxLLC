@@ -60,19 +60,19 @@ export function SearchInsights({ days }: { days: string }) {
         <Card className="flex flex-col">
           <CardHeader icon={<Store />} title={t('Búsquedas que llevaron a tus productos')} subtitle={t('Lo que escribió la gente antes de abrir un producto de tu tienda.')} />
           {own.total
-            ? <PagedArea pager={own} label="búsquedas"><Table head={['Término', 'Clics', 'Compras']} rows={own.rows.map((r) => [<Term key="t" term={r.term} />, <b key="c">{n(r.clicks)}</b>, n(r.purchased)])} /></PagedArea>
+            ? <PagedArea always pager={own} label="búsquedas"><Table head={['Término', 'Clics', 'Compras']} rows={own.rows.map((r) => [<Term key="t" term={r.term} />, <b key="c">{n(r.clicks)}</b>, n(r.purchased)])} /></PagedArea>
             : empty('Aún no hay búsquedas que lleven a tus productos')}
         </Card>
         <Card className="flex flex-col">
           <CardHeader icon={<Search />} title={t('Lo más buscado en tus categorías')} subtitle={t('Términos con los que los compradores llegaron a productos de las categorías donde vendes.')} />
           {category.total
-            ? <PagedArea pager={category} label="búsquedas"><Table head={['Término', 'Categoría', 'Búsquedas', 'A tu tienda']} rows={category.rows.map((r) => [<Term key="t" term={r.term} />, <span key="c" className="text-muted">{r.category ? t(r.category) : '—'}</span>, <b key="s">{n(r.searches)}</b>, r.yours ? n(r.yours) : <span key="y" className="text-amber-700">{t('Ninguna')}</span>])} /></PagedArea>
+            ? <PagedArea always pager={category} label="búsquedas"><Table head={['Término', 'Categoría', 'Búsquedas', 'A tu tienda']} rows={category.rows.map((r) => [<Term key="t" term={r.term} />, <span key="c" className="text-muted">{r.category ? t(r.category) : '—'}</span>, <b key="s">{n(r.searches)}</b>, r.yours ? n(r.yours) : <span key="y" className="text-amber-700">{t('Ninguna')}</span>])} /></PagedArea>
             : empty('Aún no hay búsquedas en tus categorías')}
         </Card>
         <Card className="xl:col-span-2">
           <CardHeader icon={<SearchX />} title={t('Oportunidades: búsquedas sin resultados')} subtitle={t('Lo que la gente busca en todo el marketplace y nadie vende todavía. Si puedes ofrecerlo, publícalo.')} />
           {opportunities.total ? (
-            <PagedArea pager={opportunities} label="búsquedas"><ul className="flex flex-wrap gap-2 p-5">
+            <PagedArea always pager={opportunities} label="búsquedas"><ul className="flex flex-wrap gap-2 p-5">
               {opportunities.rows.map((r) => (
                 <li key={r.term} className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1.5 text-sm">
                   <Lightbulb className="size-4 text-amber-500" /><span className="font-semibold">{r.term}</span><span className="text-xs text-muted">{t('{a} búsquedas', { a: n(r.searches) })}</span>

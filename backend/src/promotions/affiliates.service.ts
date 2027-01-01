@@ -74,7 +74,7 @@ export class AffiliatesService {
                  join public.seller_orders y on y.id = x.seller_order_id where y.seller_id = $1)::text as reversed
          from public.referral_commissions rc join public.seller_orders so on so.id = rc.seller_order_id
          join public.order_item_financial_snapshots oifs on oifs.order_item_id = rc.order_item_id
-        where so.seller_id = $1`,
+        where so.seller_id = $1 and rc.status <> 'CANCELLED'`,
       [sellerId],
     );
     return {

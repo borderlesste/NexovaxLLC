@@ -5,6 +5,7 @@ import { Mail, Pencil, Plus, Trash2, UserMinus, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { del, errorMessage, get, post, put } from '@/lib/api';
 import { fmtDate } from '@/lib/utils';
+import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import type { SellerArea } from '@/lib/auth';
 import { PageHeader } from '@/components/layout/dashboard-shell';
@@ -14,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Field, Input } from '@/components/ui/input';
 import { Avatar, Dialog, Empty, PageLoader } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
+import { PagedList } from '@/components/ui/paged-list';
 
 const AREAS: { code: SellerArea; label: string; hint: string }[] = [
   { code: 'PRODUCTS', label: 'Productos e inventario', hint: 'Crear y editar productos, fotos y stock.' },
@@ -60,6 +62,7 @@ export default function TeamPage() {
   const [invite, setInvite] = useState<null | { email: string; areas: SellerArea[] }>(null);
   const [edit, setEdit] = useState<null | { id: string; name: string; areas: SellerArea[] }>(null);
   const [busy, setBusy] = useState(false);
+  const pageSize = useSellerStatsRows().sellerListRows;
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
@@ -102,7 +105,7 @@ export default function TeamPage() {
               <Badge tone="violet">{t('Propietario')}</Badge>
             </div>
           )}
-          {d?.members.map((m) => (
+          {!!d?.members.length && <PagedList always items={d.members} pageSize={pageSize} label="personas" className="divide-y divide-line">{(rows) => rows.map((m) => (
             <div key={m.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
               <Avatar name={m.name} size={40} />
               <div className="min-w-0 flex-1">
@@ -135,7 +138,7 @@ export default function TeamPage() {
                 </Button>
               </div>
             </div>
-          ))}
+          ))}</PagedList>}
           {!d?.members.length && (
             <Empty icon={<Users />} title={t('Todavía trabajas solo')} description={t('Invita a alguien de confianza para que prepare pedidos, responda mensajes o cargue productos.')} />
           )}
@@ -145,8 +148,7 @@ export default function TeamPage() {
       {!!d?.invitations.length && (
         <Card className="mt-5">
           <CardHeader icon={<Mail />} title={t('Invitaciones pendientes')} subtitle={t('Cada invitación vence a los 7 días. Puedes volver a enviarla si no llegó.')} />
-          <div className="divide-y divide-line">
-            {d.invitations.map((i) => (
+          <PagedList always items={d.invitations} pageSize={pageSize} label="invitaciones" className="divide-y divide-line">{(rows) => rows.map((i) => (
               <div key={i.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{i.email}</p>
@@ -160,8 +162,7 @@ export default function TeamPage() {
                   <Button variant="ghost" size="sm" disabled={busy} className="text-red-600" aria-label={t('Cancelar invitación')} onClick={() => run(() => del(`/seller/team/invitations/${i.id}`), t('Invitación cancelada'))}><Trash2 /></Button>
                 </div>
               </div>
-            ))}
-          </div>
+            ))}</PagedList>
         </Card>
       )}
 

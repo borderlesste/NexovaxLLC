@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Dialog, PageLoader } from '@/components/ui/misc';
 import { PagedArea, usePager } from '@/components/ui/paged-list';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { useSellerStatsRows } from '@/lib/config';
 
 const AUD: [string, string][] = [['BOTH', 'Favoritos y carrito'], ['FAVORITES', 'Lo tienen en favoritos'], ['CART', 'Lo tienen en el carrito']];
@@ -48,7 +49,7 @@ export function OfferDialog({ product, onClose }: { product: { id: string; title
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()} size="lg" title={t('Ofrecer cupón a interesados')} description={product.title}
       footer={<><Button variant="secondary" onClick={onClose}>{t('Cancelar')}</Button><Button loading={busy} disabled={!q.data || n < 1 || !!q.data.availableAt || !q.data.product.active} onClick={send} data-offer-send><Send /> {n === 1 ? t('Enviar a 1 persona') : t('Enviar a {n} personas', { n })}</Button></>}>
-      {!q.data ? <PageLoader /> : (
+      {!q.data ? (queryFailed(q) ? <QueryError q={q} /> : <PageLoader />) : (
         <div className="space-y-4" data-offer-dialog>
           <p className="flex items-start gap-2 rounded-xl bg-surface p-3 text-sm text-muted"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-600" />{t('NEXOVAX envía la oferta por ti. Nunca verás quiénes son: solo cuántas personas la reciben y cuántas compran. No se envía a quien ya compró el producto ni a quien recibió muchas ofertas esta semana.')}</p>
           {q.data.availableAt && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{t('Ya enviaste una oferta de este producto en los últimos {n} días. Podrás enviar otra desde el {d}.', { n: q.data.cooldownDays ?? 7, d: fmtDateTime(q.data.availableAt) })}</p>}
@@ -91,12 +92,13 @@ export function OfferCampaigns() {
   const q = useQuery({ queryKey: ['seller-offers'], queryFn: () => get<any[]>('/seller/offers') });
   // A new offer goes on top: back to page 1 to see it.
   const offers = usePager(q.data ?? [], useSellerStatsRows().listRows, q.data?.[0]?.id);
+  if (queryFailed(q)) return <div className="card mt-5"><QueryError q={q} /></div>;
   if (!offers.total) return null;
   const AUD_LABEL: Record<string, string> = Object.fromEntries(AUD);
   return (
     <div className="card mt-5" data-offer-campaigns>
       <div className="border-b border-line px-5 py-4"><p className="font-bold">{t('Ofertas enviadas')}</p><p className="text-sm text-muted">{t('Resultados en totales: cuántas personas recibieron la oferta y cuántas compraron con el cupón.')}</p></div>
-      <PagedArea pager={offers} label="ofertas"><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5! [&_td]:py-3">
+      <PagedArea always pager={offers} label="ofertas"><div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5! [&_td]:py-3">
         <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Fecha')}</th><th>{t('Producto')}</th><th>{t('Cupón')}</th><th>{t('Enviado a')}</th><th>{t('Compraron')}</th><th>{t('Ventas')}</th></tr></thead>
         <tbody className="divide-y divide-line">
           {offers.rows.map((c) => (

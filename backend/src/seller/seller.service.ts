@@ -14,7 +14,8 @@ import { attributeInput, attributeOptions, AttributeValueError, normalizeAttribu
 import { SettingsService } from '../settings/settings.service';
 import { SupabaseAdminService } from '../storage/supabase-admin.service';
 import { AppError, badRequest, conflict, notFound } from '../common/errors';
-import { clampPage, clampPageSize } from '../common/paging';
+import { clampPageSize, likeText, readPage } from '../common/paging';
+import { ORDER_STATUS_SQL } from '../common/order-status';
 import { encrypt, KEY_VERSION, last4 } from '../common/crypto';
 import { slugify } from '../common/slug';
 import { ownStem, skuCode, skuPrefix, skuSuffix } from './auto-sku';
@@ -25,7 +26,7 @@ import { isColorOption } from '../common/variant-options-i18n';
 import { normalizeStoreHero, StoreHero } from '../catalog/hero';
 import { realOrder, TEST_PENDING } from '../common/live-orders';
 import { DEFAULT_SECURITY_CONTROLS } from '../common/security-controls';
-import { orderRef } from '../common/refs';
+import { ORDER_PREFIX, orderRef } from '../common/refs';
 import { inPreviousWindow, inWindow, sellerNetExpr, sellerOrderRefunds, soldSellerOrder } from '../common/sales-sql';
 import { SELLER_TRUST_SQL, sellerTrust } from '../common/seller-trust';
 import { TaxFormsService } from './tax-forms.service';
@@ -33,6 +34,9 @@ import { ADJUSTMENT_BATCH, SellerBalanceService } from './seller-balance.service
 import { HAITI_WALLETS, HaitiWallet, haitianPhone, isHaitiWallet, openHaitiWallets } from '../payments/moncash-settings';
 import type { TaxClass } from '../tax/tax-calc';
 import { ADDRESS_PICKUP_SQL, STORE_PICKUP, WAITING_PICKUP_SQL } from '../shipping/store-pickup';
+
+/** For searching what a person typed: no accents, no capitals. */
+const plain = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 type EntityType = 'INDIVIDUAL' | 'SOLE_PROPRIETOR' | 'COMPANY' | 'PARTNERSHIP' | 'NONPROFIT' | 'OTHER';
 
@@ -593,12 +597,11 @@ export class SellerService {
       where.push(`p.status = $${params.length}`);
     }
     if (q.search?.trim()) {
-      params.push(`%${q.search.trim()}%`);
+      params.push(likeText(q.search));
       where.push(`(p.title ilike $${params.length} or exists (select 1 from public.product_variants v where v.product_id = p.id and v.sku ilike $${params.length}))`);
     }
-    const pageSize = clampPageSize(q.pageSize, 20, 100);
-    const page = clampPage(q.page);
-    const rows = await this.db.many(
+    const pageSize = clampPageSize(q.pageSize, (await this.settings.get('catalog.listing')).sellerStats.sellerListRows, 100);
+    const { rows, ...paging } = await readPage(q.page, pageSize, (offset) => this.db.many(
       `select p.id, p.slug, p.title, p.status, p.updated_at, p.published_at, c.name as category,
               (select min(vpv.amount)::text from public.product_variants v join public.variant_price_versions vpv on vpv.variant_id = v.id
                  where v.product_id = p.id and v.status = 'ACTIVE' and vpv.status = 'ACTIVE' and vpv.currency_code = $2) as price,
@@ -611,13 +614,13 @@ export class SellerService {
               count(*) over() as total
          from public.products p join public.categories c on c.id = p.category_id
         where ${where.join(' and ')}
-        order by p.updated_at desc limit ${pageSize} offset ${(page - 1) * pageSize}`,
+        order by p.updated_at desc, p.id limit ${pageSize} offset ${offset}`,
       params,
-    );
+    ));
     const counts = await this.db.one(
       `select count(*) filter (where status <> 'ARCHIVED')::int as total, count(*) filter (where status = 'ACTIVE')::int as active,
               count(*) filter (where status = 'PENDING_REVIEW')::int as pending, count(*) filter (where status = 'DRAFT')::int as draft,
-              count(*) filter (where status = 'REJECTED')::int as rejected
+              count(*) filter (where status = 'REJECTED')::int as rejected, count(*) filter (where status = 'PAUSED')::int as paused
          from public.products where seller_id = $1`,
       [sellerId],
     );
@@ -637,10 +640,8 @@ export class SellerService {
         publishedAt: r.published_at,
         reviewNote: r.last_review_note,
       })),
-      total: rows[0] ? Number(rows[0].total) : 0,
       counts,
-      page,
-      pageSize,
+      ...paging,
     };
   }
 
@@ -1301,10 +1302,6 @@ export class SellerService {
     const only = locations.find((l) => l.id === q.locationId)?.id ?? null;
     const params: unknown[] = [sellerId, only];
     const where = [`v.seller_id = $1`, `v.status = 'ACTIVE'`, `p.status <> 'ARCHIVED'`, `($2::uuid is null or st.places is not null)`];
-    if (q.search?.trim()) {
-      params.push(`%${q.search.trim()}%`);
-      where.push(`(p.title ilike $${params.length} or v.sku ilike $${params.length} or coalesce(v.title,'') ilike $${params.length})`);
-    }
     if (q.categoryId) {
       params.push(q.categoryId);
       where.push(`p.category_id = $${params.length}`);
@@ -1344,13 +1341,15 @@ export class SellerService {
       state: r.available <= 0 ? 'OUT' : r.available <= r.min_stock ? 'LOW' : 'OK',
       imageUrl: r.image_id ? mediaUrl(r.image_id) : null,
     }));
-    // The summary cards describe the whole inventory, not only the rows the stock filter shows.
+    // The summary cards describe the whole inventory, not only the rows the search and the stock filter show.
     const summary = {
       activeSkus: items.length,
       low: items.filter((i) => i.state === 'LOW').length,
       out: items.filter((i) => i.state === 'OUT').length,
       value: fromMinor(items.reduce((a, i) => a + toMinor(i.value), 0n)),
     };
+    const term = plain(q.search ?? '');
+    if (term) items = items.filter((i) => [i.title, i.sku, i.variantTitle].some((x) => plain(x ?? '').includes(term)));
     if (q.stock === 'LOW') items = items.filter((i) => i.state === 'LOW');
     if (q.stock === 'OUT') items = items.filter((i) => i.state === 'OUT');
     if (q.stock === 'OK') items = items.filter((i) => i.state === 'OK');
@@ -1463,7 +1462,9 @@ export class SellerService {
         [sellerId, days, currency],
       ),
       this.db.many(
-        `select so.fulfillment_status as status, count(*)::int as count from public.seller_orders so where so.seller_id = $1 and ${realOrder('so.order_id')} group by 1`,
+        // The status each order shows in Pedidos: an unpaid or cancelled order is not «Por preparar».
+        `select ${ORDER_STATUS_SQL} as status, count(*)::int as count from public.seller_orders so join public.orders o on o.id = so.order_id
+          where so.seller_id = $1 and ${realOrder('so.order_id')} group by 1`,
         [sellerId],
       ),
       this.inventory(sellerId, {}),
@@ -1471,8 +1472,8 @@ export class SellerService {
     ]);
     const products = await this.db.one(`select count(*) filter (where status='ACTIVE')::int as active from public.products where seller_id = $1`, [sellerId]);
     const pending = await this.db.one(
-      `select count(*)::int as n from public.seller_orders so where so.seller_id = $1 and so.fulfillment_status in ('UNFULFILLED','FULFILLED','PARTIALLY_FULFILLED')
-          and so.lifecycle_status not in ('CANCELLED','CLOSED') and ${realOrder('so.order_id')}`,
+      `select count(*)::int as n from public.seller_orders so join public.orders o on o.id = so.order_id
+        where so.seller_id = $1 and ${ORDER_STATUS_SQL} in ('PAID','PREPARING') and so.lifecycle_status <> 'CLOSED' and ${realOrder('so.order_id')}`,
       [sellerId],
     );
     const pct = (a: string | number, b: string | number) => (Number(b) > 0 ? Math.round(((Number(a) - Number(b)) / Number(b)) * 1000) / 10 : null);
@@ -1509,7 +1510,7 @@ export class SellerService {
     const items = await this.db.many(
       `select * from (
          select so.id, 'ORDER' as kind, null::text as status, o.public_number::text as number, coalesce(sofs.customer_total,0)::numeric(20,2)::text as amount, so.currency_code as currency,
-                'Nuevo pedido #RD-' || o.public_number as title, 'Compra por ' || coalesce(sofs.customer_total,0)::numeric(20,2)::text as detail, o.placed_at as at
+                'Nuevo pedido #${ORDER_PREFIX}-' || o.public_number as title, 'Compra por ' || coalesce(sofs.customer_total,0)::numeric(20,2)::text as detail, o.placed_at as at
            ${ORDERS}
          union all
          select h.id, 'PRODUCT', h.to_status, null, null, null,
@@ -1587,7 +1588,7 @@ export class SellerService {
          union all
          select coalesce(p.paid_at, p.requested_at), 'PAYOUT', 'Retiro #PO-' || p.public_number || ' (' || lower(p.status) || ')', (-p.requested_amount)::text, p.currency_code, '#PO-' || p.public_number, p.status
            from public.payouts p where p.seller_id = $1 and p.status not in ('CANCELLED','FAILED','REVERSED')
-       ) m order by at desc limit 15`,
+       ) m order by at desc, ref desc nulls last, array_position(array['SALE','COMMISSION','AFFILIATE','REFUND'], kind) limit 200`,
       [sellerId, breakdown],
     );
     const policy = await this.db.one(
@@ -1635,7 +1636,7 @@ export class SellerService {
          left join lateral (select max(sh.delivered_at) as at from public.shipments sh where sh.seller_order_id = so.id and sh.status = 'DELIVERED') d on true
          left join public.payout_eligibility_records per on per.seller_order_id = so.id
         where so.seller_id = $1 and so.currency_code = $2 and so.created_at > now() - interval '365 days' and x.amount > 0 and ${realOrder('so.order_id')}
-        order by "releaseAt" asc nulls last, so.created_at limit 20`,
+        order by "releaseAt" asc nulls last, so.created_at limit 200`,
       [sellerId, currency, disputeDays, Number(policy?.hold_period_seconds ?? 0)],
     ).then((rows) => rows.map((x) => ({ ...x, orderNumber: orderRef(x.orderNumber) }))).catch(() => []);
     return {
@@ -1804,7 +1805,7 @@ export class SellerService {
               p.requested_at as "requestedAt", p.approved_at as "approvedAt", p.paid_at as "paidAt", p.failure_detail as "failureDetail",
               a.display_label as "accountLabel", a.display_last4 as "accountLast4"
          from public.payouts p left join public.seller_payout_accounts a on a.id = p.seller_payout_account_id
-        where p.seller_id = $1 order by p.requested_at desc limit 50`,
+        where p.seller_id = $1 order by p.requested_at desc, p.id limit 500`,
       [sellerId],
     );
   }

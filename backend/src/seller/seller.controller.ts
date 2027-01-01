@@ -444,7 +444,7 @@ export class SellerController {
   // products
   @Get('products')
   products(@CurrentUser() user: RequestUser, @Query() q: Record<string, string>, @Headers('x-seller-id') h?: string) {
-    return this.seller.listProducts(this.sid(user, h, 'PRODUCTS'), { status: q.status, search: q.search, page: Number(q.page) || 1, pageSize: Number(q.pageSize) || 20 });
+    return this.seller.listProducts(this.sid(user, h, 'PRODUCTS'), { status: q.status, search: q.search, page: Number(q.page) || 1, pageSize: Number(q.pageSize) || undefined });
   }
 
   @Get('products/:id')
@@ -589,7 +589,7 @@ export class SellerController {
   // orders
   @Get('orders')
   ordersList(@CurrentUser() user: RequestUser, @Query() q: Record<string, string>, @Headers('x-seller-id') h?: string) {
-    return this.orders.list({ kind: 'seller', sellerId: this.sid(user, h, 'ORDERS') }, { status: q.status, search: q.search, page: Number(q.page) || 1, pageSize: Number(q.pageSize) || 20 });
+    return this.orders.list({ kind: 'seller', sellerId: this.sid(user, h, 'ORDERS') }, { status: q.status, search: q.search, page: Number(q.page) || 1, pageSize: Number(q.pageSize) || undefined });
   }
 
   @Get('orders/counts')

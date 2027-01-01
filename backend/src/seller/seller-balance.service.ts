@@ -8,6 +8,7 @@ import { RequestUser } from '../auth/auth';
 import { badRequest, conflict, notFound } from '../common/errors';
 import { fromMinor, toMinor } from '../common/money';
 import { realOrder } from '../common/live-orders';
+import { DEFAULT_PERIOD_CLOSE } from '../admin/period-close-settings';
 import { ROLLING_RESERVE_LIMITS } from './rolling-reserve-settings';
 
 export type AdjustmentKind = 'CREDIT' | 'DEBIT' | 'DEBT_PAYMENT';
@@ -513,7 +514,10 @@ export class SellerBalanceService {
    */
   async statement(sellerId: string, q: { from?: string; to?: string; currency?: string }, forStore = false) {
     const currency = (q.currency || (await this.settings.currency())).toUpperCase();
-    const today = new Date().toISOString().slice(0, 10);
+    // Days are cut in the accounting time zone, like the month close and the commission invoices: in UTC, the
+    // movements of an American evening were left out of «today» and of the last day of the month.
+    const timeZone = (await this.settings.get('finance.period_close'))?.timeZone ?? DEFAULT_PERIOD_CLOSE.timeZone;
+    const today = new Date().toLocaleDateString('en-CA', { timeZone });
     const to = q.to && DAY.test(q.to) ? q.to : today;
     const from = q.from && DAY.test(q.from) ? q.from : `${to.slice(0, 7)}-01`;
     if (from > to) throw badRequest('STATEMENT_RANGE_INVALID', 'La fecha inicial debe ser anterior a la final.');
@@ -524,8 +528,8 @@ export class SellerBalanceService {
               coalesce(sum(t.reserve_delta),0)::numeric(18,2)::text as reserve, coalesce(sum(t.receivable_delta),0)::numeric(18,2)::text as receivable,
               coalesce(sum(${BAL}),0)::numeric(18,2)::text as balance
          from public.seller_balance_transactions t join public.ledger_batches lb on lb.id = t.ledger_batch_id
-        where t.seller_id = $1 and t.currency_code = $2 and t.occurred_at < $3::date and ${LIVE}`,
-      [sellerId, currency, from],
+        where t.seller_id = $1 and t.currency_code = $2 and t.occurred_at < ($3::date::timestamp at time zone $4) and ${LIVE}`,
+      [sellerId, currency, from, timeZone],
     );
     const rows = await this.db.many(
       `select t.occurred_at as at, lb.public_number::text as entry, lb.batch_type as type, lb.description,
@@ -544,10 +548,10 @@ export class SellerBalanceService {
          left join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id and lb.batch_type = 'SALE'
          left join lateral (select p.public_number from public.payouts p
                              where p.seller_id = t.seller_id and lb.id in (p.reserve_ledger_batch_id, p.settlement_ledger_batch_id, p.release_ledger_batch_id, p.reversal_ledger_batch_id) limit 1) po on true
-        where t.seller_id = $1 and t.currency_code = $2 and t.occurred_at >= $3::date and t.occurred_at < $4::date + 1 and ${LIVE}
+        where t.seller_id = $1 and t.currency_code = $2 and t.occurred_at >= ($3::date::timestamp at time zone $6) and t.occurred_at < (($4::date + 1)::timestamp at time zone $6) and ${LIVE}
         order by t.occurred_at, lb.public_number
         limit ${STATEMENT_MAX_ROWS + 1}`,
-      [sellerId, currency, from, to, opening!.balance],
+      [sellerId, currency, from, to, opening!.balance, timeZone],
     );
     const truncated = rows.length > STATEMENT_MAX_ROWS;
     if (truncated) rows.length = STATEMENT_MAX_ROWS;

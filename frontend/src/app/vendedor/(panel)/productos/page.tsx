@@ -1,19 +1,21 @@
 'use client';
 import Link from 'next/link';
-import { Suspense, useState } from 'react';
+import { Suspense, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import * as Dropdown from '@radix-ui/react-dropdown-menu';
 import { Archive, Box, Check, Clock, Eye, FileText, MoreHorizontal, Pause, Pencil, Play, Plus, Search, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
-import { fmtDate, money } from '@/lib/utils';
+import { cn, fmtDate, money } from '@/lib/utils';
+import { useSellerStatsRows } from '@/lib/config';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
-import { Empty, Pagination, Segmented, Skeleton } from '@/components/ui/misc';
+import { Empty, Segmented, Skeleton } from '@/components/ui/misc';
+import { PagedArea, usePagedQuery } from '@/components/ui/paged-list';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { ProductImage } from '@/components/shop/product-card';
 import { t } from '@/lib/i18n';
@@ -23,8 +25,8 @@ function Products() {
   const qc = useQueryClient();
   const [status, setStatus] = useState('');
   const [search, setSearch] = useState(sp.get('search') ?? '');
-  const [page, setPage] = useState(1);
-  const q = useQuery({ queryKey: ['seller-products', status, search, page], queryFn: () => get(`/seller/products?status=${status}&search=${encodeURIComponent(search)}&page=${page}`) });
+  const pageSize = useSellerStatsRows().sellerListRows;
+  const { q, pager } = usePagedQuery(['seller-products', status, search, pageSize], (page) => get(`/seller/products?status=${status}&search=${encodeURIComponent(search)}&pageSize=${pageSize}&page=${page}`), { pageSize });
   const act = async (id: string, action: string) => {
     try {
       await post(`/seller/products/${id}/status`, { action });
@@ -34,7 +36,12 @@ function Products() {
       toast.error(errorMessage(e));
     }
   };
-  const c = q.data?.counts;
+  // The figures are of the whole store: they stay while another tab or search loads.
+  const counts = useRef<any>(undefined);
+  if (q.data?.counts) counts.current = q.data.counts;
+  const c = counts.current;
+  const filtered = !!status || !!search.trim();
+  const clear = () => { setStatus(''); setSearch(''); };
   const item = 'flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none hover:bg-brand-50 [&_svg]:size-4';
   return (
     <>
@@ -46,15 +53,17 @@ function Products() {
         <StatCard label={t('Borradores')} value={c?.draft ?? '—'} icon={<FileText />} tone="amber" />
       </div>
       <Card className="mt-5">
-        <Segmented className="px-3" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[
-          { value: '', label: t('Todos'), count: c?.total }, { value: 'ACTIVE', label: t('Publicados') }, { value: 'PENDING_REVIEW', label: t('En revisión') },
-          { value: 'DRAFT', label: t('Borradores') }, { value: 'REJECTED', label: t('Rechazados') }, { value: 'PAUSED', label: t('Pausados') },
+        <Segmented className="px-3" value={status} onChange={setStatus} options={[
+          { value: '', label: t('Todos'), count: c?.total }, { value: 'ACTIVE', label: t('Publicados'), count: c?.active }, { value: 'PENDING_REVIEW', label: t('En revisión'), count: c?.pending },
+          { value: 'DRAFT', label: t('Borradores'), count: c?.draft }, { value: 'REJECTED', label: t('Rechazados'), count: c?.rejected }, { value: 'PAUSED', label: t('Pausados'), count: c?.paused },
         ]} />
-        <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar por nombre o SKU...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" /></div>
-        {q.isLoading ? <div className="space-y-2 p-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.items.length ? (
-          <Empty icon={<Box />} title={t('No hay productos')} description={t('Crea tu primer producto para empezar a vender.')} action={<div className="flex flex-wrap justify-center gap-2"><Button asChild><Link href="/vendedor/productos/nuevo">{t('Crear producto')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/productos/importar"><Upload /> {t('Importar desde Excel')}</Link></Button></div>} />
+        <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar por nombre o SKU...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" /></div>
+        {q.isLoading ? <div className="space-y-2 p-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16" />)}</div> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.items.length ? (filtered ? (
+          <Empty icon={<Search />} title={t('No hay productos con estos filtros')} action={<Button size="sm" variant="outline" onClick={clear}>{t('Limpiar filtros')}</Button>} />
         ) : (
-          <div className="overflow-x-auto">
+          <Empty icon={<Box />} title={t('No hay productos')} description={t('Crea tu primer producto para empezar a vender.')} action={<div className="flex flex-wrap justify-center gap-2"><Button asChild><Link href="/vendedor/productos/nuevo">{t('Crear producto')}</Link></Button><Button variant="secondary" asChild><Link href="/vendedor/productos/importar"><Upload /> {t('Importar desde Excel')}</Link></Button></div>} />
+        )) : (
+          <PagedArea always pager={pager} label="productos" className={cn('overflow-x-auto transition-opacity', q.isPlaceholderData && 'opacity-60')}>
             <table className="w-full min-w-[820px] text-sm">
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Producto')}</th><th>{t('Categoría')}</th><th>{t('Precio')}</th><th>{t('Stock')}</th><th>{t('Variantes')}</th><th>{t('Estado')}</th><th>{t('Actualizado')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">
@@ -91,8 +100,7 @@ function Products() {
                 ))}
               </tbody>
             </table>
-            <Pagination page={page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} label={t('productos')} />
-          </div>
+          </PagedArea>
         )}
       </Card>
     </>

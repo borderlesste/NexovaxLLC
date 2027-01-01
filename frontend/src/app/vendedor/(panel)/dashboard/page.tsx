@@ -15,7 +15,8 @@ import { SellerSetupGuide } from '@/components/seller/setup-guide';
 import { WithdrawalCard } from '@/components/seller/withdrawal-card';
 import { t } from '@/lib/i18n';
 
-const MIX: Record<string, string> = { DELIVERED: 'Entregados', FULFILLED: 'Preparando', PARTIALLY_FULFILLED: 'Preparando', UNFULFILLED: 'Pendientes', SHIPPED: 'Enviados', PARTIALLY_SHIPPED: 'Enviados', PARTIALLY_DELIVERED: 'Enviados' };
+/** Status each order shows in Pedidos; the last ones are of an API that still sends the fulfilment state. */
+const MIX: Record<string, string> = { PENDING_PAYMENT: 'Pendientes de pago', PAID: 'Por preparar', PREPARING: 'Preparando', CANCEL_REQUESTED: 'Cancelación solicitada', CANCELLING: 'Cancelados', CANCELLED: 'Cancelados', DELIVERED: 'Entregados', FULFILLED: 'Preparando', PARTIALLY_FULFILLED: 'Preparando', UNFULFILLED: 'Pendientes', SHIPPED: 'Enviados', PARTIALLY_SHIPPED: 'Enviados', PARTIALLY_DELIVERED: 'Enviados' };
 
 export default function SellerDashboard() {
   const { me } = useAuth();

@@ -10,6 +10,7 @@ import { mediaUrl } from '../catalog/catalog.sql';
 import { CARRIERS, sellerFreeShippingLabelError, ShippingService } from '../shipping/shipping.service';
 import { SELLER_FREE_SHIPPING } from '../shipping/free-shipping';
 import { DEFAULT_STORE_PICKUP, STORE_PICKUP, WAITING_PICKUP_SQL } from '../shipping/store-pickup';
+import { ORDER_STATUS_SQL } from '../common/order-status';
 import { orderRef, parseOrderRef, paymentRef, returnRef, ticketRef } from '../common/refs';
 import { fromMinor, toMinor } from '../common/money';
 import { decrypt } from '../common/crypto';
@@ -137,7 +138,8 @@ export class OrdersService {
     }
     if (q.from) where.push(`o.placed_at >= ${add(q.from)}`);
     if (q.to) where.push(`o.placed_at < ${add(q.to)}`);
-    const fallback = scope.kind === 'admin' && this.settings ? (await this.settings.get('catalog.listing')).sellerStats.adminListRows : 20;
+    const rowsSet = scope.kind !== 'customer' && this.settings ? (await this.settings.get('catalog.listing')).sellerStats : null;
+    const fallback = (scope.kind === 'admin' ? rowsSet?.adminListRows : rowsSet?.sellerListRows) ?? 20;
     const pageSize = clampPageSize(q.pageSize, fallback, 100);
     const showCommission = await this.seesCommission(scope);
     // One row per seller order (customer view groups them back by order).
@@ -1216,23 +1218,6 @@ export class OrdersService {
   }
 }
 
-/** Cancellation still to be settled of a seller order (REQUESTED or APPROVED), if any. */
-const OPEN_CANCELLATION = `(select x.status from public.nx_order_cancellations x where x.seller_order_id = so.id and x.status in ('REQUESTED','APPROVED') limit 1)`;
-
-/**
- * The one status people see of a seller order (aliases `so` and `o`). The label of each row, the tabs and their
- * counters all come from here, so an order is in one tab only, the one its label says: an unpaid order is not
- * «Pagado» nor «Por preparar», and a cancelled one is not «Pendiente de pago».
- */
-export const ORDER_STATUS_SQL = `case
-    when so.lifecycle_status = 'CANCELLED' then 'CANCELLED'
-    when ${OPEN_CANCELLATION} = 'REQUESTED' then 'CANCEL_REQUESTED'
-    when ${OPEN_CANCELLATION} = 'APPROVED' then 'CANCELLING'
-    when o.payment_status = 'PENDING' then 'PENDING_PAYMENT'
-    when so.fulfillment_status = 'UNFULFILLED' then 'PAID'
-    when so.fulfillment_status in ('PARTIALLY_FULFILLED','FULFILLED') then 'PREPARING'
-    when so.fulfillment_status in ('PARTIALLY_SHIPPED','SHIPPED','PARTIALLY_DELIVERED') then 'SHIPPED'
-    else so.fulfillment_status end`;
 /** Tabs with a status of their own; any other value is looked up in the life cycle of the order. */
 const ORDER_STATUSES = ['PENDING_PAYMENT', 'PAID', 'PREPARING', 'SHIPPED', 'DELIVERED', 'CANCEL_REQUESTED', 'CANCELLING', 'CANCELLED'];
 

@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { DbService } from '../db/db.service';
 import { badRequest, conflict, notFound } from '../common/errors';
+import { itemRefunded, soldOrder } from '../common/sales-sql';
 import { RequestUser } from '../auth/auth';
 import { MailService } from '../mail/mail.service';
 import { CouponsService } from './coupons.service';
@@ -156,15 +157,15 @@ export class OffersService {
     const rows = await this.db.many(
       `select c.id, c.audience, c.recipients, c.created_at, c.message, p.title, p.slug, pc.code::text as code,
               (select count(distinct o.customer_id)::int from public.order_promotion_snapshots ops join public.orders o on o.id = ops.order_id
-                where ops.promotion_code_id = c.promotion_code_id and o.paid_at >= c.created_at and o.lifecycle_status <> 'CANCELLED'
+                where ops.promotion_code_id = c.promotion_code_id and o.paid_at >= c.created_at and ${soldOrder('o')}
                   and o.customer_id in (select r.user_id from public.nx_offer_recipients r where r.campaign_id = c.id)) as buyers,
-              (select coalesce(sum(f.product_net_amount),0)::text from public.order_promotion_snapshots ops join public.orders o on o.id = ops.order_id
+              (select coalesce(sum(f.product_net_amount - ${itemRefunded('oi.id')}),0)::text from public.order_promotion_snapshots ops join public.orders o on o.id = ops.order_id
                  join public.order_items oi on oi.order_id = o.id and oi.product_id = c.product_id
                  join public.order_item_financial_snapshots f on f.order_item_id = oi.id
-                where ops.promotion_code_id = c.promotion_code_id and o.paid_at >= c.created_at and o.lifecycle_status <> 'CANCELLED'
+                where ops.promotion_code_id = c.promotion_code_id and o.paid_at >= c.created_at and ${soldOrder('o')}
                   and o.customer_id in (select r.user_id from public.nx_offer_recipients r where r.campaign_id = c.id)) as sales
          from public.nx_offer_campaigns c join public.products p on p.id = c.product_id join public.promotion_codes pc on pc.id = c.promotion_code_id
-        where c.seller_id = $1 order by c.created_at desc limit 50`,
+        where c.seller_id = $1 order by c.created_at desc, c.id limit 200`,
       [sellerId],
     );
     return rows.map((r: any) => ({ id: r.id, product: r.title, slug: r.slug, code: r.code, audience: r.audience, recipients: r.recipients, buyers: r.buyers, sales: r.sales, message: r.message, createdAt: r.created_at }));

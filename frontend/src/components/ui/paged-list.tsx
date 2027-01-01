@@ -9,6 +9,8 @@ export type Pager = { page: number; pages: number; pageSize: number; total: numb
 /** Page state of a list already in memory. It goes back to page 1 when resetKey changes (period, filters). */
 export function usePager<T>(items: readonly T[], pageSize: number, resetKey = '') {
   const [state, setState] = useState({ page: 1, resetKey });
+  // Forget the old page, or going back to the first tab or search would land in the middle of the list.
+  if (state.resetKey !== resetKey) setState({ page: 1, resetKey });
   const view = pageOf(items, state.resetKey === resetKey ? state.page : 1, pageSize);
   return { ...view, resetKey, setPage: (page: number) => setState({ page, resetKey }) };
 }
@@ -23,6 +25,7 @@ type PageResult = { total: number; page?: number; pageSize?: number };
 export function usePagedQuery<D extends PageResult = any>(key: readonly unknown[], fetchPage: (page: number) => Promise<D>, { pageSize = 20, refetchInterval }: { pageSize?: number; refetchInterval?: number } = {}) {
   const resetKey = JSON.stringify(key);
   const [at, setAt] = useState({ page: 1, resetKey });
+  if (at.resetKey !== resetKey) setAt({ page: 1, resetKey });
   const page = at.resetKey === resetKey ? at.page : 1;
   const q = useQuery<D>({
     queryKey: [...key, page],

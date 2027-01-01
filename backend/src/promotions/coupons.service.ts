@@ -5,6 +5,7 @@ import { SettingsService } from '../settings/settings.service';
 import { AppError, badRequest, conflict, notFound } from '../common/errors';
 import { HttpStatus } from '@nestjs/common';
 import { RequestUser } from '../auth/auth';
+import { soldOrder } from '../common/sales-sql';
 import { allocate, applyRate, fromMinor, Minor, toMinor } from '../common/money';
 
 export interface CouponInput {
@@ -68,13 +69,14 @@ export class CouponsService {
               g.id as group_id, v.id as version_id, v.conditions, d.benefit_type, d.percentage_rate::text as rate, d.fixed_amount::text as fixed_amount,
               d.maximum_discount_amount::text as max_discount,
               (select count(*)::int from public.promotion_code_reservations r where r.promotion_code_id = pc.id and r.status = 'CONSUMED') as uses,
-              (select coalesce(sum(ops.discount_amount),0)::text from public.order_promotion_snapshots ops where ops.promotion_code_id = pc.id) as discounted
+              (select coalesce(sum(ops.discount_amount),0)::text from public.order_promotion_snapshots ops join public.orders o on o.id = ops.order_id
+                where ops.promotion_code_id = pc.id and ${soldOrder('o')}) as discounted
          from public.promotion_codes pc
          join public.business_rule_groups g on g.id = pc.rule_group_id and g.rule_type_code = 'PROMOTION' and g.scope_type_code = 'SELLER' and g.scope_seller_id = $1
          left join lateral (select * from public.business_rule_versions x where x.rule_group_id = g.id and x.status = 'ACTIVE' order by x.version_number desc limit 1) v on true
          left join public.promotion_rule_definitions d on d.rule_version_id = v.id
         where pc.status <> 'REVOKED'
-        order by pc.created_at desc`,
+        order by pc.created_at desc, pc.id`,
       [sellerId],
     );
     return rows.map((r: any) => this.view(r));

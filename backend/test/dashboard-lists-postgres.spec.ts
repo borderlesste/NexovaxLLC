@@ -65,7 +65,7 @@ withPostgres('seller dashboard activity in PostgreSQL', () => {
     expect(new Set(all.map((a) => a.id)).size).toBe(11);
     expect(all.some((a) => a.detail === 'ajeno')).toBe(false);
     expect(all.map((a) => +new Date(a.at))).toEqual(all.map((a) => +new Date(a.at)).sort((a, b) => b - a));
-    expect(all[0]).toMatchObject({ kind: 'ORDER', number: '1', amount: '106.33', currency: 'USD', title: 'Nuevo pedido #RD-1', detail: 'Compra por 106.33' });
+    expect(all[0]).toMatchObject({ kind: 'ORDER', number: '1', amount: '106.33', currency: 'USD', title: 'Nuevo pedido #NX-1', detail: 'Compra por 106.33' });
     expect(all[10]).toMatchObject({ kind: 'ORDER', amount: '0.00' });
     expect(all.filter((a) => a.detail === 'rechazado').map((a) => a.status).sort()).toEqual(['PENDING_REVIEW', 'REJECTED']);
   });

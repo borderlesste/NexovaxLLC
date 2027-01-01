@@ -87,7 +87,7 @@ export default function SellerStatsPage() {
       {tips.total > 0 && (
         <Card className="mt-5" data-stats-tips>
           <CardHeader icon={<Lightbulb />} title={t('Sugerencias')} subtitle={t('Acciones recomendadas según el comportamiento de tus visitantes')} />
-          <PagedArea pager={tips} label="sugerencias">
+          <PagedArea always pager={tips} label="sugerencias">
             <ul className="divide-y divide-line">
               {tips.rows.map(({ p, sg }) => (
                 <li key={p.id + sg.code} className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm" data-tip={sg.code}>
@@ -112,7 +112,7 @@ export default function SellerStatsPage() {
         <CardHeader title={t('Por producto')} subtitle={sortText(sort)} />
         {all.length > 0 && <div className="border-b border-line p-4"><Input type="search" icon={<Search />} aria-label={t('Buscar en mis productos')} placeholder={t('Buscar en mis productos')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" data-stats-search /></div>}
         {products.total ? (
-          <PagedArea pager={products} label="productos"><div className="overflow-x-auto">
+          <PagedArea always pager={products} label="productos"><div className="overflow-x-auto">
             <table className="w-full min-w-[920px] text-sm [&_:is(th,td):not(:first-child)]:whitespace-nowrap [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!" data-stats-products>
               <thead className="bg-surface text-left text-xs text-muted">
                 <tr>{COLUMNS.map(([k, label]) => <SortHead key={k} column={k} label={label} sort={sort} onSort={setSort} />)}</tr>

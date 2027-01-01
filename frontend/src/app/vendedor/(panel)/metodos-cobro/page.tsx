@@ -15,7 +15,9 @@ import { Field, Input, Select } from '@/components/ui/input';
 import { Checkbox, Empty, PageLoader } from '@/components/ui/misc';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { CountrySelect } from '@/components/shop/geo-fields';
-import { usePublicConfig } from '@/lib/config';
+import { usePublicConfig, useSellerStatsRows } from '@/lib/config';
+import { PagedList } from '@/components/ui/paged-list';
+import { OPEN_PAYOUT, payoutDestination } from '@/lib/seller-withdrawal';
 import { HAITI_WALLETS, useHaitiWallets } from '@/lib/moncash';
 import { countryName, getLocale, t } from '@/lib/i18n';
 
@@ -51,6 +53,8 @@ export default function PayoutMethodsPage() {
   const cfg = usePublicConfig();
   const store = useQuery({ queryKey: ['seller-store'], queryFn: () => get('/seller/store') });
   const [f, setF] = useState(EMPTY);
+  const rows = useSellerStatsRows();
+  const sent = (payouts.data ?? []).filter((p: any) => p.status === 'PAID').sort((a: any, b: any) => String(b.paidAt).localeCompare(String(a.paidAt)));
   const country = f.countryCode || store.data?.countryCode || '';
   const currency = f.currency || cfg?.currency || 'USD';
   // MonCash and NatCash: only while they are open in Admin. Paid to a Haitian phone, always from the marketplace balance.
@@ -134,15 +138,15 @@ export default function PayoutMethodsPage() {
           <Card>
             <CardHeader title={t('Métodos guardados')} subtitle={t('Administra tus métodos de cobro y elige el principal.')} />
             {accounts.data?.length ? (
-              <div className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 2xl:grid-cols-3">
-                {accounts.data.map((a: any) => (
+              <PagedList always items={accounts.data as any[]} pageSize={rows.sellerListRows} label="métodos de cobro" className="grid grid-cols-1 gap-3 p-5 md:grid-cols-2 2xl:grid-cols-3">
+                {(page) => page.map((a: any) => (
                   <div key={a.id} className={cn('rounded-xl border p-4', a.metadata?.is_primary ? 'border-brand-400 ring-1 ring-brand-200' : 'border-line')}>
                     <div className="flex items-start justify-between">
                       <p className="flex items-center gap-2 font-bold">{a.methodCode === 'BANK_ACCOUNT' ? <Landmark className="size-5 text-brand-600" /> : <Wallet className="size-5 text-brand-600" />} {a.label}</p>
                       <Dropdown.Root>
                         <Dropdown.Trigger className="rounded p-1 hover:bg-surface" aria-label={t('Acciones')}><MoreHorizontal className="size-4" /></Dropdown.Trigger>
                         <Dropdown.Portal><Dropdown.Content align="end" className="z-50 w-48 rounded-xl border border-line bg-white p-1 shadow-xl">
-                          <Dropdown.Item className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none hover:bg-brand-50" onSelect={() => action(a.id, 'PRIMARY')}><Star className="size-4" /> {t('Establecer como principal')}</Dropdown.Item>
+                          {!a.metadata?.is_primary && <Dropdown.Item className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm outline-none hover:bg-brand-50" onSelect={() => action(a.id, 'PRIMARY')}><Star className="size-4" /> {t('Establecer como principal')}</Dropdown.Item>}
                           <Dropdown.Item className="flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm text-red-600 outline-none hover:bg-red-50" onSelect={() => confirm(t('¿Eliminar este método?')) && action(a.id, 'DISABLE')}><Trash2 className="size-4" /> {t('Eliminar')}</Dropdown.Item>
                         </Dropdown.Content></Dropdown.Portal>
                       </Dropdown.Root>
@@ -166,7 +170,7 @@ export default function PayoutMethodsPage() {
                     </dl>
                   </div>
                 ))}
-              </div>
+              </PagedList>
             ) : queryFailed(accounts) ? <QueryError q={accounts} /> : accounts.isLoading ? <PageLoader /> : <Empty icon={<Landmark />} title={t('Aún no tienes métodos de cobro')} />}
           </Card>
         </div>
@@ -181,12 +185,12 @@ export default function PayoutMethodsPage() {
           </Card>
           <Card>
             <CardHeader title={t('Últimos cobros enviados')} />
-            {payouts.data?.filter((p: any) => p.status === 'PAID').length ? (
-              <ul className="divide-y divide-line text-sm">
-                {payouts.data.filter((p: any) => p.status === 'PAID').slice(0, 6).map((p: any) => (
-                  <li key={p.id} className="flex items-center justify-between px-5 py-3"><span><span className="text-muted">{fmtDate(p.paidAt)}</span> · {p.accountLabel} (**** {p.accountLast4})</span><b className="text-emerald-700">+ {money(p.amount, p.currency)}</b></li>
+            {sent.length ? (
+              <PagedList always items={sent} pageSize={rows.listRows} label="cobros">{(page) => <ul className="divide-y divide-line text-sm">
+                {page.map((p: any) => (
+                  <li key={p.id} className="flex items-center justify-between px-5 py-3"><span><span className="text-muted">{fmtDate(p.paidAt)}</span> · {payoutDestination(p.accountLabel, p.accountLast4)}</span><b className="text-emerald-700">+ {money(p.amount, p.currency)}</b></li>
                 ))}
-              </ul>
+              </ul>}</PagedList>
             ) : queryFailed(payouts) ? <QueryError q={payouts} /> : payouts.isLoading ? <PageLoader /> : <Empty title={t('Aún no hay cobros enviados')} />}
           </Card>
           <Card className="p-5 text-sm">
@@ -194,7 +198,7 @@ export default function PayoutMethodsPage() {
             <p className="mt-2"><b>{t('Cómo se envían:')}</b> <span className="text-muted">{policy?.approvalMode && policy.approvalMode !== 'MANUAL' ? t('los retiros se aprueban automáticamente y finanzas envía el dinero a tu método; verás la referencia en Últimos cobros enviados.') : t('finanzas revisa y aprueba cada retiro, envía el dinero a tu método y registra la referencia, que verás en Últimos cobros enviados.')}</span></p>
             {policy?.minimum && Number(policy.minimum) > 0 && <p className="mt-2"><b>{t('Retiro mínimo:')}</b> <span className="text-muted">{money(policy.minimum)}</span></p>}
             <p className="mt-2"><b>{t('Entidades compatibles:')}</b> <span className="text-muted">{t('cuentas bancarias nacionales e internacionales (IBAN/SWIFT), PayPal, Wise, Payoneer, Zelle (EE. UU.) y Skrill.')}</span></p>
-            {payouts.data?.some((p: any) => p.status !== 'PAID') && <p className="mt-3"><StatusBadge status="APPROVAL_REQUIRED" label={t('Tienes retiros en proceso')} /></p>}
+            {payouts.data?.some((p: any) => OPEN_PAYOUT.includes(p.status)) && <p className="mt-3"><StatusBadge status="APPROVAL_REQUIRED" label={t('Tienes retiros en proceso')} /></p>}
           </Card>
         </div>
       </div>

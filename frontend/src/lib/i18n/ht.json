@@ -6492,5 +6492,19 @@
   "Aquí aparecerán las solicitudes de devolución de los clientes.": "Demann retou kliyan yo ap parèt isit la.",
   "Equipo de finanzas": "Ekip finans",
   "Equipo de moderación": "Ekip moderasyon",
-  "Equipo de soporte": "Ekip sipò"
+  "Equipo de soporte": "Ekip sipò",
+  "Cuántas filas muestra cada lista del panel del vendedor antes de pasar de página. «Filas en las listas del vendedor» vale para Productos, Pedidos, Devoluciones, Cupones, Equipo, Facturas y los movimientos y retiros de Finanzas.": "Konbyen liy chak lis nan panèl vandè a montre anvan li pase nan yon lòt paj. «Liy nan lis vandè a» sèvi pou Pwodwi, Kòmand, Retou, Koupon, Ekip, Fakti ak mouvman ak retrè nan Finans.",
+  "Elige al menos un producto o marca «Todos mis productos».": "Chwazi omwen yon pwodwi oswa make «Tout pwodwi mwen yo».",
+  "Se muestran {n} de {m}: usa el buscador para encontrar los demás.": "Nou montre {n} sou {m}: sèvi ak rechèch la pou jwenn lòt yo.",
+  "cupones": "koupon",
+  "cupón": "koupon",
+  "invitaciones": "envitasyon",
+  "invitación": "envitasyon",
+  "variante": "varyant",
+  "movimiento": "mouvman",
+  "novedad": "nouvote",
+  "sugerencia": "sijesyon",
+  "búsqueda": "rechèch",
+  "venta": "vant",
+  "Filas en las listas del vendedor": "Liy nan lis vandè a"
 }

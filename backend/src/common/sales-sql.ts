@@ -38,6 +38,11 @@ export function sellerOrderRefunds(so = 'so') {
   return `left join lateral (select ${REFUND_SUMS} from public.refunds f where f.seller_order_id = ${so}.id and f.status = 'COMPLETED') rf on true`;
 }
 
+/** Products money given back of one order item (completed refunds). */
+export function itemRefunded(item = 'oi.id') {
+  return `coalesce((select sum(ri.product_refund_amount) from public.refund_items ri join public.refunds f on f.id = ri.refund_id where ri.order_item_id = ${item} and f.status = 'COMPLETED'),0)`;
+}
+
 /** Completed refunds of one order, as `rf`. */
 export function orderRefunds(o = 'o') {
   return `left join lateral (select ${REFUND_SUMS} from public.refunds f where f.order_id = ${o}.id and f.status = 'COMPLETED') rf on true`;
