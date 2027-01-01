@@ -10,6 +10,7 @@ import { mediaUrl } from '../catalog/catalog.sql';
 import { MailService } from '../mail/mail.service';
 import { config } from '../config';
 import { assertPasswordAcceptable } from '../common/password';
+import { confirmationTokenUser, createConfirmationToken, isConfirmationTokenValid } from './email-confirmation';
 import { e164, normalizeAddress, normalizeCountry, REAL_COUNTRY, resolveCityId } from '../common/geo';
 
 export interface AddressInput {
@@ -75,11 +76,9 @@ export class AccountService {
   }
 
   private async sendVerification(userId: string, email: string, next?: string) {
-    const tokenHash = await this.supa.emailVerificationTokenHash(email);
-    if (!tokenHash) return;
+    const validHours = (await this.settings.get('security.controls')).emailConfirmationHours;
     const confirmation = new URL(`${webUrl()}/auth/confirmar`);
-    confirmation.searchParams.set('token_hash', tokenHash);
-    confirmation.searchParams.set('type', 'email');
+    confirmation.searchParams.set('token', createConfirmationToken(userId, email, validHours));
     if (next?.startsWith('/') && !next.startsWith('//') && !/[\\\u0000-\u001f]/.test(next)) {
       const destination = new URL(next, confirmation.origin);
       if (destination.origin === confirmation.origin && !destination.pathname.startsWith('//') && !/^\/auth(?:\/|$)/.test(destination.pathname)) {
@@ -87,6 +86,27 @@ export class AccountService {
       }
     }
     await this.mail.emailVerification(userId, email, confirmation.href);
+  }
+
+  /**
+   * Opens the link of the confirmation e-mail. The address is confirmed first and only then is a one-time
+   * sign-in token made: in that order Supabase keeps the password chosen at sign-up (see email-confirmation.ts).
+   * A link that already did its job confirms nothing new and never signs anyone in again.
+   */
+  async confirmEmail(token: string) {
+    const invalid = () => badRequest('CONFIRMATION_LINK_INVALID', 'El enlace expiró o no es válido. Inicia sesión para solicitar uno nuevo.');
+    const userId = confirmationTokenUser(token);
+    const u = userId
+      ? await this.db.one<{ email: string; status: string; email_verified_at: Date | null }>(
+          `select email::text as email, status, email_verified_at from public.users where id = $1`, [userId])
+      : null;
+    if (!userId || !u || !isConfirmationTokenValid(token, u.email)) throw invalid();
+    if (RESTRICTED_STATUSES.includes(u.status))
+      throw new AppError('ACCOUNT_RESTRICTED', 'Tu cuenta está suspendida. Contacta a soporte.', HttpStatus.FORBIDDEN);
+    if (u.email_verified_at) return { confirmed: true, signInToken: null };
+    await this.supa.confirmEmail(userId);
+    invalidateUserCache(userId);
+    return { confirmed: true, signInToken: await this.supa.signInTokenHash(u.email) };
   }
 
   /** Password sign-in on behalf of the browser (see AccountController.login). */

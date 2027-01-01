@@ -6532,5 +6532,10 @@
   "Cuántas filas muestra cada lista de Mi cuenta antes de pasar de página. «Filas en las listas de la cuenta» vale para todas menos «Mis enlaces»; Favoritos muestra siempre filas completas, de 12 en 12 productos.": "Konbyen liy chak lis nan Kont mwen montre anvan ou chanje paj. «Liy nan lis kont lan» valab pou tout lis eksepte «Lyen mwen yo»; Favori yo toujou montre ranje konplè, pa gwoup 12 pwodui.",
   "Filas en las listas de la cuenta": "Liy nan lis kont lan",
   "visita": "vizit",
-  "comprador interesado": "achtè ki enterese"
+  "comprador interesado": "achtè ki enterese",
+  "Horas de validez del enlace para confirmar el correo": "Konbyen èdtan lyen pou konfime imèl la valab",
+  "Tiempo que tiene una cuenta nueva para abrir el enlace que confirma su correo. Después puede pedir otro al iniciar sesión.": "Tan yon nouvo kont genyen pou l louvri lyen ki konfime imèl li. Apre sa, li ka mande yon lòt lè l ap konekte.",
+  "Tu correo está confirmado": "Imèl ou konfime",
+  "Ya puedes iniciar sesión con tu correo y tu contraseña.": "Kounye a ou ka konekte ak imèl ou ak modpas ou.",
+  "El servicio no responde en este momento. Tu enlace sigue siendo válido: inténtalo de nuevo en unos segundos.": "Sèvis la pa reponn kounye a. Lyen ou an toujou valab: eseye ankò nan kèk segonn."
 }

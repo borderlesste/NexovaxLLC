@@ -236,6 +236,7 @@ export const EXTRA: Record<string, [en: string, fr: string, ht: string]> = {
   'El enlace apunta a una dirección no permitida.': ['The link points to an address that isn’t allowed.', 'Le lien pointe vers une adresse non autorisée.', 'Lyen an mennen sou yon adrès ki pa otorize.'],
   'El enlace debe empezar por https://.': ['The link must start with https://.', 'Le lien doit commencer par https://.', 'Lyen an dwe kòmanse ak https://.'],
   'El enlace no puede llevar usuario ni contraseña.': ['The link can’t include a username or password.', 'Le lien ne peut pas contenir d’identifiant ni de mot de passe.', 'Lyen an pa ka gen non itilizatè ni modpas.'],
+  'El enlace expiró o no es válido. Inicia sesión para solicitar uno nuevo.': ['The link has expired or is not valid. Sign in to request a new one.', 'Le lien a expiré ou n’est pas valide. Connectez-vous pour en demander un nouveau.', 'Lyen an ekspire oswa li pa valab. Konekte pou mande yon lòt.'],
   'El enlace redirige demasiadas veces.': ['The link redirects too many times.', 'Le lien redirige trop de fois.', 'Lyen an voye sou lòt paj twòp fwa.'],
   'El enlace usa un puerto no permitido.': ['The link uses a port that isn’t allowed.', 'Le lien utilise un port non autorisé.', 'Lyen an sèvi ak yon pò ki pa otorize.'],
   'El feed de Google Merchant Center está desactivado.': ['The Google Merchant Center feed is turned off.', 'Le flux Google Merchant Center est désactivé.', 'Fid Google Merchant Center la dezaktive.'],

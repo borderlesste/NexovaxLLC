@@ -13,6 +13,8 @@ export interface SecurityControls {
   bankTransferMaxOpenOrders: number;
   /** Password-recovery e-mails per address per hour. */
   passwordRecoveryPerHour: number;
+  /** Hours the link that confirms a new account's address stays valid. */
+  emailConfirmationHours: number;
   /** Days «Identidad verificada» documents are kept after the decision, then deleted. */
   identityDocRetentionDays: number;
   /** Distinct non-existent coupon codes one buyer may try per hour before coupons are refused (code guessing). */
@@ -61,6 +63,7 @@ export const SECURITY_CONTROL_LIMITS: Record<keyof SecurityControls, [min: numbe
   bankTransferReserveHours: [1, 168, 24],
   bankTransferMaxOpenOrders: [1, 20, 3],
   passwordRecoveryPerHour: [1, 10, 3],
+  emailConfirmationHours: [1, 168, 24],
   identityDocRetentionDays: [7, 180, 30],
   couponFailedAttemptsPerHour: [3, 50, 10],
   offerProductCooldownDays: [1, 90, 7],

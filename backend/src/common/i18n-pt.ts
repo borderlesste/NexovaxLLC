@@ -887,6 +887,7 @@ export const PT: Record<string, string> = {
   "Video del producto: valor inválido.": "Vídeo do produto: valor inválido.",
   "El carrito no existe.": "O carrinho não existe.",
   "El carrito está en proceso de pago y no puede modificarse.": "O carrinho está em processo de pagamento e não pode ser alterado.",
+  "El enlace expiró o no es válido. Inicia sesión para solicitar uno nuevo.": "O link expirou ou não é válido. Entre para solicitar um novo.",
   "El carrito expiró.": "O carrinho expirou.",
   "La variante del producto no existe.": "A variante do produto não existe.",
   "Este producto no está disponible para la venta.": "Este produto não está disponível para venda.",

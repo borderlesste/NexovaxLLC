@@ -12,6 +12,7 @@ const SECURITY_FIELDS = [
   ['bankTransferReserveHours', 'Horas de reserva por transferencia', 'Cuánto tiempo queda apartado el inventario mientras se espera una transferencia bancaria. Al terminar, la compra se cierra sola: deja margen para que el dinero llegue.', 1, 168],
   ['bankTransferMaxOpenOrders', 'Transferencias abiertas por comprador', 'Máximo de pedidos por transferencia sin confirmar que puede tener una misma cuenta.', 1, 20],
   ['passwordRecoveryPerHour', 'Correos de recuperación por hora', 'Máximo de correos para restablecer la contraseña que recibe una cuenta en una hora.', 1, 10],
+  ['emailConfirmationHours', 'Horas de validez del enlace para confirmar el correo', 'Tiempo que tiene una cuenta nueva para abrir el enlace que confirma su correo. Después puede pedir otro al iniciar sesión.', 1, 168],
   ['identityDocRetentionDays', 'Días que se guardan los documentos de identidad', 'Tras aprobar o rechazar una solicitud de «Identidad verificada», sus archivos se borran pasado este plazo. El registro de la decisión se conserva.', 7, 180],
   ['couponFailedAttemptsPerHour', 'Cupones inexistentes por hora', 'Códigos de cupón que no existen que puede probar un comprador en una hora. Al superarlo, los cupones se rechazan durante una hora (evita adivinar códigos).', 3, 50],
   ['offerProductCooldownDays', 'Ofertas: días entre campañas del mismo producto', 'Cada tienda elige qué producto ofrece; esto solo fija cuántos días deben pasar para volver a enviar una oferta del mismo producto.', 1, 90],

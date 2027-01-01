@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import { useState } from 'react';
 import { Lock, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
@@ -48,6 +49,7 @@ export default function SecurityPage() {
           <h2 className="flex items-center gap-2 text-lg font-bold"><Lock className="size-5 text-brand-600" /> {t('Cambiar contraseña')}</h2>
           <Field label={t('Contraseña actual')} className="mt-4"><Input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" /></Field>
           <p className="mt-1 text-xs text-muted">{t('Si entraste con Google o Apple y aún no tienes contraseña, déjalo vacío.')}</p>
+          <Link href="/auth/recuperar-contrasena" className="mt-1 inline-block text-sm font-semibold text-brand-700 hover:underline">{t('¿Olvidaste tu contraseña?')}</Link>
           <Field label={t('Nueva contraseña')} className="mt-3"><Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" /></Field>
           <Field label={t('Confirmar contraseña')} className="mt-3"><Input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" /></Field>
           <p className="mt-2 text-xs text-muted">{t('Mínimo 8 caracteres, con letras y números.')}</p>

@@ -3870,5 +3870,10 @@
   "Cuántas filas muestra cada lista de Mi cuenta antes de pasar de página. «Filas en las listas de la cuenta» vale para todas menos «Mis enlaces»; Favoritos muestra siempre filas completas, de 12 en 12 productos.": "How many rows each list in My account shows before moving to another page. “Rows in the account lists” applies to all of them except “My links”; Favorites always shows full rows, in multiples of 12 products.",
   "Filas en las listas de la cuenta": "Rows in the account lists",
   "visita": "visit",
-  "comprador interesado": "interested buyer"
+  "comprador interesado": "interested buyer",
+  "Horas de validez del enlace para confirmar el correo": "Hours the e-mail confirmation link stays valid",
+  "Tiempo que tiene una cuenta nueva para abrir el enlace que confirma su correo. Después puede pedir otro al iniciar sesión.": "Time a new account has to open the link that confirms its e-mail. After that, a new one can be requested when signing in.",
+  "Tu correo está confirmado": "Your e-mail is confirmed",
+  "Ya puedes iniciar sesión con tu correo y tu contraseña.": "You can now sign in with your e-mail and password.",
+  "El servicio no responde en este momento. Tu enlace sigue siendo válido: inténtalo de nuevo en unos segundos.": "The service is not responding right now. Your link is still valid: try again in a few seconds."
 }

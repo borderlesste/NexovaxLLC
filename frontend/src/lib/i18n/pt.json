@@ -6531,5 +6531,10 @@
   "Cuántas filas muestra cada lista de Mi cuenta antes de pasar de página. «Filas en las listas de la cuenta» vale para todas menos «Mis enlaces»; Favoritos muestra siempre filas completas, de 12 en 12 productos.": "Quantas linhas cada lista de Minha conta mostra antes de mudar de página. «Linhas nas listas da conta» vale para todas, menos «Meus links»; Favoritos mostra sempre fileiras completas, em múltiplos de 12 produtos.",
   "Filas en las listas de la cuenta": "Linhas nas listas da conta",
   "visita": "visita",
-  "comprador interesado": "comprador interessado"
+  "comprador interesado": "comprador interessado",
+  "Horas de validez del enlace para confirmar el correo": "Horas de validade do link para confirmar o e-mail",
+  "Tiempo que tiene una cuenta nueva para abrir el enlace que confirma su correo. Después puede pedir otro al iniciar sesión.": "Tempo que uma conta nova tem para abrir o link que confirma seu e-mail. Depois, pode pedir outro ao entrar.",
+  "Tu correo está confirmado": "Seu e-mail está confirmado",
+  "Ya puedes iniciar sesión con tu correo y tu contraseña.": "Você já pode entrar com seu e-mail e sua senha.",
+  "El servicio no responde en este momento. Tu enlace sigue siendo válido: inténtalo de nuevo en unos segundos.": "O serviço não está respondendo no momento. Seu link continua válido: tente novamente em alguns segundos."
 }

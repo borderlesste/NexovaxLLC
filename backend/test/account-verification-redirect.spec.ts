@@ -1,23 +1,28 @@
 jest.mock('jose', () => ({ createRemoteJWKSet: () => ({}) }));
 jest.mock('../src/common/password', () => ({ assertPasswordAcceptable: async () => undefined }));
 
+import { config } from '../src/config';
+import { isConfirmationTokenValid } from '../src/account/email-confirmation';
 import { AccountService } from '../src/account/account.service';
+
+const MEMBER = '10000000-0000-4000-8000-000000000001';
+(config as { dataEncryptionKey?: string }).dataEncryptionKey = Buffer.alloc(32, 7).toString('base64');
 
 function fixture() {
   const pending: (() => Promise<unknown>)[] = [];
   const email = 'member@example.com';
-  const db = { exec: jest.fn(), one: async () => ({ id: 'member' }) };
+  const db = { exec: jest.fn(), one: async () => ({ id: MEMBER }) };
   const supabase = {
-    createUser: async () => ({ id: 'member', email }),
-    emailVerificationTokenHash: async () => 'confirmation+token',
+    createUser: async () => ({ id: MEMBER, email }),
   };
   const mail = { fire: (send: () => Promise<unknown>) => pending.push(send), emailVerification: jest.fn() };
   const policies = { acceptAccountPolicies: jest.fn() };
-  const account = new AccountService(db as never, supabase as never, mail as never, policies as never, {} as never);
+  const settings = { get: async () => ({ emailConfirmationHours: 24 }) };
+  const account = new AccountService(db as never, supabase as never, mail as never, policies as never, settings as never);
 
   const confirmationLink = async () => {
     await pending[0]();
-    expect(mail.emailVerification).toHaveBeenCalledWith('member', email, expect.any(String));
+    expect(mail.emailVerification).toHaveBeenCalledWith(MEMBER, email, expect.any(String));
     return new URL(mail.emailVerification.mock.calls[0][2]);
   };
   return { account, confirmationLink, email };
@@ -31,7 +36,9 @@ describe('verification link continuation', () => {
     expect(result).toMatchObject({ confirmed: false, verificationSent: true });
     const link = await confirmationLink();
     expect(link.pathname).toBe('/auth/confirmar');
-    expect(link.searchParams.get('token_hash')).toBe('confirmation+token');
+    expect(isConfirmationTokenValid(link.searchParams.get('token')!, email)).toBe(true);
+    // A Supabase magic link here would delete the password chosen at sign-up.
+    expect(link.searchParams.has('token_hash')).toBe(false);
     expect(link.searchParams.get('next')).toBe(next);
   });
 

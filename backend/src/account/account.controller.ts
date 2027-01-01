@@ -48,6 +48,10 @@ export class ResendVerificationDto extends RecoveryDto {
   @IsOptional() @IsString() @MaxLength(1024) next?: string;
 }
 
+export class ConfirmEmailDto {
+  @IsString() @MaxLength(200) token: string;
+}
+
 export class LoginDto {
   @IsEmailAddress() email: string;
   @IsString() @MinLength(1) @MaxLength(128) password: string;
@@ -144,6 +148,14 @@ export class AccountController {
   @Post('auth/resend-verification')
   resendVerification(@Body() dto: ResendVerificationDto) {
     return this.account.resendVerification(dto.email, dto.next);
+  }
+
+  /** Link of the confirmation e-mail (signed by us, so no Turnstile): confirms the address and keeps the password. */
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Post('auth/confirm-email')
+  confirmEmail(@Body() dto: ConfirmEmailDto) {
+    return this.account.confirmEmail(dto.token);
   }
 
   @Public()

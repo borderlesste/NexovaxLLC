@@ -214,11 +214,21 @@ export class SupabaseAdminService {
     return data.properties?.hashed_token ?? null;
   }
 
+  /** Marks the address as confirmed without touching the password (unlike verifying a magic link). */
+  async confirmEmail(userId: string) {
+    const { error } = await this.admin.auth.admin.updateUserById(userId, { email_confirm: true });
+    if (error) {
+      this.logger.warn(`confirmEmail failed: ${error.message}`);
+      if (isTransientAuthError(error)) throw new UpstreamUnavailableError('AUTH_PROVIDER_ERROR', 'No se pudo verificar la cuenta. Inténtalo de nuevo.');
+      throw new AppError('AUTH_PROVIDER_ERROR', 'No se pudo verificar la cuenta. Inténtalo de nuevo.', HttpStatus.BAD_GATEWAY);
+    }
+  }
+
   /**
-   * One-time e-mail token (hashed) used to verify a not-yet-confirmed address.
-   * Verifying it (`verifyOtp({ token_hash, type: 'email' })`) confirms the account.
+   * One-time token (hashed) that signs in the owner of an ALREADY CONFIRMED address (`verifyOtp` type 'email').
+   * Never make one for an unconfirmed account: Supabase deletes its password when the link is used.
    */
-  async emailVerificationTokenHash(email: string): Promise<string | null> {
+  async signInTokenHash(email: string): Promise<string | null> {
     const { data, error } = await this.admin.auth.admin.generateLink({ type: 'magiclink', email });
     if (error) {
       this.logger.warn(`generateLink(magiclink) failed: ${error.message}`);
