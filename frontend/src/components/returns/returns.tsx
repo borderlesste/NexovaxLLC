@@ -12,7 +12,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
-import { Dialog, Empty, ErrorBox, PageLoader, Pagination, Segmented } from '@/components/ui/misc';
+import { Dialog, Empty, ErrorBox, PageLoader, Segmented } from '@/components/ui/misc';
+import { PagedArea, usePagedQuery } from '@/components/ui/paged-list';
 import { ProductImage } from '@/components/shop/product-card';
 import { AttachmentList } from '@/components/attachments/attachments';
 import { policySummary } from './return-policy';
@@ -65,9 +66,7 @@ function Progress({ status }: { status: string }) {
 // ------------------------------------------------------------------ list
 export function ReturnsList({ role }: { role: ReturnRole }) {
   const [status, setStatus] = useState(role === 'customer' ? '' : 'ACTION');
-  const [page, setPage] = useState(1);
-  const q = useQuery({ queryKey: ['returns', role, status, page], queryFn: () => get(`${API[role]}?status=${status}&page=${page}`) });
-  useEffect(() => setPage(1), [status]);
+  const { q, pager } = usePagedQuery(['returns', role, status], (page) => get(`${API[role]}?status=${status}&page=${page}`));
   const c = q.data?.counts;
   const tabs =
     role === 'customer'
@@ -77,7 +76,8 @@ export function ReturnsList({ role }: { role: ReturnRole }) {
           { value: 'REQUESTED', label: t('Por revisar'), count: c?.to_review },
           { value: 'IN_TRANSIT', label: t('En camino'), count: c?.in_transit },
           { value: 'RECEIVED', label: t('Por inspeccionar'), count: c?.to_inspect },
-          { value: 'REFUND_PENDING', label: t('Reembolso pendiente'), count: c?.refund_pending },
+          // For the team this is its first tab.
+          ...(role === 'seller' ? [{ value: 'REFUND_PENDING', label: t('Reembolso pendiente'), count: c?.refund_pending }] : []),
           { value: 'CLOSED', label: t('Cerradas'), count: c?.closed },
           { value: '', label: t('Todas') },
         ];
@@ -85,9 +85,9 @@ export function ReturnsList({ role }: { role: ReturnRole }) {
     <Card className="overflow-hidden">
       <Segmented value={status} onChange={setStatus} options={tabs} className="px-3" />
       {q.isLoading ? <PageLoader /> : q.error ? <ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} /> : !q.data?.items.length ? (
-        <Empty icon={<RotateCcw />} title={t('No hay devoluciones')} description={role === 'customer' ? t('Puedes solicitar una devolución desde el detalle de un pedido entregado.') : t('Aquí aparecerán las solicitudes de devolución de tus clientes.')} />
+        <Empty icon={<RotateCcw />} title={t('No hay devoluciones')} description={role === 'customer' ? t('Puedes solicitar una devolución desde el detalle de un pedido entregado.') : role === 'seller' ? t('Aquí aparecerán las solicitudes de devolución de tus clientes.') : t('Aquí aparecerán las solicitudes de devolución de los clientes.')} />
       ) : (
-        <ul className="divide-y divide-line" data-returns-list>
+        <PagedArea always={role === 'staff'} pager={pager} label="devoluciones" className={cn('transition-opacity', q.isPlaceholderData && 'opacity-60')}><ul className="divide-y divide-line" data-returns-list>
           {q.data.items.map((r: any) => (
             <li key={r.id}>
               <Link href={`${RETURN_HREF[role]}/${r.id}`} className="flex flex-wrap items-center gap-4 px-5 py-4 hover:bg-surface sm:flex-nowrap">
@@ -104,9 +104,8 @@ export function ReturnsList({ role }: { role: ReturnRole }) {
               </Link>
             </li>
           ))}
-        </ul>
+        </ul></PagedArea>
       )}
-      {q.data?.total > (q.data?.pageSize ?? 20) && <div className="border-t border-line p-3"><Pagination page={page} pageSize={q.data.pageSize ?? 20} total={q.data.total} onPage={setPage} label={t('devoluciones')} /></div>}
     </Card>
   );
 }

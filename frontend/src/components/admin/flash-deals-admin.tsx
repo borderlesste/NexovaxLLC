@@ -12,6 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Textarea } from '@/components/ui/input';
 import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
+import { useSellerStatsRows } from '@/lib/config';
 import { FlashCountdown } from '@/components/shop/flash-countdown';
 
 const STATE: Record<string, [string, 'green' | 'amber' | 'gray' | 'red' | 'blue']> = {
@@ -21,6 +24,7 @@ const STATE: Record<string, [string, 'green' | 'amber' | 'gray' | 'red' | 'blue'
 /** Admin → Configuración → Portada: every store's flash deals; the team can take one down (the store is told why). */
 export function FlashDealsAdmin() {
   const qc = useQueryClient();
+  const pageSize = useSellerStatsRows().adminListRows;
   const q = useQuery({ queryKey: ['admin-flash-deals'], queryFn: () => get<any[]>('/admin/flash-deals') });
   const [target, setTarget] = useState<any>(null);
   const [reason, setReason] = useState('');
@@ -41,14 +45,13 @@ export function FlashDealsAdmin() {
   return (
     <Card data-admin-flash-deals>
       <CardHeader icon={<Zap />} title={t('Ofertas relámpago de las tiendas')} subtitle={t('Las crea cada tienda. Retira una si su precio es engañoso o incumple las políticas: el producto vuelve a su precio normal y la tienda recibe el motivo.')} />
-      {q.isLoading ? <PageLoader /> : !q.data?.length ? (
+      {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.length ? (
         <Empty icon={<Zap />} title={t('No hay ofertas relámpago')} description={t('Aparecerán aquí cuando las tiendas las creen.')} />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <PagedList always items={q.data} pageSize={pageSize} label="ofertas" className="overflow-x-auto">{(rows) => <table className="w-full text-sm">
             <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Producto')}</th><th>{t('Tienda')}</th><th>{t('Descuento')}</th><th>{t('Vigencia')}</th><th>{t('Estado')}</th><th /></tr></thead>
             <tbody className="divide-y divide-line">
-              {q.data.map((d) => (
+              {rows.map((d) => (
                 <tr key={d.id}>
                   <td className="px-5 py-3"><Link href={`/producto/${d.slug}`} className="block max-w-64 truncate font-semibold hover:underline">{d.title}</Link>
                     <span className="text-xs">{d.flashPrice && <b>{money(d.flashPrice)}</b>} {d.regularPrice && <span className="text-muted line-through">{money(d.regularPrice)}</span>}</span></td>
@@ -60,8 +63,7 @@ export function FlashDealsAdmin() {
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          </table>}</PagedList>
       )}
       {target && (
         <Dialog open onOpenChange={(o) => !o && setTarget(null)} title={t('Retirar oferta relámpago')} description={t('{a} de {b}. El producto vuelve a su precio normal al instante.', { a: target.title, b: target.seller.name })}

@@ -1,19 +1,20 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { RefreshCw, Search, Smartphone, Undo2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { gourdes, useMoncashStatus } from '@/lib/moncash';
-import { fmtDateTime, money, num } from '@/lib/utils';
+import { cn, fmtDateTime, money, num } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Field, Input, Select } from '@/components/ui/input';
-import { Dialog, Empty, PageLoader, Pagination } from '@/components/ui/misc';
+import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { PagedArea, usePagedQuery } from '@/components/ui/paged-list';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 
 const STATUS: Record<string, [string, 'green' | 'amber' | 'red' | 'blue' | 'gray']> = {
@@ -34,16 +35,11 @@ export default function MoncashPaymentsPage() {
   const [status, setStatus] = useState('');
   const [typed, setTyped] = useState('');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const [back, setBack] = useState<any>(null);
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const st = useMoncashStatus();
-  const q = useQuery({
-    queryKey: ['moncash-payments', status, search, page],
-    queryFn: () => get<any>(`/admin/moncash/payments?${new URLSearchParams({ status, search, page: String(page) })}`),
-    placeholderData: keepPreviousData,
-  });
+  const { q, pager } = usePagedQuery(['moncash-payments', status, search], (page) => get<any>(`/admin/moncash/payments?${new URLSearchParams({ status, search, page: String(page) })}`), { pageSize: 25 });
   const refresh = () => { void q.refetch(); void qc.invalidateQueries({ queryKey: ['admin-moncash-status'] }); };
   const check = async (id: string) => {
     setBusy(id);
@@ -59,7 +55,6 @@ export default function MoncashPaymentsPage() {
       await post(`/admin/moncash/payments/${back.id}/returned`, { reference: reference.trim() });
       toast.success(t('Devolución registrada. Avisamos al comprador.'));
       setBack(null);
-      setReference('');
       refresh();
     } catch (e) { toast.error(errorMessage(e)); } finally { setBusy(null); }
   };
@@ -68,11 +63,11 @@ export default function MoncashPaymentsPage() {
       <PageHeader title={t('Pagos de MonCash')} description={t('Lo que pagaron los compradores en gourdes y lo que falta devolver.')} />
       <Card>
         <div className="flex flex-wrap items-end gap-3 border-b border-line p-5">
-          <form className="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-1" onSubmit={(e) => { e.preventDefault(); setSearch(typed.trim()); setPage(1); }}>
+          <form className="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-1" onSubmit={(e) => { e.preventDefault(); setSearch(typed.trim()); }}>
             <Input value={typed} maxLength={40} onChange={(e) => setTyped(e.target.value)} placeholder={t('Pedido, transacción o teléfono')} aria-label={t('Pedido, transacción o teléfono')} />
             <Button type="submit" variant="outline"><Search /> {t('Buscar')}</Button>
           </form>
-          <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-full sm:w-52" aria-label={t('Estado')}>
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-full sm:w-52" aria-label={t('Estado')}>
             <option value="">{t('Todos los estados')}</option>
             {Object.entries(STATUS).map(([k, [l]]) => <option key={k} value={k}>{t(l)}{k === 'TO_RETURN' && st.data?.toReturn ? ` (${st.data.toReturn})` : ''}</option>)}
           </Select>
@@ -80,8 +75,8 @@ export default function MoncashPaymentsPage() {
         {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} className="p-5" /> : !q.data?.items.length ? (
           <Empty icon={<Smartphone />} title={t('No hay pagos de MonCash')} />
         ) : (
-          <>
-            <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-sm" data-moncash-payments>
+          <PagedArea always pager={pager} label="pagos" className={cn('overflow-x-auto transition-opacity', q.isPlaceholderData && 'opacity-60')}>
+            <table className="w-full min-w-[860px] text-sm" data-moncash-payments>
               <thead className="bg-surface text-left text-xs text-muted"><tr><th className="px-5 py-2.5">{t('Fecha')}</th><th>{t('Comprador')}</th><th>{t('Pedido')}</th><th>{t('Monto')}</th><th>{t('Estado')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">
                 {q.data.items.map((p: any) => (
@@ -96,14 +91,13 @@ export default function MoncashPaymentsPage() {
                       {p.status === 'PENDING' && p.lastError && <span className="mt-1 block text-xs text-red-700">{t('MonCash no respondió la última vez.')}</span>}</td>
                     <td className="py-3 pr-5 text-right">
                       {['PENDING', 'CLOSED'].includes(p.status) && <Button size="sm" variant="outline" loading={busy === p.id} onClick={() => check(p.id)} data-moncash-check={p.id}><RefreshCw /> {t('Comprobar')}</Button>}
-                      {p.status === 'TO_RETURN' && <Button size="sm" onClick={() => setBack(p)} data-moncash-return={p.id}><Undo2 /> {t('Registrar devolución')}</Button>}
+                      {p.status === 'TO_RETURN' && <Button size="sm" onClick={() => { setReference(''); setBack(p); }} data-moncash-return={p.id}><Undo2 /> {t('Registrar devolución')}</Button>}
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table></div>
-            <Pagination page={q.data.page} pageSize={q.data.pageSize} total={q.data.total} onPage={setPage} label="pagos" />
-          </>
+            </table>
+          </PagedArea>
         )}
       </Card>
       {back && (

@@ -14,6 +14,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { Dialog, Empty, ErrorBox, PageLoader, Segmented, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
+import { useSellerStatsRows } from '@/lib/config';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { FATCA_LABEL, FORM_LABEL, FORM_STATUS, TIN_LABEL, W8BENE_CLASSIFICATION_LABEL, W9_CLASSIFICATION_LABEL } from '@/components/finance/tax-labels';
 
@@ -42,6 +44,7 @@ export default function AdminTaxPage() {
 }
 
 function FormsTab() {
+  const pageSize = useSellerStatsRows().adminListRows;
   const [status, setStatus] = useState('SUBMITTED');
   const [open, setOpen] = useState<string | null>(null);
   const q = useQuery({ queryKey: ['admin-tax-forms', status], queryFn: () => get(`/admin/tax/forms?status=${status}`) });
@@ -52,14 +55,14 @@ function FormsTab() {
       {q.isLoading ? <PageLoader /> : q.isError ? <ErrorBox message={errorMessage(q.error)} onRetry={() => q.refetch()} /> : !q.data.rows.length ? (
         <Empty title={t('Nada por aquí')} description={status === 'SUBMITTED' ? t('No hay formularios esperando revisión.') : undefined} />
       ) : status === 'MISSING' ? (
-        <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Tienda')}</th><th className="pr-5">{t('Registrada')}</th></tr></thead>
-          <tbody className="divide-y divide-line">{q.data.rows.map((r: any) => (
+        <PagedList<any> key="missing" always items={q.data.rows} pageSize={pageSize} label="tiendas" className="overflow-x-auto">{(rows) => <table className="w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Tienda')}</th><th className="pr-5">{t('Registrada')}</th></tr></thead>
+          <tbody className="divide-y divide-line">{rows.map((r) => (
             <tr key={r.sellerId}><td className="px-5 py-2"><Link className="font-semibold text-brand-700" href={`/admin/vendedores/${r.sellerId}`}>{r.store}</Link></td><td className="pr-5">{fmtDate(r.since)}</td></tr>
-          ))}</tbody></table></div>
+          ))}</tbody></table>}</PagedList>
       ) : (
-        <div className="overflow-x-auto"><table className="w-full text-sm" data-tax-forms><thead className="text-left text-xs text-muted"><tr>
+        <PagedList<any> always items={q.data.rows} pageSize={pageSize} resetKey={status} label="formularios" className="overflow-x-auto">{(rows) => <table className="w-full text-sm" data-tax-forms><thead className="text-left text-xs text-muted"><tr>
           <th className="px-5 py-2">{t('Tienda')}</th><th>{t('Formulario')}</th><th>{t('Nombre')}</th><th>{t('País')}</th><th>{t('Número fiscal')}</th><th>{t('Firmado')}</th><th className="pr-5" /></tr></thead>
-          <tbody className="divide-y divide-line">{q.data.rows.map((r: any) => (
+          <tbody className="divide-y divide-line">{rows.map((r) => (
             <tr key={r.id}>
               <td className="px-5 py-2 font-semibold">{r.store}</td>
               <td>{FORM_LABEL[r.formType]}</td>
@@ -69,7 +72,7 @@ function FormsTab() {
               <td>{fmtDate(r.signedAt)}{r.expiresAt ? <span className="block text-xs text-muted">{t('Vence')} {fmtDate(r.expiresAt)}</span> : null}</td>
               <td className="pr-5 text-right"><Button size="sm" variant="secondary" onClick={() => setOpen(r.id)}><Eye /> {t('Ver')}</Button></td>
             </tr>
-          ))}</tbody></table></div>
+          ))}</tbody></table>}</PagedList>
       )}
       {open && <FormDialog id={open} onClose={() => setOpen(null)} onChanged={() => q.refetch()} />}
     </Card>
@@ -145,6 +148,7 @@ function FormDialog({ id, onClose, onChanged }: { id: string; onClose: () => voi
 }
 
 function Report1099k() {
+  const pageSize = useSellerStatsRows().adminListRows;
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(new Date().getMonth() < 3 ? thisYear - 1 : thisYear);
   const [filing, setFiling] = useState<any>(null);
@@ -213,9 +217,9 @@ function Report1099k() {
       <Card className="mt-5">
         <CardHeader title={t('Tiendas con pagos en {a}', { a: d.year })} subtitle={t('Monto bruto pagado por los compradores (productos, envío e impuestos), sin descontar reembolsos ni comisiones. Pedidos de prueba excluidos.')} />
         {!d.rows.length ? <Empty title={t('Sin pagos en este año')} /> : (
-          <div className="overflow-x-auto"><table className="w-full text-sm" data-1099k><thead className="text-left text-xs text-muted"><tr>
+          <PagedList<any> always items={d.rows} pageSize={pageSize} resetKey={String(year)} label="tiendas" className="overflow-x-auto">{(rows) => <table className="w-full text-sm" data-1099k><thead className="text-left text-xs text-muted"><tr>
             <th className="px-5 py-2">{t('Tienda')}</th><th>{t('Situación')}</th><th>{t('Formulario')}</th><th>{t('Número fiscal')}</th><th className="text-right">{t('Monto bruto')}</th><th className="text-right">{t('Transacciones')}</th><th className="pr-5 text-right">1099-K</th></tr></thead>
-            <tbody className="divide-y divide-line">{d.rows.map((r: any) => (
+            <tbody className="divide-y divide-line">{rows.map((r) => (
               <tr key={r.sellerId}>
                 <td className="px-5 py-2"><Link className="font-semibold text-brand-700" href={`/admin/vendedores/${r.sellerId}`}>{r.store}</Link>{r.payeeName ? <span className="block text-xs text-muted">{r.payeeName}</span> : null}</td>
                 <td><Badge tone={REPORT_STATUS[r.status].tone}>{t(REPORT_STATUS[r.status].label)}{r.state ? ` · ${r.state}` : ''}</Badge></td>
@@ -231,7 +235,7 @@ function Report1099k() {
                   ) : null}
                 </td>
               </tr>
-            ))}</tbody></table></div>
+            ))}</tbody></table>}</PagedList>
         )}
       </Card>
       <p className="mt-3 text-xs text-muted">{t('Umbral federal configurado: más de {a} y más de {b} transacciones en el año. Algunos estados piden menos; agrégalos en Configuración → Comisiones → Formularios fiscales.', { a: money(d.thresholds.amount, d.currency), b: num(d.thresholds.transactions) })}</p>

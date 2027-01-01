@@ -6,6 +6,7 @@ import { soldSellerOrder } from '../common/sales-sql';
 import { channelLink, normalizeRecruitmentKit, RecruitmentKit } from './recruitment-kit';
 import { addDays, normalizeProspect, ProspectInput, STAGE_SQL, STAGES } from './recruitment-prospects';
 import { badRequest, notFound } from '../common/errors';
+import { pageWithin } from '../common/paging';
 
 /**
  * Admin → Captación: the recruitment kit (channels, links, templates) with the live values its
@@ -144,20 +145,19 @@ export class RecruitmentService {
     }
     // «Pendientes»: follow-up due today or earlier and not finished (no first sale, not discarded).
     if (q.due === '1') where.push(`next_step_at <= current_date and stage not in ('FIRST_SALE','NOT_INTERESTED')`);
-    const page = Math.max(1, Math.min(Number(q.page) || 1, 1000));
+    const filter = where.length ? 'where ' + where.join(' and ') : '';
+    const pageSize = (await this.settings.get('catalog.listing')).sellerStats.adminListRows;
+    const total = (await this.db.one<{ n: number }>(`${this.prospectsSql(filter, '$1').replace('select * from staged ', 'select count(*)::int as n from staged ')}`, params))?.n ?? 0;
+    const page = pageWithin(q.page, total, pageSize);
     const rows = await this.db.many<any>(
-      `${this.prospectsSql(where.length ? 'where ' + where.join(' and ') : '', '$1')}
-       order by (next_step_at is null), next_step_at, updated_at desc limit 50 offset ${(page - 1) * 50}`,
+      `${this.prospectsSql(filter, '$1')}
+       order by (next_step_at is null), next_step_at, updated_at desc, id limit ${pageSize} offset ${(page - 1) * pageSize}`,
       params,
     );
     const counts = await this.db.many<{ stage: string; n: number }>(`${this.prospectsSql('', '$1').replace('select * from staged ', 'select stage, count(*)::int as n from staged ')} group by stage`, [kit.activeMinProducts]);
     const due = await this.db.one<{ n: number }>(
       `${this.prospectsSql(`where next_step_at <= current_date and stage not in ('FIRST_SALE','NOT_INTERESTED')`, '$1').replace('select * from staged ', 'select count(*)::int as n from staged ')}`,
       [kit.activeMinProducts],
-    );
-    const total = await this.db.one<{ n: number }>(
-      `${this.prospectsSql(where.length ? 'where ' + where.join(' and ') : '', '$1').replace('select * from staged ', 'select count(*)::int as n from staged ')}`,
-      params,
     );
     return {
       items: rows.map((r) => ({
@@ -168,8 +168,9 @@ export class RecruitmentService {
       })),
       counts: Object.fromEntries(counts.map((c) => [c.stage, c.n])),
       due: due?.n ?? 0,
-      total: total?.n ?? 0,
+      total,
       page,
+      pageSize,
     };
   }
 

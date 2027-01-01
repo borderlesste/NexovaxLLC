@@ -12,6 +12,8 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
+import { useSellerStatsRows } from '@/lib/config';
 import { BATCH_STATUS, methodLabel, SETUP_FIELD, SKIP_REASON } from '@/components/admin/payout-batch-labels';
 
 /**
@@ -21,6 +23,7 @@ import { BATCH_STATUS, methodLabel, SETUP_FIELD, SKIP_REASON } from '@/component
 export default function AdminPayoutBatchesPage() {
   const preview = useQuery({ queryKey: ['admin-payout-batches-preview'], queryFn: () => get('/admin/payout-batches/preview') });
   const list = useQuery({ queryKey: ['admin-payout-batches'], queryFn: () => get('/admin/payout-batches') });
+  const pageSize = useSellerStatsRows().adminListRows;
   const [busy, setBusy] = useState(false);
   const p = preview.data;
   const build = async () => {
@@ -82,9 +85,9 @@ export default function AdminPayoutBatchesPage() {
           <Card>
             <CardHeader title={t('Lotes')} />
             {list.data.batches.length ? (
-              <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-sm">
+              <PagedList<any> always items={list.data.batches} pageSize={pageSize} label="lotes" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[720px] text-sm">
                 <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Número')}</th><th>{t('Creado')}</th><th>{t('Método de cobro')}</th><th>{t('Retiros')}</th><th>{t('Estado')}</th><th className="pr-5 text-right">{t('Total')}</th></tr></thead>
-                <tbody className="divide-y divide-line">{list.data.batches.map((b: any) => {
+                <tbody className="divide-y divide-line">{rows.map((b) => {
                   const [label, tone] = BATCH_STATUS[b.status] ?? [b.status, 'gray' as const];
                   return (
                     <tr key={b.id}>
@@ -96,7 +99,7 @@ export default function AdminPayoutBatchesPage() {
                       <td className="pr-5 text-right font-semibold tabular-nums">{money(b.total, b.currency)}</td>
                     </tr>
                   );
-                })}</tbody></table></div>
+                })}</tbody></table>}</PagedList>
             ) : <Empty title={t('Aún no hay lotes.')} />}
           </Card>
         </div>

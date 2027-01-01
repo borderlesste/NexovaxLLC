@@ -52,7 +52,7 @@ export default function PayoutMethodsPage() {
         ]} />
         <div className="p-4"><Input placeholder={t('Buscar por tienda, titular o nombre de la cuenta...')} aria-label={t('Buscar por tienda, titular o nombre de la cuenta...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-md" /></div>
         {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : q.data?.items?.length ? (
-          <PagedArea label="métodos de cobro" className={cn('border-t border-line transition-opacity', q.isPlaceholderData && 'opacity-60')}
+          <PagedArea always label="métodos de cobro" className={cn('border-t border-line transition-opacity', q.isPlaceholderData && 'opacity-60')}
             pager={{ page: q.data.page, pages: Math.max(1, Math.ceil(q.data.total / q.data.pageSize)), pageSize: q.data.pageSize, total: q.data.total, resetKey: listKey, setPage: (p) => setAt({ page: p, listKey }) }}>
             <ul className="divide-y divide-line" data-payout-methods>
               {q.data.items.map((a: any) => <PayoutMethodRow key={a.id} method={{ ...a, store: { id: a.sellerId, name: a.seller } }} onDone={refresh} />)}

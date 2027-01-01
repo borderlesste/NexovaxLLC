@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Dialog, Empty, ErrorBox, PageLoader } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
+import { useSellerStatsRows } from '@/lib/config';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Bars, dayLabel } from '@/components/charts/charts';
 import { t } from '@/lib/i18n';
@@ -19,6 +21,7 @@ import Link from 'next/link';
 
 export default function AdminFinancePage() {
   const qc = useQueryClient();
+  const pageSize = useSellerStatsRows().adminListRows;
   const [days, setDays] = useState(30);
   const q = useQuery({ queryKey: ['admin-finance', days], queryFn: () => get(`/admin/finance?days=${days}`) });
   const debts = useQuery({ queryKey: ['admin-seller-debts'], queryFn: () => get('/admin/finance/seller-debts') });
@@ -81,14 +84,14 @@ export default function AdminFinancePage() {
         <Card className="mt-5" data-seller-debts>
           <CardHeader icon={<AlertTriangle />} title={t('Tiendas con saldo a deber')}
             subtitle={t('Reembolsos, etiquetas de devolución o cargos que llegaron después de que la tienda retiró su dinero. Total: {a} en {b} tiendas.', { a: money(debts.data.total, debts.data.currency), b: debts.data.stores })} />
-          <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
+          <PagedList<any> always items={debts.data.items} pageSize={pageSize} label="tiendas" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Tienda')}</th><th>{t('Saldo a deber')}</th><th>{t('Pendiente por liberar')}</th><th>{t('Última deuda')}</th><th /></tr></thead>
-            <tbody className="divide-y divide-line">{debts.data.items.map((s: any) => (
+            <tbody className="divide-y divide-line">{rows.map((s) => (
               <tr key={s.id}><td className="px-5 py-3 font-semibold">{s.name}{s.status !== 'ACTIVE' && <StatusBadge status={s.status} className="ml-2" />}</td>
                 <td className="font-semibold text-red-600">{money(s.debt, debts.data.currency)}</td><td className="text-muted">{money(s.pending, debts.data.currency)}</td>
                 <td className="text-muted">{fmtDate(s.since)}</td>
                 <td className="pr-5 text-right"><Button size="sm" variant="secondary" asChild><Link href={`/admin/vendedores/${s.id}`}>{t('Gestionar')}</Link></Button></td></tr>
-            ))}</tbody></table></div>
+            ))}</tbody></table>}</PagedList>
         </Card>
       )}
       {feesTotal > 0 && (
@@ -103,13 +106,13 @@ export default function AdminFinancePage() {
           </div>
           {Number(d.processorPayouts) > 0 && <p className="px-5 pb-4 text-sm text-muted">{t('Depositado por Stripe en tu banco en el período: {a}', { a: money(d.processorPayouts) })}</p>}
           {fs.items.length > 0 && (
-            <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm">
+            <PagedList<any> always items={fs.items} pageSize={pageSize} label="cobros" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[760px] text-sm">
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Pedido')}</th><th>{t('Procesador')}</th><th>{t('Monto')}</th><th>{t('Motivo')}</th><th>{t('Intentos')}</th><th /></tr></thead>
-              <tbody className="divide-y divide-line">{fs.items.map((r: any) => (
+              <tbody className="divide-y divide-line">{rows.map((r) => (
                 <tr key={r.chargeId}><td className="px-5 py-3 font-bold">{r.orderNumber ?? '—'}<span className="block text-xs font-normal text-muted">{fmtDateTime(r.updatedAt)}</span></td><td>{r.provider === 'PAYPAL' ? 'PayPal' : 'Stripe'}</td><td>{money(r.amount, r.currency)}</td>
                   <td className="max-w-[360px] text-xs text-muted"><AlertTriangle className="mr-1 inline size-3.5 text-red-600" />{r.reason}</td><td>{r.attempts}</td>
                   <td className="pr-5 text-right"><Button size="sm" variant="secondary" onClick={() => retryFee(r.chargeId)}><RotateCw /> {t('Reintentar')}</Button></td></tr>
-              ))}</tbody></table></div>
+              ))}</tbody></table>}</PagedList>
           )}
         </Card>
       )}
@@ -122,24 +125,24 @@ export default function AdminFinancePage() {
             <div className="rounded-xl bg-emerald-50 p-4"><p className="text-xs font-semibold text-emerald-700">{t('Pagado al fisco en el período')}</p><p className="mt-1 text-2xl font-extrabold text-ink">{money(d.taxes.paidInPeriod)}</p></div>
           </div>
           {d.taxes.remittances.length ? (
-            <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
+            <PagedList<any> always items={d.taxes.remittances} pageSize={pageSize} label="pagos" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[640px] text-sm">
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Fecha')}</th><th>{t('Período')}</th><th>{t('Referencia')}</th><th>{t('Registrado por')}</th><th className="pr-5 text-right">{t('Monto')}</th></tr></thead>
-              <tbody className="divide-y divide-line">{d.taxes.remittances.map((r: any) => (
+              <tbody className="divide-y divide-line">{rows.map((r) => (
                 <tr key={r.id}><td className="px-5 py-3 text-muted">{fmtDate(r.paidAt)}</td><td>{r.periodFrom || r.periodTo ? `${r.periodFrom ? fmtDate(`${r.periodFrom}T12:00:00`) : '…'} – ${r.periodTo ? fmtDate(`${r.periodTo}T12:00:00`) : '…'}` : '—'}</td>
                   <td className="font-semibold">{r.reference}{r.notes && <span className="block text-xs font-normal text-muted">{r.notes}</span>}</td><td className="text-muted">{r.recordedBy ?? '—'}</td><td className="pr-5 text-right font-semibold">{money(r.amount)}</td></tr>
-              ))}</tbody></table></div>
+              ))}</tbody></table>}</PagedList>
           ) : <Empty title={t('Aún no hay pagos de impuestos registrados')} />}
         </Card>
       )}
       <Card className="mt-5">
         <CardHeader icon={<Landmark />} title={t('Pagos por transferencia pendientes de validación')} subtitle={t('Confirma al recibir el dinero en la cuenta del marketplace: el pedido se crea y se notifica al vendedor.')} />
         {d.pendingTransfers.length ? (
-          <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm">
+          <PagedList<any> always items={d.pendingTransfers} pageSize={pageSize} label="transferencias" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[760px] text-sm">
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Referencia')}</th><th>{t('Cliente')}</th><th>{t('Monto')}</th><th>{t('Creado')}</th><th>{t('Vence')}</th><th /></tr></thead>
-            <tbody className="divide-y divide-line">{d.pendingTransfers.map((p: any) => (
+            <tbody className="divide-y divide-line">{rows.map((p) => (
               <tr key={p.id}><td className="px-5 py-3 font-bold">{p.reference}</td><td>{p.customer}<span className="block text-xs text-muted">{p.email}</span></td><td className="font-semibold">{money(p.amount)}</td><td className="text-muted">{fmtDateTime(p.createdAt)}</td><td className="text-muted">{fmtDateTime(p.expiresAt)}</td>
                 <td className="pr-5 text-right"><span className="flex justify-end gap-1"><Button size="sm" onClick={() => { setConfirmFor(p); setRef(''); }}><Check /> {t('Confirmar')}</Button><Button size="sm" variant="danger" onClick={() => reject(p)}><X /></Button></span></td></tr>
-            ))}</tbody></table></div>
+            ))}</tbody></table>}</PagedList>
         ) : <Empty title={t('No hay transferencias pendientes')} />}
       </Card>
       {!!d.closedTransfers?.length && <ClosedTransfers latest={d.closedTransfers} />}
@@ -165,6 +168,7 @@ export default function AdminFinancePage() {
 
 /** Money of a transfer may arrive after its purchase was closed: found by reference, name or e-mail, however old it is. */
 function ClosedTransfers({ latest }: { latest: any[] }) {
+  const pageSize = useSellerStatsRows().adminListRows;
   const [text, setText] = useState('');
   const [term, setTerm] = useState('');
   useEffect(() => { const h = setTimeout(() => setTerm(text.trim()), 300); return () => clearTimeout(h); }, [text]);
@@ -175,11 +179,11 @@ function ClosedTransfers({ latest }: { latest: any[] }) {
       <CardHeader icon={<Landmark />} title={t('Transferencias cerradas sin pago')} subtitle={t('Si el dinero de una llega tarde, búscala por su referencia: devuelve el dinero o pide al cliente que repita la compra. Sin búsqueda se ven las últimas 50.')} />
       <div className="px-5 pt-4"><Input value={text} maxLength={100} onChange={(e) => setText(e.target.value)} placeholder={t('Buscar por referencia, cliente o correo')} aria-label={t('Buscar por referencia, cliente o correo')} /></div>
       {q.isError ? <div className="p-5"><ErrorBox message={errorMessage(q.error)} /></div> : rows.length ? (
-        <div className="mt-4 max-h-96 overflow-auto"><table className="w-full min-w-[640px] text-sm">
+        <PagedList<any> always items={rows} pageSize={pageSize} resetKey={term} label="transferencias" className="mt-4 overflow-x-auto">{(shown) => <table className="w-full min-w-[640px] text-sm">
           <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Referencia')}</th><th>{t('Cliente')}</th><th>{t('Monto')}</th><th>{t('Cerrada')}</th><th className="pr-5">{t('Motivo')}</th></tr></thead>
-          <tbody className="divide-y divide-line">{rows.map((p) => (
+          <tbody className="divide-y divide-line">{shown.map((p) => (
             <tr key={p.id}><td className="px-5 py-3 font-bold">{p.reference}</td><td>{p.customer}<span className="block text-xs text-muted">{p.email}</span></td><td className="font-semibold">{money(p.amount, p.currency)}</td><td className="text-muted">{fmtDateTime(p.closedAt)}</td><td className="pr-5">{p.expired ? t('Se acabó el tiempo') : t('Cancelada o rechazada')}</td></tr>
-          ))}</tbody></table></div>
+          ))}</tbody></table>}</PagedList>
       ) : <Empty title={q.isFetching ? t('Buscando…') : t('Ninguna transferencia cerrada coincide')} />}
     </Card>
   );

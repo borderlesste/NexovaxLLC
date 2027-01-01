@@ -38,7 +38,7 @@ export default function OrdersPage() {
                         <p className="truncate text-sm text-muted">{o.firstTitle}{o.itemLines > 1 ? t(' y {a} más', { a: o.itemLines - 1 }) : ''} · {o.units} {o.units === 1 ? t('artículo') : t('artículos')}</p>
                         <p className="text-xs text-muted">{fmtDate(o.placedAt)}</p>
                       </div>
-                      <div className="text-right"><p className="font-extrabold">{money(o.total)}</p><StatusBadge status={o.status} className="mt-1" /></div>
+                      <div className="text-right"><p className="font-extrabold">{money(o.total, o.currency)}</p><StatusBadge status={o.status} className="mt-1" /></div>
                       <ChevronRight className="size-5 text-muted" />
                     </Link>
                   </li>

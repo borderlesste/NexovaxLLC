@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea, Field } from '@/components/ui/input';
 import { Dialog, Empty, Pills, Spinner } from '@/components/ui/misc';
+import { PagedList } from '@/components/ui/paged-list';
+import { useSellerStatsRows } from '@/lib/config';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import type { Tone } from '@/lib/status';
 
@@ -22,6 +24,7 @@ const STATUS: Record<string, [string, Tone]> = {
 /** Admin: account deletion requests. Approving deletes the account and everything related (or anonymizes what must be kept). */
 export function AccountDeletions() {
   const qc = useQueryClient();
+  const pageSize = useSellerStatsRows().adminListRows;
   const [status, setStatus] = useState('REQUESTED');
   const q = useQuery({ queryKey: ['account-deletions', status], queryFn: () => get<any[]>(`/admin/account-deletions${status ? `?status=${status}` : ''}`) });
   const [approve, setApprove] = useState<any>(null);
@@ -36,7 +39,6 @@ export function AccountDeletions() {
       toast.success(t(ok));
       setApprove(null);
       setReject(null);
-      setNote('');
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -50,8 +52,8 @@ export function AccountDeletions() {
       {q.isLoading ? <div className="grid place-items-center p-8"><Spinner /></div> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.length ? (
         <Empty icon={<UserX />} title={t('No hay solicitudes')} />
       ) : (
-        <ul className="divide-y divide-line">
-          {q.data.map((r) => {
+        <PagedList always items={q.data} pageSize={pageSize} resetKey={status} label="solicitudes">{(rows) => <ul className="divide-y divide-line">
+          {rows.map((r) => {
             const [label, tone] = STATUS[r.status] ?? [r.status, 'gray'];
             return (
               <li key={r.id} className="flex flex-wrap items-start gap-4 px-5 py-4" data-deletion-request={r.email}>
@@ -74,7 +76,7 @@ export function AccountDeletions() {
                   <Badge tone={tone}>{t(label)}</Badge>
                   {r.status === 'REQUESTED' && (
                     <>
-                      <Button size="sm" variant="outline" onClick={() => setReject(r)}><X /> {t('Rechazar')}</Button>
+                      <Button size="sm" variant="outline" onClick={() => { setNote(''); setReject(r); }}><X /> {t('Rechazar')}</Button>
                       <Button size="sm" variant="danger" disabled={!!r.blockers.length} onClick={() => setApprove(r)} data-deletion-approve><Trash2 /> {t('Eliminar cuenta')}</Button>
                     </>
                   )}
@@ -82,7 +84,7 @@ export function AccountDeletions() {
               </li>
             );
           })}
-        </ul>
+        </ul>}</PagedList>
       )}
       <Dialog open={!!approve} onOpenChange={(o) => !o && setApprove(null)} title={t('¿Eliminar la cuenta de {n}?', { n: approve?.email ?? '' })}
         description={approve?.keepsHistory ? t('Se borrarán sus datos personales, su acceso y su tienda; los pedidos y la contabilidad quedan anónimos.') : t('Se borrará la cuenta y todo lo relacionado. Esta acción no se puede deshacer.')}

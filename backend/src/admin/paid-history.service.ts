@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { ORDER_PREFIX } from '../common/refs';
+import { likeText } from '../common/paging';
+import { SettingsService } from '../settings/settings.service';
+import { day, inDays } from './invoice-search';
 import { fromMinor, toMinor } from '../common/money';
 import { affiliatePaymentsSql } from './affiliate-payments.sql';
 
@@ -44,7 +47,10 @@ export class PaidHistoryService {
   private batchesReady = false;
   private hubsReady = false;
 
-  constructor(private readonly db: DbService) {}
+  constructor(
+    private readonly db: DbService,
+    private readonly settings: SettingsService,
+  ) {}
 
   private async hasBatches() {
     if (this.batchesReady) return true;
@@ -62,9 +68,10 @@ export class PaidHistoryService {
 
   async list(q: { type?: string; q?: string; from?: string; to?: string; includeTest?: boolean }) {
     const type = (PAID_TYPES as readonly string[]).includes(q.type ?? '') ? (q.type as PaidType) : null;
-    const search = q.q?.trim() ? `%${q.q.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
-    const from = q.from && !Number.isNaN(Date.parse(q.from)) ? q.from : null;
-    const to = q.to && !Number.isNaN(Date.parse(q.to)) ? q.to : null;
+    const search = q.q?.trim() ? likeText(q.q) : null;
+    // Whole days of the accounting time zone, like Facturación: a payment made tonight belongs to today.
+    const [from, to] = [day(q.from), day(q.to)];
+    const { timeZone } = await this.settings.get('finance.period_close');
     const who = (col: string) => `(select coalesce(up.display_name, u.email::text) from public.users u left join public.user_profiles up on up.user_id = u.id where u.id = ${col})`;
     const store = (col: string) => `(select coalesce(ssp.display_name, s.slug) from public.sellers s left join public.seller_store_profiles ssp on ssp.seller_id = s.id where s.id = ${col})`;
     const batchId = (await this.hasBatches())
@@ -118,12 +125,12 @@ export class PaidHistoryService {
       );
     const where = `where ($1::text is null or x.type = $1)
           and ($2::text is null or x.reference ilike $2 or x.party ilike $2 or x.document ilike $2 or x.detail ilike $2 or x.batch ilike $2)
-          and ($3::timestamptz is null or x.date >= $3) and ($4::timestamptz is null or x.date < $4::timestamptz + interval '1 day')
+          and ${inDays('x.date', '$3', '$4', '$6')}
           and ($5::boolean or coalesce(x.environment, 'LIVE') <> 'TEST')`;
     const base = `(${parts.join('\n union all\n')}) x`;
-    const params = [type, search, from, to, !!q.includeTest];
+    const params = [type, search, from, to, !!q.includeTest, timeZone];
     const [rows, summary] = await Promise.all([
-      this.db.many<any>(`select * from ${base} ${where} order by x.date desc nulls last limit ${MAX_ROWS}`, params),
+      this.db.many<any>(`select * from ${base} ${where} order by x.date desc nulls last, x.id limit ${MAX_ROWS}`, params),
       this.db.many<{ type: PaidType; currency: string; n: number; amount: string }>(
         `select x.type, x.currency, count(*)::int as n, coalesce(sum(x.amount), 0)::text as amount from ${base} ${where} and x.status = 'PAID'
           group by x.type, x.currency order by x.type, x.currency`,

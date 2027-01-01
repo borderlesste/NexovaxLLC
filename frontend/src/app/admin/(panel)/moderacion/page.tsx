@@ -11,7 +11,8 @@ import { Card, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input, Textarea } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
-import { Empty, Pagination, Segmented, Spinner } from '@/components/ui/misc';
+import { Empty, Segmented, Spinner } from '@/components/ui/misc';
+import { PagedArea, usePagedQuery } from '@/components/ui/paged-list';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { ProductImage } from '@/components/shop/product-card';
 import { getLocale, t } from '@/lib/i18n';
@@ -25,27 +26,35 @@ function Moderation() {
   const qc = useQueryClient();
   const [tab, setTab] = useState('PENDING_REVIEW');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(sp.get('p'));
-  const [note, setNote] = useState('');
+  // One note per product: what was written for one is never sent with the decision about another.
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const note = (selected && notes[selected]) || '';
   const [busy, setBusy] = useState<string | null>(null);
-  const list = useQuery({ queryKey: ['moderation', tab, search, page], queryFn: () => get(`/admin/products?status=${tab}&search=${encodeURIComponent(search)}&page=${page}`) });
+  const { q: list, pager } = usePagedQuery(['moderation', tab, search], (page) => get(`/admin/products?status=${tab}&search=${encodeURIComponent(search)}&page=${page}`));
   useEffect(() => {
     if (!selected && list.data?.items[0] && tab === 'PENDING_REVIEW') setSelected(list.data.items[0].id);
   }, [list.data, selected, tab]);
   const review = useQuery({ queryKey: ['review', selected], queryFn: () => get(`/admin/products/${selected}/review`), enabled: !!selected });
   const c = list.data?.counts;
   const decide = async (decision: 'APPROVE' | 'REJECT' | 'REQUEST_CHANGES') => {
+    const id = selected;
+    if (!id) return;
     setBusy(decision);
     try {
-      await post(`/admin/products/${selected}/moderate`, { decision, note: note || undefined });
+      await post(`/admin/products/${id}/moderate`, { decision, note: note || undefined });
       toast.success(decision === 'APPROVE' ? t('Producto aprobado y publicado.') : decision === 'REJECT' ? t('Producto rechazado.') : t('Se solicitaron cambios al vendedor.'));
-      setNote('');
-      setSelected(null);
-      qc.invalidateQueries({ queryKey: ['moderation'] });
+      setNotes(({ [id]: _sent, ...rest }) => rest);
       qc.invalidateQueries({ queryKey: ['admin-attention'] });
+      // The next product is chosen from the new list: the old one still has the product just decided.
+      await qc.invalidateQueries({ queryKey: ['moderation'] });
+      setSelected((now) => (now === id ? null : now));
+      qc.removeQueries({ queryKey: ['review', id] });
     } catch (e) {
       toast.error(errorMessage(e));
+      // Someone else may have decided it meanwhile.
+      qc.invalidateQueries({ queryKey: ['moderation'] });
+      qc.invalidateQueries({ queryKey: ['review', id] });
     } finally {
       setBusy(null);
     }
@@ -65,12 +74,12 @@ function Moderation() {
             <StatCard label={t('Rechazados hoy')} value={c?.rejected_today ?? '—'} icon={<X />} tone="red" />
           </div>
           <Card>
-            <Segmented className="px-3" value={tab} onChange={(v) => { setTab(v); setPage(1); setSelected(null); }} options={[
+            <Segmented className="px-3" value={tab} onChange={(v) => { setTab(v); setSelected(null); }} options={[
               { value: 'PENDING_REVIEW', label: t('Pendientes'), count: c?.pending }, { value: 'ACTIVE', label: t('Aprobados'), count: c?.active }, { value: 'REJECTED', label: t('Rechazados'), count: c?.rejected },
             ]} />
-            <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar por nombre, SKU o vendedor...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" /></div>
+            <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar por nombre, SKU o vendedor...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" /></div>
             {list.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : queryFailed(list) ? <QueryError q={list} /> : !list.data?.items.length ? <Empty icon={<ClipboardCheck />} title={t('No hay productos en esta cola')} /> : (
-              <div className="overflow-x-auto">
+              <PagedArea always pager={pager} label="productos" className={cn('overflow-x-auto transition-opacity', list.isPlaceholderData && 'opacity-60')}>
                 <table className="w-full min-w-[640px] text-sm">
                   <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Producto')}</th><th>{t('Vendedor / Tienda')}</th><th>{t('Fecha de envío')}</th><th>{t('Categoría')}</th><th>{t('Estado')}</th></tr></thead>
                   <tbody className="divide-y divide-line">
@@ -84,8 +93,7 @@ function Moderation() {
                     ))}
                   </tbody>
                 </table>
-                <Pagination page={page} pageSize={20} total={list.data.total} onPage={setPage} label={t('productos')} />
-              </div>
+              </PagedArea>
             )}
           </Card>
         </div>
@@ -140,14 +148,14 @@ function Moderation() {
                 </div>
                 <div>
                   <p className="mb-2 flex items-center gap-2 font-bold"><MessageSquare className="size-4 text-brand-600" /> {t('Notas de moderación')}{' '}<span className="font-normal text-muted">{t('(obligatorio al rechazar)')}</span></p>
-                  <Textarea rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder={t('Agrega una nota sobre la revisión de este producto…')} />
+                  <Textarea rows={3} value={note} onChange={(e) => { const id = selected, text = e.target.value; setNotes((n) => ({ ...n, [id]: text })); }} maxLength={300} placeholder={t('Agrega una nota sobre la revisión de este producto…')} />
                   <p className="mt-1 text-right text-xs text-muted">{note.length} / 300</p>
                 </div>
                 {r.status === 'PENDING_REVIEW' ? (
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                    <Button onClick={() => decide('APPROVE')} loading={busy === 'APPROVE'}><Check /> {t('Aprobar')}</Button>
-                    <Button variant="outline" onClick={() => decide('REQUEST_CHANGES')} loading={busy === 'REQUEST_CHANGES'}><Pencil /> {t('Solicitar cambios')}</Button>
-                    <Button variant="danger" onClick={() => decide('REJECT')} loading={busy === 'REJECT'}><X /> {t('Rechazar')}</Button>
+                    <Button onClick={() => decide('APPROVE')} loading={busy === 'APPROVE'} disabled={!!busy}><Check /> {t('Aprobar')}</Button>
+                    <Button variant="outline" onClick={() => decide('REQUEST_CHANGES')} loading={busy === 'REQUEST_CHANGES'} disabled={!!busy}><Pencil /> {t('Solicitar cambios')}</Button>
+                    <Button variant="danger" onClick={() => decide('REJECT')} loading={busy === 'REJECT'} disabled={!!busy}><X /> {t('Rechazar')}</Button>
                   </div>
                 ) : <p className="rounded-lg bg-surface p-3 text-center text-sm">{t('Estado actual:')}{' '}<StatusBadge status={r.status} /></p>}
               </div>

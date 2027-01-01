@@ -1,16 +1,17 @@
 'use client';
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Search, Shield, UserCog } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
-import { fmtDate } from '@/lib/utils';
+import { cn, fmtDate } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input, Select } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Avatar, Checkbox, Dialog, Empty, Pagination, Spinner } from '@/components/ui/misc';
+import { Avatar, Checkbox, Dialog, Empty, Spinner } from '@/components/ui/misc';
+import { PagedArea, usePagedQuery } from '@/components/ui/paged-list';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { t } from '@/lib/i18n';
 import { AccountDeletions } from '@/components/admin/account-deletions';
@@ -44,7 +45,6 @@ export default function UsersPage() {
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
-  const [page, setPage] = useState(1);
   const [edit, setEdit] = useState<any>(null);
   // Role or status change waiting for confirmation (its dialog replaces the account's while it is open).
   const [ask, setAsk] = useState<{ role: string; grant: boolean } | { status: 'ACTIVE' | 'SUSPENDED' } | null>(null);
@@ -55,7 +55,7 @@ export default function UsersPage() {
   // Same hierarchy as the API: only a super admin touches administrator accounts or roles; nobody edits their own status.
   const roleLocked = (r: string) => busy || (!iAmSuper && (editIsAdmin || r === 'ADMIN' || r === 'SUPER_ADMIN'));
   const statusLocked = busy || !edit || edit.id === me?.id || (!iAmSuper && editIsAdmin) || !['ACTIVE', 'SUSPENDED'].includes(edit.status);
-  const q = useQuery({ queryKey: ['admin-users', search, role, page], queryFn: () => get(`/admin/users?search=${encodeURIComponent(search)}&role=${role}&page=${page}`) });
+  const { q, pager } = usePagedQuery(['admin-users', search, role], (page) => get(`/admin/users?search=${encodeURIComponent(search)}&role=${role}&page=${page}`), { pageSize: 25 });
   const toggle = async (r: string, grant: boolean) => {
     if (roleLocked(r)) return false;
     setBusy(true);
@@ -84,11 +84,11 @@ export default function UsersPage() {
       <AccountDeletions />
       <Card>
         <div className="flex flex-wrap gap-3 p-4">
-          <Input icon={<Search />} placeholder={t('Buscar por nombre o correo...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" />
-          <Select value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }} className="w-48"><option value="">{t('Rol: Todos')}</option>{ROLES.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</Select>
+          <Input icon={<Search />} placeholder={t('Buscar por nombre o correo...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" />
+          <Select value={role} onChange={(e) => setRole(e.target.value)} className="w-48"><option value="">{t('Rol: Todos')}</option>{ROLES.map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}</Select>
         </div>
         {q.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.items.length ? <Empty title={t('Sin usuarios')} /> : (
-          <div className="overflow-x-auto">
+          <PagedArea always pager={pager} label="usuarios" className={cn('overflow-x-auto transition-opacity', q.isPlaceholderData && 'opacity-60')}>
             <table className="w-full min-w-[760px] text-sm">
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Usuario')}</th><th>{t('Roles')}</th><th>{t('Pedidos')}</th><th>{t('Registro')}</th><th>{t('Último acceso')}</th><th>{t('Estado')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">{q.data.items.map((u: any) => (
@@ -98,8 +98,7 @@ export default function UsersPage() {
                   <td className="pr-5 text-right"><Button size="sm" variant="secondary" onClick={() => setEdit(u)}><UserCog /> {t('Gestionar')}</Button></td></tr>
               ))}</tbody>
             </table>
-            <Pagination page={page} pageSize={25} total={q.data.total} onPage={setPage} label={t('usuarios')} />
-          </div>
+          </PagedArea>
         )}
       </Card>
       {edit && !ask && (

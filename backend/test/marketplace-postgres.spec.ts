@@ -18,6 +18,8 @@ import { PAYOUT_PROVIDER_CODE } from '../src/seller/payout-provider';
 import { toCsv } from '../../frontend/src/lib/csv';
 
 const port = process.env.MARKETPLACE_TEST_PG_PORT;
+// The days of the history are those of the accounting time zone.
+const zone: any = { get: async () => ({ timeZone: 'America/New_York' }) };
 const withPostgres = port ? describe : describe.skip;
 const sql = (file: string) => readFileSync(resolve(__dirname, file), 'utf8');
 const migration = (name: string) => sql(`../../supabase/migrations/${name}.sql`);
@@ -148,16 +150,29 @@ withPostgres('marketplace regressions in PostgreSQL', () => {
              (gen_random_uuid(),'PAID',10,'USD',3,now()) returning id, public_number
     ) insert into public.payout_attempts (payout_id, environment, provider_evidence, external_transfer_id)
       select id, case when public_number = 3 then 'TEST' else 'LIVE' end, '{"method":"MANUAL_BANK_TRANSFER"}', 'BANK-' || public_number from payouts`);
-    const paid = await new PaidHistoryService(db).list({ type: 'SELLER_PAYOUT' });
+    const paid = await new PaidHistoryService(db, zone).list({ type: 'SELLER_PAYOUT' });
     expect(paid.rows).toHaveLength(2);
     expect(paid.totals).toEqual([{ currency: 'USD', amount: '15.45' }]);
-    const refs = await new BankReferencesService(db).list({ q: 'BANK-1' });
+    const refs = await new BankReferencesService(db, zone).list({ q: 'BANK-1' });
     expect(refs.rows).toHaveLength(1);
     expect(refs.rows[0]).toMatchObject({ document: 'PO-1', reference: 'BANK-1', amount: '15.45', currency: 'USD' });
     // Every reference is listed; what adds to the totals is the same as in the history of payments.
-    const all = await new BankReferencesService(db).list({ type: 'SELLER_PAYOUT' });
+    const all = await new BankReferencesService(db, zone).list({ type: 'SELLER_PAYOUT' });
     expect(all.rows.map(row => [row.reference, Number(row.countedAmount)]).sort()).toEqual([['BANK-1', 15.45], ['BANK-2', 0], ['BANK-3', 0]]);
     expect(paid.rows.find(row => row.status === 'PAID')).toMatchObject({ documentId: refs.rows[0].documentId, reference: 'BANK-1', amount: '15.45' });
+  });
+
+  it('a payment made at night belongs to that day of the accounting zone, not to the next one', async () => {
+    // 03:30 UTC of the 12th is still 22:30 of the 11th in New York.
+    await client.query(`with p as (insert into public.payouts (id, status, requested_amount, currency_code, public_number, paid_at)
+        values (gen_random_uuid(),'PAID',9,'USD',7,'2026-12-12T03:30:00Z') returning id)
+      insert into public.payout_attempts (payout_id, environment, provider_evidence, external_transfer_id) select id, 'LIVE', '{"method":"MANUAL_BANK_TRANSFER"}', 'NOCHE' from p`);
+    for (const service of [new PaidHistoryService(db, zone), new BankReferencesService(db, zone)]) {
+      const day = async (d: string) => (await service.list({ type: 'SELLER_PAYOUT', from: d, to: d })).rows.length;
+      expect([await day('2026-12-10'), await day('2026-12-11'), await day('2026-12-12')]).toEqual([0, 1, 0]);
+      // A day that does not exist is no filter, not an error.
+      expect(await day('2026-02-31')).toBe(1);
+    }
   });
 
   it('counts a payout batch only for what was really paid', async () => {
@@ -171,7 +186,7 @@ withPostgres('marketplace regressions in PostgreSQL', () => {
       b as (insert into public.nx_payout_batches (number, status, total_amount, currency_code, bank_reference) values ('L-1','COMPLETED',100,'USD','LOTE-1'), ('L-2','SENT',50,'USD','LOTE-2') returning id, number)
       insert into public.nx_payout_batch_items select b.id, p.id, p.requested_amount, case p.public_number when 3 then 'FAILED' when 5 then 'INCLUDED' else 'PAID' end
         from p join b on b.number = case when p.public_number = 5 then 'L-2' else 'L-1' end`);
-    const refs = await new BankReferencesService(db).list({ type: 'PAYOUT_BATCH' });
+    const refs = await new BankReferencesService(db, zone).list({ type: 'PAYOUT_BATCH' });
     expect(refs.rows.map(row => [row.reference, Number(row.amount), Number(row.countedAmount)]).sort()).toEqual([['LOTE-1', 100, 10], ['LOTE-2', 50, 0]]);
   });
 
@@ -259,8 +274,8 @@ withPostgres('marketplace regressions in PostgreSQL', () => {
     ) insert into public.referral_user_settlement_results (reservation_id,paid_at,correlation_id,approval_reference,result)
       select id,now(),case when amount = 7.20 then $2::uuid else $3::uuid end,'REF-1','SETTLED' from reservations`,
       [owner, second, first]);
-    const paid = await new PaidHistoryService(db).list({ type: 'AFFILIATE_PAYOUT' });
-    const refs = await new BankReferencesService(db).list({ type: 'AFFILIATE_PAYOUT' });
+    const paid = await new PaidHistoryService(db, zone).list({ type: 'AFFILIATE_PAYOUT' });
+    const refs = await new BankReferencesService(db, zone).list({ type: 'AFFILIATE_PAYOUT' });
     const csv = (rows: { reference: string | null; amount: string; currency: string }[]) =>
       toCsv(rows.map(row => [row.reference, row.amount, row.currency]).sort());
     expect(paid.totals).toEqual([{ currency: 'USD', amount: '21.45' }]);
@@ -275,8 +290,8 @@ withPostgres('marketplace regressions in PostgreSQL', () => {
       returning id, amount
     ) insert into public.referral_user_settlement_results (reservation_id,paid_at,approval_reference,result)
       select id,now(),'LEGACY',case when amount = 3.30 then 'FAILED' else 'SETTLED' end from reservations`, [randomUUID()]);
-    const paid = await new PaidHistoryService(db).list({ q: 'LEGACY' });
-    const refs = await new BankReferencesService(db).list({ q: 'LEGACY' });
+    const paid = await new PaidHistoryService(db, zone).list({ q: 'LEGACY' });
+    const refs = await new BankReferencesService(db, zone).list({ q: 'LEGACY' });
     expect(paid.rows.map(row => row.amount).sort()).toEqual(['1.10', '2.20']);
     expect(refs.rows.map(row => row.id).sort()).toEqual(paid.rows.map(row => row.id).sort());
   });

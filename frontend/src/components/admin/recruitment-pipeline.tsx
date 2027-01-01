@@ -5,13 +5,16 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarPlus, CheckCircle2, Circle, MessageCircle, Pencil, Plus, Search, Store, Trash2, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 import { del, errorMessage, get, post, put } from '@/lib/api';
-import { money } from '@/lib/utils';
+import { cn, money } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select, Textarea } from '@/components/ui/input';
-import { Checkbox, Dialog, Empty, ErrorBox, PageLoader, Pagination, Pills } from '@/components/ui/misc';
+import { Checkbox, Dialog, Empty, PageLoader, Pills } from '@/components/ui/misc';
+import { PagedArea, PagedList, usePagedQuery } from '@/components/ui/paged-list';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
+import { useSellerStatsRows } from '@/lib/config';
 
 type Lang = 'es' | 'en' | 'fr' | 'ht' | 'pt';
 type Channel = { id: string; name: string; active: boolean };
@@ -110,10 +113,9 @@ export function Prospects({ data }: { data: PipelineData }) {
   const [channel, setChannel] = useState('');
   const [search, setSearch] = useState('');
   const [due, setDue] = useState(false);
-  const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Prospect | 'new' | null>(null);
-  const qs = new URLSearchParams({ page: String(page), ...(stage && { stage }), ...(channel && { channel }), ...(search.trim() && { search: search.trim() }), ...(due && { due: '1' }) });
-  const q = useQuery({ queryKey: ['admin-recruitment-prospects', qs.toString()], queryFn: () => get(`/admin/recruitment/prospects?${qs}`) });
+  const qs = new URLSearchParams({ ...(stage && { stage }), ...(channel && { channel }), ...(search.trim() && { search: search.trim() }), ...(due && { due: '1' }) }).toString();
+  const { q, pager } = usePagedQuery(['admin-recruitment-prospects', qs], (page) => get(`/admin/recruitment/prospects?page=${page}${qs && `&${qs}`}`), { pageSize: 50 });
   const refresh = () => qc.invalidateQueries({ queryKey: ['admin-recruitment-prospects'] });
   const counts: Record<string, number> = q.data?.counts ?? {};
   const items: Prospect[] = q.data?.items ?? [];
@@ -122,7 +124,6 @@ export function Prospects({ data }: { data: PipelineData }) {
     if (!window.confirm(t('¿Eliminar a {a} de los prospectos?', { a: p.name }))) return;
     try { await del(`/admin/recruitment/prospects/${p.id}`); refresh(); } catch (e) { toast.error(errorMessage(e)); }
   };
-  const reset = (fn: () => void) => { fn(); setPage(1); };
   return (
     <>
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -135,19 +136,19 @@ export function Prospects({ data }: { data: PipelineData }) {
         <CardHeader title={t('Prospectos')} subtitle={t('El estado avanza solo cuando abren su tienda ({n}+ productos = «Con productos»), agregan un método de cobro o venden.', { n: data.kit.activeMinProducts })}
           action={<Button size="sm" onClick={() => setEditing('new')}><UserPlus /> {t('Nuevo prospecto')}</Button>} />
         <div className="flex flex-wrap items-end gap-3 border-b border-line px-5 py-3">
-          <Input className="w-60" icon={<Search />} value={search} placeholder={t('Buscar nombre, teléfono, tienda…')} onChange={(e) => reset(() => setSearch(e.target.value))} />
-          <Select className="w-48" value={stage} onChange={(e) => reset(() => setStage(e.target.value))}>
+          <Input className="w-60" icon={<Search />} value={search} placeholder={t('Buscar nombre, teléfono, tienda…')} onChange={(e) => setSearch(e.target.value)} />
+          <Select className="w-48" value={stage} onChange={(e) => setStage(e.target.value)}>
             <option value="">{t('Todos los estados')}</option>
             {ORDER.map((s) => <option key={s} value={s}>{t(STAGE_LABEL[s])} ({counts[s] ?? 0})</option>)}
           </Select>
-          <Select className="w-44" value={channel} onChange={(e) => reset(() => setChannel(e.target.value))}>
+          <Select className="w-44" value={channel} onChange={(e) => setChannel(e.target.value)}>
             <option value="">{t('Todos los canales')}</option>
             {data.kit.channels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
-          <Checkbox checked={due} onChange={(v) => reset(() => setDue(v))} label={t('Solo pendientes hoy')} />
+          <Checkbox checked={due} onChange={setDue} label={t('Solo pendientes hoy')} />
         </div>
-        {q.isLoading ? <PageLoader /> : q.isError ? <ErrorBox message={errorMessage(q.error)} /> : items.length ? (
-          <div className="overflow-x-auto"><table className="w-full text-sm">
+        {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : items.length ? (
+          <PagedArea always pager={pager} label="prospectos" className={cn('overflow-x-auto transition-opacity', q.isPlaceholderData && 'opacity-60')}><table className="w-full text-sm">
             <thead className="text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Nombre')}</th><th>{t('Estado')}</th><th>{t('Canal')}</th><th>{t('Próximo paso')}</th><th>{t('Tienda')}</th><th className="pr-5" /></tr></thead>
             <tbody className="divide-y divide-line">
               {items.map((p) => {
@@ -169,9 +170,8 @@ export function Prospects({ data }: { data: PipelineData }) {
                 );
               })}
             </tbody>
-          </table></div>
+          </table></PagedArea>
         ) : <Empty title={t('No hay prospectos')} description={t('Agrega a las personas que contactas para darles seguimiento.')} />}
-        {(q.data?.total ?? 0) > 50 && <div className="px-5 py-3"><Pagination page={page} pageSize={50} total={q.data.total} onPage={setPage} /></div>}
       </Card>
       <p className="mt-3 text-xs text-muted">{t('Los prospectos marcados «No interesado» que no abrieron tienda se borran solos tras los días indicados en Ajustes.')}</p>
       {editing && <ProspectDialog key={editing === 'new' ? 'new' : editing.id} data={data} editing={editing} onClose={() => setEditing(null)} onSaved={refresh} />}
@@ -181,6 +181,7 @@ export function Prospects({ data }: { data: PipelineData }) {
 
 export function Tasks({ data, onOpenMessages }: { data: PipelineData; onOpenMessages: () => void }) {
   const qc = useQueryClient();
+  const pageSize = useSellerStatsRows().adminListRows;
   const [showDone, setShowDone] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [start, setStart] = useState(today());
@@ -213,9 +214,9 @@ export function Tasks({ data, onOpenMessages }: { data: PipelineData; onOpenMess
             <Button size="sm" onClick={() => setAdding(true)}><Plus /> {t('Agregar tarea')}</Button>
           </span>} />
         <div className="border-b border-line px-5 py-3"><Pills value={showDone ? 'all' : 'open'} onChange={(v) => setShowDone(v === 'all')} options={[{ value: 'open', label: t('Por hacer') }, { value: 'all', label: t('Todas') }]} /></div>
-        {q.isLoading ? <PageLoader /> : q.isError ? <ErrorBox message={errorMessage(q.error)} /> : items.length ? (
-          <ul className="divide-y divide-line">
-            {items.map((x) => {
+        {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : items.length ? (
+          <PagedList always items={items} pageSize={pageSize} resetKey={String(showDone)} label="tareas">{(rows) => <ul className="divide-y divide-line">
+            {rows.map((x) => {
               const late = !x.doneAt && x.dueDate < today();
               return (
                 <li key={x.id} className="flex items-start gap-3 px-5 py-3">
@@ -237,7 +238,7 @@ export function Tasks({ data, onOpenMessages }: { data: PipelineData; onOpenMess
                 </li>
               );
             })}
-          </ul>
+          </ul>}</PagedList>
         ) : <Empty title={t('No hay tareas pendientes')} description={t('Carga el plan para tener el calendario de captación día a día.')} />}
       </Card>
       <Dialog open={planOpen} onOpenChange={setPlanOpen} title={t('Cargar plan')} description={t('Se crean {n} tareas: el día 1 del plan es la fecha de inicio.', { n: data.kit.plan.length })}

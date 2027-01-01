@@ -7,7 +7,8 @@ import { RequestUser } from '../auth/auth';
 import { badRequest, conflict, notFound } from '../common/errors';
 import { fromMinor, toMinor } from '../common/money';
 import { realOrder } from '../common/live-orders';
-import { inDays, invoiceFilters, InvoiceSearch, pageWithin } from './invoice-search';
+import { inDays, invoiceFilters, InvoiceSearch } from './invoice-search';
+import { pageWithin } from '../common/paging';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 

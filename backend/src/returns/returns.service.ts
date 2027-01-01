@@ -5,7 +5,7 @@ import { PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { DbService } from '../db/db.service';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors';
-import { clampPage } from '../common/paging';
+import { MAX_PAGE, readPage, STAFF_MAX_PAGE } from '../common/paging';
 import { SettingsService } from '../settings/settings.service';
 import { isStaff, RequestUser, sellerCan } from '../auth/auth';
 import { orderRef, refundRef, returnRef } from '../common/refs';
@@ -34,6 +34,12 @@ export const RETURN_STATUS_LABEL: Record<string, string> = {
   CLOSED: 'Cerrada',
   REJECTED: 'Rechazada',
   CANCELLED: 'Cancelada',
+};
+/** Stages behind each tab of the staff and the stores: the same ones its counter adds up. */
+const RETURN_TABS: Record<string, string[]> = {
+  REQUESTED: ['REQUESTED', 'UNDER_REVIEW'],
+  IN_TRANSIT: ['AWAITING_SHIPMENT', 'IN_TRANSIT'],
+  RECEIVED: ['RECEIVED', 'INSPECTING'],
 };
 const OPEN_STATES = ['REQUESTED', 'UNDER_REVIEW', 'APPROVED', 'AWAITING_SHIPMENT', 'IN_TRANSIT', 'RECEIVED', 'INSPECTING', 'REFUND_PENDING'];
 const CONDITIONS = ['NEW', 'OPENED', 'USED', 'DAMAGED'];
@@ -466,13 +472,16 @@ export class ReturnsService {
     }
     if (q.status === 'OPEN') where.push(`rr.status = any(array['${OPEN_STATES.join("','")}'])`);
     else if (q.status === 'ACTION') where.push(scope.as === 'seller' ? `rr.status in ('REQUESTED','UNDER_REVIEW','IN_TRANSIT','AWAITING_SHIPMENT','RECEIVED','INSPECTING')` : `rr.status = 'REFUND_PENDING'`);
-    else if (q.status && RETURN_STATUS_LABEL[q.status]) {
+    // Staff and store tabs gather the stages their counter adds up (see `counts` below).
+    else if (scope.as !== 'customer' && q.status && RETURN_TABS[q.status]) {
+      params.push(RETURN_TABS[q.status]);
+      where.push(`rr.status = any($${params.length}::text[])`);
+    } else if (q.status && RETURN_STATUS_LABEL[q.status]) {
       params.push(q.status);
       where.push(`rr.status = $${params.length}`);
     }
-    const page = clampPage(q.page);
     const pageSize = scope.as === 'staff' ? (await this.settings.get('catalog.listing')).sellerStats.adminListRows : 20;
-    const rows = await this.db.many(
+    const { rows, ...paging } = await readPage(q.page, pageSize, (offset) => this.db.many(
       `select rr.id, rr.public_number, rr.status, rr.requested_at, rr.updated_at, rr.currency_code, o.id as order_id, o.public_number as order_number,
               coalesce(ssp.display_name, s.slug) as store, coalesce(nullif(up.display_name,''), u.email::text) as customer,
               (select sum(ri.requested_quantity)::int from public.return_items ri where ri.return_request_id = rr.id) as units,
@@ -483,9 +492,9 @@ export class ReturnsService {
          join public.sellers s on s.id = rr.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
          join public.users u on u.id = rr.customer_id left join public.user_profiles up on up.user_id = u.id
         ${where.length ? 'where ' + where.join(' and ') : ''}
-        order by rr.requested_at desc limit ${pageSize} offset ${(page - 1) * pageSize}`,
+        order by rr.requested_at desc, rr.id limit ${pageSize} offset ${offset}`,
       params,
-    );
+    ), { max: scope.as === 'staff' ? STAFF_MAX_PAGE : MAX_PAGE });
     const counts =
       scope.as === 'customer'
         ? undefined
@@ -504,10 +513,8 @@ export class ReturnsService {
         orderId: r.order_id, orderNumber: orderRef(r.order_number), store: r.store, customer: scope.as === 'customer' ? undefined : r.customer,
         units: r.units, products: r.products, refunded: money(r.refunded), currency: r.currency_code,
       })),
-      total: rows[0] ? Number(rows[0].total) : 0,
       counts,
-      page,
-      pageSize,
+      ...paging,
     };
   }
 

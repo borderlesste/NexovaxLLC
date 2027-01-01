@@ -10,7 +10,8 @@ import { realOrder } from '../common/live-orders';
 import { ORDER_PREFIX, orderRef, refundRef } from '../common/refs';
 import { sellerNetExpr, sellerOrderRefunds } from '../common/sales-sql';
 import { CommissionInvoicesService } from './commission-invoices.service';
-import { inDays, invoiceFilters, InvoiceSearch, pageWithin } from './invoice-search';
+import { inDays, invoiceFilters, InvoiceSearch } from './invoice-search';
+import { pageWithin } from '../common/paging';
 
 /** The buyer's payment was captured at some point (a later refund or dispute doesn't take the invoice away). */
 const CAPTURED = `(o.paid_at is not null or o.payment_status in ('PAID', 'PARTIALLY_REFUNDED', 'REFUNDED', 'DISPUTED'))`;

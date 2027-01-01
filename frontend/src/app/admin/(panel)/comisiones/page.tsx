@@ -22,8 +22,9 @@ import { useSellerStatsRows } from '@/lib/config';
 import { t, formatDate } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 
-/** The API sends at most this many payouts, newest first. */
+/** The API sends at most this many open payouts and this many closed ones, newest first. */
 const MAX_PAYOUTS = 300;
+const plain = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const monthLabel = (m: string) => formatDate(new Date(m + '-15'), { month: 'short', year: 'numeric' });
 
 export default function CommissionsPage() {
@@ -36,7 +37,7 @@ export default function CommissionsPage() {
   if (queryFailed(q)) return <QueryError q={q} className="" />;
   const d = q.data;
   const refresh = () => { qc.invalidateQueries({ queryKey: ['admin-attention'] }); return qc.invalidateQueries({ queryKey: ['admin-commissions'] }); };
-  const sellers = d.sellers.filter((s: any) => s.name.toLowerCase().includes(search.toLowerCase()));
+  const sellers = d.sellers.filter((s: any) => plain(s.name).includes(plain(search.trim())));
   const pending = d.payouts.filter((p: any) => ['APPROVAL_REQUIRED', 'REQUESTED', 'APPROVED', 'PROCESSING'].includes(p.status));
   const history = d.payouts.filter((p: any) => !pending.includes(p));
   const exportCsv = () => {
@@ -46,7 +47,7 @@ export default function CommissionsPage() {
     a.download = 'comisiones.csv'; a.click();
   };
   const payoutTable = (rows: any[], actions: boolean) => rows.length ? (
-    <PagedList items={rows} pageSize={pageSize} label="retiros" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[760px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
+    <PagedList always items={rows} pageSize={pageSize} label="retiros" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[760px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
       <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Retiro')}</th><th>{t('Vendedor')}</th><th>{t('Destino')}</th><th>{t('Monto')}</th><th>{t('Solicitado')}</th><th>{t('Estado')}</th><th /></tr></thead>
       <tbody className="divide-y divide-line">{shown.map((p: any) => (
         <tr key={p.id}><td className="px-5 py-3 font-bold">{p.number}</td><td>{p.seller.name}</td><td className="text-muted">{p.account.label} ****{p.account.last4}</td><td className="font-semibold">{money(p.amount, p.currency)}</td>
@@ -73,7 +74,7 @@ export default function CommissionsPage() {
           <>
             <div className="flex flex-wrap items-center gap-3 p-4"><Input placeholder={t('Buscar vendedor...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-xs" /><span className="flex items-center gap-1 text-sm text-muted"><Calendar className="size-4" /> {t('Período:')}{' '}{fmtDate(d.period.from)} – {fmtDate(d.period.to)}</span></div>
             {sellers.length ? (
-              <PagedList items={sellers} pageSize={pageSize} resetKey={search} label="vendedores" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[1040px] text-sm [&_td:not(:first-child)]:whitespace-nowrap [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
+              <PagedList always items={sellers} pageSize={pageSize} resetKey={search} label="vendedores" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[1040px] text-sm [&_td:not(:first-child)]:whitespace-nowrap [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
                 <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Vendedor')}</th><th>{t('Ventas de productos')}<span className="block font-normal">{t('sin envío ni impuestos, menos reembolsos')}</span></th><th>{t('Comisión')}</th><th>{t('Neto vendedor')}</th><th>{t('Saldo disponible')}</th><th>{t('En retiro')}</th><th>{t('Pendiente')}</th><th>{t('Último pago')}</th></tr></thead>
                 <tbody className="divide-y divide-line">{shown.map((s: any) => (
                   <tr key={s.id}><td className="px-5 py-3"><Link href={`/admin/vendedores/${s.id}`} className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-lg bg-brand-50 text-brand-600"><Store className="size-4" /></span><span><b>{s.name}</b><span className="block text-xs text-muted">{s.code}</span></span></Link></td>
@@ -86,7 +87,7 @@ export default function CommissionsPage() {
         )}
         {tab === 'payouts' && payoutTable(pending, true)}
         {tab === 'history' && payoutTable(history, false)}
-        {tab !== 'commissions' && d.payouts.length >= MAX_PAYOUTS && <p className="border-t border-line px-5 py-3 text-xs text-muted">{t('Se muestran los {n} más recientes.', { n: MAX_PAYOUTS })} <Link href="/admin/solicitudes" className="font-semibold text-brand-700 hover:underline">{t('Ver solicitudes de retiro')}</Link></p>}
+        {tab !== 'commissions' && (tab === 'payouts' ? pending : history).length >= MAX_PAYOUTS && <p className="border-t border-line px-5 py-3 text-xs text-muted">{t('Se muestran los {n} más recientes.', { n: MAX_PAYOUTS })} <Link href="/admin/solicitudes" className="font-semibold text-brand-700 hover:underline">{t('Ver solicitudes de retiro')}</Link></p>}
       </Card>
       <CategoryCommissionsCard />
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

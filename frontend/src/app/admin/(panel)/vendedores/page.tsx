@@ -2,18 +2,19 @@
 import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Clock, Plus, Search, ShieldCheck, Store, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { errorMessage, get, post } from '@/lib/api';
-import { fmtDate, money } from '@/lib/utils';
+import { cn, fmtDate, money } from '@/lib/utils';
 import { useAuth } from '@/lib/auth';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
 import { Badge, StatusBadge } from '@/components/ui/badge';
-import { Avatar, Dialog, Empty, Pagination, Segmented, Spinner } from '@/components/ui/misc';
+import { Avatar, Dialog, Empty, Segmented, Spinner } from '@/components/ui/misc';
+import { PagedArea, usePagedQuery } from '@/components/ui/paged-list';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { GeoFields, PhoneInput } from '@/components/shop/geo-fields';
 import { ENTITY_TYPES, entityLabel, fiscalPayload, taxIdHint } from '@/lib/entities';
@@ -67,9 +68,8 @@ function AdminSellers() {
   const { isAdmin } = useAuth();
   const [status, setStatus] = useState(sp.get('status') ?? '');
   const [search, setSearch] = useState(sp.get('search') ?? '');
-  const [page, setPage] = useState(1);
   const [creating, setCreating] = useState(false);
-  const q = useQuery({ queryKey: ['admin-sellers', status, search, page], queryFn: () => get(`/admin/sellers?status=${status}&search=${encodeURIComponent(search)}&page=${page}`) });
+  const { q, pager } = usePagedQuery(['admin-sellers', status, search], (page) => get(`/admin/sellers?status=${status}&search=${encodeURIComponent(search)}&page=${page}`));
   const c = q.data?.counts;
   return (
     <>
@@ -81,12 +81,12 @@ function AdminSellers() {
         <StatCard label={t('Tiendas suspendidas')} value={c?.suspended ?? '—'} icon={<ShieldCheck />} tone="red" />
       </div>
       <Card className="mt-5">
-        <Segmented className="px-3" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[
+        <Segmented className="px-3" value={status} onChange={setStatus} options={[
           { value: '', label: t('Todas las tiendas'), count: c?.total }, { value: 'ACTIVE', label: t('Activas') }, { value: 'PENDING_VERIFICATION', label: t('Pendientes'), count: c?.pending }, { value: 'SUSPENDED', label: t('Suspendidas') }, { value: 'REJECTED', label: t('Rechazadas') },
         ]} />
-        <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar vendedor, tienda o correo...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" /></div>
+        <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar vendedor, tienda o correo...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" /></div>
         {q.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.items.length ? <Empty icon={<Store />} title={t('Sin vendedores')} /> : (
-          <div className="overflow-x-auto">
+          <PagedArea always pager={pager} label="vendedores" className={cn('overflow-x-auto transition-opacity', q.isPlaceholderData && 'opacity-60')}>
             <table className="w-full min-w-[820px] text-sm">
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Tienda')}</th><th>{t('Propietario')}</th><th>{t('Registro')}</th><th>{t('Productos')}</th>{isAdmin && <th>{t('Ventas totales')}</th>}<th>{t('Estado')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">
@@ -100,15 +100,14 @@ function AdminSellers() {
                 ))}
               </tbody>
             </table>
-            <Pagination page={page} pageSize={20} total={q.data.total} onPage={setPage} label={t('vendedores')} />
-          </div>
+          </PagedArea>
         )}
       </Card>
       {(c?.pending ?? 0) > 0 && (
         <Card className="mt-5 flex flex-wrap items-center gap-4 p-5">
           <span className="grid size-11 place-items-center rounded-xl bg-brand-50 text-brand-600"><ShieldCheck className="size-5" /></span>
           <div className="flex-1"><p className="font-bold">{t('Verificación y aprobación de vendedores')}</p><p className="text-sm text-muted">{c.pending} {t('solicitudes nuevas necesitan comprobar la información de la tienda antes de su activación.')}</p></div>
-          <Button variant="soft" onClick={() => setStatus('PENDING_VERIFICATION')}>{t('Revisar solicitudes')}{' '}<ChevronRight /></Button>
+          <Button variant="soft" onClick={() => { setSearch(''); setStatus('PENDING_VERIFICATION'); }}>{t('Revisar solicitudes')}{' '}<ChevronRight /></Button>
         </Card>
       )}
       {creating && <NewSellerDialog onClose={() => setCreating(false)} />}

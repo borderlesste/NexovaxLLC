@@ -11,7 +11,9 @@ import { Card, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Textarea } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Empty, Pagination, Segmented, Spinner } from '@/components/ui/misc';
+import { Empty, Segmented, Spinner } from '@/components/ui/misc';
+import { PagedArea, usePagedQuery } from '@/components/ui/paged-list';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { reportReasonLabel } from '@/components/messaging/chat-safety';
 import { ModerationTabs } from '../tabs';
 import { t } from '@/lib/i18n';
@@ -28,12 +30,11 @@ function ChatReports() {
   const qc = useQueryClient();
   const [tab, setTab] = useState('OPEN');
   const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string | null>(sp.get('m'));
   const [note, setNote] = useState('');
   const [days, setDays] = useState<number | ''>('');
   const [busy, setBusy] = useState<string | null>(null);
-  const list = useQuery({ queryKey: ['chat-reports', tab, search, page], queryFn: () => get(`/admin/chat-reports?status=${tab}&search=${encodeURIComponent(search)}&page=${page}`) });
+  const { q: list, pager } = usePagedQuery(['chat-reports', tab, search], (page) => get(`/admin/chat-reports?status=${tab}&search=${encodeURIComponent(search)}&page=${page}`));
   useEffect(() => {
     if (!selected && list.data?.items[0] && tab === 'OPEN') setSelected(list.data.items[0].messageId);
   }, [list.data, selected, tab]);
@@ -73,12 +74,12 @@ function ChatReports() {
             <StatCard label={t('Cuentas restringidas')} value={c?.restricted ?? '—'} icon={<Ban />} tone="amber" />
           </div>
           <Card>
-            <Segmented className="px-3" value={tab} onChange={(v) => { setTab(v); setPage(1); setSelected(null); }} options={[
+            <Segmented className="px-3" value={tab} onChange={(v) => { setTab(v); setSelected(null); }} options={[
               { value: 'OPEN', label: t('Por revisar'), count: c?.open }, { value: 'ACTION_TAKEN', label: t('Con medidas') }, { value: 'DISMISSED', label: t('Descartados') },
             ]} />
-            <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar por texto, persona o tienda...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" /></div>
-            {list.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : list.isError ? <p className="p-5 text-sm text-red-600">{errorMessage(list.error)}</p> : !list.data?.items.length ? <Empty icon={<MessageSquare />} title={t('No hay mensajes en esta cola')} /> : (
-              <div className="overflow-x-auto">
+            <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar por texto, persona o tienda...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" /></div>
+            {list.isLoading ? <div className="grid place-items-center py-10"><Spinner /></div> : queryFailed(list) ? <QueryError q={list} /> : !list.data?.items.length ? <Empty icon={<MessageSquare />} title={t('No hay mensajes en esta cola')} /> : (
+              <PagedArea always pager={pager} label="mensajes" className={cn('overflow-x-auto transition-opacity', list.isPlaceholderData && 'opacity-60')}>
                 <table className="w-full min-w-[640px] text-sm" data-chat-reports>
                   <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Mensaje')}</th><th>{t('Enviado por')}</th><th>{t('Motivos')}</th><th>{t('Reportes')}</th><th>{t('Último reporte')}</th></tr></thead>
                   <tbody className="divide-y divide-line">
@@ -93,8 +94,7 @@ function ChatReports() {
                     ))}
                   </tbody>
                 </table>
-                <Pagination page={page} pageSize={20} total={list.data.total} onPage={setPage} label={t('mensajes')} />
-              </div>
+              </PagedArea>
             )}
           </Card>
         </div>

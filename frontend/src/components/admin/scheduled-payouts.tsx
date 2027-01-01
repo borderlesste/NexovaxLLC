@@ -10,7 +10,7 @@ import { fmtDateTime, money } from '@/lib/utils';
 import { Card, CardHeader } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Empty } from '@/components/ui/misc';
+import { Empty, PageLoader } from '@/components/ui/misc';
 import { PagedList } from '@/components/ui/paged-list';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { resultLabel, scheduleLabel } from '@/components/seller/auto-payout';
@@ -37,10 +37,10 @@ export function ScheduledPayouts({ onRun }: { onRun?: () => void }) {
   return (
     <Card className="mt-5" data-scheduled-payouts>
       <CardHeader icon={<CalendarClock />} title={t('Retiros programados')} subtitle={t('Vendedores con retiros automáticos y el monto que se solicitaría hoy')} />
-      {queryFailed(q) ? <QueryError q={q} /> : !q.data?.length ? (
+      {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : !q.data?.length ? (
         <Empty title={t('Ningún vendedor tiene retiros automáticos')} />
       ) : (
-        <PagedList items={q.data} pageSize={pageSize} label="vendedores" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[760px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
+        <PagedList always items={q.data} pageSize={pageSize} label="vendedores" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[760px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
             <thead className="bg-surface text-left text-xs font-semibold uppercase tracking-wide text-muted">
               <tr><th className="px-5 py-3">{t('Tienda')}</th><th>{t('Frecuencia')}</th><th>{t('Próximo retiro')}</th><th>{t('Cuenta')}</th><th className="text-right">{t('Disponible hoy')}</th><th>{t('Último resultado')}</th><th className="pr-5" /></tr>
             </thead>

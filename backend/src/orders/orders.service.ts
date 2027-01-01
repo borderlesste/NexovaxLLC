@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { DbService } from '../db/db.service';
 import { MailService } from '../mail/mail.service';
 import { badRequest, conflict, forbidden, notFound } from '../common/errors';
-import { clampPage, clampPageSize } from '../common/paging';
+import { clampPageSize, likeText, MAX_PAGE, readPage, STAFF_MAX_PAGE } from '../common/paging';
 import { mediaUrl } from '../catalog/catalog.sql';
 import { CARRIERS, sellerFreeShippingLabelError, ShippingService } from '../shipping/shipping.service';
 import { SELLER_FREE_SHIPPING } from '../shipping/free-shipping';
@@ -130,16 +130,18 @@ export class OrdersService {
     if (scope.kind === 'admin' && q.sellerId) where.push(`so.seller_id = ${add(q.sellerId)}`);
     if (q.status) where.push(statusFilter(q.status, add));
     if (q.search?.trim()) {
-      const t = add(`%${q.search.trim().replace(/^#?RD-?/i, '')}%`);
-      where.push(`(o.public_number::text ilike ${t} or coalesce(up.display_name, u.email::text) ilike ${t} or coalesce(ssp.display_name, s.slug) ilike ${t})`);
+      // People type the number as they see it: «NX-1001», «#NX-1001» or the old «RD-1001».
+      const t = add(likeText(q.search));
+      const number = add(likeText(parseOrderRef(q.search) || q.search));
+      where.push(`(o.public_number::text ilike ${number} or coalesce(up.display_name, u.email::text) ilike ${t} or coalesce(ssp.display_name, s.slug) ilike ${t})`);
     }
     if (q.from) where.push(`o.placed_at >= ${add(q.from)}`);
     if (q.to) where.push(`o.placed_at < ${add(q.to)}`);
-    const pageSize = clampPageSize(q.pageSize, 20, 100);
-    const page = clampPage(q.page);
+    const fallback = scope.kind === 'admin' && this.settings ? (await this.settings.get('catalog.listing')).sellerStats.adminListRows : 20;
+    const pageSize = clampPageSize(q.pageSize, fallback, 100);
     const showCommission = await this.seesCommission(scope);
     // One row per seller order (customer view groups them back by order).
-    const rows = await this.db.many(
+    const { rows, ...paging } = await readPage(q.page, pageSize, (offset) => this.db.many(
       `select so.id as seller_order_id, so.public_number as seller_order_number, so.lifecycle_status, so.fulfillment_status,
               o.id as order_id, o.public_number as order_number, o.placed_at, o.payment_status, o.lifecycle_status as order_lifecycle,
               o.fulfillment_status as order_fulfillment, o.currency_code, o.customer_id,
@@ -155,7 +157,7 @@ export class OrdersService {
                  where oi.seller_order_id = so.id order by oi.created_at limit 1) as first_title,
               (select pm.asset_id from public.order_items oi join public.product_media pm on pm.product_id = oi.product_id
                  where oi.seller_order_id = so.id order by pm.is_primary desc, pm.sort_order limit 1) as image_id,
-              (select x.status from public.nx_order_cancellations x where x.seller_order_id = so.id and x.status in ('REQUESTED','APPROVED') limit 1) as cancel_status,
+              ${ORDER_STATUS_SQL} as display_status,
               count(*) over() as total_count
          from public.seller_orders so
          join public.orders o on o.id = so.order_id
@@ -166,9 +168,9 @@ export class OrdersService {
          left join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id
         ${where.length ? 'where ' + where.join(' and ') : ''}
         order by o.placed_at desc, so.id
-        limit ${pageSize} offset ${(page - 1) * pageSize}`,
+        limit ${pageSize} offset ${offset}`,
       params,
-    );
+    ), { max: scope.kind === 'admin' ? STAFF_MAX_PAGE : MAX_PAGE, count: (r: any) => r.total_count });
     return {
       items: rows.map((r: any) => ({
         sellerOrderId: r.seller_order_id,
@@ -176,7 +178,7 @@ export class OrdersService {
         orderId: r.order_id,
         orderNumber: orderRef(r.order_number),
         placedAt: r.placed_at,
-        status: displayStatus(r),
+        status: r.display_status,
         paymentStatus: r.payment_status,
         fulfillmentStatus: r.fulfillment_status,
         currency: r.currency_code,
@@ -193,9 +195,7 @@ export class OrdersService {
         firstTitle: r.first_title,
         imageUrl: r.image_id ? mediaUrl(r.image_id) : null,
       })),
-      total: rows[0] ? Number(rows[0].total_count) : 0,
-      page,
-      pageSize,
+      ...paging,
     };
   }
 
@@ -210,20 +210,16 @@ export class OrdersService {
       params.push(scope.userId);
       where = 'where o.customer_id = $1';
     }
-    const r = await this.db.one(
-      `select count(*)::int as total,
-              count(*) filter (where o.payment_status = 'PENDING')::int as pending_payment,
-              count(*) filter (where so.fulfillment_status = 'UNFULFILLED' and so.lifecycle_status not in ('CANCELLED','CLOSED') and (select x.status from public.nx_order_cancellations x where x.seller_order_id = so.id and x.status in ('REQUESTED','APPROVED') limit 1) is null)::int as to_prepare,
-              count(*) filter (where so.fulfillment_status in ('FULFILLED','PARTIALLY_FULFILLED') and (select x.status from public.nx_order_cancellations x where x.seller_order_id = so.id and x.status in ('REQUESTED','APPROVED') limit 1) is null)::int as preparing,
-              count(*) filter (where (select x.status from public.nx_order_cancellations x where x.seller_order_id = so.id and x.status in ('REQUESTED','APPROVED') limit 1) = 'REQUESTED')::int as cancel_requested,
-              count(*) filter (where (select x.status from public.nx_order_cancellations x where x.seller_order_id = so.id and x.status in ('REQUESTED','APPROVED') limit 1) = 'APPROVED')::int as cancelling,
-              count(*) filter (where so.fulfillment_status in ('SHIPPED','PARTIALLY_SHIPPED','PARTIALLY_DELIVERED'))::int as shipped,
-              count(*) filter (where so.fulfillment_status = 'DELIVERED')::int as delivered,
-              count(*) filter (where so.lifecycle_status = 'CANCELLED')::int as cancelled
-         from public.seller_orders so join public.orders o on o.id = so.order_id ${where}`,
+    const n = (status: string, as: string, and = '') => `count(*) filter (where x.status = '${status}'${and})::int as ${as}`;
+    return this.db.one(
+      `select count(*)::int as total, ${[
+        n('PENDING_PAYMENT', 'pending_payment'), n('PAID', 'to_prepare', ` and x.lifecycle <> 'CLOSED'`), n('PREPARING', 'preparing'), n('CANCEL_REQUESTED', 'cancel_requested'),
+        n('CANCELLING', 'cancelling'), n('SHIPPED', 'shipped'), n('DELIVERED', 'delivered'), n('CANCELLED', 'cancelled'),
+      ].join(', ')}
+         from (select so.lifecycle_status as lifecycle, ${ORDER_STATUS_SQL} as status
+                 from public.seller_orders so join public.orders o on o.id = so.order_id ${where}) x`,
       params,
     );
-    return r;
   }
 
   // ------------------------------------------------------------------ detail
@@ -1220,50 +1216,31 @@ export class OrdersService {
   }
 }
 
-function statusFilter(status: string, add: (v: unknown) => string) {
-  switch (status) {
-    case 'PENDING_PAYMENT':
-      return `o.payment_status = 'PENDING'`;
-    case 'PAID':
-    case 'TO_PREPARE':
-      return `so.fulfillment_status = 'UNFULFILLED' and so.lifecycle_status not in ('CANCELLED','CLOSED') and (select x.status from public.nx_order_cancellations x where x.seller_order_id = so.id and x.status in ('REQUESTED','APPROVED') limit 1) is null`;
-    case 'PREPARING':
-      return `so.fulfillment_status in ('FULFILLED','PARTIALLY_FULFILLED') and (select x.status from public.nx_order_cancellations x where x.seller_order_id = so.id and x.status in ('REQUESTED','APPROVED') limit 1) is null`;
-    case 'CANCEL_REQUESTED':
-      return `(select x.status from public.nx_order_cancellations x where x.seller_order_id = so.id and x.status in ('REQUESTED','APPROVED') limit 1) = 'REQUESTED'`;
-    case 'CANCELLING':
-      return `(select x.status from public.nx_order_cancellations x where x.seller_order_id = so.id and x.status in ('REQUESTED','APPROVED') limit 1) = 'APPROVED'`;
-    case 'SHIPPED':
-      return `so.fulfillment_status in ('SHIPPED','PARTIALLY_SHIPPED','PARTIALLY_DELIVERED')`;
-    case 'DELIVERED':
-      return `so.fulfillment_status = 'DELIVERED'`;
-    case 'CANCELLED':
-      return `so.lifecycle_status = 'CANCELLED'`;
-    default:
-      return `so.lifecycle_status = ${add(status)}`;
-  }
-}
+/** Cancellation still to be settled of a seller order (REQUESTED or APPROVED), if any. */
+const OPEN_CANCELLATION = `(select x.status from public.nx_order_cancellations x where x.seller_order_id = so.id and x.status in ('REQUESTED','APPROVED') limit 1)`;
 
-function displayStatus(r: any) {
-  if (r.lifecycle_status === 'CANCELLED') return 'CANCELLED';
-  if (r.cancel_status === 'REQUESTED') return 'CANCEL_REQUESTED';
-  if (r.cancel_status === 'APPROVED') return 'CANCELLING';
-  if (r.payment_status === 'PENDING') return 'PENDING_PAYMENT';
-  switch (r.fulfillment_status) {
-    case 'UNFULFILLED':
-      return 'PAID';
-    case 'PARTIALLY_FULFILLED':
-    case 'FULFILLED':
-      return 'PREPARING';
-    case 'PARTIALLY_SHIPPED':
-    case 'SHIPPED':
-    case 'PARTIALLY_DELIVERED':
-      return 'SHIPPED';
-    case 'DELIVERED':
-      return 'DELIVERED';
-    default:
-      return r.fulfillment_status;
-  }
+/**
+ * The one status people see of a seller order (aliases `so` and `o`). The label of each row, the tabs and their
+ * counters all come from here, so an order is in one tab only, the one its label says: an unpaid order is not
+ * «Pagado» nor «Por preparar», and a cancelled one is not «Pendiente de pago».
+ */
+export const ORDER_STATUS_SQL = `case
+    when so.lifecycle_status = 'CANCELLED' then 'CANCELLED'
+    when ${OPEN_CANCELLATION} = 'REQUESTED' then 'CANCEL_REQUESTED'
+    when ${OPEN_CANCELLATION} = 'APPROVED' then 'CANCELLING'
+    when o.payment_status = 'PENDING' then 'PENDING_PAYMENT'
+    when so.fulfillment_status = 'UNFULFILLED' then 'PAID'
+    when so.fulfillment_status in ('PARTIALLY_FULFILLED','FULFILLED') then 'PREPARING'
+    when so.fulfillment_status in ('PARTIALLY_SHIPPED','SHIPPED','PARTIALLY_DELIVERED') then 'SHIPPED'
+    else so.fulfillment_status end`;
+/** Tabs with a status of their own; any other value is looked up in the life cycle of the order. */
+const ORDER_STATUSES = ['PENDING_PAYMENT', 'PAID', 'PREPARING', 'SHIPPED', 'DELIVERED', 'CANCEL_REQUESTED', 'CANCELLING', 'CANCELLED'];
+
+function statusFilter(status: string, add: (v: unknown) => string) {
+  const s = status === 'TO_PREPARE' ? 'PAID' : status;
+  if (!ORDER_STATUSES.includes(s)) return `so.lifecycle_status = ${add(s)}`;
+  // A closed order that never left the store is not work to do.
+  return `${ORDER_STATUS_SQL} = ${add(s)}${s === 'PAID' ? ` and so.lifecycle_status <> 'CLOSED'` : ''}`;
 }
 
 function maskEmail(email: string, kind: string) {

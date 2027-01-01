@@ -221,7 +221,7 @@ export class AdminController {
   @Roles('MODERATOR')
   @Get('products')
   products(@Query() q: Record<string, string>) {
-    return this.admin.products({ status: q.status, search: q.search, categoryId: q.categoryId, sellerId: q.sellerId, page: Number(q.page) || 1 });
+    return this.admin.products({ status: q.status, search: q.search, categoryId: q.categoryId, sellerId: q.sellerId, page: Number(q.page) || 1, pageSize: Number(q.pageSize) || undefined });
   }
 
   @Roles('MODERATOR')
@@ -264,7 +264,7 @@ export class AdminController {
   @Roles('SUPPORT', 'MODERATOR')
   @Get('orders')
   ordersList(@Query() q: Record<string, string>) {
-    return this.orders.list({ kind: 'admin' }, { status: q.status, search: q.search, sellerId: q.sellerId, from: q.from, to: q.to, page: Number(q.page) || 1, pageSize: Number(q.pageSize) || 20 });
+    return this.orders.list({ kind: 'admin' }, { status: q.status, search: q.search, sellerId: q.sellerId, from: q.from, to: q.to, page: Number(q.page) || 1, pageSize: Number(q.pageSize) || undefined });
   }
 
   @Roles('SUPPORT', 'MODERATOR')

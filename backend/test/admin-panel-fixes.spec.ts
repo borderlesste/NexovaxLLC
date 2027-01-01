@@ -226,6 +226,7 @@ describe('list of stores', () => {
   const store = { id: 's1', slug: 'tienda', name: 'Tienda', status: 'ACTIVE', sales: '120.00', own_commission: '0.08', total: 1, products: 2 };
   const list = async (user: any) => {
     const { svc } = service({ many: (sql) => (sql.includes('from public.sellers s') && sql.includes('own_commission') ? [store] : []), one: () => ({}) });
+    Object.assign(svc, { settings: { currency: async () => 'USD', get: async () => ({ sellerStats: { adminListRows: 10 } }) } });
     return (await svc.sellersList(user, {})).items[0];
   };
 

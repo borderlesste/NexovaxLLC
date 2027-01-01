@@ -20,6 +20,9 @@ type Cat = { id: string; parentId: string | null; name: string; path: string; de
 type Rule = { categoryId: string; path: string; includeDescendants: boolean; current: Version | null; scheduled: Version | null; history: Version[] };
 type Data = { globalRate: number | null; categories: Cat[]; rules: Rule[] };
 
+/** yyyy-mm-dd in the local time zone, as the date fields read and write it. */
+const localDay = (d: string | number | Date) => new Date(d).toLocaleDateString('en-CA');
+const plain = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const pct = (r: number | null | undefined) => (r == null ? '—' : `${Number((r * 100).toFixed(2))} %`);
 const STATE: Record<string, [string, 'green' | 'amber' | 'gray']> = { CURRENT: ['Vigente', 'green'], SCHEDULED: ['Programada', 'amber'], ENDED: ['Terminada', 'gray'], REPLACED: ['Reemplazada', 'gray'] };
 const FROM: Record<Cat['rateFrom'], string> = { CATEGORY: 'su propia comisión', PARENT: 'la de su categoría superior', GLOBAL: 'la comisión general' };
@@ -39,18 +42,18 @@ export function CategoryCommissionsCard() {
   const cats = useMemo(() => q.data?.categories ?? [], [q.data]);
   const byId = useMemo(() => new Map(cats.map((c) => [c.id, c])), [cats]);
   const shown = useMemo(() => {
-    const s = filter.trim().toLowerCase();
-    return s ? cats.filter((c) => c.path.toLowerCase().includes(s) || c.id === f.categoryId) : cats;
+    const s = plain(filter.trim());
+    return s ? cats.filter((c) => plain(c.path).includes(s) || c.id === f.categoryId) : cats;
   }, [cats, filter, f.categoryId]);
   if (queryFailed(q)) return <Card className="mt-5"><QueryError q={q} /></Card>;
   if (!q.data) return null;
   const d = q.data;
   const edit = (rule?: Rule) => {
-    const c = rule?.current;
+    const c = rule?.current ?? rule?.scheduled;
     setF({
       categoryId: rule?.categoryId ?? '',
       rate: c ? String(Number((c.rate * 100).toFixed(2))) : '',
-      until: c?.until ? new Date(c.until).toISOString().slice(0, 10) : '',
+      until: c?.until ? localDay(c.until) : '',
       note: c?.note ?? '',
       includeDescendants: rule ? rule.includeDescendants : true,
     });
@@ -86,7 +89,7 @@ export function CategoryCommissionsCard() {
         subtitle={t('Orden de prioridad: comisión del producto › comisión propia de la tienda › categoría › general ({a}).', { a: pct(d.globalRate) })}
         action={<Button size="sm" onClick={() => edit()}><Plus /> {t('Agregar categoría')}</Button>} />
       {active.length ? (
-        <PagedList items={active} pageSize={pageSize} label="categorías" className="overflow-x-auto">{(rows) => <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
+        <PagedList always items={active} pageSize={pageSize} label="categorías" className="overflow-x-auto">{(rows) => <table className="w-full text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!">
           <thead className="text-left text-xs text-muted"><tr><th className="px-5 py-2">{t('Categoría')}</th><th>{t('Comisión')}</th><th>{t('Subcategorías')}</th><th>{t('Hasta')}</th><th>{t('Nota')}</th><th className="pr-5" /></tr></thead>
           <tbody className="divide-y divide-line">{rows.map((r) => {
             const v = r.current ?? r.scheduled!;
@@ -108,7 +111,7 @@ export function CategoryCommissionsCard() {
       {d.rules.some((r) => r.history.length) && (
         <details className="border-t border-line px-5 py-3 text-sm">
           <summary className="cursor-pointer text-xs font-semibold text-muted">{t('Historial de cambios')}</summary>
-          <PagedList items={d.rules.flatMap((r) => r.history.map((h) => ({ ...h, path: r.path })))} pageSize={pageSize} label="cambios" className="overflow-x-auto">{(rows) => <table className="mt-2 w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th className="py-1">{t('Categoría')}</th><th>{t('Comisión')}</th><th>{t('Desde')}</th><th>{t('Hasta')}</th><th>{t('Por')}</th><th>{t('Estado')}</th></tr></thead>
+          <PagedList always items={d.rules.flatMap((r) => r.history.map((h) => ({ ...h, path: r.path })))} pageSize={pageSize} label="cambios" className="overflow-x-auto">{(rows) => <table className="mt-2 w-full text-sm"><thead className="text-left text-xs text-muted"><tr><th className="py-1">{t('Categoría')}</th><th>{t('Comisión')}</th><th>{t('Desde')}</th><th>{t('Hasta')}</th><th>{t('Por')}</th><th>{t('Estado')}</th></tr></thead>
             <tbody className="divide-y divide-line">{rows.map((h) => (
               <tr key={h.id}><td className="py-1">{h.path}</td><td>{pct(h.rate)}</td><td className="text-muted">{fmtDate(h.from)}</td><td className="text-muted">{h.until ? fmtDate(h.until) : '—'}</td><td className="text-muted">{h.by ?? '—'}</td><td><Badge tone={STATE[h.state][1]}>{t(STATE[h.state][0])}</Badge></td></tr>
             ))}</tbody></table>}</PagedList>
@@ -130,7 +133,7 @@ export function CategoryCommissionsCard() {
           </Field>
           <Checkbox checked={f.includeDescendants} onChange={(v) => setF({ ...f, includeDescendants: v })} label={t('Aplicar también a sus subcategorías (salvo las que tengan su propia comisión)')} />
           <Field label={t('Hasta (opcional)')} hint={t('Incluye ese día. Déjalo vacío para que no termine.')}>
-            <Input type="date" value={f.until} min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)} onChange={(e) => setF({ ...f, until: e.target.value })} />
+            <Input type="date" value={f.until} min={localDay(Date.now() + 86_400_000)} onChange={(e) => setF({ ...f, until: e.target.value })} />
           </Field>
           <Field label={t('Nota interna (opcional)')} hint={t('Por ejemplo, el motivo o la campaña.')}>
             <Input value={f.note} maxLength={120} onChange={(e) => setF({ ...f, note: e.target.value })} />

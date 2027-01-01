@@ -8,7 +8,7 @@ import { AppError, badRequest, notFound } from '../common/errors';
 import { HttpStatus } from '@nestjs/common';
 import { SettingsService } from '../settings/settings.service';
 import { ticketTimes } from './support-times';
-import { clampPage } from '../common/paging';
+import { likeText, readPage } from '../common/paging';
 import { isStaff, RequestUser } from '../auth/auth';
 import { MessagingService, UploadedFile } from '../messaging/messaging.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -225,7 +225,8 @@ export class SupportService {
       params.push(q.assignee);
       where.push(`t.current_assignee_user_id = $${params.length}`);
     }
-    if (q.status === 'OPEN_ALL') where.push(`t.status in ('OPEN','IN_PROGRESS','PENDING_CUSTOMER','PENDING_INTERNAL')`);
+    // «Mis reportes abiertos» and «Sin asignar» count open reports, so they list open ones unless a tab says otherwise.
+    if (q.status === 'OPEN_ALL' || (!q.status && (q.assignee === 'me' || q.assignee === 'none'))) where.push(`t.status in ('OPEN','IN_PROGRESS','PENDING_CUSTOMER','PENDING_INTERNAL')`);
     else if (q.status === 'IN_PROGRESS_ALL') where.push(`t.status in ('IN_PROGRESS','PENDING_CUSTOMER','PENDING_INTERNAL')`);
     else if (q.status === 'DONE') where.push(`t.status in ('RESOLVED','CLOSED')`);
     else if (q.status) {
@@ -245,11 +246,12 @@ export class SupportService {
       where.push(`t.reported_platform = $${params.length}`);
     }
     if (q.search?.trim()) {
-      params.push(`%${parseTicketRef(q.search)}%`);
-      where.push(`(t.public_number::text ilike $${params.length} or t.subject ilike $${params.length} or coalesce(up.display_name, u.email::text) ilike $${params.length})`);
+      params.push(likeText(parseTicketRef(q.search)), likeText(q.search));
+      const [number, text] = [`$${params.length - 1}`, `$${params.length}`];
+      where.push(`(t.public_number::text ilike ${number} or t.subject ilike ${text} or coalesce(up.display_name, u.email::text) ilike ${text})`);
     }
-    const page = clampPage(q.page);
-    const rows = await this.db.many(
+    const size = (await this.settings.get('catalog.listing')).sellerStats.adminListRows;
+    const { rows, ...paging } = await readPage(q.page, size, (offset) => this.db.many(
       `select t.id, t.public_number, t.status, t.subject, t.priority_code, t.created_at, t.updated_at, c.name as category, c.code as category_code,
               t.reported_platform, coalesce(up.display_name, u.email::text) as requester,
               case when exists (select 1 from public.sellers s where s.owner_user_id = u.id) then 'Vendedor' else 'Comprador' end as requester_type,
@@ -262,9 +264,9 @@ export class SupportService {
         ${where.length ? 'where ' + where.join(' and ') : ''}
         order by (t.status in ('OPEN','IN_PROGRESS','PENDING_INTERNAL')) desc,
                  case when t.status in ('OPEN','IN_PROGRESS','PENDING_INTERNAL') then (select rank from public.support_priorities sp where sp.code = t.priority_code) end desc nulls last,
-                 t.updated_at desc limit 20 offset ${(page - 1) * 20}`,
+                 t.updated_at desc, t.id limit ${size} offset ${offset}`,
       params,
-    );
+    ));
     const counts = await this.db.one(
       `select count(*)::int as total, count(*) filter (where status = 'OPEN')::int as pending,
               count(*) filter (where status = 'OPEN' and priority_code = 'CRITICAL')::int as critical,
@@ -281,9 +283,8 @@ export class SupportService {
         category: r.category, categoryCode: r.category_code, requester: r.requester, requesterType: r.requester_type, assignee: r.assignee,
         createdAt: r.created_at, updatedAt: r.updated_at,
       })),
-      total: rows[0] ? Number(rows[0].total) : 0,
       counts,
-      page,
+      ...paging,
     };
   }
 

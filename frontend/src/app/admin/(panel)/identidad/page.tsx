@@ -36,7 +36,7 @@ export default function IdentityQueuePage() {
           { value: 'CANCELLED', label: t('Canceladas') },
         ]} />
         {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : q.data?.items?.length ? (
-          <PagedList<any> items={q.data.items} pageSize={pageSize} resetKey={status} label="solicitudes">{(rows) => <ul className="divide-y divide-line" data-identity-requests>
+          <PagedList<any> always items={q.data.items} pageSize={pageSize} resetKey={status} label="solicitudes">{(rows) => <ul className="divide-y divide-line" data-identity-requests>
             {rows.map((r: any) => (
               <li key={r.id}>
                 <Link href={`/admin/identidad/${r.id}`} className="flex flex-wrap items-center gap-3 px-5 py-4 hover:bg-surface">

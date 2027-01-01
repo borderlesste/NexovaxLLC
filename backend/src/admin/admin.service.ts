@@ -42,7 +42,7 @@ import { config } from '../config';
 
 import { AppError, badRequest, conflict, forbidden, notFound } from '../common/errors';
 import { recordAudit } from '../common/audit';
-import { clampPage } from '../common/paging';
+import { likeText, pageWithin, readPage } from '../common/paging';
 import { fromMinor, toMinor } from '../common/money';
 import { slugify } from '../common/slug';
 import { invalidateUserCache, RequestUser, RoleCode } from '../auth/auth';
@@ -207,21 +207,27 @@ export class AdminService {
     };
   }
 
+  /** Rows per page of the lists of the administrator (Admin → Configuración → General → Catálogo). */
+  private async adminRows() {
+    return (await this.settings.get('catalog.listing')).sellerStats.adminListRows;
+  }
+
   // ------------------------------------------------------------------ products & moderation
-  async products(q: { status?: string; search?: string; categoryId?: string; sellerId?: string; page?: number }) {
+  /** `pageSize`: only the export asks for one (100 at most); the screen uses the size set in the panel. */
+  async products(q: { status?: string; search?: string; categoryId?: string; sellerId?: string; page?: number; pageSize?: number }) {
     const currency = await this.settings.currency();
     const params: unknown[] = [currency];
     const where = [`p.status <> 'ARCHIVED'`];
     const add = (v: unknown) => (params.push(v), `$${params.length}`);
     if (q.status) where.push(`p.status = ${add(q.status)}`);
-    if (q.categoryId) where.push(`(p.category_id = ${add(q.categoryId)} or c.parent_id = $${params.length})`);
+    if (q.categoryId) where.push(`p.category_id in (with recursive t as (select ${add(q.categoryId)}::uuid as id union select k.id from public.categories k join t on k.parent_id = t.id) select id from t)`);
     if (q.sellerId) where.push(`p.seller_id = ${add(q.sellerId)}`);
     if (q.search?.trim()) {
-      const t = add(`%${q.search.trim()}%`);
+      const t = add(likeText(q.search));
       where.push(`(p.title ilike ${t} or coalesce(ssp.display_name, s.slug) ilike ${t} or exists (select 1 from public.product_variants v where v.product_id = p.id and v.sku ilike ${t}))`);
     }
-    const page = clampPage(q.page);
-    const rows = await this.db.many(
+    const size = q.pageSize ? Math.min(100, Math.max(1, Math.floor(q.pageSize))) : await this.adminRows();
+    const { rows, ...paging } = await readPage(q.page, size, (offset) => this.db.many(
       `select p.id, p.slug, p.title, p.status, p.updated_at, c.name as category, pc.name as parent_category,
               s.id as seller_id, coalesce(ssp.display_name, s.slug) as seller,
               (select v.sku from public.product_variants v where v.product_id = p.id order by v.is_default desc limit 1) as sku,
@@ -234,9 +240,9 @@ export class AdminService {
               count(*) over() as total
          from public.products p join public.categories c on c.id = p.category_id left join public.categories pc on pc.id = c.parent_id
          join public.sellers s on s.id = p.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
-        where ${where.join(' and ')} order by p.updated_at desc limit 20 offset ${(page - 1) * 20}`,
-      params,
-    );
+        where ${where.join(' and ')} order by p.updated_at desc, p.id limit $${params.length + 1} offset $${params.length + 2}`,
+      [...params, size, offset],
+    ));
     const counts = await this.db.one(
       `select count(*) filter (where status <> 'ARCHIVED')::int as total, count(*) filter (where status = 'ACTIVE')::int as active,
               count(*) filter (where status = 'PENDING_REVIEW')::int as pending, count(*) filter (where status = 'DRAFT')::int as draft,
@@ -253,9 +259,8 @@ export class AdminService {
       })),
       featuredEnabled: !!(await this.settings.get('features.featured_products')),
       featuredCount: (await this.db.one<{ n: number }>(`select count(*)::int as n from public.nx_featured_products`))!.n,
-      total: rows[0] ? Number(rows[0].total) : 0,
       counts,
-      page,
+      ...paging,
     };
   }
 
@@ -359,17 +364,20 @@ export class AdminService {
       where.push(`s.status = $${params.length}`);
     }
     if (q.search?.trim()) {
-      params.push(`%${q.search.trim()}%`);
+      params.push(likeText(q.search));
       where.push(`(coalesce(ssp.display_name, s.slug) ilike $${params.length} or u.email::text ilike $${params.length} or coalesce(up.display_name,'') ilike $${params.length})`);
     }
     const seesMoney = user.roles.includes('ADMIN') || user.roles.includes('SUPER_ADMIN');
-    const page = clampPage(q.page);
-    const rows = await this.db.many(
+    params.push(await this.settings.currency());
+    const currency = `$${params.length}`;
+    const size = await this.adminRows();
+    const { rows, ...paging } = await readPage(q.page, size, (offset) => this.db.many(
       `select s.id, s.slug, s.status, s.verification_status, s.created_at, coalesce(ssp.display_name, s.slug) as name, ssp.logo_asset_id,
               coalesce(ssp.support_email::text, u.email::text) as email, coalesce(up.display_name, u.email::text) as owner,
               (select count(*) from public.products p where p.seller_id = s.id and p.status <> 'ARCHIVED')::int as products,
-              (select coalesce(sum(sofs.customer_total),0)::text from public.seller_orders so
-                 join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id where so.seller_id = s.id) as sales,
+              (select coalesce(sum(sofs.customer_total - rf.total),0)::text from public.seller_orders so join public.orders o on o.id = so.order_id
+                 join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id ${sellerOrderRefunds('so')}
+                where so.seller_id = s.id and so.currency_code = ${currency} and ${soldSellerOrder('so', 'o')}) as sales,
               (select d.percentage_rate::text from public.business_rule_groups g
                  join public.business_rule_versions v on v.rule_group_id = g.id and v.status = 'ACTIVE' and v.effective_from <= now() and (v.effective_to is null or v.effective_to > now())
                  join public.commission_rule_definitions d on d.rule_version_id = v.id
@@ -377,9 +385,9 @@ export class AdminService {
               count(*) over() as total
          from public.sellers s join public.users u on u.id = s.owner_user_id left join public.user_profiles up on up.user_id = u.id
          left join public.seller_store_profiles ssp on ssp.seller_id = s.id
-        ${where.length ? 'where ' + where.join(' and ') : ''} order by s.created_at desc limit 20 offset ${(page - 1) * 20}`,
-      params,
-    );
+        ${where.length ? 'where ' + where.join(' and ') : ''} order by s.created_at desc, s.id limit $${params.length + 1} offset $${params.length + 2}`,
+      [...params, size, offset],
+    ));
     const counts = await this.db.one(
       `select count(*)::int as total, count(*) filter (where status = 'ACTIVE')::int as active,
               count(*) filter (where status = 'PENDING_VERIFICATION')::int as pending, count(*) filter (where status = 'SUSPENDED')::int as suspended
@@ -390,9 +398,8 @@ export class AdminService {
         id: r.id, slug: r.slug, name: r.name, email: r.email, owner: r.owner, status: r.status, verificationStatus: r.verification_status,
         createdAt: r.created_at, products: r.products, sales: seesMoney ? r.sales : null, ownCommission: seesMoney && r.own_commission != null ? Number(r.own_commission) : null, logoUrl: r.logo_asset_id ? mediaUrl(r.logo_asset_id) : null,
       })),
-      total: rows[0] ? Number(rows[0].total) : 0,
       counts,
-      page,
+      ...paging,
     };
   }
 
@@ -586,7 +593,7 @@ export class AdminService {
     ]);
     const total = found?.total ?? 0;
     // Reviewing the last method of the last page leaves that page empty: the previous one is served instead.
-    const page = Math.min(clampPage(q.page), Math.max(1, Math.ceil(total / pageSize)));
+    const page = pageWithin(q.page, total, pageSize);
     // The one waiting longest goes first; the ones already reviewed, newest first.
     const rows = await this.db.many(
       `select pa.id, pa.seller_id as "sellerId", coalesce(ssp.display_name, s.slug) as seller, pa.method_code as "methodCode", pa.display_label as label,
@@ -872,7 +879,14 @@ export class AdminService {
       ),
       this.currentCommission(),
     ]);
-    const [payouts, held] = await Promise.all([this.payouts({ limit: 300 }), this.reserveHeldBySeller(currency)]);
+    // What is still to be approved or paid is asked apart: an old one must not drop out of the list behind 300 newer ones.
+    const open = [...PAYOUT_STAGES.pending, ...PAYOUT_STAGES.approved];
+    const [waiting, closed, held] = await Promise.all([
+      this.payouts({ statuses: open, limit: 300 }),
+      this.payouts({ statuses: [...PAYOUT_STAGES.paid, ...PAYOUT_STAGES.closed], limit: 300 }),
+      this.reserveHeldBySeller(currency),
+    ]);
+    const payouts = [...waiting, ...closed];
     // Part of the available balance may be held by the rolling reserve: the store cannot withdraw it yet.
     const heldTotal = [...held.values()].reduce((a, b) => a + toMinor(b), 0n);
     return {
@@ -1971,25 +1985,25 @@ export class AdminService {
     const params: unknown[] = [];
     const where: string[] = [];
     if (q.search?.trim()) {
-      params.push(`%${q.search.trim()}%`);
+      params.push(likeText(q.search));
       where.push(`(u.email::text ilike $${params.length} or coalesce(up.display_name,'') ilike $${params.length})`);
     }
     if (q.role) {
       params.push(q.role);
       where.push(`exists (select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id where ur.user_id = u.id and ur.revoked_at is null and r.code = $${params.length})`);
     }
-    const page = clampPage(q.page);
-    const rows = await this.db.many(
+    const size = await this.adminRows();
+    const { rows, ...paging } = await readPage(q.page, size, (offset) => this.db.many(
       `select u.id, u.email::text as email, u.status, u.created_at, u.last_login_at, coalesce(up.display_name, u.email::text) as name,
               coalesce((select json_agg(r.code order by r.code) from public.user_roles ur join public.roles r on r.id = ur.role_id
                          where ur.user_id = u.id and ur.revoked_at is null), '[]') as roles,
               (select count(*) from public.orders o where o.customer_id = u.id)::int as orders,
               count(*) over() as total
          from public.users u left join public.user_profiles up on up.user_id = u.id
-        ${where.length ? 'where ' + where.join(' and ') : ''} order by u.created_at desc limit 25 offset ${(page - 1) * 25}`,
-      params,
-    );
-    return { items: rows.map((r: any) => ({ id: r.id, email: r.email, name: r.name, status: r.status, roles: r.roles, orders: r.orders, createdAt: r.created_at, lastLoginAt: r.last_login_at })), total: rows[0] ? Number(rows[0].total) : 0, page };
+        ${where.length ? 'where ' + where.join(' and ') : ''} order by u.created_at desc, u.id limit $${params.length + 1} offset $${params.length + 2}`,
+      [...params, size, offset],
+    ));
+    return { items: rows.map((r: any) => ({ id: r.id, email: r.email, name: r.name, status: r.status, roles: r.roles, orders: r.orders, createdAt: r.created_at, lastLoginAt: r.last_login_at })), ...paging };
   }
 
   /**

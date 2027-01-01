@@ -13,6 +13,7 @@ import { Input, Select } from '@/components/ui/input';
 import { Badge, StatusBadge } from '@/components/ui/badge';
 import { Checkbox, Empty, PageLoader } from '@/components/ui/misc';
 import { PagedList } from '@/components/ui/paged-list';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
@@ -100,8 +101,8 @@ export default function PaidHistoryPage() {
   allParams.delete('type');
   const all = useQuery({ queryKey: ['admin-paid-history', allParams.toString()], queryFn: () => get<Data>(`/admin/paid-history?${allParams}`), placeholderData: (prev) => prev, enabled: !!type });
   if (data.isLoading) return <PageLoader />;
-  const d = data.data;
-  if (!d) return <Empty title={t('No se pudo cargar el historial de pagos.')} />;
+  if (queryFailed(data)) return <QueryError q={data} className="" />;
+  const d = data.data!;
   const rows = d.rows;
   const summary = (type ? all.data?.summary : d.summary) ?? d.summary;
   const filtered = !!(type || search || from || to);
@@ -168,7 +169,7 @@ export default function PaidHistoryPage() {
 
       <Card className="mt-5">
         {rows.length ? (
-          <PagedList items={rows} pageSize={pageSize} resetKey={params.toString()} label="pagos" className="overflow-x-auto">{(shown) => <table className="w-full min-w-[1100px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!" data-paid-history>
+          <PagedList always items={rows} pageSize={pageSize} resetKey={params.toString()} label="pagos" className={cn('overflow-x-auto transition-opacity', data.isPlaceholderData && 'opacity-60')}>{(shown) => <table className="w-full min-w-[1100px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!" data-paid-history>
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Fecha')}</th><th>{t('Tipo')}</th><th>{t('Pagado a')}</th><th>{t('Método')}</th><th>{t('Referencia')}</th><th>{t('Documento')}</th><th className="text-right">{t('Monto')}</th><th className="pl-4">{t('Estado')}</th><th className="pr-5">{t('Pagado por')}</th></tr></thead>
             <tbody className="divide-y divide-line">{shown.map((r) => {
               const docHref = documentHref(r);

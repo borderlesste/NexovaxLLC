@@ -146,6 +146,13 @@ export function Switch({ checked, onCheckedChange, disabled }: { checked: boolea
   );
 }
 
+/** «1 de 1 producto», not «productos». A label that is not here stays as it is. */
+const ONE: Record<string, string> = {
+  productos: 'producto', pedidos: 'pedido', usuarios: 'usuario', mensajes: 'mensaje', reportes: 'reporte', 'categorías': 'categoría', pagos: 'pago', facturas: 'factura',
+  vendedores: 'vendedor', retiros: 'retiro', solicitudes: 'solicitud', incidencias: 'incidencia', referencias: 'referencia', 'métodos de cobro': 'método de cobro', devoluciones: 'devolución',
+  afiliados: 'afiliado', cambios: 'cambio', prospectos: 'prospecto', tareas: 'tarea', tiendas: 'tienda', paquetes: 'paquete', Hubs: 'Hub', lotes: 'lote', ofertas: 'oferta', formularios: 'formulario', transferencias: 'transferencia', cobros: 'cobro',
+};
+
 /**
  * Page navigation. With `href`, each page is a real link (crawlable, shareable, opens in a new tab)
  * instead of a button; `onPage` is then optional.
@@ -171,7 +178,7 @@ export function Pagination({ page, pageSize, total, onPage, href, label = 'resul
   return (
     <nav aria-label={compact ? `${t('Paginación')}: ${t(label)}` : t('Paginación')} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm text-muted">
       <span>
-        {t('Mostrando')} <b className="text-ink">{from}–{to}</b> {t('de')} <b className="text-ink">{total.toLocaleString(getIntlLocale())}</b> {t(label)}
+        {t('Mostrando')} <b className="text-ink">{from}–{to}</b> {t('de')} <b className="text-ink">{total.toLocaleString(getIntlLocale())}</b> {t((total === 1 && ONE[label]) || label)}
       </span>
       {(always || pages > 1) && (
         <div className="flex items-center gap-1">

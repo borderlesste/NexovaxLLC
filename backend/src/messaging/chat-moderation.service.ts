@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { AppError, badRequest, forbidden, notFound } from '../common/errors';
+import { likeText, readPage } from '../common/paging';
 import { RequestUser, isStaff, sellerCan } from '../auth/auth';
 import { SettingsService } from '../settings/settings.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -192,16 +193,14 @@ export class ChatModerationService {
   async queue(q: { status?: string; search?: string; page?: number }) {
     await this.requireReady();
     const status = ['OPEN', 'DISMISSED', 'ACTION_TAKEN'].includes(q.status ?? '') ? q.status! : 'OPEN';
-    const page = Math.max(1, Math.min(500, q.page || 1));
     const params: unknown[] = [status];
     let filter = '';
     if (q.search?.trim()) {
-      params.push(`%${q.search.trim().slice(0, 100)}%`);
+      params.push(likeText(q.search.trim().slice(0, 100)));
       filter = ` and (m.body_text ilike $2 or coalesce(sup.display_name, su.email::text) ilike $2 or coalesce(ssp.display_name, s.slug) ilike $2)`;
     }
-    params.push(page);
-    const p = `$${params.length}`;
-    const rows = await this.db.many(
+    const size = (await this.settings.get('catalog.listing')).sellerStats.adminListRows;
+    const { rows, ...paging } = await readPage(q.page, size, (offset) => this.db.many(
       `with g as (
          select r.message_id, min(r.created_at) as first_at, max(r.created_at) as last_at, count(*)::int as reports,
                 array_agg(distinct r.reason) as reasons, (array_agg(r.id order by r.created_at))[1] as report_id
@@ -215,11 +214,11 @@ export class ChatModerationService {
          left join public.users su on su.id = m.sender_user_id left join public.user_profiles sup on sup.user_id = su.id
          left join public.nx_message_moderation mm on mm.message_id = m.id
         where true${filter}
-        order by g.reports desc, g.last_at desc limit 20 offset (${p}::int - 1) * 20`,
+        order by g.reports desc, g.last_at desc, g.message_id limit ${size} offset ${offset}`,
       params,
-    );
+    ));
     return {
-      total: rows[0]?.total ?? 0,
+      ...paging,
       counts: await this.db.one(
         `select count(distinct message_id) filter (where status = 'OPEN')::int as open,
                 count(distinct message_id) filter (where status = 'ACTION_TAKEN' and resolved_at > now() - interval '1 day')::int as actioned_today,

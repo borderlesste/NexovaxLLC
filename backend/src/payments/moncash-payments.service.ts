@@ -4,7 +4,7 @@ import { PoolClient } from 'pg';
 import { recordAudit } from '../common/audit';
 import { AppError, badRequest, conflict, notFound } from '../common/errors';
 import { toMinor } from '../common/money';
-import { clampPage } from '../common/paging';
+import { readPage } from '../common/paging';
 import { orderRef } from '../common/refs';
 import { config } from '../config';
 import { DbService } from '../db/db.service';
@@ -46,7 +46,6 @@ const GIVE_UP_HOURS = 7 * 24;
 
 const UNAVAILABLE = 'MonCash no está disponible en este momento. Elige otro método de pago.';
 const ROW = `select m.*, p.customer_id, p.checkout_session_id, p.order_id, p.status as payment_status from public.nx_moncash_payments m join public.payments p on p.id = m.payment_id`;
-const PAGE = 25;
 
 /**
  * What the marketplace keeps of each MonCash payment. The purchase, the ledger and every balance stay in the
@@ -284,10 +283,10 @@ export class MoncashPaymentsService {
 
   async list(q: { status?: string; search?: string; page?: number }) {
     await this.requireReady();
-    const page = clampPage(q.page);
     const status = ['PENDING', 'PAID', 'TO_RETURN', 'RETURNED', 'CLOSED'].includes(q.status ?? '') ? q.status! : null;
     const digits = String(q.search ?? '').replace(/\D/g, '').slice(0, 30) || null;
-    const rows = await this.db.many(
+    const size = (await this.settings.get('catalog.listing')).sellerStats.adminListRows;
+    const { rows, ...paging } = await readPage(q.page, size, (offset) => this.db.many(
       `select m.payment_id, m.environment, m.reference, m.base_amount::text as base, m.base_currency, m.amount_htg::text as htg, m.paid_htg::text as paid, m.rate::text as rate, m.status, m.transaction_id,
               m.payer_phone, m.paid_at, m.last_check_at, m.last_error, m.return_reason, m.returned_reference, m.returned_at, m.created_at, p.order_id, o.public_number as order_number,
               coalesce(nullif(up.display_name,''), u.email::text) as customer, count(*) over()::int as total
@@ -295,11 +294,11 @@ export class MoncashPaymentsService {
          left join public.user_profiles up on up.user_id = u.id left join public.orders o on o.id = p.order_id
         where ($1::text is null or m.status = $1)
           and ($2::text is null or m.reference like '%' || $2 || '%' or m.transaction_id like '%' || $2 || '%' or m.payer_phone like '%' || $2 || '%' or o.public_number::text = ltrim($2, '0'))
-        order by (m.status = 'TO_RETURN') desc, m.created_at desc limit ${PAGE} offset $3`,
-      [status, digits, (page - 1) * PAGE],
-    );
+        order by (m.status = 'TO_RETURN') desc, m.created_at desc, m.payment_id limit $3 offset $4`,
+      [status, digits, size, offset],
+    ));
     return {
-      page, pageSize: PAGE, total: rows[0]?.total ?? 0,
+      ...paging,
       items: rows.map((r: any) => ({
         id: r.payment_id, environment: r.environment, reference: r.reference, amount: r.base, currency: r.base_currency, amountHtg: r.htg, paidHtg: r.paid, rate: decimal(r.rate), status: r.status,
         transactionId: r.transaction_id, phone: r.payer_phone ? haitianPhoneText(r.payer_phone) : null, paidAt: r.paid_at, lastCheckAt: r.last_check_at, lastError: r.last_error, returnReason: r.return_reason,

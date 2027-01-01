@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Archive, Check, ChevronDown, ChevronRight, Download, Layers, Pencil, Plus, Search, SlidersHorizontal, Star } from 'lucide-react';
 import { CategoryAttributesDialog } from '@/components/admin/category-attributes';
 import { toast } from 'sonner';
@@ -12,7 +12,9 @@ import { Card, CardHeader, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Field, Input, Select } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
-import { Dialog, Empty, PageLoader, Pagination } from '@/components/ui/misc';
+import { Dialog, Empty, PageLoader } from '@/components/ui/misc';
+import { PagedArea, usePager } from '@/components/ui/paged-list';
+import { useSellerStatsRows } from '@/lib/config';
 import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { Donut } from '@/components/charts/charts';
 import { CategoryIcon } from '@/components/shop/category-icon';
@@ -20,23 +22,27 @@ import { taxClassOptions } from '@/lib/tax-class';
 import { t, getIntlLocale } from '@/lib/i18n';
 import { toCsv } from '@/lib/csv';
 
+const plain = (v: string) => v.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 export default function CategoriesAdminPage() {
   const qc = useQueryClient();
   const { isAdmin } = useAuth();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
-  const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [dlg, setDlg] = useState<any>(null);
   const [attrsFor, setAttrsFor] = useState<{ id: string; name: string } | null>(null);
-  const q = useQuery({ queryKey: ['admin-categories', search, status], queryFn: () => get(`/admin/categories?search=${encodeURIComponent(search)}&status=${status}`), placeholderData: keepPreviousData });
+  // The whole tree, filtered here: the totals, the chart and the list of parents don't change with the search.
+  const q = useQuery({ queryKey: ['admin-categories'], queryFn: () => get('/admin/categories') });
   const all = useMemo(() => q.data ?? [], [q.data]);
   const roots = useMemo(() => all.filter((c: any) => !c.parentId), [all]);
   const byParent = useMemo(() => { const m = new Map<string, any[]>(); for (const c of all) if (c.parentId) m.set(c.parentId, [...(m.get(c.parentId) ?? []), c]); return m; }, [all]);
   // Filtered: a plain list, so a match inside a category that is not itself a match still shows.
-  const flat = !!search || !!status;
-  const list = flat ? all : roots;
-  const pageItems = list.slice((page - 1) * 10, page * 10);
+  const term = plain(search.trim());
+  const flat = !!term || !!status;
+  const list = useMemo(() => (flat ? all.filter((c: any) => (!status || c.status === status) && (!term || plain(c.name).includes(term) || c.slug.includes(term))) : roots), [all, roots, flat, status, term]);
+  const pager = usePager<any>(list, useSellerStatsRows().adminListRows, `${term}|${status}`);
+  const pageItems = pager.rows;
   const topSubs = [...all.filter((c: any) => c.parentId)].sort((a, b) => b.products - a.products).slice(0, 5);
   const save = async () => {
     try {
@@ -53,7 +59,7 @@ export default function CategoriesAdminPage() {
     try { await del(`/admin/categories/${id}`); toast.success(t('Categoría archivada.')); qc.invalidateQueries({ queryKey: ['admin-categories'] }); } catch (e) { toast.error(errorMessage(e)); }
   };
   const exportCsv = () => {
-    const rows = [[t('Categoría'), t('Slug'), t('Padre'), t('Productos'), t('Subcategorías'), t('Estado')], ...all.map((c: any) => [c.name, c.slug, all.find((p: any) => p.id === c.parentId)?.name ?? '', c.products, c.children, c.status])];
+    const rows = [[t('Categoría'), t('Slug'), t('Padre'), t('Productos'), t('Subcategorías'), t('Estado')], ...(flat ? list : all).map((c: any) => [c.name, c.slug, all.find((p: any) => p.id === c.parentId)?.name ?? '', c.products, c.children, c.status])];
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + toCsv(rows)], { type: 'text/csv' }));
     a.download = 'categorias.csv'; a.click();
@@ -75,11 +81,11 @@ export default function CategoriesAdminPage() {
       <Card className="mt-5">
         <CardHeader title={t('Listado de categorías')} subtitle={t('Todas las categorías del marketplace')} />
         <div className="flex flex-wrap gap-3 p-4">
-          <Input icon={<Search />} placeholder={t('Buscar por categoría o slug...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" />
-          <Select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }} className="w-44"><option value="">{t('Estado: Todos')}</option><option value="ACTIVE">{t('Activas')}</option><option value="INACTIVE">{t('Inactivas')}</option></Select>
+          <Input icon={<Search />} placeholder={t('Buscar por categoría o slug...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" />
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} className="w-44"><option value="">{t('Estado: Todos')}</option><option value="ACTIVE">{t('Activas')}</option><option value="INACTIVE">{t('Inactivas')}</option></Select>
         </div>
         {!pageItems.length ? <Empty title={t('Sin categorías')} /> : (
-          <div className="overflow-x-auto">
+          <PagedArea always pager={pager} label="categorías" className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
               <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Categoría')}</th><th>{t('Slug')}</th><th>{t('Productos')}</th><th>{t('Subcategorías')}</th><th>{t('Estado')}</th><th>{t('Actualización')}</th><th /></tr></thead>
               <tbody className="divide-y divide-line">
@@ -103,8 +109,7 @@ export default function CategoriesAdminPage() {
                 ))}
               </tbody>
             </table>
-            <Pagination page={page} pageSize={10} total={list.length} onPage={setPage} label={t('categorías')} />
-          </div>
+          </PagedArea>
         )}
       </Card>
       <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-2">

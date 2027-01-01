@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { DbService } from '../db/db.service';
 import { ORDER_PREFIX } from '../common/refs';
+import { likeText } from '../common/paging';
+import { SettingsService } from '../settings/settings.service';
+import { day, inDays } from './invoice-search';
 import { affiliatePaymentsSql } from './affiliate-payments.sql';
 
 /** Every kind of money movement that carries a bank reference typed by the team. */
@@ -38,7 +41,10 @@ export class BankReferencesService {
   private batchesReady = false;
   private hubsReady = false;
 
-  constructor(private readonly db: DbService) {}
+  constructor(
+    private readonly db: DbService,
+    private readonly settings: SettingsService,
+  ) {}
 
   private async hasBatches() {
     if (this.batchesReady) return true;
@@ -56,9 +62,10 @@ export class BankReferencesService {
 
   async list(q: { type?: string; q?: string; from?: string; to?: string }) {
     const type = (BANK_REFERENCE_TYPES as readonly string[]).includes(q.type ?? '') ? (q.type as BankReferenceType) : null;
-    const search = q.q?.trim() ? `%${q.q.trim().replace(/[%_\\]/g, (c) => `\\${c}`)}%` : null;
-    const from = q.from && !Number.isNaN(Date.parse(q.from)) ? q.from : null;
-    const to = q.to && !Number.isNaN(Date.parse(q.to)) ? q.to : null;
+    const search = q.q?.trim() ? likeText(q.q) : null;
+    // Whole days of the accounting time zone, like Facturación: a payment made tonight belongs to today.
+    const [from, to] = [day(q.from), day(q.to)];
+    const { timeZone } = await this.settings.get('finance.period_close');
     const who = (col: string) => `(select coalesce(up.display_name, u.email::text) from public.users u left join public.user_profiles up on up.user_id = u.id where u.id = ${col})`;
     const store = (col: string) => `(select coalesce(ssp.display_name, s.slug) from public.sellers s left join public.seller_store_profiles ssp on ssp.seller_id = s.id where s.id = ${col})`;
     const parts: string[] = [
@@ -111,9 +118,9 @@ export class BankReferencesService {
       `select * from (${parts.join('\n union all\n')}) x
         where ($1::text is null or x.type = $1)
           and ($2::text is null or x.reference ilike $2 or x.party ilike $2 or x.document ilike $2)
-          and ($3::timestamptz is null or x.date >= $3) and ($4::timestamptz is null or x.date < $4::timestamptz + interval '1 day')
-        order by x.date desc nulls last limit ${MAX_ROWS}`,
-      [type, search, from, to],
+          and ${inDays('x.date', '$3', '$4', '$5')}
+        order by x.date desc nulls last, x.id limit ${MAX_ROWS}`,
+      [type, search, from, to, timeZone],
     );
     return {
       types: BANK_REFERENCE_TYPES,

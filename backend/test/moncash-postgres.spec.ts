@@ -68,7 +68,7 @@ withPostgres('MonCash in PostgreSQL', () => {
     await pool.query(refundFunction(`'STRIPE'`));
     db = Object.assign(Object.create(DbService.prototype), { pool, logger: { error() {}, warn() {} } }) as DbService;
     const fx: any = { current: async () => ({ base: 'USD', rates: [{ code: 'HTG', rate: '131.23', effectiveRate: '131.23', rateAt: null, provider: 'X' }] }) };
-    const settings: any = { get: async () => ({ ...DEFAULT_MONCASH, enabled: true, feePercent: 3 }) };
+    const settings: any = { get: async (k: string) => (k === 'catalog.listing' ? { sellerStats: { adminListRows: 10 } } : { ...DEFAULT_MONCASH, enabled: true, feePercent: 3 }) };
     svc = new MoncashPaymentsService(db, settings, fx, provider, { notify: async (user: string, n: any) => void notices.push({ user, type: n.eventType, key: n.dedupeKey }) } as any);
     (svc as any).logger = { warn() {} };
     const role = randomUUID();

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Clock, Download, Landmark, Layers, XCircle } from 'lucide-react';
 import { get } from '@/lib/api';
-import { fmtDate, money } from '@/lib/utils';
+import { cn, fmtDate, money } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, StatCard } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/badge';
 import { Empty, PageLoader, Segmented } from '@/components/ui/misc';
 import { PagedList } from '@/components/ui/paged-list';
+import { QueryError, queryFailed } from '@/components/ui/query-error';
 import { PayoutActions, payoutStartedBy } from '@/components/admin/payout-actions';
 import { useSellerStatsRows } from '@/lib/config';
 import { t } from '@/lib/i18n';
@@ -43,8 +44,8 @@ export default function PayoutRequestsPage() {
     placeholderData: (prev) => prev,
   });
   if (data.isLoading) return <PageLoader />;
+  if (queryFailed(data)) return <QueryError q={data} className="" />;
   const d = data.data;
-  if (!d) return <Empty title={t('No se pudieron cargar las solicitudes.')} />;
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['admin-attention'] });
     qc.invalidateQueries({ queryKey: ['admin-commissions'] });
@@ -91,7 +92,7 @@ export default function PayoutRequestsPage() {
         <Segmented className="px-3" value={stage} onChange={setStage} options={STAGES.map((s) => ({ value: s, label: t(STAGE_LABEL[s]), count: s === 'all' ? undefined : st[s].count }))} />
         <div className="p-4"><Input placeholder={t('Buscar por tienda, número de retiro o referencia...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-md" /></div>
         {d.payouts.length ? (
-          <PagedList items={d.payouts} pageSize={pageSize} resetKey={`${stage}|${q}`} label="retiros" className="overflow-x-auto">{(rows) => <table className="w-full min-w-[980px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!" data-payout-requests>
+          <PagedList always items={d.payouts} pageSize={pageSize} resetKey={`${stage}|${q}`} label="retiros" className={cn('overflow-x-auto transition-opacity', data.isPlaceholderData && 'opacity-60')}>{(rows) => <table className="w-full min-w-[980px] text-sm [&_:is(th,td):not(:first-child)]:px-3 [&_:is(th,td):last-child]:pr-5!" data-payout-requests>
             <thead className="bg-surface text-left text-xs font-semibold text-muted"><tr><th className="px-5 py-3">{t('Retiro')}</th><th>{t('Tienda')}</th><th>{t('Destino')}</th><th>{t('Monto')}</th><th>{t('Solicitado')}</th><th>{t('Estado')}</th><th>{t('Detalle')}</th><th /></tr></thead>
             <tbody className="divide-y divide-line">{rows.map((p: any) => (
               <tr key={p.id} className="align-top">

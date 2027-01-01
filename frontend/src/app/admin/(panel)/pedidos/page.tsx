@@ -4,6 +4,7 @@ import { useSearchParams } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Clock, Package, Search, ShoppingCart, Truck } from 'lucide-react';
 import { get } from '@/lib/api';
+import { usePagedQuery } from '@/components/ui/paged-list';
 import { PageHeader } from '@/components/layout/dashboard-shell';
 import { Card, StatCard } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -16,9 +17,8 @@ function AdminOrders() {
   const sp = useSearchParams();
   const [status, setStatus] = useState(sp.get('status') ?? '');
   const [search, setSearch] = useState(sp.get('search') ?? '');
-  const [page, setPage] = useState(1);
   const counts = useQuery({ queryKey: ['admin-order-counts'], queryFn: () => get('/admin/orders/counts') });
-  const q = useQuery({ queryKey: ['admin-orders', status, search, page], queryFn: () => get(`/admin/orders?status=${status}&search=${encodeURIComponent(search)}&page=${page}`) });
+  const { q, pager } = usePagedQuery(['admin-orders', status, search], (page) => get(`/admin/orders?status=${status}&search=${encodeURIComponent(search)}&page=${page}`));
   const c = counts.data;
   return (
     <>
@@ -30,12 +30,12 @@ function AdminOrders() {
         <StatCard label={t('Entregados')} value={c?.delivered ?? '—'} icon={<Truck />} tone="green" />
       </div>
       <Card className="mt-5">
-        <Segmented className="px-3" value={status} onChange={(v) => { setStatus(v); setPage(1); }} options={[
+        <Segmented className="px-3" value={status} onChange={setStatus} options={[
           { value: '', label: t('Todos'), count: c?.total }, { value: 'PENDING_PAYMENT', label: t('Pendientes de pago'), count: c?.pending_payment }, { value: 'PAID', label: t('Pagados'), count: c?.to_prepare },
           { value: 'PREPARING', label: t('En preparación'), count: c?.preparing }, { value: 'SHIPPED', label: t('Enviados'), count: c?.shipped }, { value: 'DELIVERED', label: t('Entregados'), count: c?.delivered }, { value: 'CANCEL_REQUESTED', label: t('Cancelación solicitada'), count: c?.cancel_requested }, { value: 'CANCELLING', label: t('Cancelados por reembolsar'), count: c?.cancelling }, { value: 'CANCELLED', label: t('Cancelados'), count: c?.cancelled },
         ]} />
-        <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar pedido, cliente o tienda...')} value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} className="max-w-sm" /></div>
-        {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : q.data && <OrdersTable data={q.data} base="/admin/pedidos" showSeller onPage={setPage} />}
+        <div className="p-4"><Input icon={<Search />} placeholder={t('Buscar pedido, cliente o tienda...')} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-sm" /></div>
+        {q.isLoading ? <PageLoader /> : queryFailed(q) ? <QueryError q={q} /> : q.data && <OrdersTable data={q.data} base="/admin/pedidos" showSeller pager={pager} fading={q.isPlaceholderData} />}
       </Card>
     </>
   );

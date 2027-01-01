@@ -53,7 +53,7 @@ export default function PaymentIncidentsPage() {
         <div className="card"><Empty icon={<Scale />} title={t(status === 'OPEN' ? 'No hay incidencias abiertas' : 'Aún no hay incidencias')} description={t('Aquí aparecerán las disputas y los reembolsos hechos fuera de NEXOVAX que lleguen por los webhooks de Stripe y PayPal.')} /></div>
       ) : (
         <div data-incidents>
-        <PagedList items={q.data} pageSize={pageSize} resetKey={status} label="incidencias" className="space-y-4">{(rows) => <>
+        <PagedList always items={q.data} pageSize={pageSize} resetKey={status} label="incidencias" className="space-y-4">{(rows) => <>
           {rows.map((i) => (
             <div key={i.id} className="card p-5" data-incident={i.kind} data-incident-status={i.status}>
               <div className="flex flex-wrap items-start justify-between gap-3">
