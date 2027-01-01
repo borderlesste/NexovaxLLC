@@ -1,14 +1,21 @@
-import { Controller, Get, Headers, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Controller, Get, Headers, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CurrentUser, RequestUser, requireSeller, Roles } from '../auth/auth';
 import { OrderInvoicesService } from './order-invoices.service';
 
-/** Invoice of one store order with the commission breakdown (Admin → Pedidos → pedido → Factura). `id` is the store order. */
+/** Invoice of one store order with the commission breakdown (Admin → Finanzas → Facturación → Pedidos, and Admin → Pedidos → pedido → Factura). `id` is the store order. */
 @ApiTags('admin')
 @Controller('admin/order-invoices')
 export class AdminOrderInvoicesController {
   constructor(private readonly invoices: OrderInvoicesService) {}
+
+  /** Before `:id`, which would take «search» as an order id. */
+  @Roles('ADMIN')
+  @Get('search')
+  search(@Query('q') q?: string, @Query('from') from?: string, @Query('to') to?: string, @Query('page') page?: string, @Query('test') test?: string) {
+    return this.invoices.search({ q, from, to, page, includeTest: test === '1' });
+  }
 
   @Roles('ADMIN')
   @Get(':id')

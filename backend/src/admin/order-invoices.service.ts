@@ -7,9 +7,10 @@ import { recordAudit } from '../common/audit';
 import { conflict, notFound } from '../common/errors';
 import { fromMinor, toMinor } from '../common/money';
 import { realOrder } from '../common/live-orders';
-import { orderRef, refundRef } from '../common/refs';
+import { ORDER_PREFIX, orderRef, refundRef } from '../common/refs';
 import { sellerNetExpr, sellerOrderRefunds } from '../common/sales-sql';
 import { CommissionInvoicesService } from './commission-invoices.service';
+import { inDays, invoiceFilters, InvoiceSearch, pageWithin } from './invoice-search';
 
 /** The buyer's payment was captured at some point (a later refund or dispute doesn't take the invoice away). */
 const CAPTURED = `(o.paid_at is not null or o.payment_status in ('PAID', 'PARTIALLY_REFUNDED', 'REFUNDED', 'DISPUTED'))`;
@@ -55,6 +56,68 @@ export class OrderInvoicesService {
     if (!h) throw notFound('Factura');
     if (!h.captured) throw conflict('ORDER_NOT_PAID', 'La factura del pedido está disponible cuando el comprador paga.');
     return h;
+  }
+
+  /**
+   * Admin → Finanzas → Facturación → Pedidos: the invoices of every paid store order by store, number (the invoice's or
+   * the order's) and payment date. Orders paid with test money are left out unless asked for.
+   */
+  async search(q: InvoiceSearch & { includeTest?: boolean }) {
+    const f = invoiceFilters(q);
+    const [pageSize, tz] = await Promise.all([
+      this.settings.get('catalog.listing').then((l) => l.sellerStats.adminListRows),
+      this.settings.get('finance.period_close').then((c) => c.timeZone),
+    ]);
+    const paidAt = 'coalesce(o.paid_at, o.placed_at)';
+    const [invoiceNo, orderNo] = [`'V-' || so.public_number`, `'${ORDER_PREFIX}-' || o.public_number`];
+    const from = `from public.seller_orders so join public.orders o on o.id = so.order_id join public.sellers s on s.id = so.seller_id
+         left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+         join public.seller_order_financial_snapshots sofs on sofs.seller_order_id = so.id`;
+    const where = `where ${CAPTURED} and ($6::boolean or ${realOrder('o.id')})
+          and ($1::text is null or (${invoiceNo}) ilike $2 or (${orderNo}) ilike $2 or public.nx_search_norm(coalesce(ssp.display_name, s.slug)) like public.nx_search_norm($1))
+          and ${inDays(paidAt, '$3', '$4', '$5')}`;
+    const filter = [f.text, f.number, f.from, f.to, tz, !!q.includeTest];
+    const total = (await this.db.one<{ n: number }>(`select count(*)::int as n ${from} ${where}`, filter))?.n ?? 0;
+    const page = pageWithin(q.page, total, pageSize);
+    const rows = await this.db.many(
+      `select so.id, so.public_number::text as number, so.seller_id, coalesce(ssp.display_name, s.slug) as store, so.lifecycle_status, so.currency_code as currency,
+              o.id as order_id, o.public_number::text as order_number, ${paidAt} as paid_at, ${realOrder('o.id')} as real, sofs.customer_total::text as total,
+              rf.total::text as refunded, (sofs.platform_commission_total - rf.commission)::text as commission
+         ${from}
+         ${sellerOrderRefunds('so')}
+         ${where}
+        order by coalesce($7::text in (${invoiceNo}, ${orderNo}, so.public_number::text, o.public_number::text), false) desc, ${paidAt} desc, so.public_number desc
+        limit $8 offset $9`,
+      [...filter, f.exact, pageSize, (page - 1) * pageSize],
+    );
+    const sent = rows.length
+      ? await this.db
+          .many<{ id: string; at: Date }>(`select seller_order_id as id, last_sent_at as at from public.nx_order_invoice_shares where seller_order_id = any($1::uuid[])`, [rows.map((r: any) => r.id)])
+          .catch((e) => this.missingTable(e, [] as { id: string; at: Date }[]))
+      : [];
+    return {
+      total,
+      page,
+      pageSize,
+      timeZone: tz,
+      items: rows.map((r: any) => ({
+        id: r.id as string,
+        number: `V-${r.number}`,
+        sellerId: r.seller_id as string,
+        store: r.store as string,
+        orderId: r.order_id as string,
+        order: orderRef(r.order_number),
+        paidAt: r.paid_at,
+        cancelled: r.lifecycle_status === 'CANCELLED',
+        test: r.real === false,
+        currency: r.currency as string,
+        total: fromMinor(toMinor(r.total)),
+        refunded: fromMinor(toMinor(r.refunded)),
+        /** What the marketplace keeps of this sale: the commission minus the part given back with refunds. */
+        commission: fromMinor(toMinor(r.commission)),
+        sentAt: sent.find((x) => x.id === r.id)?.at ?? null,
+      })),
+    };
   }
 
   /** Admin → Pedidos → pedido → Factura. */

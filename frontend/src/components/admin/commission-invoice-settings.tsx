@@ -17,7 +17,7 @@ export function CommissionInvoiceSettingsCard({ value, onChange }: { value: any;
       <CardHeader icon={<Receipt />} title={t('Facturas de comisión')} subtitle={t('Cada mes, una factura por tienda con las comisiones cobradas en el mes anterior.')} />
       <div className="grid gap-4 p-5">
         <label className="flex items-start justify-between gap-4 rounded-xl border border-line p-4 text-sm">
-          <span><b>{t('Emitir automáticamente')}</b><span className="block text-muted">{t('Si lo desactivas, emítelas a mano en Finanzas → Facturas de comisión.')}</span></span>
+          <span><b>{t('Emitir automáticamente')}</b><span className="block text-muted">{t('Si lo desactivas, emítelas a mano en Finanzas → Facturación.')}</span></span>
           <Switch checked={v.enabled !== false} onCheckedChange={(x) => set('enabled', x)} />
         </label>
         <div className="grid gap-4 sm:grid-cols-3">

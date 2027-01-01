@@ -7,6 +7,7 @@ import { RequestUser } from '../auth/auth';
 import { badRequest, conflict, notFound } from '../common/errors';
 import { fromMinor, toMinor } from '../common/money';
 import { realOrder } from '../common/live-orders';
+import { inDays, invoiceFilters, InvoiceSearch, pageWithin } from './invoice-search';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -14,7 +15,7 @@ export type InvoiceLine = { kind: 'COMMISSION' | 'COMMISSION_REFUND' | 'ADJUSTME
 type Raw = { seller_id: string; currency: string; kind: InvoiceLine['kind']; ref: string | null; reason: string | null; at: Date; amount: string };
 
 /**
- * Monthly commission invoice for each store (Admin → Finanzas → Facturas de comisión, Vendedor → Finanzas).
+ * Monthly commission invoice for each store (Admin → Finanzas → Facturación, Vendedor → Finanzas).
  *
  * Lines come from the ledger, in the month cut with the accounting-close time zone:
  * - COMMISSION: credits to PLATFORM_COMMISSION_REVENUE of each seller order (the commission charged on a sale).
@@ -246,6 +247,30 @@ export class CommissionInvoicesService {
       .catch((e) => this.migration(e));
   }
 
+  /** Admin → Finanzas → Facturación → Comisiones: the invoices of every month by store, number and issue date. */
+  async search(q: InvoiceSearch) {
+    const f = invoiceFilters(q);
+    const [pageSize, tz] = await Promise.all([
+      this.settings.get('catalog.listing').then((l) => l.sellerStats.adminListRows),
+      this.settings.get('finance.period_close').then((c) => c.timeZone),
+    ]);
+    const from = `from public.nx_commission_invoices i join public.sellers s on s.id = i.seller_id left join public.seller_store_profiles ssp on ssp.seller_id = s.id
+          where ($1::text is null or i.number ilike $2 or public.nx_search_norm(coalesce(ssp.display_name, s.slug)) like public.nx_search_norm($1)
+                 or public.nx_search_norm(i.bill_to->>'name') like public.nx_search_norm($1))
+            and ${inDays('i.issued_at', '$3', '$4', '$5')}`;
+    const filter = [f.text, f.number, f.from, f.to, tz];
+    const total = (await this.db.one<{ n: number }>(`select count(*)::int as n ${from}`, filter).catch((e) => this.migration(e)))?.n ?? 0;
+    const page = pageWithin(q.page, total, pageSize);
+    const items = await this.db.many(
+      `select i.id, i.number, i.seller_id as "sellerId", coalesce(ssp.display_name, s.slug) as store, to_char(i.period_month, 'YYYY-MM') as month, i.currency_code as currency,
+              i.status, i.total::text as total, i.issued_at as "issuedAt", i.emailed_at as "emailedAt"
+         ${from}
+        order by i.issued_at desc, i.number desc limit $6 offset $7`,
+      [...filter, pageSize, (page - 1) * pageSize],
+    );
+    return { items, total, page, pageSize, timeZone: tz };
+  }
+
   /** One invoice; with `sellerId` only if it belongs to that store. */
   async get(id: string, sellerId?: string) {
     const r = await this.db
@@ -264,8 +289,7 @@ export class CommissionInvoicesService {
     return r;
   }
 
-  /** Voids an invoice (kept, with the reason) and, if asked, issues a new one for the same store and month. */
-  /** Admin → Finanzas → Facturas de comisión → «Enviar al vendedor»: e-mails the invoice again to the store owner. */
+  /** Admin → Finanzas → Facturación → Comisiones → «Enviar al vendedor»: e-mails the invoice again to the store owner. */
   async sendToSeller(admin: RequestUser, id: string) {
     const inv = await this.db.one<{ status: string }>(`select status from public.nx_commission_invoices where id = $1`, [id]);
     if (!inv) throw notFound('Factura');
@@ -279,6 +303,7 @@ export class CommissionInvoicesService {
     return { sent: true };
   }
 
+  /** Voids an invoice (kept, with the reason) and, if asked, issues a new one for the same store and month. */
   async void(admin: RequestUser, id: string, dto: { reason: string; reissue?: boolean }) {
     const reason = dto.reason?.trim() ?? '';
     if (reason.length < 10) throw badRequest('INVOICE_VOID_REASON_REQUIRED', 'Explica por qué anulas la factura (al menos 10 caracteres).');

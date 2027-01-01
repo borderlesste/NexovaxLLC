@@ -20,6 +20,9 @@ const migration = (name: string) => withRoles(readFileSync(resolve(__dirname, `.
 const MIGRATION = '20261224010000_nexovax_order_invoices_affiliate_minimum';
 
 const FIXTURE = `
+create schema extensions;
+create extension unaccent with schema extensions;
+create function public.nx_search_norm(v text) returns text language sql immutable as $$ select lower(extensions.unaccent('extensions.unaccent'::regdictionary, coalesce(v, ''))) $$;
 create table public.system_setting_definitions (key text primary key, description text, value_type text, allowed_scopes jsonb, security_class text, is_runtime_mutable boolean, is_active boolean);
 create table public.users (id uuid primary key, email text, locale text);
 create table public.user_profiles (user_id uuid, first_name text, last_name text, display_name text);
@@ -59,17 +62,19 @@ withPostgres('order invoices and affiliate minimum in PostgreSQL', () => {
   let pool: Pool;
   let db: DbService;
   let invoices: OrderInvoicesService;
+  let monthly: CommissionInvoicesService;
   const ADMIN: any = { id: randomUUID(), roles: ['ADMIN'] };
   const [seller, other, buyer] = [randomUUID(), randomUUID(), randomUUID()];
   const settings: any = {
-    get: async (k: string) => (k === 'finance.affiliate_payouts' ? { minimumAmount: 25 } : k === 'company.info' ? { legalName: 'NEXOVAX LLC', address: 'Harrisburg, PA' } : false),
+    get: async (k: string) => (k === 'finance.affiliate_payouts' ? { minimumAmount: 25 } : k === 'company.info' ? { legalName: 'NEXOVAX LLC', address: 'Harrisburg, PA' }
+      : k === 'catalog.listing' ? { sellerStats: { adminListRows: 5 } } : k === 'finance.period_close' ? { timeZone: 'America/New_York' } : false),
   };
 
   /** One paid sale of 100.00 (110.00 − 10.00 coupon) with 18 % commission and 5.00 for an affiliate. */
-  async function sale(n: number, o: { status?: string; paid?: boolean } = {}) {
+  async function sale(n: number, o: { status?: string; paid?: boolean; paidAt?: string; store?: string } = {}) {
     const [order, so, item] = [randomUUID(), randomUUID(), randomUUID()];
-    await pool.query(`insert into public.orders (id, public_number, customer_id, paid_at, payment_status) values ($1,$2,$3,$4,$5)`, [order, 1000 + n, buyer, o.paid === false ? null : new Date(), o.status ?? 'PAID']);
-    await pool.query(`insert into public.seller_orders (id, public_number, order_id, seller_id) values ($1,$2,$3,$4)`, [so, n, order, seller]);
+    await pool.query(`insert into public.orders (id, public_number, customer_id, paid_at, payment_status) values ($1,$2,$3,$4,$5)`, [order, 1000 + n, buyer, o.paid === false ? null : new Date(o.paidAt ?? Date.now()), o.status ?? 'PAID']);
+    await pool.query(`insert into public.seller_orders (id, public_number, order_id, seller_id) values ($1,$2,$3,$4)`, [so, n, order, o.store ?? seller]);
     await pool.query(`insert into public.seller_order_financial_snapshots values ($1, 110, 10, 100, 6.99, 6, 112.99, 18, 5, 82)`, [so]);
     await pool.query(`insert into public.order_items (id, order_id, seller_order_id, quantity) values ($1,$2,$3,2)`, [item, order, so]);
     await pool.query(`insert into public.order_item_snapshots values ($1, 'Blusa', 'M', 'B-1')`, [item]);
@@ -91,7 +96,8 @@ withPostgres('order invoices and affiliate minimum in PostgreSQL', () => {
     await pool.query(`insert into public.seller_store_profiles values ($1, 'Mi Tienda')`, [seller]);
     db = Object.assign(Object.create(DbService.prototype), { pool, logger: { error() {}, warn() {} } }) as DbService;
     const mail: any = { enabled: true, orderInvoiceSent: async () => 'SENT' };
-    invoices = new OrderInvoicesService(db, settings, mail, new CommissionInvoicesService(db, settings, mail));
+    monthly = new CommissionInvoicesService(db, settings, mail);
+    invoices = new OrderInvoicesService(db, settings, mail, monthly);
   });
 
   afterAll(async () => {
@@ -153,6 +159,73 @@ withPostgres('order invoices and affiliate minimum in PostgreSQL', () => {
     expect((await pool.query(`select times_sent, emailed_at is not null as mailed from public.nx_order_invoice_shares where seller_order_id = $1`, [so])).rows[0]).toEqual({ times_sent: 2, mailed: true });
     const unpaid = await sale(5, { paid: false, status: 'PENDING' });
     await expect(invoices.get(unpaid.so)).rejects.toMatchObject({ code: 'ORDER_NOT_PAID' });
+  });
+
+  describe('Facturación (the admin search)', () => {
+    const cafe = randomUUID();
+    const numbers = (r: { items: any[] }) => r.items.map((i) => i.number);
+
+    beforeAll(async () => {
+      await pool.query(`insert into public.sellers values ($1, 'cafe', 9, null)`, [cafe]);
+      await pool.query(`insert into public.seller_store_profiles values ($1, 'Café 100%_Dulce')`, [cafe]);
+      // 23:30 of June 30 and 00:30 of July 1 in New York: both are July 1 in UTC.
+      await sale(700, { store: cafe, paidAt: '2026-07-01T03:30:00Z' });
+      await sale(701, { store: cafe, paidAt: '2026-07-01T04:30:00Z' });
+      await sale(70, { store: cafe, paidAt: '2026-05-10T12:00:00Z' });
+      for (let n = 7001; n <= 7006; n++) await sale(n, { store: cafe, paidAt: '2026-04-01T12:00:00Z' });
+      await sale(7099, { store: cafe, paid: false, status: 'PENDING' });
+    });
+
+    it('finds order invoices by store, without minding accents, case or LIKE wildcards', async () => {
+      const r = await invoices.search({ q: 'CAFE 100%_' });
+      expect(r).toMatchObject({ total: 9, page: 1, pageSize: 5, timeZone: 'America/New_York' });
+      expect(numbers(r)).toEqual(['V-701', 'V-700', 'V-70', 'V-7006', 'V-7005']);
+      expect(r.items[0]).toMatchObject({ store: 'Café 100%_Dulce', order: 'NX-1701', total: '112.99', commission: '18.00', refunded: '0.00', cancelled: false, test: false, sentAt: null });
+      expect((await invoices.search({ q: 'cafe 1000' })).total).toBe(0);
+      expect((await invoices.search({ q: '%' })).total).toBe(9); // a literal «%»: only the store that has one
+    });
+
+    it('finds them by the number of the invoice or of the order, the exact one first', async () => {
+      expect(numbers(await invoices.search({ q: 'V-70' }))[0]).toBe('V-70');
+      expect(numbers(await invoices.search({ q: '#v-701' }))).toEqual(['V-701']);
+      expect(numbers(await invoices.search({ q: 'NX-1701' }))).toEqual(['V-701']);
+      expect(numbers(await invoices.search({ q: 'RD-1701' }))).toEqual(['V-701']);
+      expect(numbers(await invoices.search({ q: '7099' }))).toEqual([]); // not paid: there is no invoice
+    });
+
+    it('cuts the days at midnight of the accounting time zone, both included', async () => {
+      expect(numbers(await invoices.search({ q: 'cafe', from: '2026-06-30', to: '2026-06-30' }))).toEqual(['V-700']);
+      expect(numbers(await invoices.search({ q: 'cafe', from: '2026-07-01' }))).toEqual(['V-701']);
+      expect(numbers(await invoices.search({ q: 'cafe', from: '2026-05-01', to: '2026-07-01' }))).toEqual(['V-701', 'V-700', 'V-70']);
+      expect((await invoices.search({ q: 'cafe', from: '2026-02-31', to: 'x' })).total).toBe(9); // not real days: ignored
+    });
+
+    it('a page past the end is the last one', async () => {
+      const r = await invoices.search({ q: 'cafe', page: '9' });
+      expect([r.page, numbers(r)]).toEqual([2, ['V-7004', 'V-7003', 'V-7002', 'V-7001']]);
+    });
+
+    it('takes the refunds off the commission and says when it was sent to the store', async () => {
+      const r = await invoices.search({ q: 'V-2' });
+      expect(r.items[0]).toMatchObject({ number: 'V-2', refunded: '53.00', commission: '9.00' });
+      expect((await invoices.search({ q: 'V-4' })).items[0].sentAt).toBeInstanceOf(Date);
+    });
+
+    it('finds commission invoices of any month by store, billed name, number and issue date', async () => {
+      const add = (number: string, store: string, month: string, issued: string, status = 'ISSUED') =>
+        pool.query(`insert into public.nx_commission_invoices (number, seller_id, period_month, currency_code, subtotal, tax_rate, tax_amount, total, lines, issuer, bill_to, period_starts_at, period_ends_at, issued_at, status)
+          values ($1,$2,$3,'USD',18,0,0,18,'[]','{}','{"name":"Dulces Peña LLC"}',now(),now(),$4,$5)`, [number, store, month, issued, status]);
+      await add('NXC-2026-000051', cafe, '2026-05-01', '2026-06-05T15:00:00Z');
+      await add('NXC-2026-000052', cafe, '2026-06-01', '2026-07-05T15:00:00Z', 'VOID');
+      await add('NXC-2026-000053', cafe, '2026-06-01', '2026-07-06T15:00:00Z');
+      const all = await monthly.search({ q: 'café' });
+      expect(all).toMatchObject({ total: 3, page: 1, pageSize: 5 });
+      expect(all.items.map((i: any) => [i.number, i.month, i.status])).toEqual([['NXC-2026-000053', '2026-06', 'ISSUED'], ['NXC-2026-000052', '2026-06', 'VOID'], ['NXC-2026-000051', '2026-05', 'ISSUED']]);
+      expect((await monthly.search({ q: 'pena' })).total).toBe(3);
+      expect(numbers(await monthly.search({ q: 'nxc-2026-000052' }))).toEqual(['NXC-2026-000052']);
+      expect(numbers(await monthly.search({ q: 'cafe', from: '2026-07-06' }))).toEqual(['NXC-2026-000053']);
+      expect((await monthly.search({ q: 'nadie' })).items).toEqual([]);
+    });
   });
 
   it('two admins paying at once settle an affiliate once, and never below the minimum', async () => {

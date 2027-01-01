@@ -17,7 +17,7 @@ class VoidInvoiceDto {
   @IsOptional() @IsBoolean() reissue?: boolean;
 }
 
-/** Monthly commission invoices of the stores (Admin → Finanzas → Facturas de comisión). */
+/** Monthly commission invoices of the stores (Admin → Finanzas → Facturación → Comisiones). */
 @ApiTags('admin')
 @Controller('admin/commission-invoices')
 export class AdminCommissionInvoicesController {
@@ -34,6 +34,13 @@ export class AdminCommissionInvoicesController {
   @Get()
   list(@Query('month') month?: string, @Query('sellerId') sellerId?: string) {
     return this.invoices.list({ month: month || undefined, sellerId: sellerId && /^[0-9a-f-]{36}$/i.test(sellerId) ? sellerId : undefined });
+  }
+
+  /** Before `:id`, which would take «search» as an invoice id. */
+  @Roles('ADMIN')
+  @Get('search')
+  search(@Query('q') q?: string, @Query('from') from?: string, @Query('to') to?: string, @Query('page') page?: string) {
+    return this.invoices.search({ q, from, to, page });
   }
 
   @Roles('ADMIN')
